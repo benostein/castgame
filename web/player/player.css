@@ -112,6 +112,10 @@ input[type="text"]:focus { border-color: var(--accent); }
 .players .away .name { color: var(--text-3); }
 .players .new { animation: row-in 360ms var(--ease-out); }
 
+/* Changing your own name. Pulled in so the pencil sits close to it, with the tap area around it. */
+.players .rename { flex: none; width: 44px; min-height: 44px; margin: 0 -10px 0 -14px; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-3); }
+.players .rename .icon { width: 16px; height: 16px; }
+
 /* Removing someone: a quiet cross that turns into a red "Remove" on the first tap. */
 .players .kick { min-height: 44px; min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-3); font-size: 14px; }
 .players .kick.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); padding: 0 14px; }

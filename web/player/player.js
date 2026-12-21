@@ -17,6 +17,7 @@ let gameLoading = null;
 let toastTimer = 0;
 const armed = new Map(); // two-tap buttons waiting for their second tap: key -> expiry time
 let screen = '';         // the screen showing now, so only a change of screen animates
+let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
 const client = connect({
@@ -36,6 +37,7 @@ const client = connect({
 function leaveRoom(reason) {
   unmountGame();
   state = null;
+  renaming = false;
   banner.hidden = true;
   showMessage(reason);
 }
@@ -83,27 +85,61 @@ function twoTap(key, label, armedLabel, action, spec = 'button.quiet', attrs = {
   }, isArmed ? armedLabel : label);
 }
 
-function showJoin() {
+/** Asks for a name, to join with or to change to. onSubmit gets it trimmed, and maybe empty. */
+function showNameForm(name, { value, submit, onSubmit, onCancel }) {
   const input = h('input', {
     type: 'text', maxlength: 16, placeholder: 'Your name', 'aria-label': 'Your name',
     autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'go',
   });
-  try { input.value = localStorage.getItem('castgame:name') || ''; } catch { /* private mode */ }
-  const join = () => {
-    const name = input.value.trim();
-    try { localStorage.setItem('castgame:name', name); } catch { /* private mode */ }
-    show('message', h('div.message', h('p', 'Joining…')));
-    client.start(name);
-  };
-  show('join',
-    h('form.join', { onsubmit: (e) => { e.preventDefault(); join(); } },
+  input.value = value;
+  show(name,
+    h('form.join', { onsubmit: (e) => { e.preventDefault(); onSubmit(input.value.trim()); } },
       h('img.logo', { src: '../shared/logo.svg', alt: '' }),
       h('h1', 'CastGame'),
       h('p.hint', 'What should we call you?'),
       input,
-      h('button.primary', { type: 'submit' }, 'Join'),
+      h('button.primary', { type: 'submit' }, submit),
+      onCancel && h('button.quiet', { type: 'button', onclick: onCancel }, 'Cancel'),
     ));
   input.focus();
+}
+
+/** Remembered for the next room this phone joins. */
+function rememberName(name) {
+  try { localStorage.setItem('castgame:name', name); } catch { /* private mode */ }
+}
+
+function showJoin() {
+  let value = '';
+  try { value = localStorage.getItem('castgame:name') || ''; } catch { /* private mode */ }
+  showNameForm('join', {
+    value,
+    submit: 'Join',
+    onSubmit: (name) => {
+      rememberName(name);
+      show('message', h('div.message', h('p', 'Joining…')));
+      client.start(name);
+    },
+  });
+}
+
+function showRename() {
+  renaming = true;
+  const close = () => { renaming = false; render(); };
+  showNameForm('rename', {
+    value: me().name,
+    submit: 'Save',
+    onSubmit: (name) => {
+      if (!name) return toast('Type a name first');
+      if (name === me().name) return close();
+      // Not connected: the client has said so. Leave the form up to try again.
+      if (!client.send({ t: 'rename', name })) return;
+      rememberName(name);
+      // The next state has the new name, and draws the room with it.
+      renaming = false;
+    },
+    onCancel: close,
+  });
 }
 
 const me = () => state.room.players.find((p) => p.id === state.you);
@@ -130,6 +166,11 @@ function playerList(extra, row) {
       h('span.dot'),
       h('span.name', p.name),
       p.host && h('span.host', { title: 'Host', 'aria-label': 'Host', role: 'img' }, icon('crown')),
+      p.id === state.you && h('button.rename', {
+        'aria-label': 'Change your name',
+        // In setup the host's row is a button too.
+        onclick: (e) => { e.stopPropagation(); showRename(); },
+      }, icon('pencil')),
       !p.connected && h('span.tag', 'Away'),
       h('span.end', extra?.(p)),
     );
@@ -332,7 +373,11 @@ function updateGameChrome() {
 function render() {
   if (!state || !me()) return;
   const { phase } = state.room;
-  if (phase === 'game') return renderGame();
+  if (phase === 'game') {
+    renaming = false; // the game won't wait
+    return renderGame();
+  }
+  if (renaming) return;
   unmountGame();
   if (phase === 'setup') renderSetup(); else renderRoom();
 }
