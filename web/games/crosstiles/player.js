@@ -1,15 +1,20 @@
 // Crosstiles on a phone: the board, your rack, and the buttons for your turn. People who
 // aren't in this game (they joined late, or the host sat them out) get the board and scores.
 //
-// Placing tiles: tap a square to put the cursor there (tap it again to switch between across
-// and down), then tap rack tiles to lay them from the cursor. Tap a laid tile, or its empty
-// slot in the rack, to take it back. Each change is sent as {type:"place"} so the TV shows
-// tiles as they go down and the host replies with what the move would score. Play sends the
-// tiles again, so what's played is always what this screen shows.
+// Placing tiles, two ways that mix freely:
+// - Drag a rack tile onto a square. Drag a laid tile to move it, or off the board to take it
+//   back. Dragging along the rack reorders it, on anyone's turn.
+// - Tap a square to put the cursor there (tap it again to switch between across and down),
+//   then tap rack tiles to lay them from the cursor. Tap a laid tile, or its empty slot in the
+//   rack, to take it back.
+// Each change is sent as {type:"place"} so the TV shows tiles as they go down and the host
+// replies with what the move would score. Play sends the tiles again, so what's played is
+// always what this screen shows.
 
 import { h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
+import { createDrag } from './drag.js';
 
 const TIMER_CHOICES = [[0, 'Off'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -39,6 +44,7 @@ export function mount(root, api) {
   let resultsDismissed = false;
   let warned = -1;       // the move we've already buzzed the ten-second warning for
   let scoreKey = '';
+  let drag = null;       // {slot, over: {r, c} | 'rack' | null, onBoard} while a tile is being dragged
   const shownScores = new Map(); // player id -> score on screen, so a change can pop
   const rackTiles = new Map();   // slot id -> its button, kept so tiles can move and deal in
   let dealt = 0;                 // highest slot id already drawn: anything newer was just dealt
@@ -52,7 +58,8 @@ export function mount(root, api) {
   const rack = h('div.ct-rack');
   const actions = h('div.ct-actions');
   const overlay = h('div.ct-overlay', { hidden: true });
-  root.append(h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions));
+  const shell = h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions);
+  root.append(shell);
 
   // The board is the biggest square that fits, or twice that when zoomed in.
   const fitBoard = () => {
@@ -177,7 +184,7 @@ export function mount(root, api) {
       const empty = pub().board.every((row) => /^\.+$/.test(row));
       const mid = Math.floor(pub().size / 2);
       if (empty && !occupied(mid, mid)) cursor = { r: mid, c: mid, down: false };
-      else return api.toast('Tap a square on the board first');
+      else return api.toast('Drag it onto the board, or tap a square first');
     }
     if (slot.tile === '?') return pickLetter((letter) => lay(slot, letter, true));
     lay(slot, slot.tile, false);
@@ -196,6 +203,151 @@ export function mount(root, api) {
     sendPlaced();
     render();
     followCursor();
+  }
+
+  // ---------- Dragging ----------
+
+  /** Whether `slot`'s tile could go on this square: empty, or where that same tile already is. */
+  const canDrop = (slot, { r, c }) =>
+    myTurn() && pub().board[r][c] === '.' && !placed.some((p) => p.r === r && p.c === c && p.slot !== slot);
+
+  const dragger = createDrag(shell, {
+    pick(target) {
+      if (!state?.public || !inGame() || pub().over || swapping || !overlay.hidden) return null;
+      const rackTile = target.closest('.ct-rack-tile');
+      if (rackTile) {
+        const slot = Number(rackTile.dataset.slot);
+        // A gap left by a laid tile is for tapping (takes it back), not dragging.
+        return placed.some((p) => p.slot === slot) ? null : { slot };
+      }
+      const at = target.closest('.tile.pending') && board.find(target);
+      const laid = at && myTurn() && placed.find((p) => p.r === at.r && p.c === at.c);
+      return laid ? { slot: laid.slot } : null;
+    },
+
+    start({ slot }) {
+      drag = { slot, over: null, onBoard: false };
+      navigator.vibrate?.(8);
+      render();
+    },
+
+    ghost({ slot }) {
+      const tile = slots.find((s) => s.id === slot)?.tile || '';
+      const laid = placed.find((p) => p.slot === slot);
+      const letter = laid ? laid.letter : tile === '?' ? '' : tile;
+      const blank = laid ? laid.blank : tile === '?';
+      const size = rack.firstElementChild?.getBoundingClientRect().width || 44;
+      return {
+        el: h(`div.ct.ct-drag-tile${blank ? '.blank' : ''}`,
+          h('span.letter', letter),
+          !blank && letter && h('span.value', String(pub().values[letter]))),
+        size,
+      };
+    },
+
+    move({ x, y, gx, gy }) {
+      if (!drag) return 1;
+      const rackBox = rack.getBoundingClientRect();
+      const wrapBox = boardWrap.getBoundingClientRect();
+      // The rack goes by the finger, since the floating tile sits above it.
+      const overRack = x >= rackBox.left && x <= rackBox.right && y >= rackBox.top - 8 && y <= rackBox.bottom + 8;
+      drag.onBoard = !overRack && inside(wrapBox, gx, gy);
+      let over = null;
+      if (overRack) {
+        over = 'rack';
+        reorder(x);
+      } else if (drag.onBoard) {
+        const at = board.find(document.elementFromPoint(gx, gy));
+        if (at && canDrop(drag.slot, at)) over = at;
+      }
+      highlight(over);
+      drag.over = over;
+      if (!drag.onBoard) return 1.08;
+      // Over the board the tile shrinks to about the size of a square, so you can aim it.
+      const square = board.cell(0, 0)?.getBoundingClientRect().width || 24;
+      return Math.min(1.08, Math.max(square * 1.12, 28) / (rack.firstElementChild?.getBoundingClientRect().width || 44));
+    },
+
+    frame({ gx, gy }) {
+      // Zoomed in, holding a tile near the edge of the board scrolls it that way.
+      if (!zoomed) return false;
+      const box = boardWrap.getBoundingClientRect();
+      if (!inside(box, gx, gy)) return false;
+      const edge = 44;
+      const push = (near, far) => (near < edge ? -(edge - near) : far < edge ? edge - far : 0) / edge * 12;
+      const left = boardWrap.scrollLeft;
+      const top = boardWrap.scrollTop;
+      boardWrap.scrollLeft += push(gx - box.left, box.right - gx);
+      boardWrap.scrollTop += push(gy - box.top, box.bottom - gy);
+      return boardWrap.scrollLeft !== left || boardWrap.scrollTop !== top;
+    },
+
+    drop() {
+      const { slot, over, onBoard } = drag;
+      const tile = slots.find((s) => s.id === slot);
+      if (!tile) return;
+      const laid = placed.find((p) => p.slot === slot);
+      if (over && over !== 'rack') {
+        if (laid) {
+          laid.r = over.r;
+          laid.c = over.c;
+          cursor = null;
+          sendPlaced();
+        } else if (tile.tile === '?') {
+          pickLetter((letter) => placeAt(slot, over, letter, true));
+        } else {
+          placeAt(slot, over, tile.tile, false);
+        }
+      } else if (laid && !onBoard) {
+        // Dropped on the rack, or anywhere off the board: back it goes.
+        placed = placed.filter((p) => p !== laid);
+        if (!placed.length) zoomed = false;
+        sendPlaced();
+      }
+      // Anything else (a taken square, the gaps round the board) leaves the tile where it was.
+    },
+
+    end() {
+      highlight(null);
+      drag = null;
+      if (state) render();
+    },
+  });
+
+  const inside = (box, x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+
+  let lit = null;
+  function highlight(at) {
+    const cell = at && at !== 'rack' ? board.cell(at.r, at.c) : null;
+    if (cell === lit) return;
+    lit?.classList.remove('drop');
+    cell?.classList.add('drop');
+    lit = cell;
+  }
+
+  /** Moves the dragged tile's slot to wherever the finger is along the rack. */
+  function reorder(x) {
+    const first = rack.firstElementChild?.getBoundingClientRect();
+    const second = rack.children[1]?.getBoundingClientRect();
+    if (!first) return;
+    const step = second ? second.left - first.left : first.width;
+    const to = Math.max(0, Math.min(slots.length - 1, Math.round((x - first.left - first.width / 2) / step)));
+    const from = slots.findIndex((s) => s.id === drag.slot);
+    if (from < 0 || from === to) return;
+    const [moved] = slots.splice(from, 1);
+    slots.splice(to, 0, moved);
+    renderRack();
+  }
+
+  function placeAt(slot, at, letter, blank) {
+    // The turn can end (timer, skip) while the letter picker is open.
+    if (!slots.some((s) => s.id === slot) || placed.some((p) => p.slot === slot) || !canDrop(slot, at)) return;
+    placed.push({ slot, r: at.r, c: at.c, letter, blank });
+    cursor = null;
+    sendPlaced();
+    // Like a first tap, the first tile down zooms in on where it went.
+    if (!zoomed) return setZoom(true, at);
+    render();
   }
 
   function closePicker() {
@@ -328,7 +480,7 @@ export function mount(root, api) {
           ? 'Going down. Tap the square again for across.'
           : 'Going across. Tap the square again for down.'));
       }
-      return info.replaceChildren(h('span', last ? `${last}. Your turn` : 'Your turn. Tap a square, then your tiles.'));
+      return info.replaceChildren(h('span', last ? `${last}. Your turn` : 'Your turn. Drag your tiles onto the board.'));
     }
     const turn = player(p.turn);
     const line = h('span.muted', `${last ? `${last}. ` : ''}${turn.name}'s turn`);
@@ -347,7 +499,7 @@ export function mount(root, api) {
       let el = rackTiles.get(slot.id);
       if (!el) {
         const blank = slot.tile === '?';
-        el = h(`button.ct-rack-tile${blank ? '.blank' : ''}`, { onclick: () => tapRack(slot) },
+        el = h(`button.ct-rack-tile${blank ? '.blank' : ''}`, { 'data-slot': slot.id, onclick: () => tapRack(slot) },
           h('span.letter', blank ? '' : slot.tile),
           !blank && h('span.value', String(pub().values[slot.tile])));
         rackTiles.set(slot.id, el);
@@ -360,8 +512,11 @@ export function mount(root, api) {
         }
       }
       const gone = down.has(slot.id);
+      // The tile in your hand leaves an empty space behind, whether or not it's on the board.
+      const lifted = drag?.slot === slot.id;
       const label = slot.tile === '?' ? 'Blank' : slot.tile;
-      el.classList.toggle('gone', gone);
+      el.classList.toggle('lifted', lifted);
+      el.classList.toggle('gone', gone && !lifted);
       el.classList.toggle('picked', Boolean(swapping?.has(slot.id)));
       el.setAttribute('aria-label', gone ? `Take back ${label}` : label);
       return el;
@@ -426,7 +581,9 @@ export function mount(root, api) {
     const p = pub();
     const playing = inGame();
     const mover = p.lastMove ? player(p.lastMove.player).colour : null;
-    board.update(p, { pending: myTurn() ? placed : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
+    // A tile being dragged is in your hand, not on the board.
+    const mine = drag ? placed.filter((t) => t.slot !== drag.slot) : placed;
+    board.update(p, { pending: myTurn() ? mine : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
     boardWrap.classList.toggle('zoomed', zoomed);
     fitBoard();
     zoom.replaceChildren(icon(zoomed ? 'zoomOut' : 'zoomIn'));
@@ -452,6 +609,7 @@ export function mount(root, api) {
       resizer?.disconnect();
       rackTiles.clear();
       state = null;
+      dragger.destroy();
       root.replaceChildren();
     },
   };
