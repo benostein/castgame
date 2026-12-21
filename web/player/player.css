@@ -21,7 +21,7 @@ html, body {
 
 h1 { font-size: 28px; font-weight: 500; letter-spacing: -0.01em; margin: 0; }
 h2 { font-size: 13px; font-weight: 500; color: var(--text-2); margin: 28px 0 10px; }
-.hint { color: var(--text-2); font-size: 15px; line-height: 1.4; margin: 0; text-wrap: balance; }
+.hint { color: var(--text-2); font-size: 15px; margin: 0; text-wrap: balance; }
 .logo { width: 64px; height: 64px; }
 
 button {
@@ -80,6 +80,9 @@ input[type="text"]:focus { border-color: var(--accent); }
   padding-right: max(20px, env(safe-area-inset-right)) !important;
   overflow-y: auto;
 }
+/* Scroll when there's too much, rather than squashing the player list and cutting people off. */
+.screen-room > *, .screen-setup > * { flex-shrink: 0; }
+.screen-room > .players:last-child { margin-bottom: 20px; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 20px 0 22px; font-size: 16px; font-weight: 500; color: var(--text-2); }
 .brand .logo { width: 28px; height: 28px; }
 /* Back to the shelf, where the brand sits on other screens. */
@@ -95,7 +98,6 @@ input[type="text"]:focus { border-color: var(--accent); }
   font-size: 16px;
 }
 .brand .back .icon { width: 24px; height: 24px; }
-.screen-setup h1 + .hint { margin-top: 8px; }
 .screen-room h1 + .players { margin-top: 20px; }
 
 .players { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--radius-l); overflow: hidden; }
@@ -144,25 +146,34 @@ input[type="text"]:focus { border-color: var(--accent); }
 .players .check[aria-pressed="true"]::before { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 .players .check[aria-pressed="true"] .icon { opacity: 1; transform: none; }
 
-.shelf { display: flex; flex-direction: column; gap: 10px; }
+.game-icon { display: block; width: 100%; height: auto; border-radius: var(--radius-l); }
+
+/* How many can play: a people icon and "2-4". */
+.count { display: flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--text-2); }
+.count .icon { width: 18px; height: 18px; margin-right: 6px; }
+.who { display: flex; align-items: center; justify-content: space-between; }
+
+/* Two to a row. The icon does the talking, so there's no card drawn around it. */
+.shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 14px; margin-top: 16px; }
 .game-card {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  padding: 18px 14px 18px 18px;
+  padding: 0;
   text-align: left;
-  background: var(--surface);
+  background: none;
   border-radius: var(--radius-l);
 }
-.game-card .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.game-card .title { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
-.game-card .blurb { font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--text-2); }
-.game-card .meta { margin-top: 6px; font-size: 13px; color: var(--accent-soft); }
-.game-card .icon { color: var(--text-3); }
-.game-card:disabled .blurb, .game-card:disabled .meta { color: var(--text-3); }
-.game-card:disabled .icon { visibility: hidden; }
+.game-card .game-icon { transition: opacity 200ms ease-out; }
+.game-card .title { margin-top: 10px; font-size: 18px; }
+.game-card .count { margin-top: 4px; }
+.game-card:disabled .game-icon { opacity: 0.4; }
+.game-card:disabled .title { color: var(--text-2); }
+
+.picked { display: flex; align-items: center; gap: 16px; }
+.picked .game-icon { width: 76px; flex: none; border-radius: 18px; }
+.picked .hint { margin-top: 4px; }
 
 .options { margin-top: 20px; }
 .options .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }

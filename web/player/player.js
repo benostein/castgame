@@ -105,7 +105,11 @@ function showJoin() {
 const me = () => state.room.players.find((p) => p.id === state.you);
 const hostPlayer = () => state.room.players.find((p) => p.host);
 const picked = () => state.room.games.find((g) => g.id === state.room.game);
-const playerRange = (g) => (g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);
+/** How many can play, as on a board game's box: a people icon and "2-4". Read out in full. */
+function playerCount(g) {
+  const range = g.min === g.max ? [g.min] : [g.min, g.max];
+  return h('span.count', { role: 'img', 'aria-label': `${range.join(' to ')} players` }, icon('people'), range.join('-'));
+}
 
 /**
  * Who's in the room. `row(p)` can add classes and attributes to a row, `extra(p)` whatever a
@@ -128,25 +132,32 @@ function playerList(extra, row) {
   }));
 }
 
+// Kept between redraws: the room redraws on every update, and a new <img> each time can blink.
+const icons = new Map(); // game id -> its <img>
+function gameIcon(id) {
+  if (!icons.has(id)) icons.set(id, h('img.game-icon', { src: `../games/${id}/icon.svg`, alt: '' }));
+  return icons.get(id);
+}
+
 const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'));
 
-/** Nothing picked yet: everyone gathers, and the host sees the shelf of games. */
+/** Nothing picked yet: everyone gathers. The host gets the shelf of games, above who's here. */
 function renderRoom() {
   const { room } = state;
   const self = me();
   const count = room.players.length;
 
-  const shelf = self.host
-    ? [h('h2', 'Pick a game'), h('div.shelf', room.games.map((g) => {
+  const here = count === 1 ? 'Just you so far' : `${count} of you here`;
+
+  const heading = self.host
+    ? [h('h1', 'Pick a game'), h('div.shelf', room.games.map((g) => {
       const short = count < g.min;
       return h('button.game-card', { disabled: short, onclick: () => client.send({ t: 'pick', game: g.id }) },
-        h('span.text',
-          h('span.title', g.name),
-          h('span.blurb', g.blurb),
-          h('span.meta', short ? `Needs ${g.min} players, so ${g.min - count} more` : playerRange(g))),
-        icon('next'));
-    }))]
-    : null;
+        gameIcon(g.id),
+        h('span.title', g.name),
+        short ? h('span.count', icon('people'), `Needs ${g.min - count} more`) : playerCount(g));
+    })), h('h2', here)]
+    : h('h1', here);
 
   const footer = self.host
     ? (count < 2 && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')))
@@ -154,10 +165,9 @@ function renderRoom() {
 
   show('room',
     brand(),
-    h('h1', count === 1 ? 'Just you so far' : `${count} of you here`),
+    heading,
     playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, icon('x'), 'Remove',
       () => client.send({ t: 'kick', id: p.id }), 'button.kick', { 'aria-label': `Remove ${p.name}` })),
-    shelf,
     footer,
   );
 }
@@ -199,9 +209,8 @@ function renderSetup() {
     self.host
       ? h('header.brand', h('button.back', { onclick: () => client.send({ t: 'unpick' }) }, icon('back'), 'Games'))
       : brand(),
-    h('h1', g.name),
-    h('p.hint', g.blurb),
-    h('h2', self.host ? `Who's playing, ${playerRange(g)}` : "Who's playing"),
+    h('div.picked', gameIcon(g.id), h('div', h('h1', g.name), h('p.hint', g.blurb))),
+    h('h2.who', "Who's playing", self.host && playerCount(g)),
     players,
     options,
     footer,
