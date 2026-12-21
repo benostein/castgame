@@ -205,6 +205,37 @@
 /* Laid on the board. Still tappable: that takes it back. */
 .ct-rack-tile.gone { opacity: 0.25; }
 .ct-rack-tile.picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
+/* The space a tile left when you picked it up. */
+.ct-rack-tile.lifted { background: var(--surface-2); transition: none; }
+.ct-rack-tile.lifted span { visibility: hidden; }
+
+/* Tiles you can drag. Without this the browser would scroll or zoom instead. */
+.ct-rack-tile, .ct-player .tile.pending { touch-action: none; -webkit-touch-callout: none; }
+
+/* The tile following your finger. The holder tracks the finger; the face scales smoothly. */
+.ct-drag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.ct-drag-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--tile);
+  color: var(--tile-ink);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 140ms var(--ease-out);
+}
+.ct-drag-tile .letter { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 24px; font-weight: 600; line-height: 1; }
+.ct-drag-tile .value { position: absolute; right: 5px; bottom: 3px; font-size: 11px; font-weight: 600; opacity: 0.7; }
+.ct-drag-tile.blank .letter { color: #7b7f8c; }
+
+/* The square a dragged tile would land on. */
+.cell.drop { box-shadow: inset 0 0 0 calc(0.6 * var(--u)) var(--accent-soft); background: var(--accent); }
 
 .ct-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; min-height: 56px; }
 .ct-actions.two { grid-template-columns: 1fr 1.3fr; }
@@ -314,4 +345,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile, .ct-sheet, .ct-overlay { animation: none; }
+  .ct-drag-tile { transition: none; }
 }

@@ -6,7 +6,7 @@ const PREMIUM_LABEL = { d: '2L', t: '3L', D: '2W', T: '3W', '*': '' };
 const PREMIUM_CLASS = { d: 'dl', t: 'tl', D: 'dw', T: 'tw', '*': 'start' };
 
 /**
- * createBoard(onCell) -> { el, update(pub, extras), cell(r, c) }
+ * createBoard(onCell) -> { el, update(pub, extras), find(node), cell(r, c) }
  * onCell(r, c) is called when a square is tapped (leave it out on the TV).
  * extras: { pending: [{r, c, letter, blank}], cursor: {r, c, down} | null, seat: colour index of the last mover }
  */
@@ -86,7 +86,14 @@ export function createBoard(onCell) {
     }
   }
 
-  return { el, update, cell: (r, c) => cells?.[r * size + c] };
+  /** The square a node is in, as {r, c}, or null if it isn't on this board. */
+  function find(node) {
+    const cell = node && node.closest ? node.closest('.cell') : null;
+    const i = cell && cells ? cells.indexOf(cell) : -1;
+    return i < 0 ? null : { r: Math.floor(i / size), c: i % size };
+  }
+
+  return { el, update, find, cell: (r, c) => cells?.[r * size + c] };
 }
 
 /** "Ann played CAT for 14", for the line under the board. `name` is "You" or a player's name. */

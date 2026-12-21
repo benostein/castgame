@@ -1,0 +1,128 @@
+// Dragging tiles with a finger or a mouse. A press only turns into a drag once it has moved a
+// few pixels, so taps still work as taps. Once it's a drag the pointer is captured by `root`,
+// which outlives every re-render, so the tiles can be redrawn under the finger mid-drag.
+//
+// On a touch screen the dragged tile floats a little above the finger, so you can see it and
+// the square it's over. `point` passed to the callbacks is the finger (x, y) and the middle of
+// the floating tile (gx, gy).
+
+const THRESHOLD = 8;
+const LIFT = 40;
+
+/**
+ * createDrag(root, handlers) -> { cancel(), destroy() }
+ * handlers:
+ *   pick(target)        -> a source to drag, or null if a press there shouldn't drag
+ *   start(source)
+ *   ghost(source)       -> { el, size }: what follows the finger, and its width in px
+ *   move(point)         -> how much to scale the ghost by
+ *   frame(point)        -> true if it scrolled something, so the target needs working out again
+ *   drop(point)
+ *   end()               -> after a drop or a cancel
+ */
+export function createDrag(root, handlers) {
+  let press = null;    // {id, x, y, source, touch}
+  let active = null;   // {id, holder, face, size, lift, x, y, raf}
+  let blockClickUntil = 0;
+
+  const point = () => ({ x: active.x, y: active.y, gx: active.x, gy: active.y - active.lift });
+
+  function onDown(e) {
+    if (press || active) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const source = handlers.pick(e.target);
+    if (source) press = { id: e.pointerId, x: e.clientX, y: e.clientY, source, touch: e.pointerType !== 'mouse' };
+  }
+
+  function onMove(e) {
+    if (active) {
+      if (e.pointerId !== active.id) return;
+      e.preventDefault();
+      active.x = e.clientX;
+      active.y = e.clientY;
+      return place();
+    }
+    if (!press || e.pointerId !== press.id) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < THRESHOLD) return;
+    begin(e);
+  }
+
+  function begin(e) {
+    const { source, touch } = press;
+    press = null;
+    try { root.setPointerCapture(e.pointerId); } catch (_) { /* the pointer has already gone */ }
+    handlers.start(source);
+    const { el, size } = handlers.ghost(source);
+    const holder = document.createElement('div');
+    holder.className = 'ct-drag';
+    holder.style.width = `${size}px`;
+    holder.style.height = `${size}px`;
+    holder.append(el);
+    document.body.append(holder);
+    active = { id: e.pointerId, holder, face: el, size, lift: touch ? LIFT : 0, x: e.clientX, y: e.clientY, raf: 0 };
+    place();
+    const loop = () => {
+      if (!active) return;
+      if (handlers.frame?.(point())) place();
+      active.raf = requestAnimationFrame(loop);
+    };
+    active.raf = requestAnimationFrame(loop);
+  }
+
+  function place() {
+    const p = point();
+    const scale = handlers.move(p) ?? 1;
+    if (!active) return;
+    const half = active.size / 2;
+    active.holder.style.transform = `translate3d(${p.gx - half}px, ${p.gy - half}px, 0)`;
+    active.face.style.transform = `scale(${scale})`;
+  }
+
+  function finish(dropped) {
+    if (!active) return;
+    const p = point();
+    cancelAnimationFrame(active.raf);
+    active.holder.remove();
+    try { root.releasePointerCapture(active.id); } catch (_) { /* already released */ }
+    active = null;
+    // Some browsers still send a click to whatever the drag started on.
+    blockClickUntil = Date.now() + 400;
+    if (dropped) handlers.drop(p);
+    handlers.end();
+  }
+
+  function onUp(e) {
+    if (press && e.pointerId === press.id) press = null;
+    if (active && e.pointerId === active.id) finish(true);
+  }
+
+  function onCancel(e) {
+    if (press && e.pointerId === press.id) press = null;
+    if (active && e.pointerId === active.id) finish(false);
+  }
+
+  function onClick(e) {
+    if (Date.now() < blockClickUntil) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }
+
+  root.addEventListener('pointerdown', onDown);
+  root.addEventListener('click', onClick, true);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
+
+  return {
+    cancel: () => finish(false),
+    destroy() {
+      finish(false);
+      root.removeEventListener('pointerdown', onDown);
+      root.removeEventListener('click', onClick, true);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    },
+  };
+}
