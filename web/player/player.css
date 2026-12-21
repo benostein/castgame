@@ -36,10 +36,15 @@ button {
   transition: transform 120ms var(--ease-out), opacity 150ms ease-out, background-color 150ms ease-out;
 }
 button:active:not(:disabled) { transform: scale(0.97); }
-button:disabled { opacity: 0.4; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+/* Disabled buttons keep their shape and lose their colour, rather than fading out: a faded
+   blue Play still reads as a blue button. */
+button:disabled { color: var(--text-3); cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 button.primary { background: var(--accent); color: var(--on-accent); min-height: 56px; }
+button.primary:disabled { background: var(--surface-2); color: var(--text-3); }
 button.quiet { background: none; color: var(--text-2); min-height: 44px; padding: 0 12px; font-size: 14px; }
+/* A two-tap button waiting for its second tap. */
+button.armed { color: var(--danger); }
 
 input[type="text"] {
   width: 100%;
@@ -52,6 +57,8 @@ input[type="text"] {
   user-select: text;
   -webkit-user-select: text;
 }
+/* The border is the focus mark, so the input doesn't also get an outline ring. */
+input[type="text"] { outline: none; transition: border-color 150ms ease-out; }
 input[type="text"]:focus { border-color: var(--accent); }
 
 /* Join and one-line messages. The form sits high so the keyboard doesn't cover the button. */
@@ -75,43 +82,94 @@ input[type="text"]:focus { border-color: var(--accent); }
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 20px 0 22px; font-size: 16px; font-weight: 500; color: var(--text-2); }
 .brand .logo { width: 28px; height: 28px; }
+/* Back to the shelf, where the brand sits on other screens. */
+.brand .back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -8px 0 -8px -12px;
+  padding: 0 14px 0 6px;
+  background: none;
+  color: var(--text-2);
+  font-size: 16px;
+}
+.brand .back .icon { width: 24px; height: 24px; }
 .screen-setup h1 + .hint { margin-top: 8px; }
 .screen-room h1 + .players { margin-top: 20px; }
 
 .players { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--radius-l); overflow: hidden; }
-.players li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 10px 0 18px; }
+.players li { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 8px 0 18px; }
 .players li + li { border-top: 1px solid var(--line); }
 .players .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--seat); flex: none; }
 .players .name { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .players .tag { font-size: 12px; color: var(--text-2); background: var(--surface-3); border-radius: 6px; padding: 2px 7px; flex: none; }
-.players .end { margin-left: auto; flex: none; display: flex; align-items: center; }
+.players .host { color: var(--seat); flex: none; }
+.players .host .icon { width: 16px; height: 16px; }
+.players .end { margin-left: auto; flex: none; display: flex; align-items: center; min-height: 44px; }
 .players .away .name { color: var(--text-3); }
-.players .toggle { min-height: 44px; min-width: 96px; padding: 0 14px; font-size: 14px; background: var(--surface-3); color: var(--text-2); border-radius: 12px; }
-.players .toggle.on { background: var(--accent); color: var(--on-accent); }
+.players .new { animation: row-in 360ms var(--ease-out); }
+
+/* Removing someone: a quiet cross that turns into a red "Remove" on the first tap. */
+.players .kick { min-height: 44px; min-width: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-3); font-size: 14px; }
+.players .kick.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); padding: 0 14px; }
+
+/* Setup: the host taps a row to deal someone in or sit them out. */
+.players .pick { cursor: pointer; transition: background-color 150ms ease-out; }
+.players .pick:active { background: var(--surface-2); }
+.players .dot, .players .name { transition: opacity 200ms ease-out, color 200ms ease-out; }
+.players .out .name { color: var(--text-2); }
+.players .out .dot { opacity: 0.35; }
+.players .check {
+  position: relative;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+}
+/* The circle is drawn smaller than the button, which stays thumb-sized. */
+.players .check::before {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--text-3);
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.players .check .icon { position: relative; width: 16px; height: 16px; color: var(--on-accent); stroke-width: 3; opacity: 0; transform: scale(0.6); transition: opacity 150ms ease-out, transform 200ms var(--ease-out); }
+.players .check[aria-pressed="true"]::before { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.players .check[aria-pressed="true"] .icon { opacity: 1; transform: none; }
 
 .shelf { display: flex; flex-direction: column; gap: 10px; }
 .game-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 0;
-  padding: 18px;
+  padding: 18px 14px 18px 18px;
   text-align: left;
   background: var(--surface);
   border-radius: var(--radius-l);
 }
+.game-card .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .game-card .title { font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
 .game-card .blurb { font-size: 15px; font-weight: 400; line-height: 1.4; color: var(--text-2); }
 .game-card .meta { margin-top: 6px; font-size: 13px; color: var(--accent-soft); }
-.game-card:disabled .meta { color: var(--text-2); }
+.game-card .icon { color: var(--text-3); }
+.game-card:disabled .blurb, .game-card:disabled .meta { color: var(--text-3); }
+.game-card:disabled .icon { visibility: hidden; }
 
 .options { margin-top: 20px; }
 .options .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
 .options .choices { display: flex; background: var(--surface); border-radius: var(--radius-m); padding: 3px; }
 .options .choices button { min-height: 44px; padding: 0 12px; font-size: 14px; background: none; color: var(--text-2); border-radius: 13px; }
 .options .choices button.on { background: var(--surface-3); color: var(--text); }
+.options .choices button:disabled { color: var(--text-3); }
 
 .footer { margin-top: auto; padding: 24px 0 20px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
 
@@ -120,6 +178,10 @@ input[type="text"]:focus { border-color: var(--accent); }
 .screen-game .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 #banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: banner-in 240ms var(--ease-out);
   position: fixed;
   top: calc(env(safe-area-inset-top) + 8px);
   left: 50%;
@@ -130,6 +192,8 @@ input[type="text"]:focus { border-color: var(--accent); }
   font-size: 14px;
   z-index: 20;
 }
+/* A slow pulse says it's still trying. */
+#banner::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-soft); animation: pulse 1.2s ease-in-out infinite; }
 
 /* Sits over the lower part of a game's board, clear of the controls under the thumb. */
 #toast {
@@ -150,6 +214,26 @@ input[type="text"]:focus { border-color: var(--accent); }
   z-index: 30;
 }
 #toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* A new screen settles in from just below. Short and small: it's feedback, not a show. */
+#app.enter { animation: screen-in 260ms var(--ease-out); }
+
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes banner-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

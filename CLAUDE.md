@@ -26,7 +26,7 @@ Host WebView   --ws-->
 - `engine/` - pure Kotlin. `Game.kt` is the game API, `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens and the connection client, `games/<id>/` has each game's `player.js` and `tv.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library) and the connection client, `games/<id>/` has each game's `player.js` and `tv.js`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 

@@ -8,6 +8,7 @@
 // tiles again, so what's played is always what this screen shows.
 
 import { h, secondsLeft } from '../../shared/client.js';
+import { icon } from '../../shared/icons.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
 const TIMER_CHOICES = [[0, 'Off'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
@@ -38,6 +39,9 @@ export function mount(root, api) {
   let resultsDismissed = false;
   let warned = -1;       // the move we've already buzzed the ten-second warning for
   let scoreKey = '';
+  const shownScores = new Map(); // player id -> score on screen, so a change can pop
+  const rackTiles = new Map();   // slot id -> its button, kept so tiles can move and deal in
+  let dealt = 0;                 // highest slot id already drawn: anything newer was just dealt
 
   loadStyle();
   const board = createBoard(tapCell);
@@ -218,11 +222,21 @@ export function mount(root, api) {
   }
 
   function shuffle() {
+    const before = new Map([...rackTiles].map(([id, el]) => [id, el.getBoundingClientRect().left]));
     for (let i = slots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [slots[i], slots[j]] = [slots[j], slots[i]];
     }
     render();
+    // Slide each tile from where it was to where it is now, so you can see the rack mix.
+    if (reducedMotion()) return;
+    for (const [id, el] of rackTiles) {
+      const dx = (before.get(id) ?? 0) - el.getBoundingClientRect().left;
+      if (dx && el.animate) {
+        el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
+          { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
+      }
+    }
   }
 
   function startSwap() {
@@ -278,6 +292,9 @@ export function mount(root, api) {
       card.className = `ct-score seat-${who.colour}${active ? ' active' : ''}${who.connected === false ? ' away' : ''}`;
       card.firstChild.textContent = nameOf(entry.id);
       card.lastChild.textContent = points(entry.score);
+      const was = shownScores.get(entry.id);
+      if (was != null && was !== entry.score) replay(card.lastChild, 'pop');
+      shownScores.set(entry.id, entry.score);
     }
     const timer = scores.querySelector('.timer');
     const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
@@ -322,17 +339,37 @@ export function mount(root, api) {
     info.replaceChildren(line);
   }
 
+  /** Tiles keep their buttons between updates, so only newly drawn ones deal in. */
   function renderRack() {
     const down = new Set(placed.map((p) => p.slot));
-    rack.replaceChildren(...slots.map((slot) => {
+    let fresh = 0;
+    const els = slots.map((slot) => {
+      let el = rackTiles.get(slot.id);
+      if (!el) {
+        const blank = slot.tile === '?';
+        el = h(`button.ct-rack-tile${blank ? '.blank' : ''}`, { onclick: () => tapRack(slot) },
+          h('span.letter', blank ? '' : slot.tile),
+          !blank && h('span.value', String(pub().values[slot.tile])));
+        rackTiles.set(slot.id, el);
+        if (slot.id > dealt) {
+          // One after another, left to right, like being dealt.
+          el.classList.add('dealt');
+          el.style.animationDelay = `${fresh++ * 45}ms`;
+          // The deal holds the transform while it runs; let go after so a pick can lift it.
+          el.addEventListener('animationend', () => { el.classList.remove('dealt'); el.style.animationDelay = ''; }, { once: true });
+        }
+      }
       const gone = down.has(slot.id);
-      const pickedForSwap = swapping?.has(slot.id);
       const label = slot.tile === '?' ? 'Blank' : slot.tile;
-      return h(`button.ct-rack-tile${gone ? '.gone' : ''}${pickedForSwap ? '.picked' : ''}${slot.tile === '?' ? '.blank' : ''}`,
-        { 'aria-label': gone ? `Take back ${label}` : label, onclick: () => tapRack(slot) },
-        h('span.letter', slot.tile === '?' ? '' : slot.tile),
-        slot.tile !== '?' && h('span.value', String(pub().values[slot.tile])));
-    }));
+      el.classList.toggle('gone', gone);
+      el.classList.toggle('picked', Boolean(swapping?.has(slot.id)));
+      el.setAttribute('aria-label', gone ? `Take back ${label}` : label);
+      return el;
+    });
+    for (const id of rackTiles.keys()) if (!slots.some((s) => s.id === id)) rackTiles.delete(id);
+    dealt = Math.max(dealt, nextSlot - 1);
+    els.forEach((el, i) => { if (rack.children[i] !== el) rack.insertBefore(el, rack.children[i] || null); });
+    while (rack.children.length > els.length) rack.lastChild.remove();
   }
 
   function renderActions() {
@@ -348,12 +385,14 @@ export function mount(root, api) {
     }
     const playable = mine && placed.length > 0 && state.private?.preview?.playable;
     // Pass sits furthest from Play, so the turn-losing button isn't next to the main one.
+    // The others are icon-and-word, so Play is the only big word on the row.
+    const passArmedNow = Date.now() < passArmed;
     actions.replaceChildren(
-      h('button', { disabled: !mine, onclick: pass }, Date.now() < passArmed ? 'Tap again' : 'Pass'),
-      h('button', { disabled: !mine || !state.private?.canSwap, onclick: startSwap }, 'Swap'),
+      h(`button.tool${passArmedNow ? '.armed' : ''}`, { disabled: !mine, onclick: pass }, icon('pass'), h('span', passArmedNow ? 'Tap again' : 'Pass')),
+      h('button.tool', { disabled: !mine || !state.private?.canSwap, onclick: startSwap }, icon('swap'), h('span', 'Swap')),
       placed.length
-        ? h('button', { onclick: recall }, 'Recall')
-        : h('button', { onclick: shuffle }, 'Shuffle'),
+        ? h('button.tool', { onclick: recall }, icon('undo'), h('span', 'Recall'))
+        : h('button.tool', { onclick: shuffle }, icon('shuffle'), h('span', 'Shuffle')),
       h('button.primary', { disabled: !playable, onclick: () => api.send({ type: 'play', tiles: tiles() }) }, 'Play'),
     );
   }
@@ -390,7 +429,7 @@ export function mount(root, api) {
     board.update(p, { pending: myTurn() ? placed : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
     boardWrap.classList.toggle('zoomed', zoomed);
     fitBoard();
-    zoom.textContent = zoomed ? '−' : '+';
+    zoom.replaceChildren(icon(zoomed ? 'zoomOut' : 'zoomIn'));
     zoom.setAttribute('aria-label', zoomed ? 'Zoom out' : 'Zoom in');
     renderScores();
     rack.hidden = !playing;
@@ -411,11 +450,21 @@ export function mount(root, api) {
     unmount() {
       clearInterval(ticker);
       resizer?.disconnect();
+      rackTiles.clear();
       state = null;
       root.replaceChildren();
     },
   };
 }
+
+/** Restarts a one-shot CSS animation on an element that's already on screen. */
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
