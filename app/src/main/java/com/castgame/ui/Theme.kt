@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import com.castgame.R
 
 /** Brand accent from the logo. CastPic uses the same theme with a red accent. */
@@ -25,7 +26,8 @@ val GoogleSans = FontFamily(
     },
 )
 
-private fun TextStyle.sans() = copy(fontFamily = GoogleSans)
+/** Our font, and the same tight line height as --leading in web/shared/tokens.css. */
+private fun TextStyle.sans() = copy(fontFamily = GoogleSans, lineHeight = 1.2.em)
 
 private val typography = Typography().run {
     copy(

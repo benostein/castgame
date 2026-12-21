@@ -38,7 +38,7 @@ class Crosstiles(
 ) : GameDefinition {
     override val id = "crosstiles"
     override val name = "Crosstiles"
-    override val blurb = "Build words crossword-style on a shared board. Your tiles stay on your phone."
+    override val blurb = "Build crossing words on a shared board."
     override val players = 2..4
 
     /** timer: seconds per turn, 0 for no limit. */

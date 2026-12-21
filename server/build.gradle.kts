@@ -16,6 +16,13 @@ tasks.named<JavaExec>("run") {
     workingDir = rootDir
 }
 
+// GameIconsTest reads these, so a changed icon has to run the tests again.
+tasks.test {
+    inputs.dir(rootProject.file("web/games"))
+    inputs.file(rootProject.file("docs/game-icons.md"))
+    systemProperty("castgame.root", rootDir.path)
+}
+
 dependencies {
     val ktor = "3.2.3"
     api(project(":engine"))
