@@ -5,10 +5,10 @@
 // Each screen is built once per drawing and then updated in place: rebuilding would wipe the pad
 // mid-stroke and close the keyboard on every new stroke.
 
-import { h, secondsLeft } from '../../shared/client.js';
+import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { fill, formatTime, letterCount, loadStyle, ranked, renderBlanks } from './common.js';
+import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
 const WORD_CHOICES = [['easy', 'Easy'], ['mixed', 'Mixed'], ['hard', 'Hard']];
 const GUESS_CHOICES = [['typed', 'Typed'], ['aloud', 'Out loud']];

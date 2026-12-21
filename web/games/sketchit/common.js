@@ -38,15 +38,6 @@ export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;
 }
 
-/** Replaces el's children, skipping empty ones. replaceChildren would print null as "null". */
-export function fill(el, ...children) {
-  el.replaceChildren(...children.flat().filter((c) => c != null && c !== false && c !== ''));
-}
-
-export function formatTime(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 /** Players, highest score first. Ties keep the drawing order. */
 export function ranked(pub) {
   return pub.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score || a.i - b.i);

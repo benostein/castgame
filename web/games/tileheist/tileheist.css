@@ -1,0 +1,202 @@
+/* Tile Heist: the grid, then the phone, then the TV. The TV part sticks to margins rather than flex
+   gap, because old Chromecasts run old browsers. */
+
+/* ---------- The grid ---------- */
+
+/* font-size is one tile, set from JS, so everything on a tile is sized in em. */
+.th-board { position: relative; flex: none; }
+.th-cell { position: absolute; padding: 0.04em; }
+.th-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.16em;
+  background: var(--surface-3);
+  color: var(--text);
+  transition: background-color 250ms ease-out, color 250ms ease-out;
+}
+.th-letter { font-size: 0.5em; font-weight: 600; line-height: 1; }
+.th-strength { position: absolute; right: 0.4em; bottom: 0.3em; font-size: 0.22em; font-weight: 700; line-height: 1; }
+.th-cell.held .th-tile { background: var(--seat); color: #17181c; }
+/* Some seat colours are close, so your own tiles are ringed as well. */
+.th-player .th-cell.mine .th-tile { box-shadow: inset 0 0 0 2px #fff; }
+.th-tile.pop { animation: th-pop 350ms var(--ease-out) backwards; }
+
+/* No fade: it has to keep up with a finger. */
+.th-cell.on .th-tile { background: var(--text); color: #17181c; transition: none; }
+/* Traced, but the word isn't long enough to take it yet. */
+.th-cell.stuck .th-tile { background: var(--text-2); }
+.th-cell.stuck .th-strength { color: #a3121a; transform: scale(1.5); transform-origin: 100% 100%; }
+
+.th-line { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.th-line polyline { fill: none; stroke: var(--accent); stroke-width: 0.12; stroke-linecap: round; stroke-linejoin: round; opacity: 0.4; }
+
+@keyframes th-pop {
+  0% { transform: none; }
+  40% { transform: scale(1.12); }
+  100% { transform: none; }
+}
+
+/* The rules acted out. font-size is one tile, as on the grid. */
+.th-demo { text-align: center; }
+/* The row wears the rival's colour, so --was reaches the tiles as what they start out as. */
+.th-demo-row { --was: var(--seat); position: relative; display: inline-flex; }
+.th-demo-tile {
+  --from: var(--surface-3);
+  --from-ink: var(--text);
+  position: relative;
+  width: 1em;
+  height: 1em;
+  margin: 0 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.16em;
+  background: var(--seat);
+  color: #17181c;
+  animation: th-claim 350ms var(--ease-out) backwards;
+}
+.th-demo-tile.was-held { --from: var(--was); --from-ink: #17181c; }
+.th-demo .th-strength.new { animation: th-appear 1ms backwards; }
+.th-demo .th-strength.old { opacity: 0; animation: th-vanish 1ms backwards; }
+.th-demo-finger {
+  position: absolute;
+  top: 50%;
+  left: 0.29em;
+  width: 0.5em;
+  height: 0.5em;
+  margin-top: -0.1em;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0.08em rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: 950ms linear;
+}
+.letters-4 .th-demo-finger { animation-name: th-drag-4; }
+.letters-5 .th-demo-finger { animation-name: th-drag-5; animation-duration: 1150ms; }
+
+@keyframes th-claim {
+  from { background: var(--from); color: var(--from-ink); transform: none; }
+  40% { transform: scale(1.12); }
+}
+@keyframes th-appear { from { opacity: 0; } }
+@keyframes th-vanish { from { opacity: 1; } }
+@keyframes th-drag-4 {
+  0% { opacity: 0; transform: none; }
+  15% { opacity: 0.9; transform: none; }
+  80% { opacity: 0.9; transform: translateX(3.24em); }
+  100% { opacity: 0; transform: translateX(3.24em); }
+}
+@keyframes th-drag-5 {
+  0% { opacity: 0; transform: none; }
+  15% { opacity: 0.9; transform: none; }
+  80% { opacity: 0.9; transform: translateX(4.32em); }
+  100% { opacity: 0; transform: translateX(4.32em); }
+}
+
+/* ---------- Phone ---------- */
+
+/* Choosing teams, on the setup screen */
+.th-teams { margin-top: 8px; }
+.th-team-row { display: flex; }
+.th-team { flex: 1; min-width: 0; padding: 14px 8px 8px; border-radius: var(--radius-m); background: var(--surface); }
+.th-team + .th-team { margin-left: 10px; }
+.th-team h3 { margin: 0 8px 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.th-team button { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; display: flex; align-items: center; border-radius: 10px; font-size: 15px; }
+/* Not faded when it can't be tapped: guests still read their team here. */
+.th-team button:disabled { background: none; color: var(--text); }
+.th-team .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
+.th-team .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-teams .th-note { margin-top: 10px; }
+
+.th-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.th-player > * { flex-shrink: 0; }
+.th-top { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; }
+.th-status { font-size: 16px; font-weight: 500; }
+.th-status[class*="seat-"] { color: var(--seat); }
+.th-timer { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.th-timer.low { color: var(--danger); }
+
+/* Get ready: seen for a few seconds, so it's a picture and a number rather than a page of rules. */
+.th-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; text-align: center; }
+.th-with { margin: 0; font-size: 17px; color: var(--text-2); }
+.th-with b { display: block; font-size: 28px; font-weight: 600; color: var(--seat, var(--text)); }
+.th-with span { display: block; margin-top: 4px; }
+.th-player .th-demo { font-size: 52px; }
+.th-player .th-demo p { margin: 12px 0 0; font-size: 18px; }
+.th-player .th-demo p + .th-demo-row { margin-top: 32px; }
+.th-countdown { font-size: 88px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.th-word { height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.th-spelt { font-size: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.th-spelt.good { color: var(--good); }
+.th-spelt + span { margin-left: 10px; }
+.th-length { font-size: 18px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.th-note { margin: 0; font-size: 15px; color: var(--text-2); }
+
+.th-frame { display: flex; justify-content: center; }
+.th-player .th-board { touch-action: none; }
+
+.th-under { height: 60px; padding: 0 12px; display: flex; align-items: center; justify-content: center; }
+.th-buttons { width: 100%; display: flex; }
+.th-buttons button { flex: 1; min-height: 48px; }
+.th-buttons button + button { margin-left: 8px; }
+.th-feed { font-size: 15px; color: var(--text-2); }
+.th-feed b { font-weight: 500; color: var(--text); }
+
+/* Side by side while playing, so eight people still leave room for the grid. */
+.th-scores { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-wrap: wrap; justify-content: center; }
+.th-scores li { display: flex; align-items: center; max-width: 100%; margin: 0 4px 8px; padding: 6px 12px; border-radius: 999px; background: var(--surface); font-size: 14px; }
+.th-scores .dot { flex: none; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--seat); }
+.th-scores .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-scores .you .name { font-weight: 600; }
+.th-scores .points { margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.th-footer { padding: 0 12px; text-align: center; }
+.th-footer > * { margin-bottom: 12px; }
+.th-footer button { width: 100%; }
+
+/* ---------- TV ---------- */
+
+.th-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; padding: 5vh; }
+.th-tv-left { position: relative; flex: none; width: 90vh; height: 90vh; }
+.th-tv .th-board { width: 90vh; height: 90vh; }
+.th-tv-countdown { position: absolute; top: 0; left: 0; width: 90vh; height: 90vh; display: flex; align-items: center; justify-content: center; font-size: 26vh; font-weight: 600; }
+.th-tv-side { flex: 1; min-width: 0; margin-left: 6vh; display: flex; flex-direction: column; }
+.th-tv-title { flex: none; margin-bottom: 4vh; font-size: 6.4vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+
+.th-tv-clock { flex: none; margin-bottom: 4vh; }
+.th-tv-clock .time { font-size: 8vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.th-tv-clock .bar { height: 0.8vh; margin-top: 1.6vh; border-radius: 0.4vh; background: var(--surface-2); overflow: hidden; }
+.th-tv-clock .fill { height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 250ms linear; }
+.th-tv-clock.low .time { color: var(--danger); }
+.th-tv-clock.low .fill { background: var(--danger); }
+
+.th-tv-scores { position: relative; flex: none; }
+.th-tv-score { position: absolute; top: 0; left: 0; width: 100%; height: 6.4vh; display: flex; align-items: center; font-size: 3.6vh; transition: transform 500ms var(--ease-in-out); }
+.th-tv-score .dot { flex: none; width: 2.2vh; height: 2.2vh; margin-right: 1.8vh; border-radius: 50%; background: var(--seat); }
+.th-tv-score .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.th-tv-score.away .name { color: var(--text-3); }
+.th-tv-score.won { color: var(--seat); font-weight: 600; }
+
+.th-tv-feed { flex: 1; min-height: 0; margin-top: 4vh; overflow: hidden; font-size: 2.6vh; color: var(--text-2); }
+.th-tv-feed .th-demo { font-size: 8.5vh; text-align: left; }
+.th-tv-feed .th-demo p { margin: 1.6vh 0 3.6vh; font-size: 3vh; }
+.th-tv-play { margin-bottom: 1.8vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-tv-play b { margin-right: 1.4vh; font-weight: 600; color: var(--seat); }
+.th-tv-play.new { animation: th-rise 300ms var(--ease-out); }
+.th-tv-play.new b { display: block; font-size: 5.6vh; line-height: 1.15; }
+.th-tv-longest b { display: block; font-size: 5.6vh; font-weight: 600; line-height: 1.2; color: var(--text); }
+
+@keyframes th-rise {
+  from { transform: translateY(-2vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-tile.pop, .th-tv-play.new, .th-demo-finger { animation: none; }
+}

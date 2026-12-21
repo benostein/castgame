@@ -1,9 +1,9 @@
 // Sketch It on the TV: the drawing big on the left, and beside it who's drawing, the blanks,
 // the clock, the guesses and the scores. At the end, the final scores.
 
-import { h, secondsLeft } from '../../shared/client.js';
+import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { fill, formatTime, letterCount, loadStyle, ranked, renderBlanks } from './common.js';
+import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
 export function mount(root) {
   let state = null;
