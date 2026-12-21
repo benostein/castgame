@@ -1,0 +1,98 @@
+/* Drawing kit: the page (phones and the TV) and the pad's toolbar (phones). The page is sized
+   from JS to fit its frame, so the frame needs a real height: in a flex column, give it
+   flex: 1 and min-height: 0. */
+
+.sk-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sk-page {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: #f6f3ec;
+}
+.sk-page canvas { display: block; }
+
+.sk-pad canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.sk-pad.off canvas { cursor: default; }
+
+.sk-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.sk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sk-gap { flex: 1; }
+
+/* 44px hit areas; the visible circles are smaller. */
+.sk-tools button {
+  position: relative;
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 22px;
+  background: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--text-2);
+}
+
+.sk-swatch::before {
+  content: "";
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform 150ms var(--ease-out);
+}
+.sk-swatch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--text);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 150ms ease-out, transform 150ms var(--ease-out);
+}
+.sk-swatch.on::after { opacity: 1; transform: scale(1); }
+
+.sk-tool.on { background: var(--surface-3); color: var(--text); }
+
+.sk-dot {
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.sk-icon { width: 24px; height: 24px; display: block; }
+.sk-icon svg { width: 100%; height: 100%; display: block; }
+
+.sk-clear.armed { background: var(--danger); color: #fff; }
