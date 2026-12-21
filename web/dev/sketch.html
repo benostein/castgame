@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Drawing kit</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../player/player.css">
+  <link rel="stylesheet" href="../shared/sketch/sketch.css">
+  <style>
+    /* Try the drawing kit on a real phone, no game needed. The pad is what the drawer sees; the
+       view underneath stands in for the TV, getting each stroke as the host would send it. */
+    body { overflow: auto; }
+    .dev { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px; justify-content: center; }
+    .side { display: flex; flex-direction: column; width: min(100%, 480px); }
+    .frame { height: min(92vw, 480px); }
+    .label { color: var(--text-2); font-size: 13px; margin: 6px 0; }
+    .stats { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; margin: 8px 0 0; min-height: 1.4em; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+    .actions button { flex: 1; min-height: 40px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="dev">
+    <div class="side">
+      <div class="label">Phone</div>
+      <div class="frame" id="pad"></div>
+      <div id="tools"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="side">
+      <div class="label">TV</div>
+      <div class="frame" id="tv"></div>
+      <div class="actions">
+        <button type="button" id="replay">Replay from the start</button>
+        <label class="label"><input type="checkbox" id="lag" checked> 300 ms lag</label>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { createSketchPad, createToolbar } from '../shared/sketch/pad.js';
+    import { createSketchView, pointCount } from '../shared/sketch/sketch.js';
+
+    const stats = document.getElementById('stats');
+    // What the host would hold. Changes go through it like they would over the network.
+    let host = [];
+    const view = createSketchView(document.getElementById('tv'));
+    const lag = document.getElementById('lag');
+
+    const send = (fn) => setTimeout(() => {
+      fn();
+      view.show(host);
+      report();
+    }, lag.checked ? 300 : 0);
+
+    const pad = createSketchPad(document.getElementById('pad'), {
+      onChange(change) {
+        if (change.type === 'stroke') send(() => { host = host.concat([change.stroke]); });
+        if (change.type === 'undo') send(() => { host = host.slice(0, -1); });
+        if (change.type === 'clear') send(() => { host = []; });
+      },
+      onFull() { stats.textContent = 'Page full. Undo or clear to draw more.'; },
+    });
+    document.getElementById('tools').append(createToolbar(pad).el);
+
+    function report() {
+      const points = host.reduce((n, s) => n + pointCount(s), 0);
+      const bytes = JSON.stringify(host).length;
+      stats.textContent = `${host.length} strokes, ${points} points, ${(bytes / 1024).toFixed(1)} KB, ${Math.round(pad.usage() * 100)}% of the page's ink`;
+    }
+
+    document.getElementById('replay').addEventListener('click', () => {
+      view.show([], { animate: false });
+      view.show(host);
+    });
+    report();
+
+    // ?demo draws a house with a finger made of pointer events, to check the whole path without
+    // a phone (and in a headless browser).
+    if (location.search.includes('demo')) demo();
+
+    async function demo() {
+      const canvas = document.querySelector('#pad canvas');
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(100);
+      const at = (x, y) => {
+        const r = canvas.getBoundingClientRect();
+        return { clientX: r.left + (x / 1000) * r.width, clientY: r.top + (y / 1000) * r.height };
+      };
+      const fire = (type, x, y) => canvas.dispatchEvent(new PointerEvent(type, {
+        pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, ...at(x, y),
+      }));
+      const line = async (pts, steps = 12) => {
+        fire('pointerdown', ...pts[0]);
+        for (let i = 1; i < pts.length; i++) {
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            fire('pointermove', pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t);
+            await wait(8);
+          }
+        }
+        fire('pointerup', ...pts[pts.length - 1]);
+        await wait(40);
+      };
+      const circle = (cx, cy, r) => Array.from({ length: 33 }, (_, i) => [cx + r * Math.cos(i / 32 * Math.PI * 2), cy + r * Math.sin(i / 32 * Math.PI * 2)]);
+      const tool = (colour, size) => pad.setTool({ colour, size });
+
+      tool(0, 1);
+      await line([[250, 850], [250, 480], [750, 480], [750, 850], [250, 850]]);
+      tool(1, 1);
+      await line([[200, 500], [500, 230], [800, 500]]);
+      tool(7, 1);
+      await line([[440, 850], [440, 680], [560, 680], [560, 850]]);
+      tool(5, 0);
+      await line([[310, 540], [410, 540], [410, 630], [310, 630], [310, 540]], 6);
+      await line([[590, 540], [690, 540], [690, 630], [590, 630], [590, 540]], 6);
+      tool(3, 2);
+      await line(circle(140, 150, 50), 2);
+      tool(4, 2);
+      await line([[0, 900], [1000, 900]], 20);
+      tool(0, 0);
+      fire('pointerdown', 530, 770);
+      fire('pointerup', 530, 770);
+    }
+  </script>
+</body>
+</html>

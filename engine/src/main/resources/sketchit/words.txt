@@ -1,0 +1,411 @@
+# Words to draw in Sketch It. Our own list. One per line, lower case, under a [level] heading.
+# Easy is for young children: things they know and can draw. Hard can be ideas and phrases.
+# Letters, spaces, hyphens and apostrophes only; anything but letters is shown in the blanks.
+
+[easy]
+aeroplane
+apple
+ball
+balloon
+banana
+bat
+bed
+bee
+bell
+bicycle
+bird
+boat
+bone
+book
+bottle
+bread
+bridge
+bucket
+bus
+butterfly
+cake
+candle
+car
+carrot
+castle
+cat
+chair
+cheese
+cherry
+clock
+cloud
+cow
+crab
+crown
+cup
+cupcake
+dinosaur
+dog
+door
+doughnut
+dragon
+drum
+duck
+egg
+elephant
+envelope
+eye
+feather
+fish
+flag
+flower
+football
+fork
+frog
+ghost
+giraffe
+glasses
+grapes
+guitar
+hammer
+hand
+hat
+heart
+helicopter
+horse
+house
+ice cream
+igloo
+jellyfish
+key
+kite
+ladder
+ladybird
+lamp
+leaf
+lemon
+lighthouse
+lion
+lollipop
+magnet
+mermaid
+mitten
+monkey
+moon
+mouse
+mushroom
+nest
+nose
+octopus
+owl
+parrot
+pear
+pencil
+penguin
+pig
+pineapple
+pizza
+present
+pumpkin
+queen
+rabbit
+rainbow
+ring
+robot
+rocket
+sandwich
+sausage
+scissors
+shark
+sheep
+shell
+shoe
+skateboard
+slide
+snail
+snake
+snowflake
+snowman
+sock
+sofa
+spider
+spoon
+star
+strawberry
+sun
+sunflower
+swing
+sword
+table
+teapot
+teddy bear
+television
+tent
+tiger
+tomato
+tooth
+toothbrush
+tortoise
+tractor
+train
+tree
+trousers
+umbrella
+unicorn
+volcano
+watermelon
+whale
+wheel
+window
+witch
+worm
+yo-yo
+zebra
+
+[medium]
+alarm clock
+astronaut
+backpack
+baker
+barbecue
+beard
+binoculars
+birthday
+blender
+bowling
+brain
+broom
+bubble
+cactus
+camera
+campfire
+canoe
+caterpillar
+chef
+chess
+chimney
+cinema
+circus
+compass
+cowboy
+crocodile
+dancing
+dentist
+desert
+diamond
+dice
+doctor
+dolphin
+dominoes
+eclipse
+escalator
+explosion
+fairy
+farmer
+ferris wheel
+firefighter
+fireworks
+fishing
+flamingo
+fountain
+garden
+globe
+goldfish
+hairdryer
+hamburger
+hammock
+hedgehog
+hiccup
+high heels
+hockey
+honey
+hot air balloon
+hourglass
+island
+jigsaw
+juggling
+kangaroo
+knight
+koala
+lawnmower
+lifeguard
+lipstick
+lobster
+map
+maze
+microphone
+microscope
+mirror
+motorbike
+mountain
+moustache
+needle
+ninja
+orchestra
+paintbrush
+parachute
+passport
+peacock
+piano
+picnic
+pilot
+pirate
+planet
+plug
+postman
+puddle
+puppet
+pyramid
+quicksand
+rainstorm
+referee
+roller coaster
+sailing
+saxophone
+scarecrow
+seesaw
+shadow
+skeleton
+skiing
+sleeping
+sneeze
+snoring
+snorkel
+spaceship
+spaghetti
+sprinkler
+squirrel
+stethoscope
+submarine
+sunburn
+superhero
+surfing
+swimming pool
+tadpole
+telescope
+tennis
+thunder
+tightrope
+toaster
+tornado
+traffic lights
+treasure
+trophy
+tug of war
+typewriter
+vampire
+violin
+waiter
+waterfall
+wedding
+wheelbarrow
+windmill
+wizard
+yawn
+zip
+zoo
+
+[hard]
+applause
+armour
+autumn
+avalanche
+birthday party
+black hole
+blackout
+bookworm
+brainstorm
+breakfast in bed
+bucket list
+camouflage
+car wash
+chain reaction
+checkmate
+cliffhanger
+comedian
+commute
+constellation
+couch potato
+daydream
+deadline
+detective
+dizzy
+double decker
+drawbridge
+echo
+electricity
+evolution
+extinct
+eyebrow
+family tree
+fast food
+first aid
+flat tyre
+food chain
+forecast
+fossil
+gossip
+graffiti
+gravity
+greenhouse
+hat trick
+haunted house
+heatwave
+hibernation
+high five
+homesick
+hypnotise
+ice age
+jackpot
+jet lag
+karaoke
+landslide
+laughter
+leap year
+lie detector
+lightning
+lullaby
+magic trick
+marathon
+midnight
+migration
+mime
+mind reader
+moonwalk
+nightmare
+overtime
+paper cut
+password
+photosynthesis
+pins and needles
+plot twist
+power cut
+quarantine
+recycling
+reflection
+retirement
+ripple
+rush hour
+sandcastle
+scuba diving
+selfie
+shipwreck
+sleepwalking
+slow motion
+solar system
+speed bump
+spring cleaning
+stage fright
+stampede
+static
+sunrise
+sunset
+superstition
+teamwork
+time travel
+tiptoe
+toothache
+traffic jam
+treadmill
+ventriloquist
+virus
+weekend
+wifi
+wishbone
+writer's block
+zero gravity

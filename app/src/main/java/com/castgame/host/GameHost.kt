@@ -10,6 +10,8 @@ import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.crosstiles.Definitions
 import com.castgame.engine.crosstiles.WordList
+import com.castgame.engine.sketchit.BundledSketchWords
+import com.castgame.engine.sketchit.SketchIt
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
 import java.io.File
@@ -93,7 +95,10 @@ class GameHost private constructor(context: Context) {
                 try {
                     val wordList = words ?: BundledWords.load().also { words = it }
                     val started = GameServer(
-                        games = listOf(Crosstiles(wordList, definitions ?: BundledDefinitions.load().also { definitions = it })),
+                        games = listOf(
+                            Crosstiles(wordList, definitions ?: BundledDefinitions.load().also { definitions = it }),
+                            SketchIt(BundledSketchWords.load()),
+                        ),
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )

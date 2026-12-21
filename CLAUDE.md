@@ -12,7 +12,7 @@ python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word l
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 ```
 
-With the dev server, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one.
+With the dev server, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `web/dev/` isn't bundled into the APK.
 
 ## Architecture
 
@@ -23,10 +23,10 @@ Guest browsers --ws--> [ host phone: GameServer + Room + game ] --Cast channel--
 Host WebView   --ws-->
 ```
 
-- `engine/` - pure Kotlin. `Game.kt` is the game API, `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
+- `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens and the connection client, `games/<id>/` has each game's `player.js` and `tv.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the connection client and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
@@ -43,6 +43,10 @@ A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host pick
 ## Crosstiles
 
 Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE plus 12dicts' British list, both public domain. The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt`.
+
+## Sketch It
+
+Draw-and-guess, our own version: none of Pictionary's name, board, cards or rules. The words are ours, in `engine/src/main/resources/sketchit/words.txt` under `[easy]`, `[medium]` and `[hard]`. `Guesses.kt` decides right, close (told only to the guesser, kept off the TV) and wrong. The word only goes in the drawer's `privateView` until the reveal. The whole public view, drawing included, goes to the TV in one Cast message (64 KB at most); `SketchItTest` checks a full page stays under that.
 
 ## Web compatibility
 
