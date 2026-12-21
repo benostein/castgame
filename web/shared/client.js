@@ -109,9 +109,14 @@ export function connect(handlers) {
       name = playerName || '';
       open();
     },
+    /** False if it couldn't be sent; onError has been told why. */
     send(msg) {
-      if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
-      else handlers.onError?.('Not connected. Trying again…');
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(msg));
+        return true;
+      }
+      handlers.onError?.('Not connected. Trying again…');
+      return false;
     },
   };
 }
