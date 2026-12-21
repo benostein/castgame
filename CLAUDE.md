@@ -32,7 +32,9 @@ State sync is full snapshots with a revision number: players get `{room, public,
 
 ## Room flow
 
-A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host picks from the shelf) -> `setup` (game picked: host chooses who plays and the options) -> `game`. Ending a game goes back to `setup`. Anyone who joins mid-game watches and can be dealt into the next one. The join, room and setup screens live in `web/player/` and `web/tv/`; a game module only draws the game.
+A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host picks from the shelf) -> `setup` (game picked: host chooses who plays and the options) -> `game`. Ending a game goes back to `setup`. Anyone who joins mid-game watches and can be dealt into the next one. People who are away when a game is picked sit out until they're back. The join, room and setup screens live in `web/player/` and `web/tv/`; a game module only draws the game.
+
+When the host stops, the room is saved. The home screen only mentions the past if a game was left unfinished: "Carry on" restores it, "Play something else" drops the game but keeps the room (same code, same people) unless it's over 12 hours old. "Host a game" does the same when nothing is unfinished. Guests get `stopped`, not `refused`: their pages keep trying and rejoin if the room opens again.
 
 ## Adding a game
 

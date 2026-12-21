@@ -24,6 +24,13 @@ data class Player(
     val connected: Boolean = false,
 )
 
+/** A game someone could come back to, as the home screen describes it. */
+data class UnfinishedGame(
+    val name: String,
+    /** Names of everyone playing except the host, who's the one reading this. */
+    val others: List<String>,
+)
+
 sealed interface JoinResult {
     data class Joined(val player: Player) : JoinResult
     data class Refused(val reason: String) : JoinResult
@@ -66,6 +73,12 @@ class Room(
     var session: GameSession? = null
         private set
 
+    /** People sat out only because they were away when the game was picked; coming back deals them in. */
+    private var satOutAway: Set<PlayerId> = emptySet()
+
+    /** True while there's a game to come back to: one that's been started and isn't over. */
+    val hasUnfinishedGame: Boolean get() = session?.isOver == false
+
     /** Goes up with every change, so clients can ignore stale snapshots. */
     var rev: Int = 0
         private set
@@ -102,7 +115,26 @@ class Room(
         val player = players.firstOrNull { it.id == id } ?: return
         if (player.connected == connected) return
         update(player.copy(connected = connected))
+        if (connected && session == null && id in satOutAway) {
+            satOutAway = satOutAway - id
+            if (game?.let { playing.size < it.players.last } == true) watching = watching - id
+        }
         syncPause(now)
+    }
+
+    /**
+     * Drops whatever game is picked or being played, but keeps everyone in the room, so the
+     * host can choose something else. False if there was nothing to drop.
+     */
+    fun backToShelf(): Boolean {
+        if (gameId == null) return false
+        session = null
+        gameId = null
+        options = JsonObject(emptyMap())
+        watching = emptySet()
+        satOutAway = emptySet()
+        rev++
+        return true
     }
 
     /** Applies a message from a player. Returns an error to show them, or null if it was fine. */
@@ -135,16 +167,15 @@ class Room(
                 val picked = games[msg.string("game")] ?: return "No such game"
                 gameId = picked.id
                 options = picked.defaultOptions
-                // Everyone's in by default; if that's too many, the latest to join watch.
-                watching = players.drop(picked.players.last).mapTo(HashSet()) { it.id }
+                // Everyone who's here is in by default; if that's too many, the latest to join watch.
+                val (here, away) = players.partition { it.connected }
+                satOutAway = away.mapTo(HashSet()) { it.id }
+                watching = satOutAway + here.drop(picked.players.last).map { it.id }
                 rev++
             }
             "unpick" -> {
                 hostBetweenGames()?.let { return it }
-                gameId = null
-                options = JsonObject(emptyMap())
-                watching = emptySet()
-                rev++
+                backToShelf()
             }
             "seat" -> {
                 hostBetweenGames()?.let { return it }
@@ -155,6 +186,8 @@ class Room(
                     return "${picked.name} takes up to ${picked.players.last}. Take someone out first."
                 }
                 watching = if (play) watching - target.id else watching + target.id
+                // The host has decided, so coming back shouldn't change it.
+                satOutAway = satOutAway - target.id
                 rev++
             }
             "options" -> {
@@ -172,6 +205,7 @@ class Room(
                 val picked = game ?: return "Pick a game first"
                 startRequirement()?.let { return it }
                 session = picked.create(playing.map { it.id }.shuffled(rng), options, rng, now)
+                satOutAway = emptySet()
                 rev++
                 syncPause(now)
             }
@@ -306,6 +340,7 @@ class Room(
         Snapshot(
             SNAPSHOT_VERSION, token, hostKey, players.map { it.copy(connected = false) },
             gameId, options, watching, session?.snapshot(), rev,
+            unfinished = if (hasUnfinishedGame) game?.name else null,
         ),
     )
 
@@ -320,6 +355,8 @@ class Room(
         val watching: Set<PlayerId> = emptySet(),
         val session: String?,
         val rev: Int,
+        /** Name of the game if it's still going, so the home screen can tell without loading any games. */
+        val unfinished: String? = null,
     )
 
     companion object {
@@ -330,6 +367,14 @@ class Room(
         /** Bump when the saved shape changes in a way old snapshots can't be read as. */
         private const val SNAPSHOT_VERSION = 2
         private val lenient = Json { ignoreUnknownKeys = true }
+
+        /** The unfinished game in a saved room, or null if there isn't one. */
+        fun unfinishedGame(snapshot: String): UnfinishedGame? {
+            val s = runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull() ?: return null
+            if (s.v != SNAPSHOT_VERSION) return null
+            val name = s.unfinished ?: return null
+            return UnfinishedGame(name, s.players.filter { !it.isHost && it.id !in s.watching }.map { it.name })
+        }
 
         /**
          * Null if the snapshot can't be carried on: it's from an older format, or for a game

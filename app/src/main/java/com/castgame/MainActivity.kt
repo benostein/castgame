@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.castgame.cast.CastController
 import com.castgame.host.GameHost
 import com.castgame.host.Hosting
+import com.castgame.host.StoppedGame
 import com.castgame.ui.Accent
 import com.castgame.ui.CastGameTheme
 import com.castgame.ui.CastSheetFrame
@@ -82,6 +84,7 @@ import com.castgame.ui.rememberCastDialog
 import com.google.android.gms.cast.framework.CastState
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.delay
 
 class MainActivity : AppCompatActivity() {
 
@@ -121,25 +124,26 @@ private fun CastGameApp(host: GameHost, cast: CastController) {
     val failed by host.failed.collectAsStateWithLifecycle()
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val begin = { fresh: Boolean ->
+    val begin = { pickGame: Boolean ->
         // The "hosting" notification is how the host gets back to a game; it works without it too.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         playing = true
-        host.start(fresh)
+        host.start(pickGame)
     }
 
     if (playing) {
-        PlayScreen(hosting, failed, cast, onRetry = { host.start() }, onLeave = {
+        PlayScreen(hosting, failed, cast, gameInProgress = { host.gameInProgress }, onRetry = { host.start() }, onLeave = {
             playing = false
             host.stop()
         })
     } else {
-        HomeScreen(canResume = host.hasSavedRoom, onStart = { begin(true) }, onResume = { begin(false) })
+        HomeScreen(remember { host.stoppedGame() }, onPickGame = { begin(true) }, onCarryOn = { begin(false) })
     }
 }
 
 @Composable
-private fun HomeScreen(canResume: Boolean, onStart: () -> Unit, onResume: () -> Unit) {
+private fun HomeScreen(stopped: StoppedGame?, onPickGame: () -> Unit, onCarryOn: () -> Unit) {
+    var dropping by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().padding(24.dp),
     ) {
@@ -159,14 +163,80 @@ private fun HomeScreen(canResume: Boolean, onStart: () -> Unit, onResume: () -> 
             modifier = Modifier.padding(top = 12.dp),
         )
         Spacer(Modifier.weight(1f))
-        if (canResume) {
-            BigButton("Carry on the last game", onClick = onResume)
-            TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
-                Text("Start a new one", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+        if (stopped != null) {
+            StoppedGameCard(stopped, onCarryOn)
+            TextButton(onClick = { dropping = true }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
+                Text("Play something else", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
         } else {
-            BigButton("Host a game", onClick = onStart)
+            BigButton("Host a game", onClick = onPickGame)
         }
+    }
+
+    if (dropping && stopped != null) {
+        CastSheetFrame(onDismiss = { dropping = false }) { close ->
+            Text("Play something else?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(
+                "You won't be able to carry on this game of ${stopped.game.name}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+            )
+            BigButton("Pick another game", onClick = { close(onPickGame) })
+            TextButton(onClick = { close {} }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
+                Text("Keep this one", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** The game that was stopped part-way: what it was, who was in it and when. */
+@Composable
+private fun StoppedGameCard(stopped: StoppedGame, onCarryOn: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp),
+    ) {
+        Text(stopped.game.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+        if (stopped.game.others.isNotEmpty()) {
+            Text(
+                "With ${listNames(stopped.game.others)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Text(
+            "Stopped ${ago(now - stopped.stoppedAt)}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+        )
+        BigButton("Carry on", onClick = onCarryOn)
+    }
+}
+
+/** "Ana", "Ana and Sam", "Ana, Sam and 3 others". */
+private fun listNames(names: List<String>): String = when {
+    names.size == 1 -> names[0]
+    names.size <= 3 -> names.dropLast(1).joinToString(", ") + " and " + names.last()
+    else -> "${names[0]}, ${names[1]} and ${names.size - 2} others"
+}
+
+private fun ago(ms: Long): String {
+    fun count(n: Long, unit: String) = "$n $unit${if (n == 1L) "" else "s"} ago"
+    val minutes = ms / 60_000
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> count(minutes, "minute")
+        minutes < 24 * 60 -> count(minutes / 60, "hour")
+        else -> count(minutes / (24 * 60), "day")
     }
 }
 
@@ -183,7 +253,14 @@ private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun PlayScreen(hosting: Hosting?, failed: Boolean, cast: CastController, onRetry: () -> Unit, onLeave: () -> Unit) {
+private fun PlayScreen(
+    hosting: Hosting?,
+    failed: Boolean,
+    cast: CastController,
+    gameInProgress: () -> Boolean,
+    onRetry: () -> Unit,
+    onLeave: () -> Unit,
+) {
     val castState by cast.castState.collectAsStateWithLifecycle()
     var castHintDismissed by rememberSaveable { mutableStateOf(false) }
     val openCast = rememberCastDialog()
@@ -262,17 +339,20 @@ private fun PlayScreen(hosting: Hosting?, failed: Boolean, cast: CastController,
 
     if (inviting) InviteSheet(hosting?.joinUrl, onDismiss = { inviting = false })
     if (leaving) {
+        // Decided once, so the words don't change while the sheet is up.
+        val midGame = remember { gameInProgress() }
         CastSheetFrame(onDismiss = { leaving = false }) { close ->
-            Text("Stop hosting?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(if (midGame) "Stop for now?" else "Stop hosting?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
-                "Everyone will be disconnected. The game is saved, and you can carry it on from the home screen.",
+                if (midGame) "The game is saved. You can carry on from the home screen, and everyone's phones will reconnect."
+                else "Everyone will be disconnected.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
             )
-            BigButton("Stop hosting", onClick = { close(onLeave) })
+            BigButton(if (midGame) "Stop for now" else "Stop hosting", onClick = { close(onLeave) })
             TextButton(onClick = { close {} }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
-                Text("Keep playing", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text(if (midGame) "Keep playing" else "Stay", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

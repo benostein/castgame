@@ -28,13 +28,17 @@ const client = connect({
     banner.hidden = status !== 'offline';
   },
   onError: toast,
-  onRefused(reason) {
-    unmountGame();
-    state = null;
-    banner.hidden = true;
-    showMessage(reason);
-  },
+  onRefused: leaveRoom,
+  // Same screen, but the client keeps trying: the next state redraws the room.
+  onStopped: leaveRoom,
 });
+
+function leaveRoom(reason) {
+  unmountGame();
+  state = null;
+  banner.hidden = true;
+  showMessage(reason);
+}
 
 function toast(message) {
   toastEl.textContent = message;
@@ -145,7 +149,8 @@ const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg',
 function renderRoom() {
   const { room } = state;
   const self = me();
-  const count = room.players.length;
+  // Someone who's away can't play, and may have gone home.
+  const count = room.players.filter((p) => p.connected).length;
 
   const here = count === 1 ? 'Just you so far' : `${count} of you here`;
 

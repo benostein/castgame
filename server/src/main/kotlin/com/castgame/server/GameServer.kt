@@ -77,6 +77,7 @@ interface RoomStore {
  *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, ...
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
+ *        {t:"stopped", reason}                 the host has stopped for now; keep trying, the room may come back
  *        {t:"state", rev, now, you, room, public, private}
  *        {t:"error", message}                  the last message was rejected
  */
@@ -124,8 +125,8 @@ class GameServer(
     /** How long a new socket has to say who it is before it's dropped. */
     private val joinTimeoutMs = 10_000L
 
-    /** True if a game was under way when the room was restored or last changed. */
-    val gameInProgress: Boolean get() = room.session != null
+    /** True while there's a game that's been started and isn't over. */
+    val gameInProgress: Boolean get() = room.hasUnfinishedGame
 
     fun start(preferredPort: Int = DEFAULT_PORT) {
         check(engine == null) { "Already started" }
@@ -163,15 +164,23 @@ class GameServer(
     }
 
     /**
-     * Stops for good; make a new server to host again. Players are told why, so their phones
-     * don't sit trying to reconnect, and the TV goes back to its splash.
+     * Stops this server; make a new one to host again. The room stays saved, so players are
+     * told to wait: their phones reconnect by themselves if it opens again. The TV goes back
+     * to its splash.
      */
-    suspend fun stop(reason: String = "The host has stopped the game") {
+    suspend fun stop() {
         lock.withLock {
-            val gone = connections.values.flatten() + tvSockets
+            val reason = if (room.hasUnfinishedGame) {
+                "The host has paused the game. Keep this page open and you'll be back in if they carry on."
+            } else {
+                "The host has stopped for now. Keep this page open and you'll be back in if they start again."
+            }
+            val players = connections.values.flatten()
+            val tvs = tvSockets.toList()
             connections.clear()
             tvSockets.clear()
-            gone.forEach { it.refuse(reason) }
+            players.forEach { it.sayAndClose("stopped", reason) }
+            tvs.forEach { it.refuse(reason) }
             timer?.cancel()
             _tv.value = IDLE
         }
@@ -180,16 +189,9 @@ class GameServer(
         scope.cancel()
     }
 
-    /** Throws the room away and starts an empty one. Everyone connected is dropped. */
-    suspend fun newRoomNow() = lock.withLock {
-        val gone = connections.values.flatten() + tvSockets
-        connections.clear()
-        tvSockets.clear()
-        room = newRoom()
-        store?.clear()
-        gone.forEach { it.refuse("That game has ended") }
-        publishTv()
-        scheduleTimer()
+    /** Drops the current game but keeps the room, its code and everyone in it. */
+    suspend fun backToShelf() = lock.withLock {
+        if (room.backToShelf()) changed()
     }
 
     private fun newRoom() = Room(token = randomId(10), hostKey = randomId(24), games = games, rng = rng)
@@ -324,10 +326,12 @@ class GameServer(
         if (outgoing.trySend(Frame.Text(text)).isFailure) scope.launch { close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "slow")) }
     }
 
-    private suspend fun DefaultWebSocketServerSession.refuse(reason: String) {
+    private suspend fun DefaultWebSocketServerSession.refuse(reason: String) = sayAndClose("refused", reason)
+
+    private suspend fun DefaultWebSocketServerSession.sayAndClose(type: String, reason: String) {
         runCatching {
-            send(Frame.Text(buildJsonObject { put("t", "refused"); put("reason", reason) }.toString()))
-            close(CloseReason(CloseReason.Codes.NORMAL, "refused"))
+            send(Frame.Text(buildJsonObject { put("t", type); put("reason", reason) }.toString()))
+            close(CloseReason(CloseReason.Codes.NORMAL, type))
         }
     }
 
