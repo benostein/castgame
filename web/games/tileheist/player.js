@@ -55,7 +55,8 @@ export function mount(root, api) {
   let state = null;
   let ticker = 0;
   let count = -1;      // words played when last drawn
-  let note = null;     // what your last word did, shown until you start another
+  let note = null;     // what your last word did or why it was refused, shown until you start another
+  let noteTimer = 0;
 
   loadStyle(() => fit());
   const status = h('div.th-status');
@@ -99,11 +100,30 @@ export function mount(root, api) {
   function renderWord(path = []) {
     if (path.length) {
       fill(word, h('span.th-spelt', path.map((i) => pub().letters[i]).join('')), h('span.th-length', String(path.length)));
+    } else if (note?.error) {
+      fill(word, h('span.th-error', { role: 'alert' }, note.error));
     } else if (note) {
       fill(word, h('span.th-spelt.good', note.word), h('span.th-note', note.text));
     } else {
       fill(word, h('span.th-note', mySide() < 0 ? "You're watching this one. You can play in the next." : 'Drag across the letters'));
     }
+  }
+
+  /** Takes the place of the traced word, as the usual pop-up would cover the grid on a small phone. */
+  function showError(message) {
+    if (state?.public?.phase !== 'play') return false;
+    // Already on to the next word: that matters more than what was wrong with the last.
+    if (word.querySelector('.th-length')) return true;
+    const mine = { error: message };
+    note = mine;
+    renderWord();
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      if (note !== mine) return;
+      note = null;
+      if (state?.public?.phase === 'play') renderWord();
+    }, 3200);
+    return true;
   }
 
   // The grid is as big as it can be and still leave the scores on screen.
@@ -208,8 +228,10 @@ export function mount(root, api) {
 
   return {
     update,
+    showError,
     unmount() {
       clearInterval(ticker);
+      clearTimeout(noteTimer);
       window.removeEventListener('resize', fit);
       tracer.destroy();
       state = null;
