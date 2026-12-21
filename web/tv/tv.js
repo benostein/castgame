@@ -107,9 +107,13 @@ function renderRoom() {
   lobbyHint.textContent = joinUrl
     ? "Point your phone's camera at the code. No app needed, just the same Wi-Fi."
     : "Connect the host's phone to Wi-Fi so others can join.";
-  lobbyNext.textContent = picked
+  const next = picked
     ? `Up next: ${picked.name}`
     : room.players.length ? `${host ? host.name : 'The host'} is choosing a game` : '';
+  // Only redrawn when it changes, so the icon doesn't blink each time someone joins.
+  if (lobbyNext.textContent !== next) {
+    lobbyNext.replaceChildren(...(picked ? [h('img', { src: `../games/${picked.id}/icon.svg`, alt: '' })] : []), h('span', next));
+  }
   // Who's in and who's sitting out only means something once a game is picked.
   renderChips(room.players, room.phase === 'setup');
   show('lobby');

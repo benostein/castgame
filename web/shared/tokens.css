@@ -30,7 +30,11 @@
   --radius-l: 28px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* For things already on screen moving somewhere else, like tiles being shuffled. */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
+  /* Tight, because text here is a line or two, never a page. Theme.kt has the same for the app. */
+  --leading: 1.2;
   --font: "CastGame Sans", "Google Sans", Roboto, system-ui, sans-serif;
 }
 
@@ -53,6 +57,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
+  line-height: var(--leading);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
@@ -63,3 +68,5 @@ button, input {
 }
 
 [hidden] { display: none !important; }
+
+.icon { width: 20px; height: 20px; flex: none; display: block; }

@@ -26,7 +26,7 @@ Host WebView   --ws-->
 - `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the connection client and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
@@ -38,7 +38,8 @@ A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host pick
 
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear.
 2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`) and optionally `renderOptions`, and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
-3. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
+3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
+4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
 
 ## Crosstiles
 

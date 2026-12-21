@@ -18,7 +18,7 @@ interface GameDefinition {
     val id: String
     val name: String
 
-    /** One line for the game shelf, saying what kind of game it is. */
+    /** One short line for the setup screen, saying what kind of game it is. */
     val blurb: String
     val players: IntRange
 

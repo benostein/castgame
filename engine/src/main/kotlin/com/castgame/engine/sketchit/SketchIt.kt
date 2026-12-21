@@ -30,7 +30,7 @@ import kotlinx.serialization.json.putJsonArray
 class SketchIt(private val words: SketchWords) : GameDefinition {
     override val id = "sketchit"
     override val name = "Sketch It"
-    override val blurb = "Take turns drawing on your phone while everyone else guesses from the TV."
+    override val blurb = "Draw on your phone while everyone else guesses."
     // Two works: you take turns drawing for each other. More is livelier.
     override val players = 2..8
 
