@@ -9,6 +9,7 @@ CastGame is an Android app for playing games with family and friends on a Chrome
 ./gradlew :server:run             # whole game on a laptop; prints host, guest and TV addresses
 ./gradlew installDebug            # build and install on a USB-connected phone
 python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
+python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 ```
 
 With the dev server, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one.
@@ -41,7 +42,7 @@ A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host pick
 
 ## Crosstiles
 
-Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE plus 12dicts' British list, both public domain.
+Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE plus 12dicts' British list, both public domain. The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt`.
 
 ## Web compatibility
 

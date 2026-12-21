@@ -6,7 +6,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 
 ## Games
 
-- **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), with an optional turn timer.
+- **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 
 ## In this repo
 
@@ -35,3 +35,5 @@ Then `./gradlew installDebug` with the phone connected over USB.
 ## Word list
 
 ENABLE, plus the British spellings in 12dicts' 2of4brif list. Both are in the public domain. `tools/build_words.py` builds the bundled list from them.
+
+The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 170,000 playable words have one.

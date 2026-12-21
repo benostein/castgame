@@ -1,9 +1,12 @@
 package com.castgame.server
 
+import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
 import java.io.File
 import java.net.Inet4Address
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.NetworkInterface
 
 /**
@@ -18,13 +21,16 @@ fun main() {
     val saved = File("build/dev-room.json")
 
     val server = GameServer(
-        games = listOf(Crosstiles(BundledWords.load())),
+        games = listOf(Crosstiles(BundledWords.load(), BundledDefinitions.load())),
         web = { path -> File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) }?.inputStream() },
         store = object : RoomStore {
             override fun load() = saved.takeIf { it.exists() }?.readText()
             override fun save(snapshot: String) {
                 saved.parentFile.mkdirs()
-                saved.writeText(snapshot)
+                // Write then rename: stopping the server mid-save would otherwise leave an empty file.
+                val tmp = File(saved.path + ".tmp")
+                tmp.writeText(snapshot)
+                Files.move(tmp.toPath(), saved.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             }
             override fun clear() { saved.delete() }
         },

@@ -1,7 +1,7 @@
 // Crosstiles on the TV: the board, whose turn it is, the scores and the last move.
 
 import { h, secondsLeft } from '../../shared/client.js';
-import { createBoard, describeMove, loadStyle, signed } from './board.js';
+import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
 export function mount(root) {
   let state = null;
@@ -48,7 +48,7 @@ export function mount(root) {
       row.children[1].textContent = who.name;
       row.children[2].textContent = p.over && entry.adjustment ? signed(entry.adjustment)
         : who.connected === false ? 'away' : '';
-      row.children[3].textContent = String(entry.score);
+      row.children[3].textContent = points(entry.score);
     }
   }
 
@@ -80,6 +80,7 @@ export function mount(root) {
       last && h('div.what', last.type === 'play' ? `${name} scored ${last.score}` : describeMove(last, name)),
       last?.type === 'play' && h('div.words', last.words.map((w) => h('span', w.word, h('small', String(w.score)))),
         last.bonus ? h('span', 'All seven', h('small', `+${last.bonus}`)) : null),
+      last?.definition && h('div.definition', h('b', last.definedWord.toLowerCase()), ` ${last.definition}`),
     ].filter(Boolean));
   }
 

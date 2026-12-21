@@ -144,3 +144,31 @@ class BundledWordsTest {
         for (w in listOf("", "A", "XQZ", "colour")) assertFalse(w, w in words)
     }
 }
+
+class BundledDefinitionsTest {
+    private val definitions = BundledDefinitions.load()
+
+    @Test
+    fun aPlainWordHasItsMeaning() {
+        assertEquals("a movable barrier in a fence or wall", definitions.define("GATE"))
+    }
+
+    @Test
+    fun anInflectedWordShowsItsBaseWord() {
+        assertEquals("(gate) a movable barrier in a fence or wall", definitions.define("GATES"))
+        assertEquals(true, definitions.define("CHILDREN")?.startsWith("(child) "))
+    }
+
+    @Test
+    fun wordsWordNetDoesNotKnowHaveNothing() {
+        assertEquals(null, definitions.define("QI"))
+        assertEquals(null, definitions.define("ZZZZ"))
+        assertEquals(null, definitions.define("A"))
+    }
+
+    @Test
+    fun theFirstAndLastEntriesAreFound() {
+        assertEquals(true, definitions.define("AA") != null)
+        assertEquals(true, definitions.define("ZYMURGY") != null)
+    }
+}

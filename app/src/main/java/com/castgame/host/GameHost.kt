@@ -5,8 +5,10 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.util.Log
+import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.crosstiles.Definitions
 import com.castgame.engine.crosstiles.WordList
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
@@ -43,6 +45,7 @@ class GameHost private constructor(context: Context) {
     private var server: GameServer? = null
     private var tvJob: Job? = null
     private var words: WordList? = null
+    private var definitions: Definitions? = null
 
     private val _hosting = MutableStateFlow<Hosting?>(null)
     /** Null while nothing is being hosted, or while the server is still starting. */
@@ -90,7 +93,7 @@ class GameHost private constructor(context: Context) {
                 try {
                     val wordList = words ?: BundledWords.load().also { words = it }
                     val started = GameServer(
-                        games = listOf(Crosstiles(wordList)),
+                        games = listOf(Crosstiles(wordList, definitions ?: BundledDefinitions.load().also { definitions = it })),
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )

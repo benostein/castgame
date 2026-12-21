@@ -110,6 +110,11 @@ export function signed(n) {
   return n < 0 ? `−${-n}` : `+${n}`;
 }
 
+/** A score for display. Scores can go below zero at the end, so this gets a proper minus sign too. */
+export function points(n) {
+  return n < 0 ? `−${-n}` : String(n);
+}
+
 /** Adds the Crosstiles stylesheet to the page, once. */
 export function loadStyle() {
   const href = new URL('./crosstiles.css', import.meta.url).href;

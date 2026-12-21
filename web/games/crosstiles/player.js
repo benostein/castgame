@@ -8,7 +8,7 @@
 // tiles again, so what's played is always what this screen shows.
 
 import { h, secondsLeft } from '../../shared/client.js';
-import { createBoard, describeMove, loadStyle, signed } from './board.js';
+import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
 const TIMER_CHOICES = [[0, 'Off'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -277,7 +277,7 @@ export function mount(root, api) {
       const active = !p.over && p.turn === entry.id;
       card.className = `ct-score seat-${who.colour}${active ? ' active' : ''}${who.connected === false ? ' away' : ''}`;
       card.firstChild.textContent = nameOf(entry.id);
-      card.lastChild.textContent = String(entry.score);
+      card.lastChild.textContent = points(entry.score);
     }
     const timer = scores.querySelector('.timer');
     const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
@@ -375,7 +375,7 @@ export function mount(root, api) {
         h('span.dot'),
         h('span.name', nameOf(entry.id)),
         entry.adjustment ? h('span.adjust', `${signed(entry.adjustment)} for tiles left`) : null,
-        h('span.points', String(entry.score))))),
+        h('span.points', points(entry.score))))),
       self().host
         ? h('button.primary', { onclick: () => api.room({ t: 'end' }) }, 'Play again')
         : h('p.wait', `Waiting for ${host ? host.name : 'the host'}`),
