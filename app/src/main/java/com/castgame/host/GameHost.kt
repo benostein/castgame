@@ -48,8 +48,12 @@ class GameHost private constructor(context: Context) {
     /** Null while nothing is being hosted, or while the server is still starting. */
     val hosting: StateFlow<Hosting?> = _hosting.asStateFlow()
 
+    private val _failed = MutableStateFlow(false)
+    /** True when the last [start] couldn't get the server going. Cleared by the next try. */
+    val failed: StateFlow<Boolean> = _failed.asStateFlow()
+
     private val _tv = MutableStateFlow<String?>(null)
-    /** The latest message for the TV. Kept after hosting stops so the TV isn't left stale mid-swap. */
+    /** The latest message for the TV. After hosting stops it's the "idle" message, so the TV goes back to its splash. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
     private val store = object : RoomStore {
@@ -76,6 +80,7 @@ class GameHost private constructor(context: Context) {
     fun start(fresh: Boolean = false) {
         scope.launch {
             lock.withLock {
+                _failed.value = false
                 if (server != null) {
                     if (fresh) server?.newRoomNow()
                     publish()
@@ -97,6 +102,7 @@ class GameHost private constructor(context: Context) {
                     publish()
                 } catch (e: Exception) {
                     Log.e(TAG, "Couldn't start hosting", e)
+                    _failed.value = true
                 }
             }
         }
@@ -108,8 +114,9 @@ class GameHost private constructor(context: Context) {
             lock.withLock {
                 val running = server ?: return@withLock
                 runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
+                runCatching { running.stop() }
                 tvJob?.cancel()
-                running.stop()
+                _tv.value = GameServer.IDLE
                 server = null
                 _hosting.value = null
                 HostService.stop(app)

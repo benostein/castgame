@@ -1,6 +1,6 @@
 # CastGame
 
-Games night on your TV. One person hosts from the Android app and casts to a Chromecast. Everyone else scans the code on the TV and plays in their phone's browser. No app, no account, and nothing leaves your Wi-Fi.
+Games night on your TV. One person hosts from the Android app and casts to a Chromecast. Everyone else scans the code on the TV and plays in their phone's browser. Guests don't need the app or an account, and nothing leaves your Wi-Fi.
 
 From the same family as [CastPic](https://github.com/benostein/castpic).
 

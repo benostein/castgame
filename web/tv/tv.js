@@ -1,12 +1,13 @@
 // CastGame receiver: the page the Chromecast loads. It only ever shows what the host's phone
 // tells it to; nothing here decides anything about a game.
 //
-// One message arrives on NS (JSON), every time something changes:
+// Messages arrive on NS (JSON). One every time something changes:
 //   {t:"state", rev, now, joinUrl, room, public}
-//     room    who's here, which game, lobby or game (see Room.kt)
-//     public  the game's shared view, or null in the lobby
+//     room    who's here, which game if one's picked, and the phase (see Room.kt)
+//     public  the game's shared view, or null before a game
 //     joinUrl the address for the QR code, or null if the phone doesn't know its address yet
 //     now     the host's clock in ms, so countdowns agree with the phones
+// and {t:"idle"} when the host stops hosting.
 //
 // To try it without a Chromecast, run ./gradlew :server:run and open the TV address it prints
 // (…/tv/?debug&r=<room>). It then follows the dev server over a WebSocket. With plain ?debug
@@ -22,10 +23,12 @@ const splash = document.getElementById('splash');
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
 const qr = document.getElementById('qr');
-const url = document.getElementById('url');
+const qrCard = document.querySelector('.qr-card');
 const lobbyTitle = document.getElementById('lobby-title');
 const lobbyHint = document.getElementById('lobby-hint');
 const lobbyPlayers = document.getElementById('lobby-players');
+const lobbyNext = document.getElementById('lobby-next');
+const chips = new Map();   // player id -> chip element
 
 let state = null;
 let lastRev = -1;
@@ -41,13 +44,20 @@ function show(screen) {
 
 function handle(msg) {
   if (typeof msg === 'string') msg = JSON.parse(msg);
+  if (msg.t === 'idle') {
+    // The host stopped hosting: back to the splash, ready for the next room.
+    state = null;
+    lastRev = -1;
+    unmountGame();
+    return show('splash');
+  }
   if (msg.t !== 'state') return;
   // A new room starts its revisions again, so only ignore older ones from the same room.
   if (state && msg.rev < lastRev && msg.joinUrl === state.joinUrl) return;
   lastRev = msg.rev;
   msg.clockOffset = msg.now - Date.now();
   state = msg;
-  if (state.room.phase === 'game') renderGame(); else renderLobby();
+  if (state.room.phase === 'game') renderGame(); else renderRoom();
 }
 
 function unmountGame() {
@@ -56,7 +66,27 @@ function unmountGame() {
   stage.replaceChildren();
 }
 
-function renderLobby() {
+/** Chips are kept between updates, so only someone new animates in. */
+function renderChips(players, choosing) {
+  const seen = new Set();
+  for (const p of players) {
+    seen.add(p.id);
+    let chip = chips.get(p.id);
+    if (!chip) {
+      chip = h('div.chip', h('span.dot'), h('span'));
+      chips.set(p.id, chip);
+    }
+    chip.className = `chip seat-${p.colour}${p.connected ? '' : ' away'}${choosing && p.playing === false ? ' watching' : ''}`;
+    chip.lastChild.textContent = p.name;
+    lobbyPlayers.append(chip);   // also puts them in seat order
+  }
+  for (const [id, chip] of chips) {
+    if (!seen.has(id)) { chip.remove(); chips.delete(id); }
+  }
+}
+
+/** Before a game: the join code, who's here, and what's coming up once the host picks. */
+function renderRoom() {
   unmountGame();
   const { room, joinUrl } = state;
   if (joinUrl !== shownUrl) {
@@ -66,19 +96,22 @@ function renderLobby() {
       code.addData(joinUrl);
       code.make();
       qr.innerHTML = code.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-      url.textContent = joinUrl.replace(/^https?:\/\//, '').replace(/\/\?r=.*/, '');
     } else {
       qr.replaceChildren();
-      url.textContent = '';
     }
   }
+  qrCard.classList.toggle('empty', !joinUrl);
   const picked = room.games.find((g) => g.id === room.game);
-  lobbyTitle.textContent = joinUrl ? `Scan to join ${picked.name}` : picked.name;
+  const host = room.players.find((p) => p.host);
+  lobbyTitle.textContent = joinUrl ? 'Scan to join' : 'Nearly there';
   lobbyHint.textContent = joinUrl
     ? "Point your phone's camera at the code. No app needed, just the same Wi-Fi."
-    : 'Connect the host phone to Wi-Fi so others can join.';
-  lobbyPlayers.replaceChildren(...room.players.map((p) =>
-    h(`div.chip.seat-${p.colour}${p.connected ? '' : '.away'}`, h('span.dot'), p.name)));
+    : "Connect the host's phone to Wi-Fi so others can join.";
+  lobbyNext.textContent = picked
+    ? `Up next: ${picked.name}`
+    : room.players.length ? `${host ? host.name : 'The host'} is choosing a game` : '';
+  // Who's in and who's sitting out only means something once a game is picked.
+  renderChips(room.players, room.phase === 'setup');
   show('lobby');
 }
 

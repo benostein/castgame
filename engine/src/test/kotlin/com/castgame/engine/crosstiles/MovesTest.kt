@@ -65,13 +65,13 @@ class MovesTest {
         val scattered = listOf(Placement(7, 7, 'A'), Placement(8, 8, 'B'))
         assertEquals("Tiles must be in one row or column", reason(checkMove(emptyBoard(), scattered, anyWord)))
         val gappy = listOf(Placement(7, 7, 'A'), Placement(7, 9, 'B'))
-        assertEquals("Tiles can't have gaps between them", reason(checkMove(emptyBoard(), gappy, anyWord)))
+        assertEquals("No gaps between tiles", reason(checkMove(emptyBoard(), gappy, anyWord)))
     }
 
     @Test
     fun laterWordsMustJoinOn() {
         val board = boardWith(tiles("CAT", 7, 6))
-        assertEquals("Tiles must join onto the words already there", reason(checkMove(board, tiles("DOG", 10, 2), anyWord)))
+        assertEquals("Tiles must touch a word on the board", reason(checkMove(board, tiles("DOG", 10, 2), anyWord)))
         assertEquals("That square is taken", reason(checkMove(board, tiles("DOG", 7, 6), anyWord)))
     }
 

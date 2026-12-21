@@ -25,6 +25,7 @@ export function connect(handlers) {
   let stopped = false;
   let lastRev = -1;
   let name = '';
+  let retryTimer = 0;
 
   const saved = () => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
@@ -32,13 +33,20 @@ export function connect(handlers) {
 
   function open() {
     if (stopped) return;
+    clearTimeout(retryTimer);
     handlers.onStatus?.(attempts === 0 ? 'connecting' : 'offline');
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-    socket = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ t: 'join', name, secret: saved().secret || null, host: params.get('h') }));
+    const mine = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
+    socket = mine;
+    // Only the newest socket counts. An old one that's slow to die mustn't start a second
+    // reconnect loop or draw stale state.
+    const current = () => socket === mine;
+    mine.onopen = () => {
+      if (!current()) return mine.close();
+      mine.send(JSON.stringify({ t: 'join', name, secret: saved().secret || null, host: params.get('h') }));
     };
-    socket.onmessage = (event) => {
+    mine.onmessage = (event) => {
+      if (!current()) return;
       const msg = JSON.parse(event.data);
       switch (msg.t) {
         case 'joined':
@@ -63,18 +71,18 @@ export function connect(handlers) {
           break;
       }
     };
-    socket.onclose = () => {
-      if (stopped) return;
+    mine.onclose = () => {
+      if (stopped || !current()) return;
       const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)];
       attempts++;
       handlers.onStatus?.('offline');
-      setTimeout(open, wait);
+      retryTimer = setTimeout(open, wait);
     };
   }
 
   // Phones suspend sockets in the background; come straight back when the page is shown again.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && socket && socket.readyState === WebSocket.CLOSED && !stopped) {
+    if (!document.hidden && socket && socket.readyState !== WebSocket.OPEN && socket.readyState !== WebSocket.CONNECTING && !stopped) {
       attempts = 0;
       open();
     }

@@ -32,6 +32,7 @@ import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,12 +87,15 @@ class GameServer(
     private val clock: () -> Long = System::currentTimeMillis,
     private val rng: Random = SecureRandom().asKotlinRandom(),
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // A failure in a timer or a broadcast must not take the whole app down with it.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> System.err.println("GameServer: $e") },
+    )
     private val lock = Mutex()
     private var engine: EmbeddedServer<*, *>? = null
     private var timer: Job? = null
 
-    private var room: Room = store?.load()?.let { runCatching { Room.restore(it, games, rng) }.getOrNull() } ?: newRoom()
+    private var room: Room = runCatching { store?.load() }.getOrNull()?.let { Room.restore(it, games, clock(), rng) } ?: newRoom()
     private val connections = HashMap<PlayerId, MutableSet<DefaultWebSocketServerSession>>()
     private val tvSockets = HashSet<DefaultWebSocketServerSession>()
 
@@ -117,6 +121,9 @@ class GameServer(
     /** The same, with the key that makes the opener the host. Only ever for the host's own device. */
     val hostPath: String get() = "$joinPath&h=${room.hostKey}"
 
+    /** How long a new socket has to say who it is before it's dropped. */
+    private val joinTimeoutMs = 10_000L
+
     /** True if a game was under way when the room was restored or last changed. */
     val gameInProgress: Boolean get() = room.session != null
 
@@ -140,7 +147,7 @@ class GameServer(
                     val segments = call.parameters.getAll("path").orEmpty()
                     var path = segments.joinToString("/")
                     if (call.request.local.uri.substringBefore('?').endsWith("/")) path += "/index.html"
-                    val bytes = if (segments.any { it == ".." || it.startsWith(".") }) null
+                    val bytes = if (segments.any { it.startsWith(".") || '/' in it || '\\' in it }) null
                     else web.open(path.replace("//", "/"))?.use { it.readBytes() }
                     if (bytes == null) {
                         call.respond(HttpStatusCode.NotFound)
@@ -155,7 +162,19 @@ class GameServer(
         scope.launch { lock.withLock { publishTv(); scheduleTimer() } }
     }
 
-    fun stop() {
+    /**
+     * Stops for good; make a new server to host again. Players are told why, so their phones
+     * don't sit trying to reconnect, and the TV goes back to its splash.
+     */
+    suspend fun stop(reason: String = "The host has stopped the game") {
+        lock.withLock {
+            val gone = connections.values.flatten() + tvSockets
+            connections.clear()
+            tvSockets.clear()
+            gone.forEach { it.refuse(reason) }
+            timer?.cancel()
+            _tv.value = IDLE
+        }
         engine?.stop(gracePeriodMillis = 200, timeoutMillis = 1000)
         engine = null
         scope.cancel()
@@ -177,6 +196,11 @@ class GameServer(
 
     private suspend fun DefaultWebSocketServerSession.serve(token: String?) {
         var playerId: PlayerId? = null
+        // Anything on the Wi-Fi can open a socket; ones that never join don't get to stay.
+        val idle = scope.launch {
+            delay(joinTimeoutMs)
+            if (playerId == null) close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "no join"))
+        }
         try {
             for (frame in incoming) {
                 val msg = (frame as? Frame.Text)?.readText()?.let(::parse) ?: continue
@@ -193,7 +217,7 @@ class GameServer(
                                 put("id", joined.player.id)
                                 put("secret", joined.player.secret)
                             })
-                            room.setConnected(joined.player.id, true)
+                            room.setConnected(joined.player.id, true, clock())
                             changed()
                         }
                         joined
@@ -217,13 +241,15 @@ class GameServer(
                 }
             }
         } finally {
-            val id = playerId
-            if (id != null) withContext(NonCancellable) {
+            idle.cancel()
+            withContext(NonCancellable) {
                 lock.withLock {
-                    val mine = connections[id]
-                    if (mine != null && mine.remove(this@serve) && mine.isEmpty()) {
-                        connections.remove(id)
-                        room.setConnected(id, false)
+                    // Look in every seat: if joining failed part-way, playerId was never set.
+                    val seat = connections.entries.firstOrNull { this@serve in it.value } ?: return@withLock
+                    seat.value.remove(this@serve)
+                    if (seat.value.isEmpty()) {
+                        connections.remove(seat.key)
+                        room.setConnected(seat.key, false, clock())
                         changed()
                     }
                 }
@@ -264,7 +290,8 @@ class GameServer(
             }
         }
         publishTv()
-        store?.save(room.snapshot())
+        // A full disk shouldn't stop the game; it just won't survive a restart.
+        runCatching { store?.save(room.snapshot()) }.onFailure { System.err.println("GameServer: couldn't save the room: $it") }
         scheduleTimer()
     }
 
@@ -327,6 +354,9 @@ class GameServer(
 
     companion object {
         const val DEFAULT_PORT = 8765
+
+        /** Tells the TV there's no room any more. */
+        const val IDLE = """{"t":"idle"}"""
         private const val ID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
     }
 }

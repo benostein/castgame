@@ -196,6 +196,74 @@ class CrosstilesTest {
     }
 
     @Test
+    fun aPlayCanCarryItsTilesSoItNeverPlaysAStaleLayout() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        // The host's copy says CAT; the phone has since added the S but that message was lost.
+        s.handle("a", place("CAT", 7, 6), 0)
+        val play = JsonObject(place("CATS", 7, 6) + ("type" to JsonPrimitive("play")))
+        assertEquals(ActionResult.Ok, s.handle("a", play, 0))
+        assertEquals("CATS", s.state.lastMove?.words?.single()?.word)
+        assertEquals("XYZEEEE".toList(), s.state.racks["a"])
+    }
+
+    @Test
+    fun timeoutsAndSkipsDoNotEndTheGame() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"), timer = 30, deadline = 30_000)
+        var now = 30_000L
+        repeat(6) {
+            s.onDeadline(now)
+            now += 30_000
+        }
+        assertFalse(s.isOver)
+        assertTrue(s.skip(now))
+        assertEquals("skipped", s.state.lastMove?.type)
+        assertFalse(s.isOver)
+    }
+
+    @Test
+    fun pausingKeepsTheTimeLeftOnTheTurn() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"), timer = 30, deadline = 30_000)
+        s.setPaused(true, 10_000)
+        assertNull(s.nextDeadline())
+        assertTrue(s.publicView().jsonObject.getValue("paused").jsonPrimitive.boolean)
+        s.setPaused(true, 12_000)
+        s.setPaused(false, 100_000)
+        assertEquals(120_000L, s.nextDeadline())
+
+        // Paused long after the deadline (a game restored the next day): a short grace, not an instant timeout.
+        s.setPaused(true, 500_000)
+        s.setPaused(false, 600_000)
+        assertEquals(600_000L + Crosstiles.MIN_RESUME_MS, s.nextDeadline())
+        assertEquals("a", s.state.order[s.state.turn])
+    }
+
+    @Test
+    fun endingTheGameCountsAsAMoveSoPhonesClearTheirLayout() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"))
+        repeat(3) { i -> s.handle(if (i % 2 == 0) "a" else "b", action("pass"), 0) }
+        val before = s.state.moves
+        s.handle("b", action("pass"), 0)
+        assertTrue(s.isOver)
+        assertEquals(before + 1, s.state.moves)
+    }
+
+    @Test
+    fun garbledActionsAreRejectedNotThrown() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        val bad = listOf(
+            buildJsonObject { },
+            buildJsonObject { put("type", "place") },
+            buildJsonObject { put("type", "place"); put("tiles", "CAT") },
+            buildJsonObject { put("type", "place"); put("tiles", buildJsonArray { add(buildJsonObject { put("r", 7) }) }) },
+            buildJsonObject { put("type", "swap"); put("tiles", buildJsonArray { add(JsonPrimitive("XY")) }) },
+            place("cat", 7, 6),
+            place("C", 99, 0),
+        )
+        for (action in bad) assertTrue("$action", s.handle("a", action, 0) is ActionResult.Rejected)
+        assertEquals(ActionResult.Ok, s.handle("a", place("CAT", 7, 6), 0))
+    }
+
+    @Test
     fun aSnapshotRestoresTheSameGame() {
         val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
         s.handle("a", place("CAT", 7, 6), 0)

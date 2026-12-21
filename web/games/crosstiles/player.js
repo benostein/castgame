@@ -1,17 +1,20 @@
-// Crosstiles on a player's phone: the board, your rack, and the buttons for your turn.
+// Crosstiles on a phone: the board, your rack, and the buttons for your turn. People who
+// aren't in this game (they joined late, or the host sat them out) get the board and scores.
 //
 // Placing tiles: tap a square to put the cursor there (tap it again to switch between across
-// and down), then tap rack tiles to lay them from the cursor. Tap a laid tile to take it back.
-// Every change is sent as {type:"place"}, so the TV shows tiles as they go down and the host
-// replies with what the move would score.
+// and down), then tap rack tiles to lay them from the cursor. Tap a laid tile, or its empty
+// slot in the rack, to take it back. Each change is sent as {type:"place"} so the TV shows
+// tiles as they go down and the host replies with what the move would score. Play sends the
+// tiles again, so what's played is always what this screen shows.
 
 import { h, secondsLeft } from '../../shared/client.js';
-import { createBoard, describeMove, loadStyle } from './board.js';
+import { createBoard, describeMove, loadStyle, signed } from './board.js';
 
 const TIMER_CHOICES = [[0, 'Off'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const ZOOM = 2;
 
-/** Lobby settings. Everyone sees them; only the host can change them. */
+/** Game setup. Everyone sees the settings; only the host can change them. */
 export function renderOptions(el, { options, canEdit, set }) {
   el.replaceChildren(
     h('div.row',
@@ -33,39 +36,60 @@ export function mount(root, api) {
   let passArmed = 0;
   let ticker = 0;
   let resultsDismissed = false;
+  let warned = -1;       // the move we've already buzzed the ten-second warning for
+  let scoreKey = '';
 
   loadStyle();
   const board = createBoard(tapCell);
   const scores = h('div.ct-scores');
   const boardWrap = h('div.ct-board-wrap', board.el);
-  const zoom = h('button.ct-zoom', { 'aria-label': 'Zoom', onclick: toggleZoom }, '+');
-  const info = h('div.ct-info');
+  const zoom = h('button.ct-zoom', { onclick: () => setZoom(!zoomed) });
+  const info = h('div.ct-info', { role: 'status' });
   const rack = h('div.ct-rack');
   const actions = h('div.ct-actions');
   const overlay = h('div.ct-overlay', { hidden: true });
   root.append(h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions));
 
+  // The board is the biggest square that fits, or twice that when zoomed in.
+  const fitBoard = () => {
+    const base = Math.min(boardWrap.clientWidth, boardWrap.clientHeight);
+    if (base <= 0) return;
+    const side = `${Math.floor(base * (zoomed ? ZOOM : 1))}px`;
+    board.el.style.width = side;
+    board.el.style.height = side;
+  };
+  const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitBoard) : null;
+  resizer?.observe(boardWrap);
+
   const pub = () => state.public;
-  const myTurn = () => !pub().over && pub().turn === state.you;
   const player = (id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+  const self = () => player(state.you);
+  const inGame = () => pub().players.some((p) => p.id === state.you);
+  const myTurn = () => !pub().over && pub().turn === state.you;
+  const nameOf = (id) => (id === state.you ? 'You' : player(id).name);
 
   function update(next) {
     state = next;
     if (!state.public) return;
-    reconcileRack(state.private.rack || []);
+    reconcileRack(state.private?.rack || []);
     if (pub().move !== moveSeen) {
       // A new turn: forget the old layout. If it's ours and tiles are already down (a reload
       // mid-turn), pick them back up from the host's copy.
+      const first = moveSeen === -1;
       moveSeen = pub().move;
       cursor = null;
       swapping = null;
       passArmed = 0;
+      zoomed = false;
       placed = myTurn() ? adopt(pub().pending) : [];
+      closePicker();
+      // People watch the TV and chat; a buzz says "look down, it's you".
+      if (!first && myTurn()) navigator.vibrate?.(60);
     }
     placed = placed.filter((p) => slots.some((s) => s.id === p.slot));
     render();
     clearInterval(ticker);
-    if (pub().deadline && !pub().over) ticker = setInterval(renderScores, 500);
+    if (pub().deadline && !pub().over) ticker = setInterval(tick, 500);
   }
 
   /** Keeps the player's own tile order while the rack's contents change underneath. */
@@ -93,12 +117,23 @@ export function mount(root, api) {
     return out;
   }
 
-  function sendPlaced() {
-    api.send({ type: 'place', tiles: placed.map(({ r, c, letter, blank }) => ({ r, c, letter, blank })) });
-  }
+  const tiles = () => placed.map(({ r, c, letter, blank }) => ({ r, c, letter, blank }));
+  const sendPlaced = () => api.send({ type: 'place', tiles: tiles() });
 
   const occupied = (r, c) => pub().board[r][c] !== '.' || placed.some((p) => p.r === r && p.c === c);
   const inBounds = (r, c) => r >= 0 && c >= 0 && r < pub().size && c < pub().size;
+
+  function setZoom(on, focus = cursor) {
+    zoomed = on;
+    render();
+    const target = on && focus && board.cell(focus.r, focus.c);
+    if (target) target.scrollIntoView({ block: 'center', inline: 'center' });
+  }
+
+  function followCursor() {
+    if (!zoomed || !cursor) return;
+    board.cell(cursor.r, cursor.c)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }
 
   function tapCell(r, c) {
     if (!myTurn() || swapping) return;
@@ -114,6 +149,9 @@ export function mount(root, api) {
     } else {
       cursor = { r, c, down: cursor?.down ?? false };
     }
+    // Squares are too small to hit reliably zoomed out, so the first tap also zooms in on
+    // where you tapped. From there every square is finger-sized.
+    if (!zoomed) return setZoom(true);
     render();
   }
 
@@ -123,6 +161,14 @@ export function mount(root, api) {
       return render();
     }
     if (!myTurn()) return;
+    // Tapping the gap a laid tile left behind takes it back.
+    const down = placed.findIndex((p) => p.slot === slot.id);
+    if (down >= 0) {
+      placed.splice(down, 1);
+      sendPlaced();
+      if (!placed.length) zoomed = false;
+      return render();
+    }
     if (!cursor) {
       const empty = pub().board.every((row) => /^\.+$/.test(row));
       const mid = Math.floor(pub().size / 2);
@@ -134,6 +180,8 @@ export function mount(root, api) {
   }
 
   function lay(slot, letter, blank) {
+    // The turn can end (timer, skip) while the letter picker is open.
+    if (!cursor || !myTurn()) return;
     placed.push({ slot: slot.id, r: cursor.r, c: cursor.c, letter, blank });
     // Move on to the next free square, hopping over tiles already there.
     let { r, c } = cursor;
@@ -143,20 +191,28 @@ export function mount(root, api) {
     cursor = inBounds(r, c) ? { r, c, down: cursor.down } : null;
     sendPlaced();
     render();
+    followCursor();
+  }
+
+  function closePicker() {
+    if (overlay.querySelector('.ct-letters')) {
+      overlay.hidden = true;
+      overlay.replaceChildren();
+    }
   }
 
   function pickLetter(onPick) {
-    const close = () => { overlay.hidden = true; overlay.replaceChildren(); };
     overlay.replaceChildren(h('div.ct-sheet',
       h('p', 'Which letter is the blank?'),
       h('div.ct-letters', [...LETTERS].map((letter) =>
-        h('button', { onclick: () => { close(); onPick(letter); } }, letter))),
-      h('button.quiet', { onclick: close }, 'Cancel')));
+        h('button', { onclick: () => { closePicker(); onPick(letter); } }, letter))),
+      h('button.quiet', { onclick: closePicker }, 'Cancel')));
     overlay.hidden = false;
   }
 
   function recall() {
     placed = [];
+    zoomed = false;
     sendPlaced();
     render();
   }
@@ -172,14 +228,15 @@ export function mount(root, api) {
   function startSwap() {
     if (placed.length) { placed = []; sendPlaced(); }
     cursor = null;
+    zoomed = false;
     swapping = new Set();
     render();
   }
 
   function confirmSwap() {
-    const tiles = slots.filter((s) => swapping.has(s.id)).map((s) => s.tile);
+    const picked = slots.filter((s) => swapping.has(s.id)).map((s) => s.tile);
     swapping = null;
-    api.send({ type: 'swap', tiles });
+    api.send({ type: 'swap', tiles: picked });
     render();
   }
 
@@ -194,64 +251,85 @@ export function mount(root, api) {
     setTimeout(() => { if (state) render(); }, 3100);
   }
 
-  function toggleZoom() {
-    zoomed = !zoomed;
-    render();
-    const target = cursor && board.cell(cursor.r, cursor.c);
-    if (zoomed && target) target.scrollIntoView({ block: 'center', inline: 'center' });
+  function tick() {
+    renderScores();
+    const p = pub();
+    if (!p.deadline || !myTurn() || warned === p.move) return;
+    if (secondsLeft(p.deadline, state.clockOffset) <= 10) {
+      warned = p.move;
+      navigator.vibrate?.(30);
+    }
   }
 
+  /** Score cards are built once per line-up and then only updated, so their transitions run. */
   function renderScores() {
     const p = pub();
-    scores.replaceChildren(
-      ...p.players.map((entry) => {
-        const who = player(entry.id);
-        const active = !p.over && p.turn === entry.id;
-        return h(`div.ct-score.seat-${who.colour}${active ? '.active' : ''}${who.connected === false ? '.away' : ''}`,
-          h('span.name', entry.id === state.you ? 'You' : who.name),
-          h('span.points', String(entry.score)));
-      }),
-      h('div.ct-meta',
-        p.deadline && !p.over ? h('span.timer', formatTime(secondsLeft(p.deadline, state.clockOffset))) : null,
-        h('span', `${p.bag} in bag`)),
-    );
+    const key = p.players.map((entry) => entry.id).join(',');
+    if (key !== scoreKey) {
+      scoreKey = key;
+      scores.replaceChildren(
+        ...p.players.map((entry) => h('div.ct-score', { 'data-id': entry.id }, h('span.name'), h('span.points'))),
+        h('div.ct-meta', h('span.timer'), h('span.bag')));
+    }
+    for (const entry of p.players) {
+      const who = player(entry.id);
+      const card = scores.querySelector(`[data-id="${entry.id}"]`);
+      const active = !p.over && p.turn === entry.id;
+      card.className = `ct-score seat-${who.colour}${active ? ' active' : ''}${who.connected === false ? ' away' : ''}`;
+      card.firstChild.textContent = nameOf(entry.id);
+      card.lastChild.textContent = String(entry.score);
+    }
+    const timer = scores.querySelector('.timer');
+    const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
+    timer.textContent = p.paused ? 'Paused' : left == null ? '' : formatTime(left);
+    timer.classList.toggle('low', left != null && left <= 10);
+    scores.querySelector('.bag').textContent = `${p.bag} in the bag`;
   }
 
   function renderInfo() {
     const p = pub();
-    const preview = state.private.preview;
+    const preview = state.private?.preview;
+    const last = p.lastMove ? describeMove(p.lastMove, nameOf(p.lastMove.player)) : '';
     if (p.over) {
-      info.replaceChildren(h('span', 'Game over'));
-    } else if (swapping) {
-      info.replaceChildren(h('span', 'Tap the tiles you want to swap'));
-    } else if (myTurn() && placed.length && preview) {
-      if (preview.reason) {
-        info.replaceChildren(h('span.muted', preview.reason));
-      } else {
-        const bad = preview.words.filter((w) => !w.valid);
-        info.replaceChildren(
-          h('span.words', preview.words.map((w) => h(`span${w.valid ? '' : '.bad'}`, w.word))),
-          bad.length
-            ? h('span.muted', bad.length === 1 ? "isn't in the word list" : "aren't in the word list")
-            : h('span.total', `${preview.score} ${preview.score === 1 ? 'point' : 'points'}${preview.bonus ? ` (${preview.bonus} bonus)` : ''}`),
-        );
-      }
-    } else if (myTurn()) {
-      const last = p.lastMove ? `${describeMove(p.lastMove, player(p.lastMove.player).name)}. ` : '';
-      info.replaceChildren(h('span', `${last}Your turn: tap a square, then your tiles.`));
-    } else {
-      const last = p.lastMove ? `${describeMove(p.lastMove, p.lastMove.player === state.you ? 'You' : player(p.lastMove.player).name)}. ` : '';
-      info.replaceChildren(h('span.muted', `${last}${player(p.turn).name}'s turn.`));
+      return info.replaceChildren(h('span', 'Game over'));
     }
+    if (swapping) {
+      return info.replaceChildren(h('span', 'Tap the tiles you want to swap'));
+    }
+    if (myTurn() && placed.length && preview) {
+      if (preview.reason) return info.replaceChildren(h('span.muted', preview.reason));
+      const bad = preview.words.filter((w) => !w.valid);
+      return info.replaceChildren(
+        h('span.words', preview.words.map((w) => h(`span${w.valid ? '' : '.bad'}`, w.word))),
+        bad.length
+          ? h('span.muted', bad.length === 1 ? "isn't in the word list" : "aren't in the word list")
+          : h('span.total', `${preview.score} ${preview.score === 1 ? 'point' : 'points'}${preview.bonus ? `, with ${preview.bonus} for all seven` : ''}`));
+    }
+    if (myTurn()) {
+      if (cursor && !placed.length) {
+        return info.replaceChildren(h('span', cursor.down
+          ? 'Going down. Tap the square again for across.'
+          : 'Going across. Tap the square again for down.'));
+      }
+      return info.replaceChildren(h('span', last ? `${last}. Your turn` : 'Your turn. Tap a square, then your tiles.'));
+    }
+    const turn = player(p.turn);
+    const line = h('span.muted', `${last ? `${last}. ` : ''}${turn.name}'s turn`);
+    // Someone's phone has dropped and the game is stuck on them: the host can move it on.
+    if (self().host && turn.connected === false) {
+      return info.replaceChildren(line, h('button.ct-skip', { onclick: () => api.room({ t: 'skip' }) }, `Skip ${turn.name}`));
+    }
+    info.replaceChildren(line);
   }
 
   function renderRack() {
     const down = new Set(placed.map((p) => p.slot));
     rack.replaceChildren(...slots.map((slot) => {
       const gone = down.has(slot.id);
-      const picked = swapping?.has(slot.id);
-      return h(`button.ct-rack-tile${gone ? '.gone' : ''}${picked ? '.picked' : ''}${slot.tile === '?' ? '.blank' : ''}`,
-        { disabled: gone, onclick: () => tapRack(slot) },
+      const pickedForSwap = swapping?.has(slot.id);
+      const label = slot.tile === '?' ? 'Blank' : slot.tile;
+      return h(`button.ct-rack-tile${gone ? '.gone' : ''}${pickedForSwap ? '.picked' : ''}${slot.tile === '?' ? '.blank' : ''}`,
+        { 'aria-label': gone ? `Take back ${label}` : label, onclick: () => tapRack(slot) },
         h('span.letter', slot.tile === '?' ? '' : slot.tile),
         slot.tile !== '?' && h('span.value', String(pub().values[slot.tile])));
     }));
@@ -259,21 +337,24 @@ export function mount(root, api) {
 
   function renderActions() {
     const mine = myTurn();
+    actions.className = 'ct-actions';
     if (pub().over) return actions.replaceChildren();
     if (swapping) {
+      actions.classList.add('two');
       return actions.replaceChildren(
         h('button', { onclick: () => { swapping = null; render(); } }, 'Cancel'),
         h('button.primary', { disabled: swapping.size === 0, onclick: confirmSwap },
           swapping.size ? `Swap ${swapping.size}` : 'Swap'));
     }
-    const playable = mine && placed.length > 0 && state.private.preview?.playable;
+    const playable = mine && placed.length > 0 && state.private?.preview?.playable;
+    // Pass sits furthest from Play, so the turn-losing button isn't next to the main one.
     actions.replaceChildren(
+      h('button', { disabled: !mine, onclick: pass }, Date.now() < passArmed ? 'Tap again' : 'Pass'),
+      h('button', { disabled: !mine || !state.private?.canSwap, onclick: startSwap }, 'Swap'),
       placed.length
         ? h('button', { onclick: recall }, 'Recall')
         : h('button', { onclick: shuffle }, 'Shuffle'),
-      h('button', { disabled: !mine || !state.private.canSwap, onclick: startSwap }, 'Swap'),
-      h('button', { disabled: !mine, onclick: pass }, Date.now() < passArmed ? 'Sure?' : 'Pass'),
-      h('button.primary', { disabled: !playable, onclick: () => api.send({ type: 'play' }) }, 'Play'),
+      h('button.primary', { disabled: !playable, onclick: () => api.send({ type: 'play', tiles: tiles() }) }, 'Play'),
     );
   }
 
@@ -284,30 +365,44 @@ export function mount(root, api) {
       if (!overlay.querySelector('.ct-letters')) { overlay.hidden = true; overlay.replaceChildren(); }
       return;
     }
-    const names = p.winners.map((id) => (id === state.you ? 'You' : player(id).name));
+    const names = p.winners.map(nameOf);
     const title = p.winners.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
     const ranked = [...p.players].sort((a, b) => b.score - a.score);
+    const host = state.room.players.find((q) => q.host);
     overlay.replaceChildren(h('div.ct-sheet',
       h('h2', title),
       h('ul.ct-results', ranked.map((entry) => h(`li.seat-${player(entry.id).colour}`,
         h('span.dot'),
-        h('span.name', entry.id === state.you ? 'You' : player(entry.id).name),
-        entry.adjustment ? h('span.adjust', `${entry.adjustment > 0 ? '+' : ''}${entry.adjustment} for tiles left`) : null,
+        h('span.name', nameOf(entry.id)),
+        entry.adjustment ? h('span.adjust', `${signed(entry.adjustment)} for tiles left`) : null,
         h('span.points', String(entry.score))))),
+      self().host
+        ? h('button.primary', { onclick: () => api.room({ t: 'end' }) }, 'Play again')
+        : h('p.wait', `Waiting for ${host ? host.name : 'the host'}`),
       h('button.quiet', { onclick: () => { resultsDismissed = true; overlay.hidden = true; } }, 'See the board')));
     overlay.hidden = resultsDismissed;
   }
 
   function render() {
     const p = pub();
+    const playing = inGame();
     const mover = p.lastMove ? player(p.lastMove.player).colour : null;
     board.update(p, { pending: myTurn() ? placed : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
     boardWrap.classList.toggle('zoomed', zoomed);
+    fitBoard();
     zoom.textContent = zoomed ? '−' : '+';
+    zoom.setAttribute('aria-label', zoomed ? 'Zoom out' : 'Zoom in');
     renderScores();
-    renderInfo();
-    renderRack();
-    renderActions();
+    rack.hidden = !playing;
+    actions.hidden = !playing;
+    if (playing) {
+      renderInfo();
+      renderRack();
+      renderActions();
+    } else {
+      const last = p.lastMove ? `${describeMove(p.lastMove, player(p.lastMove.player).name)}. ` : '';
+      info.replaceChildren(h('span.muted', p.over ? 'Game over' : `${last}You're watching this one. You can play in the next.`));
+    }
     renderResults();
   }
 
@@ -315,6 +410,7 @@ export function mount(root, api) {
     update,
     unmount() {
       clearInterval(ticker);
+      resizer?.disconnect();
       state = null;
       root.replaceChildren();
     },

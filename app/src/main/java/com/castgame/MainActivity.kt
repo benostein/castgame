@@ -15,9 +15,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,6 +115,10 @@ private fun CastGameApp(host: GameHost, cast: CastController) {
     // Hosting carries on in the background; reopening the app goes straight back to the game.
     var playing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hosting) { if (hosting != null) playing = true }
+    // If Android killed the app mid-game, "playing" comes back but the server doesn't: start it
+    // again from the saved room. Starting twice is harmless.
+    LaunchedEffect(playing) { if (playing) host.start() }
+    val failed by host.failed.collectAsStateWithLifecycle()
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val begin = { fresh: Boolean ->
@@ -118,7 +129,7 @@ private fun CastGameApp(host: GameHost, cast: CastController) {
     }
 
     if (playing) {
-        PlayScreen(hosting, cast, onLeave = {
+        PlayScreen(hosting, failed, cast, onRetry = { host.start() }, onLeave = {
             playing = false
             host.stop()
         })
@@ -142,14 +153,14 @@ private fun HomeScreen(canResume: Boolean, onStart: () -> Unit, onResume: () -> 
             modifier = Modifier.padding(top = 20.dp),
         )
         Text(
-            "Games night on your TV. You host from this phone, everyone else joins by scanning a code. No app needed for them.",
+            "Games night on your TV. You host from this phone. Everyone else scans a code and plays in their browser.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),
         )
         Spacer(Modifier.weight(1f))
         if (canResume) {
-            BigButton("Carry on last game", onClick = onResume)
+            BigButton("Carry on the last game", onClick = onResume)
             TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
                 Text("Start a new one", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
@@ -172,8 +183,9 @@ private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun PlayScreen(hosting: Hosting?, cast: CastController, onLeave: () -> Unit) {
+private fun PlayScreen(hosting: Hosting?, failed: Boolean, cast: CastController, onRetry: () -> Unit, onLeave: () -> Unit) {
     val castState by cast.castState.collectAsStateWithLifecycle()
+    var castHintDismissed by rememberSaveable { mutableStateOf(false) }
     val openCast = rememberCastDialog()
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
@@ -190,14 +202,56 @@ private fun PlayScreen(hosting: Hosting?, cast: CastController, onLeave: () -> U
             }
             IconButton(onClick = openCast) {
                 val connected = castState == CastState.CONNECTED
+                val connecting = castState == CastState.CONNECTING
                 Icon(
                     painterResource(if (connected) R.drawable.ic_cast_connected else R.drawable.ic_cast),
-                    contentDescription = if (connected) "Casting" else "Cast to a TV",
-                    tint = if (connected) Accent else Color.White,
+                    contentDescription = when {
+                        connected -> "Casting"
+                        connecting -> "Connecting to the TV"
+                        else -> "Cast to a TV"
+                    },
+                    tint = if (connected || connecting) Accent else Color.White,
+                    modifier = if (connecting) Modifier.alpha(pulse()) else Modifier,
                 )
             }
         }
-        if (hosting == null) {
+        // The TV is the point of the app, but nothing else on this screen says so.
+        if (castState == CastState.NOT_CONNECTED && !castHintDismissed && hosting != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = openCast).padding(start = 16.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_tv), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text(
+                    "Put the game on your TV",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                IconButton(onClick = { castHintDismissed = true }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Hide", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        if (hosting == null && failed) {
+            Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Couldn't start the game", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                Text(
+                    "Something on this phone got in the way. Closing other apps can help.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+                )
+                BigButton("Try again", onClick = onRetry)
+            }
+        } else if (hosting == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
             }
@@ -217,8 +271,24 @@ private fun PlayScreen(hosting: Hosting?, cast: CastController, onLeave: () -> U
                 modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
             )
             BigButton("Stop hosting", onClick = { close(onLeave) })
+            TextButton(onClick = { close {} }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
+                Text("Keep playing", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
+}
+
+/** A slow fade in and out, for "still connecting". */
+@Composable
+private fun pulse(): Float {
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    return alpha
 }
 
 /** The host's own seat: the same page guests get, loaded from the server on this phone. */
@@ -257,7 +327,7 @@ private fun InviteSheet(joinUrl: String?, onDismiss: () -> Unit) {
             return@CastSheetFrame
         }
         Text(
-            "They scan this with their phone's camera, on the same Wi-Fi as you. The same code is on the TV while you're in the lobby.",
+            "They scan this with their phone's camera, on the same Wi-Fi as you. The same code is on the TV until a game starts.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

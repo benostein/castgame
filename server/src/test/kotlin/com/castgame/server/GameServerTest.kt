@@ -45,7 +45,7 @@ class GameServerTest {
 
     @After
     fun tearDown() {
-        servers.forEach { it.stop() }
+        runBlocking { servers.forEach { it.stop() } }
         client.close()
     }
 
@@ -75,6 +75,8 @@ class GameServerTest {
         return Seat(socket, joined.getValue("id").jsonPrimitive.content, joined.getValue("secret").jsonPrimitive.content)
     }
 
+    private val PICK = """{"t":"pick","game":"crosstiles"}"""
+
     private fun JsonObject.phase() = getValue("room").jsonObject.getValue("phase").jsonPrimitive.content
 
     @Test
@@ -93,6 +95,7 @@ class GameServerTest {
         val host = join(server, "Ben", host = true)
         val guest = join(server, "Ann")
 
+        host.socket.send(Frame.Text(PICK))
         host.socket.send(Frame.Text("""{"t":"start"}"""))
         val hostState = host.socket.state { it.phase() == "game" }
         val guestState = guest.socket.state { it.phase() == "game" }
@@ -147,10 +150,14 @@ class GameServerTest {
         val first = server()
         val host = join(first, "Ben", host = true)
         val guest = join(first, "Ann")
+        host.socket.send(Frame.Text(PICK))
         host.socket.send(Frame.Text("""{"t":"start"}"""))
         val before = guest.socket.state { it.phase() == "game" }
         val path = first.joinPath
         first.stop()
+        // Players are told it's over, not left reconnecting, and the TV goes idle.
+        assertEquals("The host has stopped the game", guest.socket.next("refused").getValue("reason").jsonPrimitive.content)
+        assertEquals(GameServer.IDLE, first.tv.value)
 
         val second = server()
         assertTrue(second.gameInProgress)
@@ -159,6 +166,40 @@ class GameServerTest {
         val after = back.socket.state { it.phase() == "game" }
         assertEquals(before.getValue("private"), after.getValue("private"))
         assertTrue(after.getValue("rev").jsonPrimitive.int > before.getValue("rev").jsonPrimitive.int)
+    }
+
+    @Test
+    fun aFailingStoreDoesNotBreakTheGame() = runBlocking {
+        val server = GameServer(
+            games = listOf(Crosstiles(words = { true })),
+            web = { null },
+            store = object : RoomStore {
+                override fun load(): String? = error("disk on fire")
+                override fun save(snapshot: String) = error("disk full")
+                override fun clear() {}
+            },
+        ).also { it.start(preferredPort = 18765); servers += it }
+        val host = join(server, "Ben", host = true)
+        val guest = join(server, "Ann")
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        assertEquals("game", guest.socket.state { it.phase() == "game" }.phase())
+    }
+
+    @Test
+    fun someoneJoiningMidGameGetsToWatch() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        join(server, "Ann")
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        host.socket.state { it.phase() == "game" }
+
+        val late = open(server)
+        late.send(Frame.Text("""{"t":"join","name":"Late"}"""))
+        val state = late.state { it.phase() == "game" }
+        assertFalse("rack" in state.getValue("private").jsonObject)
+        assertEquals(15, state.getValue("public").jsonObject.getValue("board").jsonArray.size)
     }
 
     private fun DefaultClientWebSocketSession.cancelSocket() {

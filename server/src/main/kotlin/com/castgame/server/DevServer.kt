@@ -19,7 +19,7 @@ fun main() {
 
     val server = GameServer(
         games = listOf(Crosstiles(BundledWords.load())),
-        web = { path -> File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path) }?.inputStream() },
+        web = { path -> File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) }?.inputStream() },
         store = object : RoomStore {
             override fun load() = saved.takeIf { it.exists() }?.readText()
             override fun save(snapshot: String) {

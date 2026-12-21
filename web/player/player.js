@@ -1,5 +1,8 @@
-// The page every player's phone shows: join, lobby, then whichever game is being played.
-// The host's phone shows this same page inside the app.
+// The page every player's phone shows. People join the room, not a game: the room is there
+// before, between and after games. The host picks a game from the shelf, chooses who's in,
+// and starts it. The host's phone shows this same page inside the app.
+//
+// Screens follow room.phase (see Room.kt): join -> room (shelf) -> setup -> game.
 
 import { connect, h } from '../shared/client.js';
 
@@ -8,10 +11,10 @@ const banner = document.getElementById('banner');
 const toastEl = document.getElementById('toast');
 
 let state = null;
-let screen = null;     // 'join' | 'lobby' | 'game' | 'message'
 let game = null;       // { id, view } for the mounted game module
 let gameLoading = null;
 let toastTimer = 0;
+const armed = new Map(); // two-tap buttons waiting for their second tap: key -> expiry time
 
 const client = connect({
   onState(next) {
@@ -24,6 +27,8 @@ const client = connect({
   onError: toast,
   onRefused(reason) {
     unmountGame();
+    state = null;
+    banner.hidden = true;
     showMessage(reason);
   },
 });
@@ -36,17 +41,38 @@ function toast(message) {
 }
 
 function show(name, ...children) {
-  screen = name;
   app.className = `screen-${name}`;
-  app.replaceChildren(...children.filter(Boolean));
+  app.replaceChildren(...children.flat().filter(Boolean));
 }
 
 function showMessage(text) {
   show('message', h('div.message', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('p', text)));
 }
 
+/**
+ * A button for things that are annoying to do by accident: the first tap arms it, the second
+ * does it. The armed state lives outside the DOM, so it survives the screen being redrawn.
+ */
+function twoTap(key, label, armedLabel, action, spec = 'button.quiet') {
+  const isArmed = Date.now() < (armed.get(key) || 0);
+  return h(spec, {
+    onclick: () => {
+      if (Date.now() < (armed.get(key) || 0)) {
+        armed.delete(key);
+        return action();
+      }
+      armed.set(key, Date.now() + 3000);
+      render();
+      setTimeout(() => { if (state) render(); }, 3100);
+    },
+  }, isArmed ? armedLabel : label);
+}
+
 function showJoin() {
-  const input = h('input', { type: 'text', maxlength: 16, placeholder: 'Your name', autocomplete: 'off', enterkeyhint: 'go' });
+  const input = h('input', {
+    type: 'text', maxlength: 16, placeholder: 'Your name', 'aria-label': 'Your name',
+    autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'go',
+  });
   try { input.value = localStorage.getItem('castgame:name') || ''; } catch { /* private mode */ }
   const join = () => {
     const name = input.value.trim();
@@ -65,33 +91,63 @@ function showJoin() {
   input.focus();
 }
 
-function me() {
-  return state.room.players.find((p) => p.id === state.you);
-}
+const me = () => state.room.players.find((p) => p.id === state.you);
+const hostPlayer = () => state.room.players.find((p) => p.host);
+const picked = () => state.room.games.find((g) => g.id === state.room.game);
+const playerRange = (g) => (g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);
 
-function renderLobby() {
-  const { room } = state;
-  const self = me();
-  const host = room.players.find((p) => p.host);
-  const picked = room.games.find((g) => g.id === room.game);
-
-  const players = h('ul.players', room.players.map((p) =>
+/** Who's in the room. `extra(p)` adds whatever a screen wants at the end of a row. */
+function playerList(extra) {
+  return h('ul.players', state.room.players.map((p) =>
     h(`li.seat-${p.colour}${p.connected ? '' : '.away'}`,
       h('span.dot'),
       h('span.name', p.name),
       p.host && h('span.tag', 'Host'),
       p.id === state.you && h('span.tag', 'You'),
       !p.connected && h('span.tag', 'Away'),
-      self.host && !p.host && h('button.quiet', { onclick: () => client.send({ t: 'kick', id: p.id }) }, 'Remove'),
+      h('span.end', extra?.(p)),
     )));
+}
 
-  const games = room.games.length > 1 && self.host
-    ? h('div.games', room.games.map((g) =>
-      h(`button.game${g.id === room.game ? '.picked' : ''}`, { onclick: () => client.send({ t: 'pick', game: g.id }) }, g.name)))
+const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'));
+
+/** Nothing picked yet: everyone gathers, and the host sees the shelf of games. */
+function renderRoom() {
+  const { room } = state;
+  const self = me();
+  const count = room.players.length;
+
+  const shelf = self.host
+    ? [h('h2', 'Pick a game'), h('div.shelf', room.games.map((g) => {
+      const short = count < g.min;
+      return h('button.game-card', { disabled: short, onclick: () => client.send({ t: 'pick', game: g.id }) },
+        h('span.title', g.name),
+        h('span.blurb', g.blurb),
+        h('span.meta', short ? `Needs ${g.min} players, so ${g.min - count} more` : playerRange(g)));
+    }))]
     : null;
 
+  const footer = self.host
+    ? (count < 2 && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')))
+    : h('div.footer', h('p.hint', hostPlayer() ? `${hostPlayer().name} is choosing a game` : 'Waiting for the host'));
+
+  show('room',
+    brand(),
+    h('h1', count === 1 ? 'Just you so far' : `${count} of you here`),
+    playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, 'Remove', 'Tap again', () => client.send({ t: 'kick', id: p.id }))),
+    shelf,
+    footer,
+  );
+}
+
+/** A game is picked: the host sets it up and says who's playing. */
+function renderSetup() {
+  const { room } = state;
+  const self = me();
+  const g = picked();
+
   const options = h('div.options');
-  loadGame(room.game).then((module) => {
+  loadGame(g.id).then((module) => {
     module.renderOptions?.(options, {
       options: room.options,
       canEdit: self.host,
@@ -99,17 +155,24 @@ function renderLobby() {
     });
   });
 
+  const players = playerList((p) => (self.host
+    ? h(`button.toggle${p.playing ? '.on' : ''}`,
+      { 'aria-pressed': String(p.playing), onclick: () => client.send({ t: 'seat', id: p.id, playing: !p.playing }) },
+      p.playing ? 'Playing' : 'Watching')
+    : h('span.tag', p.playing ? 'Playing' : 'Watching')));
+
   const footer = self.host
     ? h('div.footer',
       !room.canStart && h('p.hint', room.startRequirement),
-      h('button.primary', { disabled: !room.canStart, onclick: () => client.send({ t: 'start' }) }, `Start ${picked.name}`))
-    : h('div.footer', h('p.hint', host ? `Waiting for ${host.name} to start` : 'Waiting for the host'));
+      h('button.primary', { disabled: !room.canStart, onclick: () => client.send({ t: 'start' }) }, `Start ${g.name}`),
+      h('button.quiet', { onclick: () => client.send({ t: 'unpick' }) }, 'Choose another game'))
+    : h('div.footer', h('p.hint', `Waiting for ${hostPlayer()?.name || 'the host'} to start`));
 
-  show('lobby',
-    h('header', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('h1', picked.name),
-      h('p.hint', `${picked.min} to ${picked.max} players`)),
-    games,
-    h('h2', `Players (${room.players.length})`),
+  show('setup',
+    brand(),
+    h('h1', g.name),
+    h('p.hint', g.blurb),
+    h('h2', self.host ? `Who's playing (${playerRange(g)})` : "Who's playing"),
     players,
     options,
     footer,
@@ -141,7 +204,10 @@ function renderGame() {
     const stage = h('div.stage');
     show('game', h('div.chrome'), stage);
     const view = module.mount(stage, {
+      /** A move in the game. */
       send: (action) => client.send({ t: 'act', a: action }),
+      /** Something the room handles for the host: {t:"end"} or {t:"skip"}. */
+      room: (msg) => client.send(msg),
       toast,
     });
     game = { id, view };
@@ -154,38 +220,28 @@ function renderGame() {
   });
 }
 
-/** The thin bar above the game: its name, and for the host a way to end it. */
+/** For the host only: a way to end the game. Guests get that height back for the game. */
 function updateGameChrome() {
   const chrome = app.querySelector('.chrome');
   if (!chrome) return;
-  const picked = state.room.games.find((g) => g.id === state.room.game);
-  const over = state.public?.over;
-  let end = null;
-  if (me()?.host) {
-    end = h('button.quiet', over ? 'Back to lobby' : 'End game');
-    end.addEventListener('click', () => {
-      // Ending mid-game needs a second tap.
-      if (over || end.dataset.armed) return client.send({ t: 'end' });
-      end.dataset.armed = '1';
-      end.textContent = 'Tap again to end';
-      setTimeout(() => { delete end.dataset.armed; end.textContent = 'End game'; }, 3000);
-    });
-  }
-  chrome.replaceChildren(...[h('span.title', picked.name), end].filter(Boolean));
+  const host = me()?.host;
+  chrome.hidden = !host;
+  if (!host) return;
+  chrome.replaceChildren(state.public?.over
+    ? h('button.quiet', { onclick: () => client.send({ t: 'end' }) }, 'Play again')
+    : twoTap('end', 'End game', 'Tap again to end', () => client.send({ t: 'end' })));
 }
 
 function render() {
-  if (!me()) return;
-  if (state.room.phase === 'game') {
-    renderGame();
-  } else {
-    unmountGame();
-    renderLobby();
-  }
+  if (!state || !me()) return;
+  const { phase } = state.room;
+  if (phase === 'game') return renderGame();
+  unmountGame();
+  if (phase === 'setup') renderSetup(); else renderRoom();
 }
 
 if (!client.hasRoom()) {
-  showMessage('Scan the code on the TV to join a game.');
+  showMessage('Scan the code on the TV to join.');
 } else if (client.hasSeat()) {
   show('message', h('div.message', h('p', 'Joining…')));
   client.start('');

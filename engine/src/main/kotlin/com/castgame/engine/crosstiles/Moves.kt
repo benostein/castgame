@@ -61,7 +61,7 @@ fun checkMove(board: List<Cell?>, placed: List<Placement>, isWord: (String) -> B
     val startR = placed.minOf { it.r }
     val startC = placed.minOf { it.c }
     for (k in 0..steps) {
-        if (at(startR + dr * k, startC + dc * k) == null) return MoveCheck.Illegal("Tiles can't have gaps between them")
+        if (at(startR + dr * k, startC + dc * k) == null) return MoveCheck.Illegal("No gaps between tiles")
     }
 
     if (board.all { it == null }) {
@@ -72,7 +72,7 @@ fun checkMove(board: List<Cell?>, placed: List<Placement>, isWord: (String) -> B
             listOf(p.r - 1 to p.c, p.r + 1 to p.c, p.r to p.c - 1, p.r to p.c + 1)
                 .any { (r, c) -> Layout.inBounds(r, c) && board[Layout.index(r, c)] != null }
         }
-        if (!touches) return MoveCheck.Illegal("Tiles must join onto the words already there")
+        if (!touches) return MoveCheck.Illegal("Tiles must touch a word on the board")
     }
 
     /** The word running through (r, c) in direction (dr, dc), or null if it's a lone letter. */

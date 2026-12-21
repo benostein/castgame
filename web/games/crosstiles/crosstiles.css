@@ -1,4 +1,7 @@
-/* Crosstiles: board and tiles (phone and TV), then the phone layout, then the TV layout. */
+/* Crosstiles: board and tiles (phone and TV), then the phone layout, then the TV layout.
+   Everything on the board is sized in --u (1% of the board's width, set by board.js) and
+   positioned with top/left rather than newer shorthands, because old Chromecasts and
+   iPhones run old browsers. */
 
 .ct {
   --tile: #f1ede4;
@@ -13,25 +16,27 @@
 /* ---------- Board ---------- */
 
 .board {
-  --gap: max(1px, 0.25cqw);
-  container-type: inline-size;
+  --u: 3px;
+  --gap: max(1px, calc(0.25 * var(--u)));
   display: grid;
   grid-template-columns: repeat(var(--n, 15), 1fr);
+  grid-template-rows: repeat(var(--n, 15), 1fr);
   gap: var(--gap);
-  aspect-ratio: 1;
   padding: var(--gap);
   background: #000;
-  border-radius: 1.2cqw;
+  border-radius: calc(1.2 * var(--u));
+  flex: none;
 }
 
 .cell {
   position: relative;
-  aspect-ratio: 1;
-  border-radius: 0.9cqw;
+  min-width: 0;
+  min-height: 0;
+  border-radius: calc(0.9 * var(--u));
   background: var(--square);
   display: grid;
   place-items: center;
-  font-size: 2.1cqw;
+  font-size: calc(2.1 * var(--u));
   font-weight: 600;
   color: rgba(255, 255, 255, 0.55);
 }
@@ -50,7 +55,7 @@
 }
 
 /* Where the next tile will go, with a mark on the side it's heading. */
-.cell.cursor { box-shadow: inset 0 0 0 0.5cqw var(--accent-soft); }
+.cell.cursor { box-shadow: inset 0 0 0 calc(0.5 * var(--u)) var(--accent-soft); }
 .cell.cursor::after {
   content: "";
   position: absolute;
@@ -58,7 +63,7 @@
   top: 50%;
   width: 0;
   height: 0;
-  border: 1cqw solid transparent;
+  border: calc(1 * var(--u)) solid transparent;
   border-left-color: var(--accent-soft);
   border-right-width: 0;
   transform: translateY(-50%);
@@ -68,7 +73,7 @@
   left: 50%;
   top: auto;
   bottom: 8%;
-  border: 1cqw solid transparent;
+  border: calc(1 * var(--u)) solid transparent;
   border-top-color: var(--accent-soft);
   border-bottom-width: 0;
   transform: translateX(-50%);
@@ -76,24 +81,28 @@
 
 .tile {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   border-radius: inherit;
   background: var(--tile);
   color: var(--tile-ink);
   display: grid;
   place-items: center;
-  animation: tile-in 260ms var(--ease-out);
+  transition: box-shadow 200ms ease-out, background-color 200ms ease-out;
+  animation: tile-in 180ms var(--ease-out);
 }
-.tile .letter { font-size: 4.3cqw; font-weight: 600; line-height: 1; }
-.tile .value { position: absolute; right: 9%; bottom: 6%; font-size: 1.7cqw; font-weight: 600; line-height: 1; opacity: 0.7; }
+.tile .letter { font-size: calc(4.3 * var(--u)); font-weight: 600; line-height: 1; }
+.tile .value { position: absolute; right: 9%; bottom: 6%; font-size: calc(1.7 * var(--u)); font-weight: 600; line-height: 1; opacity: 0.7; }
 .tile.blank .letter { color: #7b7f8c; }
 /* Being laid out, not played yet. */
-.tile.pending { background: #cfe0ff; box-shadow: inset 0 0 0 0.45cqw var(--accent); }
+.tile.pending { background: #cfe0ff; box-shadow: inset 0 0 0 calc(0.45 * var(--u)) var(--accent); }
 /* The move just played, ringed in the mover's colour. */
-.tile.last { box-shadow: inset 0 0 0 0.5cqw var(--seat, var(--accent)); }
+.tile.last { box-shadow: inset 0 0 0 calc(0.5 * var(--u)) var(--seat, var(--accent)); }
 
 @keyframes tile-in {
-  from { transform: scale(0.6); opacity: 0; }
+  from { transform: scale(0.88); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
@@ -118,27 +127,33 @@
   display: flex;
   flex-direction: column;
   border: 2px solid transparent;
-  transition: border-color 200ms ease-out;
+  transition: border-color 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out;
 }
-.ct-score.active { border-color: var(--seat); }
-.ct-score .name { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-score .name { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 200ms ease-out; }
 .ct-score.away .name { color: var(--text-3); }
 .ct-score .points { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Whose turn it is: the whole card takes their colour, so it reads at a glance. */
+.ct-score.active { background: var(--seat); border-color: var(--seat); color: #111; }
+.ct-score.active .name { color: rgba(0, 0, 0, 0.7); }
 .ct-meta { flex: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-size: 12px; color: var(--text-2); padding: 0 4px; }
-.ct-meta .timer { font-size: 18px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.ct-meta .timer { font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ct-meta .timer.low { color: var(--danger); }
+.ct-meta .timer:empty { display: none; }
 
 .ct-board-area { position: relative; flex: 1; min-height: 0; }
 .ct-board-wrap {
-  container-type: size;
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
-.ct-board-wrap .board { width: min(100cqw, 100cqh); }
-.ct-board-wrap.zoomed { display: block; overflow: auto; overscroll-behavior: contain; }
-.ct-board-wrap.zoomed .board { width: calc(min(100cqw, 100cqh) * 1.9); }
+.ct-board-wrap.zoomed { display: block; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ct-board-wrap .cell { touch-action: manipulation; }
 
 .ct-zoom {
   position: absolute;
@@ -162,6 +177,7 @@
   flex-wrap: wrap;
   gap: 4px 10px;
   text-align: center;
+  text-wrap: balance;
   font-size: 15px;
   padding: 0 6px;
 }
@@ -170,35 +186,42 @@
 .ct-info .words span { background: var(--surface-2); border-radius: 6px; padding: 2px 8px; font-weight: 600; letter-spacing: 0.04em; }
 .ct-info .words .bad { color: var(--danger); text-decoration: line-through; }
 .ct-info .total { color: var(--good); font-weight: 600; }
+.ct-skip { min-height: 44px; padding: 0 16px; font-size: 14px; }
 
-.ct-rack { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 8px; background: var(--surface); border-radius: var(--radius-l); }
+.ct-rack { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 8px; background: var(--surface); border-radius: var(--radius-m); }
 .ct-rack-tile {
   position: relative;
-  aspect-ratio: 1;
   min-height: 0;
-  padding: 0;
-  border-radius: 9px;
+  /* Square without aspect-ratio: the padding is measured against the width. */
+  height: 0;
+  padding: 0 0 100%;
+  border-radius: 8px;
   background: var(--tile);
   color: var(--tile-ink);
-  display: grid;
-  place-items: center;
+  transition: opacity 150ms ease-out, transform 150ms var(--ease-out);
 }
-.ct-rack-tile .letter { font-size: 24px; font-weight: 600; line-height: 1; }
+.ct-rack-tile .letter { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 24px; font-weight: 600; line-height: 1; }
 .ct-rack-tile .value { position: absolute; right: 5px; bottom: 3px; font-size: 11px; font-weight: 600; opacity: 0.7; }
-.ct-rack-tile.gone { opacity: 0.12; }
+/* Laid on the board. Still tappable: that takes it back. */
+.ct-rack-tile.gone { opacity: 0.25; }
 .ct-rack-tile.picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
 
-.ct-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; min-height: 48px; }
+.ct-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; min-height: 56px; }
+.ct-actions.two { grid-template-columns: 1fr 1.3fr; }
 .ct-actions button { padding: 0 6px; }
-.ct-actions:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1.3fr; }
 
 .ct-overlay {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(0, 0, 0, 0.72);
   z-index: 5;
+  animation: fade-in 220ms ease-out;
 }
 .ct-sheet {
   width: min(340px, 92%);
@@ -212,10 +235,11 @@
   gap: 12px;
   animation: sheet-in 320ms var(--ease-out);
 }
-.ct-sheet h2 { font-size: 22px; font-weight: 500; color: var(--text); margin: 0; }
+.ct-sheet h2 { font-size: 22px; font-weight: 500; color: var(--text); margin: 0; text-wrap: balance; }
 .ct-sheet p { margin: 0; color: var(--text-2); }
+.ct-sheet .wait { text-align: center; padding: 8px 0 0; }
 .ct-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.ct-letters button { min-height: 44px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 9px; }
+.ct-letters button { min-height: 44px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
 .ct-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ct-results li { display: flex; align-items: center; gap: 10px; font-size: 17px; }
 .ct-results .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--seat); flex: none; }
@@ -226,28 +250,42 @@
   from { transform: translateY(16px) scale(0.97); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 /* ---------- TV ---------- */
 
 .ct-tv {
+  /* Premium squares a touch brighter: TVs crush dark colours. */
+  --dl: #23513f;
+  --dw: #24418c;
   position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4vh;
-  padding: 3vh 4vh;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  /* Some TVs cut off the edges of the picture, so nothing sits within 5% of them. */
+  padding: 5vh 5vw;
 }
-.ct-tv .board { height: 94vh; width: 94vh; }
-.ct-tv .cell::before { opacity: 0.9; }
+.ct-tv .board { height: 90vh; width: 90vh; }
+.ct-tv .cell { font-size: calc(2.6 * var(--u)); color: rgba(255, 255, 255, 0.8); }
+.ct-tv .tile { animation-duration: 240ms; }
+.ct-tv .tile .value { font-size: calc(2.3 * var(--u)); opacity: 0.8; }
 
-.ct-side { display: flex; flex-direction: column; min-width: 0; padding: 1vh 0; }
-.ct-side h1 { font-size: 4.4vh; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 3vh; }
+.ct-side { flex: 1; display: flex; flex-direction: column; min-width: 0; margin-left: 4vh; }
 
-.ct-tv-players { display: flex; flex-direction: column; gap: 1.4vh; }
+.ct-tv-turn { font-size: 5vh; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; margin: 0 0 3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-tv-turn.over { font-size: 7vh; white-space: normal; }
+.ct-tv-turn .who { color: var(--seat); }
+
+.ct-tv-players { display: flex; flex-direction: column; }
 .ct-tv-player {
   display: flex;
   align-items: center;
-  gap: 2vh;
+  margin-bottom: 1.4vh;
   padding: 1.8vh 2.4vh;
   background: var(--surface);
   border-radius: 2.4vh;
@@ -255,22 +293,23 @@
   transition: border-color 300ms ease-out, background-color 300ms ease-out;
 }
 .ct-tv-player.active { border-color: var(--seat); background: var(--surface-2); }
-.ct-tv-player .dot { width: 2vh; height: 2vh; border-radius: 50%; background: var(--seat); flex: none; }
+.ct-tv-player .dot { width: 2vh; height: 2vh; border-radius: 50%; background: var(--seat); flex: none; margin-right: 2vh; }
 .ct-tv-player .name { font-size: 3.6vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-tv-player.away .name { color: var(--text-3); }
-.ct-tv-player .note { font-size: 2.2vh; color: var(--text-2); flex: none; }
-.ct-tv-player .points { margin-left: auto; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-tv-player .note { font-size: 2.2vh; color: var(--text-2); flex: none; margin-left: 2vh; }
+.ct-tv-player .note:empty { display: none; }
+.ct-tv-player .points { margin-left: auto; padding-left: 2vh; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.ct-tv-status { margin-top: 3vh; display: flex; align-items: baseline; justify-content: space-between; font-size: 2.8vh; color: var(--text-2); }
+.ct-tv-status { margin-top: 1.6vh; display: flex; align-items: baseline; justify-content: space-between; font-size: 2.8vh; color: var(--text-2); }
 .ct-tv-status .timer { font-size: 5vh; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .ct-tv-status .timer.low { color: var(--danger); }
 
 .ct-tv-move { margin-top: auto; }
 .ct-tv-move .what { font-size: 3vh; color: var(--text-2); }
-.ct-tv-move .words { display: flex; flex-wrap: wrap; gap: 1.2vh; margin-top: 1.4vh; }
-.ct-tv-move .words span { background: var(--surface-2); border-radius: 1.2vh; padding: 0.6vh 1.6vh; font-size: 3.2vh; font-weight: 600; letter-spacing: 0.04em; }
+.ct-tv-move .words { display: flex; flex-wrap: wrap; margin-top: 0.4vh; }
+.ct-tv-move .words span { background: var(--surface-2); border-radius: 1.2vh; padding: 0.6vh 1.6vh; margin: 1vh 1.2vh 0 0; font-size: 3.2vh; font-weight: 600; letter-spacing: 0.04em; }
 .ct-tv-move .words small { font-size: 2.2vh; font-weight: 500; color: var(--text-2); margin-left: 1vh; letter-spacing: 0; }
-.ct-tv-move .definition { margin-top: 1.8vh; font-size: 2.6vh; line-height: 1.35; color: var(--text-2); }
-.ct-tv-move .definition b { color: var(--text); font-weight: 500; }
 
-.ct-tv-winner { margin-top: 3vh; font-size: 5vh; font-weight: 500; letter-spacing: -0.01em; }
+@media (prefers-reduced-motion: reduce) {
+  .tile, .ct-sheet, .ct-overlay { animation: none; }
+}

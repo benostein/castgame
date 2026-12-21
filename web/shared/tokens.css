@@ -26,20 +26,21 @@
   --good: #3ecf8e;
 
   --radius-s: 8px;
-  --radius-m: 14px;
-  --radius-l: 22px;
+  --radius-m: 16px;
+  --radius-l: 28px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --font: "CastGame Sans", "Google Sans", Roboto, system-ui, sans-serif;
 }
 
-/* One colour per seat; the room hands out indexes 0-7. */
-.seat-0 { --seat: #2d6bff; }
+/* One colour per seat; the room hands out indexes 0-7. None is the accent blue, which is
+   kept for things you can act on. */
+.seat-0 { --seat: #f2c744; }
 .seat-1 { --seat: #ff7a3d; }
 .seat-2 { --seat: #3ecf8e; }
 .seat-3 { --seat: #e85d9f; }
-.seat-4 { --seat: #f2c744; }
+.seat-4 { --seat: #ff5a7a; }
 .seat-5 { --seat: #9b7bff; }
 .seat-6 { --seat: #3ec9d6; }
 .seat-7 { --seat: #c9d24a; }

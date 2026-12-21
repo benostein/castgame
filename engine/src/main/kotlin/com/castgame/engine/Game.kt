@@ -17,6 +17,9 @@ sealed interface ActionResult {
 interface GameDefinition {
     val id: String
     val name: String
+
+    /** One line for the game shelf, saying what kind of game it is. */
+    val blurb: String
     val players: IntRange
 
     /** Every option the host can change, with its default. Only these keys are accepted. */
@@ -45,6 +48,18 @@ interface GameSession {
     fun nextDeadline(): Long?
 
     fun onDeadline(now: Long)
+
+    /**
+     * Stops or restarts any running timer. The room pauses a game while none of its players
+     * are connected, so a game left alone (or restored later) doesn't play itself out.
+     */
+    fun setPaused(paused: Boolean, now: Long)
+
+    /**
+     * The host wants to move on without whoever the game is waiting for, usually because their
+     * phone has dropped. False if the game isn't waiting on anyone.
+     */
+    fun skip(now: Long): Boolean
 
     fun snapshot(): String
 
