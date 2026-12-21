@@ -28,7 +28,10 @@ const client = connect({
   onStatus(status) {
     banner.hidden = status !== 'offline';
   },
-  onError: toast,
+  // A game can show these itself, where they won't cover anything.
+  onError(message) {
+    if (!game?.view.showError?.(message)) toast(message);
+  },
   onRefused: leaveRoom,
   // Same screen, but the client keeps trying: the next state redraws the room.
   onStopped: leaveRoom,

@@ -134,6 +134,7 @@
 .th-spelt { font-size: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .th-spelt.good { color: var(--good); }
 .th-spelt + span { margin-left: 10px; }
+.th-error { font-size: 16px; font-weight: 500; color: var(--danger); text-align: center; white-space: normal; }
 .th-length { font-size: 18px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .th-note { margin: 0; font-size: 15px; color: var(--text-2); }
 

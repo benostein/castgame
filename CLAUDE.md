@@ -39,7 +39,7 @@ When the host stops, the room is saved. The home screen only mentions the past i
 ## Adding a game
 
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear.
-2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
+2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
 3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
 4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
 
