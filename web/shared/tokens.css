@@ -1,0 +1,64 @@
+/* CastGame design tokens. Same system as CastPic (Google Sans, black surfaces, soft corners,
+   ease-out motion) with a blue accent. Used by the player pages and the TV. */
+
+@font-face {
+  font-family: "CastGame Sans";
+  /* The Chromecast has Google Sans built in; the bundled copy (OFL) covers phones. */
+  src: local("Google Sans"), local("GoogleSans-Regular"), url("fonts/GoogleSans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --accent: #2d6bff;
+  --accent-soft: #8fb1ff;
+  --on-accent: #fff;
+
+  --bg: #000;
+  --surface: #161616;
+  --surface-2: #1f1f1f;
+  --surface-3: #2a2a2a;
+  --line: #2e2e2e;
+  --text: #f2f2f2;
+  --text-2: #a8a8a8;
+  --text-3: #6f6f6f;
+  --danger: #ff5a5f;
+  --good: #3ecf8e;
+
+  --radius-s: 8px;
+  --radius-m: 14px;
+  --radius-l: 22px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --font: "CastGame Sans", "Google Sans", Roboto, system-ui, sans-serif;
+}
+
+/* One colour per seat; the room hands out indexes 0-7. */
+.seat-0 { --seat: #2d6bff; }
+.seat-1 { --seat: #ff7a3d; }
+.seat-2 { --seat: #3ecf8e; }
+.seat-3 { --seat: #e85d9f; }
+.seat-4 { --seat: #f2c744; }
+.seat-5 { --seat: #9b7bff; }
+.seat-6 { --seat: #3ec9d6; }
+.seat-7 { --seat: #c9d24a; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, input {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] { display: none !important; }

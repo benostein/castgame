@@ -1,0 +1,141 @@
+package com.castgame.host
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.util.Log
+import com.castgame.engine.crosstiles.BundledWords
+import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.crosstiles.WordList
+import com.castgame.server.GameServer
+import com.castgame.server.RoomStore
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** The room this phone is hosting, as the rest of the app sees it. */
+data class Hosting(
+    /** The host's own game page, on this phone. Carries the host key: never show or share it. */
+    val hostUrl: String,
+    /** What guests open, or null when the phone has no Wi-Fi address to give them. */
+    val joinUrl: String?,
+)
+
+/**
+ * Runs the game server on this phone while a room is open. The room is saved to app storage
+ * every time it changes, so a game survives the app being closed: [start] picks it back up.
+ */
+class GameHost private constructor(context: Context) {
+
+    private val app = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+    private val saved = File(app.filesDir, "room.json")
+    private var server: GameServer? = null
+    private var tvJob: Job? = null
+    private var words: WordList? = null
+
+    private val _hosting = MutableStateFlow<Hosting?>(null)
+    /** Null while nothing is being hosted, or while the server is still starting. */
+    val hosting: StateFlow<Hosting?> = _hosting.asStateFlow()
+
+    private val _tv = MutableStateFlow<String?>(null)
+    /** The latest message for the TV. Kept after hosting stops so the TV isn't left stale mid-swap. */
+    val tv: StateFlow<String?> = _tv.asStateFlow()
+
+    private val store = object : RoomStore {
+        override fun load(): String? = saved.takeIf { it.exists() }?.readText()
+        override fun save(snapshot: String) {
+            // Write then rename, so a crash mid-write can't leave half a file.
+            val tmp = File(saved.path + ".tmp")
+            tmp.writeText(snapshot)
+            tmp.renameTo(saved)
+        }
+        override fun clear() { saved.delete() }
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = refreshAddress()
+        override fun onLost(network: Network) = refreshAddress()
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refreshAddress()
+    }
+
+    /** True if a room from an earlier session is waiting to be carried on. */
+    val hasSavedRoom: Boolean get() = saved.exists()
+
+    /** Starts hosting. With [fresh], any saved room is thrown away first. */
+    fun start(fresh: Boolean = false) {
+        scope.launch {
+            lock.withLock {
+                if (server != null) {
+                    if (fresh) server?.newRoomNow()
+                    publish()
+                    return@withLock
+                }
+                if (fresh) store.clear()
+                try {
+                    val wordList = words ?: BundledWords.load().also { words = it }
+                    val started = GameServer(
+                        games = listOf(Crosstiles(wordList)),
+                        web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
+                        store = store,
+                    )
+                    started.start()
+                    server = started
+                    tvJob = scope.launch { started.tv.collect { _tv.value = it } }
+                    app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
+                    HostService.start(app)
+                    publish()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Couldn't start hosting", e)
+                }
+            }
+        }
+    }
+
+    /** Stops hosting. The room stays saved and can be carried on later. */
+    fun stop() {
+        scope.launch {
+            lock.withLock {
+                val running = server ?: return@withLock
+                runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
+                tvJob?.cancel()
+                running.stop()
+                server = null
+                _hosting.value = null
+                HostService.stop(app)
+            }
+        }
+    }
+
+    private fun refreshAddress() {
+        scope.launch { lock.withLock { publish() } }
+    }
+
+    /** Works out the addresses again; the phone's IP changes when it moves between networks. */
+    private fun publish() {
+        val running = server ?: return
+        val ip = NetworkUtils.localIpv4(app)
+        val joinUrl = ip?.let { "http://$it:${running.port}${running.joinPath}" }
+        if (running.joinUrl != joinUrl) running.joinUrl = joinUrl
+        _hosting.value = Hosting(hostUrl = "http://127.0.0.1:${running.port}${running.hostPath}", joinUrl = joinUrl)
+    }
+
+    companion object {
+        private const val TAG = "GameHost"
+
+        @Volatile private var instance: GameHost? = null
+
+        fun get(context: Context): GameHost =
+            instance ?: synchronized(this) { instance ?: GameHost(context).also { instance = it } }
+    }
+}

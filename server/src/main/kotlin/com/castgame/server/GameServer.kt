@@ -1,0 +1,332 @@
+package com.castgame.server
+
+import com.castgame.engine.GameDefinition
+import com.castgame.engine.JoinResult
+import com.castgame.engine.PlayerId
+import com.castgame.engine.Room
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.DefaultWebSocketServerSession
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import java.io.InputStream
+import java.net.ServerSocket
+import java.security.SecureRandom
+import kotlin.random.Random
+import kotlin.random.asKotlinRandom
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+
+/** Where the player pages come from: a folder on a laptop, the APK's assets on a phone. */
+fun interface WebFiles {
+    /** [path] is relative, like "player/index.html". Null if there's no such file. */
+    fun open(path: String): InputStream?
+}
+
+/** Keeps the room across restarts. */
+interface RoomStore {
+    fun load(): String?
+    fun save(snapshot: String)
+    fun clear()
+}
+
+/**
+ * Hosts one [Room] on the local network: serves the player pages over HTTP and talks to each
+ * player's browser over a WebSocket. The TV isn't a client; whoever owns the Cast session
+ * collects [tv] and forwards it.
+ *
+ * Wire format (JSON text frames on /ws?r=<room token>):
+ *   in   {t:"join", name, secret?, host?}      first message; secret reclaims a seat, host is the host key
+ *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, ...
+ *   out  {t:"joined", id, secret}
+ *        {t:"refused", reason}                 then the socket closes; don't reconnect
+ *        {t:"state", rev, now, you, room, public, private}
+ *        {t:"error", message}                  the last message was rejected
+ */
+class GameServer(
+    private val games: List<GameDefinition>,
+    private val web: WebFiles,
+    private val store: RoomStore? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val rng: Random = SecureRandom().asKotlinRandom(),
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val lock = Mutex()
+    private var engine: EmbeddedServer<*, *>? = null
+    private var timer: Job? = null
+
+    private var room: Room = store?.load()?.let { runCatching { Room.restore(it, games, rng) }.getOrNull() } ?: newRoom()
+    private val connections = HashMap<PlayerId, MutableSet<DefaultWebSocketServerSession>>()
+    private val tvSockets = HashSet<DefaultWebSocketServerSession>()
+
+    var port: Int = 0
+        private set
+
+    /** The address guests should open, shown as a QR code on the TV. Set by whoever knows the phone's IP. */
+    @Volatile
+    var joinUrl: String? = null
+        set(value) {
+            field = value
+            scope.launch { lock.withLock { publishTv() } }
+        }
+
+    private val _tv = MutableStateFlow<String?>(null)
+
+    /** The latest message for the TV, as JSON: {t:"state", rev, now, joinUrl, room, public}. */
+    val tv: StateFlow<String?> = _tv.asStateFlow()
+
+    /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
+    val joinPath: String get() = "/?r=${room.token}"
+
+    /** The same, with the key that makes the opener the host. Only ever for the host's own device. */
+    val hostPath: String get() = "$joinPath&h=${room.hostKey}"
+
+    /** True if a game was under way when the room was restored or last changed. */
+    val gameInProgress: Boolean get() = room.session != null
+
+    fun start(preferredPort: Int = DEFAULT_PORT) {
+        check(engine == null) { "Already started" }
+        port = (preferredPort until preferredPort + 20).firstOrNull(::isFree) ?: error("No free port")
+        engine = embeddedServer(CIO, port = port, host = "0.0.0.0") {
+            install(WebSockets) {
+                pingPeriod = 15.seconds
+                timeout = 30.seconds
+                maxFrameSize = 64 * 1024
+            }
+            routing {
+                webSocket("/ws") { serve(call.request.queryParameters["r"]) }
+                webSocket("/ws-tv") { serveTv(call.request.queryParameters["r"]) }
+                get("/") {
+                    val query = call.request.local.uri.substringAfter('?', "")
+                    call.respondRedirect("/player/" + if (query.isEmpty()) "" else "?$query")
+                }
+                get("/{path...}") {
+                    val segments = call.parameters.getAll("path").orEmpty()
+                    var path = segments.joinToString("/")
+                    if (call.request.local.uri.substringBefore('?').endsWith("/")) path += "/index.html"
+                    val bytes = if (segments.any { it == ".." || it.startsWith(".") }) null
+                    else web.open(path.replace("//", "/"))?.use { it.readBytes() }
+                    if (bytes == null) {
+                        call.respond(HttpStatusCode.NotFound)
+                    } else {
+                        // Pages are tiny and local; always fresh beats cached.
+                        call.response.header(HttpHeaders.CacheControl, "no-cache")
+                        call.respondBytes(bytes, contentType(path))
+                    }
+                }
+            }
+        }.also { it.start(wait = false) }
+        scope.launch { lock.withLock { publishTv(); scheduleTimer() } }
+    }
+
+    fun stop() {
+        engine?.stop(gracePeriodMillis = 200, timeoutMillis = 1000)
+        engine = null
+        scope.cancel()
+    }
+
+    /** Throws the room away and starts an empty one. Everyone connected is dropped. */
+    suspend fun newRoomNow() = lock.withLock {
+        val gone = connections.values.flatten() + tvSockets
+        connections.clear()
+        tvSockets.clear()
+        room = newRoom()
+        store?.clear()
+        gone.forEach { it.refuse("That game has ended") }
+        publishTv()
+        scheduleTimer()
+    }
+
+    private fun newRoom() = Room(token = randomId(10), hostKey = randomId(24), games = games, rng = rng)
+
+    private suspend fun DefaultWebSocketServerSession.serve(token: String?) {
+        var playerId: PlayerId? = null
+        try {
+            for (frame in incoming) {
+                val msg = (frame as? Frame.Text)?.readText()?.let(::parse) ?: continue
+                val id = playerId
+                if (id == null) {
+                    if (msg.string("t") != "join") continue
+                    val result = lock.withLock {
+                        if (token != room.token) return@withLock JoinResult.Refused("That game has ended. Scan the code on the TV to join the new one.")
+                        val joined = room.join(msg.string("name") ?: "", msg.string("secret"), msg.string("host"))
+                        if (joined is JoinResult.Joined) {
+                            connections.getOrPut(joined.player.id) { HashSet() } += this
+                            push(buildJsonObject {
+                                put("t", "joined")
+                                put("id", joined.player.id)
+                                put("secret", joined.player.secret)
+                            })
+                            room.setConnected(joined.player.id, true)
+                            changed()
+                        }
+                        joined
+                    }
+                    when (result) {
+                        is JoinResult.Joined -> playerId = result.player.id
+                        is JoinResult.Refused -> {
+                            refuse(result.reason)
+                            return
+                        }
+                    }
+                } else {
+                    lock.withLock {
+                        // A kicked player's socket may still be draining.
+                        if (connections[id]?.contains(this) != true) return@withLock
+                        val before = room.rev
+                        val error = room.handle(id, msg, clock())
+                        if (error != null) push(buildJsonObject { put("t", "error"); put("message", error) })
+                        if (room.rev != before) changed()
+                    }
+                }
+            }
+        } finally {
+            val id = playerId
+            if (id != null) withContext(NonCancellable) {
+                lock.withLock {
+                    val mine = connections[id]
+                    if (mine != null && mine.remove(this@serve) && mine.isEmpty()) {
+                        connections.remove(id)
+                        room.setConnected(id, false)
+                        changed()
+                    }
+                }
+            }
+        }
+    }
+
+    /** The TV's view over a socket, for trying the TV page in a desktop browser. A real TV gets it over Cast. */
+    private suspend fun DefaultWebSocketServerSession.serveTv(token: String?) {
+        lock.withLock {
+            if (token != room.token) {
+                refuse("That game has ended")
+                return
+            }
+            tvSockets += this
+            _tv.value?.let { outgoing.trySend(Frame.Text(it)) }
+        }
+        try {
+            for (frame in incoming) Unit
+        } finally {
+            withContext(NonCancellable) { lock.withLock { tvSockets -= this@serveTv } }
+        }
+    }
+
+    /** Call with [lock] held after the room changes: tells everyone, saves, and resets the timer. */
+    private fun changed() {
+        val now = clock()
+        val seated = room.players.mapTo(HashSet()) { it.id }
+        val each = connections.entries.iterator()
+        while (each.hasNext()) {
+            val (id, sockets) = each.next()
+            if (id in seated) {
+                val text = withNow(room.stateFor(id), now).toString()
+                sockets.forEach { it.pushText(text) }
+            } else {
+                each.remove()
+                sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room") } }
+            }
+        }
+        publishTv()
+        store?.save(room.snapshot())
+        scheduleTimer()
+    }
+
+    private fun publishTv() {
+        val state = JsonObject(withNow(room.tvState(), clock()) + ("joinUrl" to JsonPrimitive(joinUrl)))
+        val text = state.toString()
+        _tv.value = text
+        tvSockets.forEach { it.pushText(text) }
+    }
+
+    private fun scheduleTimer() {
+        timer?.cancel()
+        val deadline = room.nextDeadline() ?: return
+        timer = scope.launch {
+            delay((deadline - clock()).coerceAtLeast(0))
+            lock.withLock {
+                // changed() replaces this job; it must not cancel the one it's running in.
+                timer = null
+                if (room.tick(clock())) changed() else scheduleTimer()
+            }
+        }
+    }
+
+    private fun withNow(state: JsonObject, now: Long) = JsonObject(state + ("now" to JsonPrimitive(now)))
+
+    private fun DefaultWebSocketServerSession.push(msg: JsonObject) = pushText(msg.toString())
+
+    /** Never waits: a phone that can't keep up is dropped and will reconnect to the latest state. */
+    private fun DefaultWebSocketServerSession.pushText(text: String) {
+        if (outgoing.trySend(Frame.Text(text)).isFailure) scope.launch { close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "slow")) }
+    }
+
+    private suspend fun DefaultWebSocketServerSession.refuse(reason: String) {
+        runCatching {
+            send(Frame.Text(buildJsonObject { put("t", "refused"); put("reason", reason) }.toString()))
+            close(CloseReason(CloseReason.Codes.NORMAL, "refused"))
+        }
+    }
+
+    private fun parse(text: String): JsonObject? = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+    private fun randomId(length: Int) = String(CharArray(length) { ID_CHARS[rng.nextInt(ID_CHARS.length)] })
+
+    private fun isFree(port: Int) = runCatching { ServerSocket(port).close() }.isSuccess
+
+    private fun contentType(path: String): ContentType = when (path.substringAfterLast('.', "")) {
+        "html" -> ContentType.Text.Html
+        "js", "mjs" -> ContentType.Text.JavaScript
+        "css" -> ContentType.Text.CSS
+        "svg" -> ContentType.Image.SVG
+        "png" -> ContentType.Image.PNG
+        "json" -> ContentType.Application.Json
+        "ttf" -> ContentType("font", "ttf")
+        "woff2" -> ContentType("font", "woff2")
+        "txt" -> ContentType.Text.Plain
+        else -> ContentType.Application.OctetStream
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 8765
+        private const val ID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
+    }
+}

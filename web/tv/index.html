@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CastGame</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="tv.css">
+  <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script src="../shared/vendor/qrcode.js"></script>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="lobby" class="hidden">
+    <div class="qr-card"><div id="qr"></div><div id="url"></div></div>
+    <div class="lobby-side">
+      <div class="brand"><img class="logo" src="../shared/logo.svg" alt=""><span>CastGame</span></div>
+      <h1 id="lobby-title">Scan to join</h1>
+      <p id="lobby-hint">Point your phone's camera at the code. No app needed.</p>
+      <div id="lobby-players"></div>
+    </div>
+  </div>
+  <div id="splash">
+    <img class="logo" src="../shared/logo.svg" alt="">
+    <div class="title">CastGame</div>
+    <div class="hint">Start a game on your phone</div>
+  </div>
+  <script type="module" src="tv.js"></script>
+</body>
+</html>

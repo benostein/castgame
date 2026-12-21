@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">CastGame</string>
+    <string name="hosting_channel">Game in progress</string>
+</resources>

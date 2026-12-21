@@ -1,0 +1,37 @@
+# CastGame
+
+Games night on your TV. One person hosts from the Android app and casts to a Chromecast. Everyone else scans the code on the TV and plays in their phone's browser. No app, no account, and nothing leaves your Wi-Fi.
+
+From the same family as [CastPic](https://github.com/benostein/castpic).
+
+## Games
+
+- **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), with an optional turn timer.
+
+## In this repo
+
+- `engine/` - game rules and the room model (pure Kotlin, unit tested)
+- `server/` - the server that runs on the host's phone, and a laptop runner for development
+- `app/` - the Android app (Kotlin, Jetpack Compose)
+- `web/` - what players' phones and the TV show (plain HTML/JS, no build step)
+
+## Try it on a laptop
+
+```
+./gradlew :server:run
+```
+
+Open the Host address it prints, then the Guests address in another tab with `&p=2` added, and the TV address in a third. Phones on the same Wi-Fi can join with the Phones address.
+
+## One-off setup for a real TV
+
+1. **Host the receiver.** Put `web/` somewhere on HTTPS, such as GitHub Pages. The receiver is `.../web/tv/`.
+2. **Register it.** At https://cast.google.com/publish add a Custom Receiver with that URL and copy its App ID.
+3. **Register your Chromecast as a test device** in the same console, if it isn't already. Unpublished receivers only run on registered devices.
+4. **Put the App ID in `gradle.properties`:** `castgame.receiverAppId=ABCD1234`
+
+Then `./gradlew installDebug` with the phone connected over USB.
+
+## Word list
+
+ENABLE, plus the British spellings in 12dicts' 2of4brif list. Both are in the public domain. `tools/build_words.py` builds the bundled list from them.

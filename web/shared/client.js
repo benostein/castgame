@@ -1,0 +1,122 @@
+// Connection to the room server on the host's phone.
+//
+// Out: {t:"join", name, secret, host} first, then room messages ({t:"start"}, {t:"act", a}, ...).
+// In:  {t:"joined", id, secret}, {t:"state", rev, now, you, room, public, private},
+//      {t:"error", message}, {t:"refused", reason}.
+// See GameServer.kt for the full list.
+
+const RETRY_MS = [300, 700, 1500, 3000];
+
+/**
+ * Joins the room in this page's URL (?r=<token>, plus &h=<key> on the host's own device) and
+ * keeps the connection alive. The seat's secret lives in localStorage, so a reload or a
+ * dropped connection gets the same seat back.
+ *
+ * handlers: onState(state), onStatus('connecting' | 'online' | 'offline'), onError(message),
+ *           onRefused(reason)
+ */
+export function connect(handlers) {
+  const params = new URLSearchParams(location.search);
+  const token = params.get('r');
+  // ?p=2 gives a second seat in the same browser, for trying things out on one machine.
+  const storageKey = `castgame:${token}:${params.get('p') || ''}`;
+  let socket = null;
+  let attempts = 0;
+  let stopped = false;
+  let lastRev = -1;
+  let name = '';
+
+  const saved = () => {
+    try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
+  };
+
+  function open() {
+    if (stopped) return;
+    handlers.onStatus?.(attempts === 0 ? 'connecting' : 'offline');
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    socket = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ t: 'join', name, secret: saved().secret || null, host: params.get('h') }));
+    };
+    socket.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      switch (msg.t) {
+        case 'joined':
+          attempts = 0;
+          lastRev = -1;
+          try { localStorage.setItem(storageKey, JSON.stringify({ secret: msg.secret })); } catch { /* private mode */ }
+          handlers.onStatus?.('online');
+          break;
+        case 'state':
+          if (msg.rev < lastRev) break;
+          lastRev = msg.rev;
+          // How far this device's clock is from the host's, for countdowns.
+          msg.clockOffset = msg.now - Date.now();
+          handlers.onState?.(msg);
+          break;
+        case 'error':
+          handlers.onError?.(msg.message);
+          break;
+        case 'refused':
+          stopped = true;
+          handlers.onRefused?.(msg.reason);
+          break;
+      }
+    };
+    socket.onclose = () => {
+      if (stopped) return;
+      const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)];
+      attempts++;
+      handlers.onStatus?.('offline');
+      setTimeout(open, wait);
+    };
+  }
+
+  // Phones suspend sockets in the background; come straight back when the page is shown again.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && socket && socket.readyState === WebSocket.CLOSED && !stopped) {
+      attempts = 0;
+      open();
+    }
+  });
+
+  return {
+    /** True if this browser already has a seat in this room. */
+    hasSeat: () => Boolean(saved().secret),
+    hasRoom: () => Boolean(token),
+    /** Starts connecting. playerName is only used the first time a seat is taken. */
+    start(playerName) {
+      name = playerName || '';
+      open();
+    },
+    send(msg) {
+      if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+      else handlers.onError?.('Not connected. Trying again…');
+    },
+  };
+}
+
+/** Tiny DOM helper: h('div.card', {onclick}, child, 'text'). */
+export function h(spec, ...rest) {
+  const [tag, ...classes] = spec.split('.');
+  const el = document.createElement(tag || 'div');
+  if (classes.length) el.className = classes.join(' ');
+  for (const item of rest.flat()) {
+    if (item == null || item === false) continue;
+    if (typeof item === 'object' && !(item instanceof Node)) {
+      for (const [key, value] of Object.entries(item)) {
+        if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+        else if (value === true) el.setAttribute(key, '');
+        else if (value !== false && value != null) el.setAttribute(key, value);
+      }
+    } else {
+      el.append(item);
+    }
+  }
+  return el;
+}
+
+/** Seconds left until a host-clock deadline, never negative. */
+export function secondsLeft(deadline, clockOffset) {
+  return Math.max(0, Math.ceil((deadline - (Date.now() + clockOffset)) / 1000));
+}

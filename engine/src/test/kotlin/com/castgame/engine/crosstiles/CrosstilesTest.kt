@@ -1,0 +1,210 @@
+package com.castgame.engine.crosstiles
+
+import com.castgame.engine.ActionResult
+import kotlin.random.Random
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CrosstilesTest {
+    private val words = WordList { it in setOf("CAT", "CATS", "AT", "DOG", "OH", "CO", "AH") }
+    private val definitions = Definitions { if (it == "CAT") "a small furry animal that ignores you" else null }
+    private val game = Crosstiles(words, definitions)
+
+    private fun session(
+        racks: Map<String, String>,
+        bag: String = "EEEEEEEEEEEEEE",
+        timer: Int = 0,
+        deadline: Long? = null,
+    ) = CrosstilesSession(
+        CrosstilesState(
+            order = racks.keys.toList(),
+            board = emptyBoard(),
+            bag = bag.toList(),
+            racks = racks.mapValues { it.value.toList() },
+            scores = racks.mapValues { 0 },
+            timerSeconds = timer,
+            deadline = deadline,
+        ),
+        words, definitions, Random(1),
+    )
+
+    private fun place(word: String, r: Int, c: Int, blanks: Set<Int> = emptySet()): JsonObject = buildJsonObject {
+        put("type", "place")
+        put("tiles", buildJsonArray {
+            word.forEachIndexed { i, ch ->
+                add(buildJsonObject {
+                    put("r", r)
+                    put("c", c + i)
+                    put("letter", ch.toString())
+                    put("blank", i in blanks)
+                })
+            }
+        })
+    }
+
+    private fun action(type: String) = buildJsonObject { put("type", type) }
+
+    private fun swap(tiles: String) = buildJsonObject {
+        put("type", "swap")
+        put("tiles", buildJsonArray { tiles.forEach { add(JsonPrimitive(it.toString())) } })
+    }
+
+    private fun rejected(result: ActionResult) = (result as? ActionResult.Rejected)?.reason ?: error("Expected a rejection")
+
+    @Test
+    fun newGameDealsSevenTilesEach() {
+        val s = game.create(listOf("a", "b", "c"), game.defaultOptions, Random(7), now = 0) as CrosstilesSession
+        assertEquals(listOf(7, 7, 7), s.state.racks.values.map { it.size })
+        assertEquals(100 - 21, s.state.bag.size)
+        assertNull(s.nextDeadline())
+    }
+
+    @Test
+    fun placingShowsAPreviewOnlyToThePlayer() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        assertEquals(ActionResult.Ok, s.handle("a", place("CAT", 7, 6), 0))
+
+        val preview = s.privateView("a").jsonObject.getValue("preview").jsonObject
+        assertTrue(preview.getValue("playable").jsonPrimitive.boolean)
+        // C3 A2 (on the centre) T2, doubled.
+        assertEquals(14, preview.getValue("score").jsonPrimitive.int)
+        assertFalse("preview" in s.privateView("b").jsonObject)
+        // Everyone sees the tiles being laid out.
+        assertEquals(3, s.publicView().jsonObject.getValue("pending").jsonArray.size)
+    }
+
+    @Test
+    fun playingScoresRefillsTheRackAndPassesTheTurn() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        s.handle("a", place("CAT", 7, 6), 0)
+        assertEquals(ActionResult.Ok, s.handle("a", action("play"), 0))
+
+        assertEquals(14, s.state.scores["a"])
+        assertEquals("SXYZEEE".toList(), s.state.racks["a"])
+        assertEquals(11, s.state.bag.size)
+        assertEquals("b", s.state.order[s.state.turn])
+        assertTrue(s.state.pending.isEmpty())
+        assertEquals("CAT", s.state.lastMove?.definedWord)
+        assertEquals("......CAT......", s.publicView().jsonObject.getValue("board").jsonArray[7].jsonPrimitive.content)
+    }
+
+    @Test
+    fun onlyTheCurrentPlayerCanAct() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        assertEquals("It's not your turn", rejected(s.handle("b", action("pass"), 0)))
+        assertEquals("You're not in this game", rejected(s.handle("z", action("pass"), 0)))
+    }
+
+    @Test
+    fun youCanOnlyPlaceTilesYouHold() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        assertEquals("Those aren't your tiles", rejected(s.handle("a", place("DOG", 7, 6), 0)))
+        // One A in the rack, not two.
+        assertEquals("Those aren't your tiles", rejected(s.handle("a", place("AA", 7, 7), 0)))
+    }
+
+    @Test
+    fun wordsOutsideTheListCannotBePlayed() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        s.handle("a", place("XYZ", 7, 6), 0)
+        assertFalse(s.privateView("a").jsonObject.getValue("preview").jsonObject.getValue("playable").jsonPrimitive.boolean)
+        assertEquals("XYZ isn't in the word list", rejected(s.handle("a", action("play"), 0)))
+        assertEquals(0, s.state.scores["a"])
+        assertEquals("a", s.state.order[s.state.turn])
+    }
+
+    @Test
+    fun aBlankIsTakenFromTheRackAndScoresNothing() {
+        val s = session(mapOf("a" to "C?TSXYZ", "b" to "DOGOHAB"))
+        s.handle("a", place("CAT", 7, 6, blanks = setOf(1)), 0)
+        assertEquals(ActionResult.Ok, s.handle("a", action("play"), 0))
+        // C3 on a plain square, blank A on the centre, T2: (3 + 0 + 2) x 2.
+        assertEquals(10, s.state.scores["a"])
+        assertFalse(Tiles.BLANK in s.state.racks.getValue("a"))
+        assertEquals("......CaT......", s.publicView().jsonObject.getValue("board").jsonArray[7].jsonPrimitive.content)
+    }
+
+    @Test
+    fun swappingReturnsTilesToTheBag() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        assertEquals(ActionResult.Ok, s.handle("a", swap("XYZ"), 0))
+        assertEquals("CATSEEE".toList(), s.state.racks["a"])
+        assertEquals(14, s.state.bag.size)
+        assertEquals(3, s.state.bag.count { it in "XYZ" })
+        assertEquals("b", s.state.order[s.state.turn])
+    }
+
+    @Test
+    fun swappingNeedsSevenTilesInTheBag() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), bag = "EEEEEE")
+        assertEquals("Not enough tiles left in the bag to swap", rejected(s.handle("a", swap("X"), 0)))
+        assertFalse(s.privateView("a").jsonObject.getValue("canSwap").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun goingOutEndsTheGameAndCollectsOtherRacks() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"), bag = "")
+        s.handle("a", place("CAT", 7, 6), 0)
+        s.handle("a", action("play"), 0)
+
+        assertTrue(s.isOver)
+        // D3 O2 G3 left on b's rack.
+        assertEquals(14 + 8, s.state.scores["a"])
+        assertEquals(-8, s.state.scores["b"])
+        val view = s.publicView().jsonObject
+        assertEquals(listOf("a"), view.getValue("winners").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("The game is over", rejected(s.handle("b", action("pass"), 0)))
+    }
+
+    @Test
+    fun twoRoundsOfPassesEndTheGame() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"))
+        repeat(3) { i -> s.handle(if (i % 2 == 0) "a" else "b", action("pass"), 0) }
+        assertFalse(s.isOver)
+        s.handle("b", action("pass"), 0)
+        assertTrue(s.isOver)
+        assertEquals(-7, s.state.scores["a"])
+        assertEquals(-8, s.state.scores["b"])
+    }
+
+    @Test
+    fun theTimerPassesTheTurn() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), timer = 30, deadline = 30_000)
+        s.handle("a", place("CAT", 7, 6), 1_000)
+        s.onDeadline(29_999)
+        assertEquals("a", s.state.order[s.state.turn])
+
+        s.onDeadline(30_000)
+        assertEquals("b", s.state.order[s.state.turn])
+        assertEquals("timeout", s.state.lastMove?.type)
+        assertTrue(s.state.pending.isEmpty())
+        assertEquals(60_000L, s.nextDeadline())
+        assertEquals("CATSXYZ".toList(), s.state.racks["a"])
+    }
+
+    @Test
+    fun aSnapshotRestoresTheSameGame() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        s.handle("a", place("CAT", 7, 6), 0)
+        s.handle("a", action("play"), 0)
+        s.handle("b", place("OH", 8, 6), 0)
+
+        val restored = game.restore(s.snapshot(), Random(2))
+        assertEquals(s.publicView(), restored.publicView())
+        assertEquals(s.privateView("b"), restored.privateView("b"))
+        assertEquals(ActionResult.Ok, restored.handle("b", action("play"), 0))
+    }
+}

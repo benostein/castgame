@@ -1,0 +1,294 @@
+package com.castgame
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.castgame.cast.CastController
+import com.castgame.host.GameHost
+import com.castgame.host.Hosting
+import com.castgame.ui.Accent
+import com.castgame.ui.CastGameTheme
+import com.castgame.ui.CastSheetFrame
+import com.castgame.ui.OnAccent
+import com.castgame.ui.rememberCastDialog
+import com.google.android.gms.cast.framework.CastState
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+
+class MainActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val host = GameHost.get(this)
+        val cast = CastController.get(this)
+        setContent {
+            CastGameTheme { CastGameApp(host, cast) }
+        }
+    }
+
+    /** While casting, the phone's volume buttons change the TV's volume. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val up = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> true
+            KeyEvent.KEYCODE_VOLUME_DOWN -> false
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val cast = CastController.get(this)
+        if (!cast.isCasting) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) cast.stepVolume(up)
+        return true
+    }
+}
+
+@Composable
+private fun CastGameApp(host: GameHost, cast: CastController) {
+    val hosting by host.hosting.collectAsStateWithLifecycle()
+    // Hosting carries on in the background; reopening the app goes straight back to the game.
+    var playing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hosting) { if (hosting != null) playing = true }
+
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val begin = { fresh: Boolean ->
+        // The "hosting" notification is how the host gets back to a game; it works without it too.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        playing = true
+        host.start(fresh)
+    }
+
+    if (playing) {
+        PlayScreen(hosting, cast, onLeave = {
+            playing = false
+            host.stop()
+        })
+    } else {
+        HomeScreen(canResume = host.hasSavedRoom, onStart = { begin(true) }, onResume = { begin(false) })
+    }
+}
+
+@Composable
+private fun HomeScreen(canResume: Boolean, onStart: () -> Unit, onResume: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().padding(24.dp),
+    ) {
+        Spacer(Modifier.weight(1f))
+        Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(72.dp))
+        Text(
+            "CastGame",
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            modifier = Modifier.padding(top = 20.dp),
+        )
+        Text(
+            "Games night on your TV. You host from this phone, everyone else joins by scanning a code. No app needed for them.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        if (canResume) {
+            BigButton("Carry on last game", onClick = onResume)
+            TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
+                Text("Start a new one", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            BigButton("Host a game", onClick = onStart)
+        }
+    }
+}
+
+@Composable
+private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().height(56.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun PlayScreen(hosting: Hosting?, cast: CastController, onLeave: () -> Unit) {
+    val castState by cast.castState.collectAsStateWithLifecycle()
+    val openCast = rememberCastDialog()
+    var inviting by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    BackHandler { leaving = true }
+
+    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp)) {
+            IconButton(onClick = { leaving = true }) {
+                Icon(Icons.Filled.Close, contentDescription = "Stop hosting", tint = Color.White)
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = { inviting = true }) {
+                Icon(painterResource(R.drawable.ic_qr), contentDescription = "Invite players", tint = Color.White)
+            }
+            IconButton(onClick = openCast) {
+                val connected = castState == CastState.CONNECTED
+                Icon(
+                    painterResource(if (connected) R.drawable.ic_cast_connected else R.drawable.ic_cast),
+                    contentDescription = if (connected) "Casting" else "Cast to a TV",
+                    tint = if (connected) Accent else Color.White,
+                )
+            }
+        }
+        if (hosting == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+        } else {
+            GamePage(hosting.hostUrl, Modifier.fillMaxSize())
+        }
+    }
+
+    if (inviting) InviteSheet(hosting?.joinUrl, onDismiss = { inviting = false })
+    if (leaving) {
+        CastSheetFrame(onDismiss = { leaving = false }) { close ->
+            Text("Stop hosting?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(
+                "Everyone will be disconnected. The game is saved, and you can carry it on from the home screen.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+            )
+            BigButton("Stop hosting", onClick = { close(onLeave) })
+        }
+    }
+}
+
+/** The host's own seat: the same page guests get, loaded from the server on this phone. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun GamePage(url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val webView = remember {
+        WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            setBackgroundColor(android.graphics.Color.BLACK)
+            settings.javaScriptEnabled = true
+            // The seat's secret and the player's name live in localStorage.
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+            overScrollMode = WebView.OVER_SCROLL_NEVER
+        }
+    }
+    LaunchedEffect(url) { webView.loadUrl(url) }
+    DisposableEffect(Unit) { onDispose { webView.destroy() } }
+    AndroidView(factory = { webView }, modifier = modifier)
+}
+
+@Composable
+private fun InviteSheet(joinUrl: String?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    CastSheetFrame(onDismiss) { close ->
+        Text("Invite players", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+        if (joinUrl == null) {
+            Text(
+                "Connect this phone to Wi-Fi so others can join.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            return@CastSheetFrame
+        }
+        Text(
+            "They scan this with their phone's camera, on the same Wi-Fi as you. The same code is on the TV while you're in the lobby.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Box(
+            Modifier.padding(vertical = 20.dp).align(Alignment.CenterHorizontally).size(240.dp)
+                .clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp),
+        ) {
+            QrCode(joinUrl, Modifier.fillMaxSize().aspectRatio(1f))
+        }
+        Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = {
+                close {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, joinUrl)
+                    context.startActivity(Intent.createChooser(send, null))
+                }
+            }) {
+                Text("Share the link instead", color = Accent, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrCode(text: String, modifier: Modifier = Modifier) {
+    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(com.google.zxing.EncodeHintType.MARGIN to 0)) }
+    Canvas(modifier) {
+        val cell = size.minDimension / matrix.width
+        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+            // A hair of overlap hides seams between cells.
+            if (matrix[x, y]) drawRect(Color.Black, topLeft = Offset(x * cell, y * cell), size = Size(cell + 0.5f, cell + 0.5f))
+        }
+    }
+}

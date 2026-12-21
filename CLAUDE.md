@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+CastGame is an Android app for playing games with family and friends on a Chromecast. Only the host needs the app. Everyone else scans a QR code and plays in their phone's browser, on the same Wi-Fi. Sibling of CastPic (`../castpic`): same font, surfaces and motion, blue accent instead of red. First game: Crosstiles, an original crossword tile game.
+
+## Commands
+
+```
+./gradlew test                    # engine and server tests (JVM)
+./gradlew :server:run             # whole game on a laptop; prints host, guest and TV addresses
+./gradlew installDebug            # build and install on a USB-connected phone
+python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
+```
+
+With the dev server, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one.
+
+## Architecture
+
+The host's phone is the only authority. It holds the room and game, checks every action and pushes views out. Phones and the TV only draw state and send intents.
+
+```
+Guest browsers --ws--> [ host phone: GameServer + Room + game ] --Cast channel--> TV
+Host WebView   --ws-->
+```
+
+- `engine/` - pure Kotlin. `Game.kt` is the game API, `Room.kt` is everything shared between games (seats, host rights, lobby, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
+- `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop. Wire format is documented at the top of `GameServer.kt`.
+- `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens and the connection client, `games/<id>/` has each game's `player.js` and `tv.js`.
+
+State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
+
+## Adding a game
+
+1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear.
+2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`) and optionally `renderOptions`, and `tv.js` exporting `mount(el)`.
+3. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
+
+## Crosstiles
+
+Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE plus 12dicts' British list, both public domain.
+
+## Conventions
+
+British spelling in code, comments and UI text. No em dashes. Comments say why, in plain words.

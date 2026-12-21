@@ -1,0 +1,167 @@
+package com.castgame.server
+
+import com.castgame.engine.crosstiles.Crosstiles
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GameServerTest {
+    private val files = mapOf("player/index.html" to "<p>player</p>", "shared/client.js" to "export {}")
+    private var saved: String? = null
+    private val store = object : RoomStore {
+        override fun load() = saved
+        override fun save(snapshot: String) { saved = snapshot }
+        override fun clear() { saved = null }
+    }
+    private val client = HttpClient { install(WebSockets) }
+    private val servers = mutableListOf<GameServer>()
+
+    private fun server() = GameServer(
+        games = listOf(Crosstiles(words = { true })),
+        web = { path -> files[path]?.byteInputStream() },
+        store = store,
+    ).also { it.start(preferredPort = 18765); servers += it }
+
+    @After
+    fun tearDown() {
+        servers.forEach { it.stop() }
+        client.close()
+    }
+
+    private class Seat(val socket: DefaultClientWebSocketSession, val id: String, val secret: String)
+
+    private suspend fun DefaultClientWebSocketSession.next(type: String): JsonObject = withTimeout(5_000) {
+        while (true) {
+            val msg = Json.parseToJsonElement((incoming.receive() as Frame.Text).readText()).jsonObject
+            if (msg.getValue("t").jsonPrimitive.content == type) return@withTimeout msg
+        }
+        @Suppress("UNREACHABLE_CODE") error("unreachable")
+    }
+
+    /** Skips ahead to the first state message that satisfies [until]. */
+    private suspend fun DefaultClientWebSocketSession.state(until: (JsonObject) -> Boolean): JsonObject {
+        while (true) next("state").let { if (until(it)) return it }
+    }
+
+    private suspend fun open(server: GameServer, path: String = server.joinPath) =
+        client.webSocketSession("ws://127.0.0.1:${server.port}/ws${path.removePrefix("/")}")
+
+    private suspend fun join(server: GameServer, name: String, host: Boolean = false, secret: String? = null): Seat {
+        val socket = open(server)
+        val hostKey = if (host) server.hostPath.substringAfter("h=") else null
+        socket.send(Frame.Text("""{"t":"join","name":"$name","secret":${secret?.let { "\"$it\"" }},"host":${hostKey?.let { "\"$it\"" }}}"""))
+        val joined = socket.next("joined")
+        return Seat(socket, joined.getValue("id").jsonPrimitive.content, joined.getValue("secret").jsonPrimitive.content)
+    }
+
+    private fun JsonObject.phase() = getValue("room").jsonObject.getValue("phase").jsonPrimitive.content
+
+    @Test
+    fun servesPlayerPagesAndNothingElse() = runBlocking {
+        val server = server()
+        val base = "http://127.0.0.1:${server.port}"
+        assertEquals("<p>player</p>", client.get("$base/player/").bodyAsText())
+        assertEquals("<p>player</p>", client.get("$base${server.joinPath}").bodyAsText())
+        assertEquals(HttpStatusCode.NotFound, client.get("$base/player/missing.js").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("$base/../secret").status)
+    }
+
+    @Test
+    fun twoPlayersJoinStartAndPlayATurn() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        val guest = join(server, "Ann")
+
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        val hostState = host.socket.state { it.phase() == "game" }
+        val guestState = guest.socket.state { it.phase() == "game" }
+        assertEquals(7, hostState.getValue("private").jsonObject.getValue("rack").jsonArray.size)
+        assertNotEquals(hostState.getValue("private"), guestState.getValue("private"))
+        assertEquals(guest.id, guestState.getValue("you").jsonPrimitive.content)
+
+        // Whoever's turn it isn't gets told so; whoever's it is passes, and both hear about it.
+        val turn = hostState.getValue("public").jsonObject.getValue("turn").jsonPrimitive.content
+        val (mover, waiter) = if (turn == host.id) host to guest else guest to host
+        waiter.socket.send(Frame.Text("""{"t":"act","a":{"type":"pass"}}"""))
+        assertEquals("It's not your turn", waiter.socket.next("error").getValue("message").jsonPrimitive.content)
+        mover.socket.send(Frame.Text("""{"t":"act","a":{"type":"pass"}}"""))
+        val after = waiter.socket.state { it.getValue("public").jsonObject.getValue("lastMove") != JsonNull }
+        assertEquals(waiter.id, after.getValue("public").jsonObject.getValue("turn").jsonPrimitive.content)
+
+        // The TV hears too, with nothing private in it.
+        val tv = server.tv.value!!
+        assertTrue(tv.contains("\"lastMove\""))
+        assertFalse(tv.contains("\"rack\""))
+        assertFalse(tv.contains(host.secret))
+    }
+
+    @Test
+    fun aWrongRoomTokenIsRefused() = runBlocking {
+        val server = server()
+        val socket = open(server, "/?r=nope")
+        socket.send(Frame.Text("""{"t":"join","name":"Eve"}"""))
+        assertTrue(socket.next("refused").getValue("reason").jsonPrimitive.content.startsWith("That game has ended"))
+    }
+
+    @Test
+    fun aDroppedPlayerShowsAsDisconnectedAndCanComeBack() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        val guest = join(server, "Ann")
+        fun JsonObject.connected(id: String) = getValue("room").jsonObject.getValue("players").jsonArray
+            .map { it.jsonObject }.firstOrNull { it.getValue("id").jsonPrimitive.content == id }
+            ?.getValue("connected")?.jsonPrimitive?.content == "true"
+
+        host.socket.state { it.connected(guest.id) }
+        guest.socket.cancelSocket()
+        host.socket.state { !it.connected(guest.id) }
+        val back = join(server, "", secret = guest.secret)
+        assertEquals(guest.id, back.id)
+        host.socket.state { it.connected(guest.id) }
+        Unit
+    }
+
+    @Test
+    fun theGameSurvivesARestart() = runBlocking {
+        val first = server()
+        val host = join(first, "Ben", host = true)
+        val guest = join(first, "Ann")
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        val before = guest.socket.state { it.phase() == "game" }
+        val path = first.joinPath
+        first.stop()
+
+        val second = server()
+        assertTrue(second.gameInProgress)
+        assertEquals(path, second.joinPath)
+        val back = join(second, "", secret = guest.secret)
+        val after = back.socket.state { it.phase() == "game" }
+        assertEquals(before.getValue("private"), after.getValue("private"))
+        assertTrue(after.getValue("rev").jsonPrimitive.int > before.getValue("rev").jsonPrimitive.int)
+    }
+
+    private fun DefaultClientWebSocketSession.cancelSocket() {
+        (this as kotlinx.coroutines.CoroutineScope).coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+}
