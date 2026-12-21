@@ -7,6 +7,9 @@ export function mount(root) {
   let state = null;
   let ticker = 0;
   let lineUp = '';
+  let turnKey = null;   // what the turn line last said, so it only animates when that changes
+  let moveKey = null;   // which move the last-move panel shows
+  const shownScores = new Map();
 
   loadStyle();
   const board = createBoard();
@@ -49,6 +52,14 @@ export function mount(root) {
       row.children[2].textContent = p.over && entry.adjustment ? signed(entry.adjustment)
         : who.connected === false ? 'away' : '';
       row.children[3].textContent = points(entry.score);
+      const was = shownScores.get(entry.id);
+      if (was != null && entry.score > was) {
+        replay(row.children[3], 'pop');
+        const gain = h('span.gain', `+${entry.score - was}`);
+        row.append(gain);
+        setTimeout(() => gain.remove(), 1700);
+      }
+      shownScores.set(entry.id, entry.score);
     }
   }
 
@@ -59,6 +70,7 @@ export function mount(root) {
     const last = p.lastMove;
     board.update(p, { pending: p.pending, seat: last ? player(last.player).colour : null });
 
+    const nextTurn = p.over ? `over:${p.winners}` : `turn:${p.turn}`;
     if (p.over) {
       const names = p.winners.map((id) => player(id).name);
       turn.className = 'ct-tv-turn over';
@@ -68,12 +80,19 @@ export function mount(root) {
       turn.className = `ct-tv-turn seat-${who.colour}`;
       turn.replaceChildren(h('span.who', who.name), "'s turn");
     }
+    if (turnKey !== null && turnKey !== nextTurn) replay(turn, 'fresh');
+    turnKey = nextTurn;
 
     renderPlayers();
     renderStatus();
     clearInterval(ticker);
     if (p.deadline && !p.over) ticker = setInterval(renderStatus, 500);
 
+    // The panel only changes when a move is made, so tiles being laid don't restart its animation.
+    const nextMove = p.move;
+    if (nextMove === moveKey) return;
+    const animate = moveKey !== null;
+    moveKey = nextMove;
     const name = last ? player(last.player).name : '';
     move.replaceChildren(...[
       // The words are listed underneath with their scores, so a play only needs a total here.
@@ -82,6 +101,12 @@ export function mount(root) {
         last.bonus ? h('span', 'All seven', h('small', `+${last.bonus}`)) : null),
       last?.definition && h('div.definition', h('b', last.definedWord.toLowerCase()), ` ${last.definition}`),
     ].filter(Boolean));
+    move.classList.remove('fresh');
+    if (animate && last) {
+      // Each word follows the one before it.
+      move.querySelectorAll('.words span').forEach((el, i) => { el.style.animationDelay = `${120 + i * 80}ms`; });
+      replay(move, 'fresh');
+    }
   }
 
   return {
@@ -91,4 +116,11 @@ export function mount(root) {
       root.replaceChildren();
     },
   };
+}
+
+/** Restarts a one-shot CSS animation on an element that's already on screen. */
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
 }

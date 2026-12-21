@@ -131,7 +131,9 @@
 }
 .ct-score .name { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 200ms ease-out; }
 .ct-score.away .name { color: var(--text-3); }
-.ct-score .points { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-score .points { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: left center; }
+/* A score just changed. */
+.ct-score .points.pop { animation: score-pop 420ms var(--ease-out); }
 /* Whose turn it is: the whole card takes their colour, so it reads at a glance. */
 .ct-score.active { background: var(--seat); border-color: var(--seat); color: #111; }
 .ct-score.active .name { color: rgba(0, 0, 0, 0.7); }
@@ -156,6 +158,10 @@
 .ct-board-wrap .cell { touch-action: manipulation; }
 
 .ct-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-2);
   position: absolute;
   right: 6px;
   bottom: 6px;
@@ -164,8 +170,6 @@
   padding: 0;
   border-radius: 50%;
   background: rgba(31, 31, 31, 0.92);
-  font-size: 24px;
-  line-height: 1;
 }
 
 .ct-info {
@@ -205,6 +209,7 @@
 /* Laid on the board. Still tappable: that takes it back. */
 .ct-rack-tile.gone { opacity: 0.25; }
 .ct-rack-tile.picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
+.ct-rack-tile.dealt { animation: tile-dealt 340ms var(--ease-out) both; }
 /* The space a tile left when you picked it up. */
 .ct-rack-tile.lifted { background: var(--surface-2); transition: none; }
 .ct-rack-tile.lifted span { visibility: hidden; }
@@ -240,6 +245,10 @@
 .ct-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; min-height: 56px; }
 .ct-actions.two { grid-template-columns: 1fr 1.3fr; }
 .ct-actions button { padding: 0 6px; }
+.ct-actions .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--text-2); }
+.ct-actions .tool:not(:disabled) .icon { color: var(--text); }
+.ct-actions .tool.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); }
+.ct-actions .tool.armed .icon { color: var(--danger); }
 
 .ct-overlay {
   position: absolute;
@@ -277,6 +286,15 @@
 .ct-results .adjust { font-size: 12px; color: var(--text-2); }
 .ct-results .points { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+@keyframes tile-dealt {
+  from { transform: translateY(14px) scale(0.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes score-pop {
+  0% { transform: none; }
+  35% { transform: scale(1.18); }
+  100% { transform: none; }
+}
 @keyframes sheet-in {
   from { transform: translateY(16px) scale(0.97); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -311,9 +329,12 @@
 .ct-tv-turn { font-size: 5vh; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; margin: 0 0 3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-tv-turn.over { font-size: 7vh; white-space: normal; }
 .ct-tv-turn .who { color: var(--seat); }
+/* A new turn or a new move slides in; everything else on the side stays still. */
+.ct-tv-turn.fresh { animation: tv-in 420ms var(--ease-out); }
 
 .ct-tv-players { display: flex; flex-direction: column; }
 .ct-tv-player {
+  position: relative;
   display: flex;
   align-items: center;
   margin-bottom: 1.4vh;
@@ -329,13 +350,30 @@
 .ct-tv-player.away .name { color: var(--text-3); }
 .ct-tv-player .note { font-size: 2.2vh; color: var(--text-2); flex: none; margin-left: 2vh; }
 .ct-tv-player .note:empty { display: none; }
-.ct-tv-player .points { margin-left: auto; padding-left: 2vh; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-tv-player .points { margin-left: auto; padding-left: 2vh; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }
+.ct-tv-player .points.pop { animation: score-pop 600ms var(--ease-out); }
+/* "+14" rising off a score that just went up, in the scorer's colour. */
+.ct-tv-player .gain {
+  position: absolute;
+  right: 2.4vh;
+  top: 50%;
+  margin-top: -2.2vh;
+  font-size: 3vh;
+  font-weight: 600;
+  color: var(--seat);
+  pointer-events: none;
+  opacity: 0;
+  animation: gain 1600ms var(--ease-out);
+}
 
 .ct-tv-status { margin-top: 1.6vh; display: flex; align-items: baseline; justify-content: space-between; font-size: 2.8vh; color: var(--text-2); }
 .ct-tv-status .timer { font-size: 5vh; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .ct-tv-status .timer.low { color: var(--danger); }
 
 .ct-tv-move { margin-top: auto; }
+.ct-tv-move.fresh .what, .ct-tv-move.fresh .definition { animation: tv-in 420ms var(--ease-out) both; }
+.ct-tv-move.fresh .words span { animation: tv-in 420ms var(--ease-out) both; }
+.ct-tv-move.fresh .definition { animation-delay: 400ms; }
 .ct-tv-move .what { font-size: 3vh; color: var(--text-2); }
 .ct-tv-move .words { display: flex; flex-wrap: wrap; margin-top: 0.4vh; }
 .ct-tv-move .words span { background: var(--surface-2); border-radius: 1.2vh; padding: 0.6vh 1.6vh; margin: 1vh 1.2vh 0 0; font-size: 3.2vh; font-weight: 600; letter-spacing: 0.04em; }
@@ -343,7 +381,18 @@
 .ct-tv-move .definition { margin-top: 1.8vh; font-size: 2.6vh; line-height: 1.35; color: var(--text-2); }
 .ct-tv-move .definition b { color: var(--text); font-weight: 500; }
 
+@keyframes tv-in {
+  from { opacity: 0; transform: translateY(1.6vh); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gain {
+  0% { opacity: 0; transform: translate(-6vh, 0); }
+  15% { opacity: 1; transform: translate(-6vh, -1vh); }
+  70% { opacity: 1; transform: translate(-6vh, -4vh); }
+  100% { opacity: 0; transform: translate(-6vh, -5vh); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tile, .ct-sheet, .ct-overlay { animation: none; }
+  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-turn.fresh, .ct-tv-move.fresh *, .gain { animation: none; }
   .ct-drag-tile { transition: none; }
 }

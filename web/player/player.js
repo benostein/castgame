@@ -5,6 +5,7 @@
 // Screens follow room.phase (see Room.kt): join -> room (shelf) -> setup -> game.
 
 import { connect, h } from '../shared/client.js';
+import { icon } from '../shared/icons.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -15,6 +16,8 @@ let game = null;       // { id, view } for the mounted game module
 let gameLoading = null;
 let toastTimer = 0;
 const armed = new Map(); // two-tap buttons waiting for their second tap: key -> expiry time
+let screen = '';         // the screen showing now, so only a change of screen animates
+let seen = null;         // ids of players already drawn, so only someone new slides in
 
 const client = connect({
   onState(next) {
@@ -41,8 +44,16 @@ function toast(message) {
 }
 
 function show(name, ...children) {
+  const changed = screen && screen !== name;
+  screen = name;
   app.className = `screen-${name}`;
   app.replaceChildren(...children.flat().filter(Boolean));
+  // The room redraws on every update, so the entrance only plays when the screen itself changes.
+  // Not on the first screen either: that one is just the page loading.
+  if (changed) {
+    void app.offsetWidth;
+    app.classList.add('enter');
+  }
 }
 
 function showMessage(text) {
@@ -53,9 +64,9 @@ function showMessage(text) {
  * A button for things that are annoying to do by accident: the first tap arms it, the second
  * does it. The armed state lives outside the DOM, so it survives the screen being redrawn.
  */
-function twoTap(key, label, armedLabel, action, spec = 'button.quiet') {
+function twoTap(key, label, armedLabel, action, spec = 'button.quiet', attrs = {}) {
   const isArmed = Date.now() < (armed.get(key) || 0);
-  return h(spec, {
+  return h(`${spec}${isArmed ? '.armed' : ''}`, isArmed ? {} : attrs, {
     onclick: () => {
       if (Date.now() < (armed.get(key) || 0)) {
         armed.delete(key);
@@ -96,17 +107,25 @@ const hostPlayer = () => state.room.players.find((p) => p.host);
 const picked = () => state.room.games.find((g) => g.id === state.room.game);
 const playerRange = (g) => (g.min === g.max ? `${g.min} players` : `${g.min} to ${g.max} players`);
 
-/** Who's in the room. `extra(p)` adds whatever a screen wants at the end of a row. */
-function playerList(extra) {
-  return h('ul.players', state.room.players.map((p) =>
-    h(`li.seat-${p.colour}${p.connected ? '' : '.away'}`,
+/**
+ * Who's in the room. `row(p)` can add classes and attributes to a row, `extra(p)` whatever a
+ * screen wants at the end of it.
+ */
+function playerList(extra, row) {
+  const first = !seen;
+  seen = seen || new Set();
+  return h('ul.players', state.room.players.map((p) => {
+    const fresh = !first && !seen.has(p.id);
+    seen.add(p.id);
+    const custom = row?.(p) || {};
+    return h(`li.seat-${p.colour}${p.connected ? '' : '.away'}${fresh ? '.new' : ''}${custom.cls || ''}`, custom.attrs,
       h('span.dot'),
       h('span.name', p.name),
-      p.host && h('span.tag', 'Host'),
-      p.id === state.you && h('span.tag', 'You'),
+      p.host && h('span.host', { title: 'Host', 'aria-label': 'Host', role: 'img' }, icon('crown')),
       !p.connected && h('span.tag', 'Away'),
       h('span.end', extra?.(p)),
-    )));
+    );
+  }));
 }
 
 const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'));
@@ -121,9 +140,11 @@ function renderRoom() {
     ? [h('h2', 'Pick a game'), h('div.shelf', room.games.map((g) => {
       const short = count < g.min;
       return h('button.game-card', { disabled: short, onclick: () => client.send({ t: 'pick', game: g.id }) },
-        h('span.title', g.name),
-        h('span.blurb', g.blurb),
-        h('span.meta', short ? `Needs ${g.min} players, so ${g.min - count} more` : playerRange(g)));
+        h('span.text',
+          h('span.title', g.name),
+          h('span.blurb', g.blurb),
+          h('span.meta', short ? `Needs ${g.min} players, so ${g.min - count} more` : playerRange(g))),
+        icon('next'));
     }))]
     : null;
 
@@ -134,7 +155,8 @@ function renderRoom() {
   show('room',
     brand(),
     h('h1', count === 1 ? 'Just you so far' : `${count} of you here`),
-    playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, 'Remove', 'Tap again', () => client.send({ t: 'kick', id: p.id }))),
+    playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, icon('x'), 'Remove',
+      () => client.send({ t: 'kick', id: p.id }), 'button.kick', { 'aria-label': `Remove ${p.name}` })),
     shelf,
     footer,
   );
@@ -155,24 +177,31 @@ function renderSetup() {
     });
   });
 
-  const players = playerList((p) => (self.host
-    ? h(`button.toggle${p.playing ? '.on' : ''}`,
-      { 'aria-pressed': String(p.playing), onclick: () => client.send({ t: 'seat', id: p.id, playing: !p.playing }) },
-      p.playing ? 'Playing' : 'Watching')
-    : h('span.tag', p.playing ? 'Playing' : 'Watching')));
+  // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
+  // needs to know who's sitting out.
+  const toggle = (p) => client.send({ t: 'seat', id: p.id, playing: !p.playing });
+  const players = playerList(
+    (p) => (self.host
+      ? h('button.check', { 'aria-pressed': String(p.playing), 'aria-label': `${p.name} is playing` }, icon('check'))
+      : !p.playing && h('span.tag', 'Watching')),
+    (p) => ({
+      cls: `${p.playing ? '' : '.out'}${self.host ? '.pick' : ''}`,
+      attrs: self.host ? { onclick: () => toggle(p) } : null,
+    }));
 
   const footer = self.host
     ? h('div.footer',
       !room.canStart && h('p.hint', room.startRequirement),
-      h('button.primary', { disabled: !room.canStart, onclick: () => client.send({ t: 'start' }) }, `Start ${g.name}`),
-      h('button.quiet', { onclick: () => client.send({ t: 'unpick' }) }, 'Choose another game'))
+      h('button.primary', { disabled: !room.canStart, onclick: () => client.send({ t: 'start' }) }, `Start ${g.name}`))
     : h('div.footer', h('p.hint', `Waiting for ${hostPlayer()?.name || 'the host'} to start`));
 
   show('setup',
-    brand(),
+    self.host
+      ? h('header.brand', h('button.back', { onclick: () => client.send({ t: 'unpick' }) }, icon('back'), 'Games'))
+      : brand(),
     h('h1', g.name),
     h('p.hint', g.blurb),
-    h('h2', self.host ? `Who's playing (${playerRange(g)})` : "Who's playing"),
+    h('h2', self.host ? `Who's playing, ${playerRange(g)}` : "Who's playing"),
     players,
     options,
     footer,
