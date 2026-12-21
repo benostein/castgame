@@ -4,7 +4,7 @@
 /* ---------- Shared ---------- */
 
 .si-label { font-size: 13px; color: var(--text-2); margin: 0; }
-.si-hint { font-size: 15px; color: var(--text-2); margin: 0; line-height: 1.4; }
+.si-hint { font-size: 15px; color: var(--text-2); margin: 0; }
 
 .si-blanks { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
 .si-slot {
