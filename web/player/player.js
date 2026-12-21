@@ -231,6 +231,7 @@ function renderSetup() {
     module.renderOptions?.(options, {
       options: room.options,
       canEdit: self.host,
+      players: room.players.filter((p) => p.playing),
       set: (changes) => client.send({ t: 'options', options: changes }),
     });
     slidePills(options, g.id);

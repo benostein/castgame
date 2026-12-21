@@ -11,9 +11,10 @@ import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.crosstiles.Definitions
-import com.castgame.engine.crosstiles.WordList
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
+import com.castgame.engine.tileheist.Lexicon
+import com.castgame.engine.tileheist.TileHeist
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
 import java.io.File
@@ -51,7 +52,7 @@ class GameHost private constructor(context: Context) {
     private val saved = File(app.filesDir, "room.json")
     @Volatile private var server: GameServer? = null
     private var tvJob: Job? = null
-    private var words: WordList? = null
+    private var words: Lexicon? = null
     private var definitions: Definitions? = null
 
     private val _hosting = MutableStateFlow<Hosting?>(null)
@@ -113,6 +114,7 @@ class GameHost private constructor(context: Context) {
                         games = listOf(
                             Crosstiles(wordList, definitions ?: BundledDefinitions.load().also { definitions = it }),
                             SketchIt(BundledSketchWords.load()),
+                            TileHeist(wordList),
                         ),
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,

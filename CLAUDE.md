@@ -39,7 +39,7 @@ When the host stops, the room is saved. The home screen only mentions the past i
 ## Adding a game
 
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear.
-2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`) and optionally `renderOptions`, and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
+2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
 3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
 4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
 
@@ -50,6 +50,10 @@ Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table
 ## Sketch It
 
 Draw-and-guess, our own version: none of Pictionary's name, board, cards or rules. The words are ours, in `engine/src/main/resources/sketchit/words.txt` under `[easy]`, `[medium]` and `[hard]`. `Guesses.kt` decides right, close (told only to the guesser, kept off the TV) and wrong. The word only goes in the drawer's `privateView` until the reveal. The whole public view, drawing included, goes to the TV in one Cast message (64 KB at most); `SketchItTest` checks a full page stays under that.
+
+## Tile Heist
+
+Everyone plays at once on one grid. A tile's strength is the length of the word holding it, and only a longer word takes it. A word can be played once per game, by anyone. `Lexicon` (`tileheist/Grid.kt`) is the word list in searchable order: Crosstiles uses it to look words up, and Tile Heist to deal grids where every tile is in some word. There's no Q, as one without a U beside it could never be taken. Players belong to sides (`sides` in the public view), which are one person each unless there are three or more and the host turns teams on and picks them; a side plays in its first member's colour.
 
 ## Web compatibility
 

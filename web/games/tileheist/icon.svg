@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Tile Heist: a word traced across a block of tiles, ending on the yellow one. -->
+<rect width="120" height="120" fill="#00848F"/>
+<g transform="rotate(-8 60 60)">
+<g fill="#004950"><rect x="20" y="22" width="38" height="38" rx="6"/><rect x="62" y="22" width="38" height="38" rx="6"/><rect x="20" y="64" width="38" height="38" rx="6"/><rect x="62" y="64" width="38" height="38" rx="6"/></g>
+<g fill="#F1EDE4"><rect x="20" y="18" width="38" height="38" rx="6"/><rect x="62" y="18" width="38" height="38" rx="6"/><rect x="20" y="60" width="38" height="38" rx="6"/></g>
+<rect x="62" y="60" width="38" height="38" rx="6" fill="#F2C744"/>
+<path d="M39 79V37H81L81 79" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#17181C"><circle cx="39" cy="79" r="8"/><circle cx="81" cy="79" r="8"/></g>
+</g></svg>

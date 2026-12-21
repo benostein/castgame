@@ -8,6 +8,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
+- **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
 
 ## In this repo
 

@@ -5,6 +5,7 @@ import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
+import com.castgame.engine.tileheist.TileHeist
 import java.io.File
 import java.net.Inet4Address
 import java.nio.file.Files
@@ -22,8 +23,9 @@ fun main() {
     require(File(webDir, "player/index.html").exists()) { "Run from the repo root: can't find $webDir/player/index.html" }
     val saved = File("build/dev-room.json")
 
+    val words = BundledWords.load()
     val server = GameServer(
-        games = listOf(Crosstiles(BundledWords.load(), BundledDefinitions.load()), SketchIt(BundledSketchWords.load())),
+        games = listOf(Crosstiles(words, BundledDefinitions.load()), SketchIt(BundledSketchWords.load()), TileHeist(words)),
         web = { path -> File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) }?.inputStream() },
         store = object : RoomStore {
             override fun load() = saved.takeIf { it.exists() }?.readText()

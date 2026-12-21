@@ -11,7 +11,7 @@
 // replies with what the move would score. Play sends the tiles again, so what's played is
 // always what this screen shows.
 
-import { h, secondsLeft } from '../../shared/client.js';
+import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 import { createDrag } from './drag.js';
@@ -623,7 +623,3 @@ function replay(el, cls) {
 }
 
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
-function formatTime(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}

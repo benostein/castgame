@@ -145,3 +145,13 @@ export function h(spec, ...rest) {
 export function secondsLeft(deadline, clockOffset) {
   return Math.max(0, Math.ceil((deadline - (Date.now() + clockOffset)) / 1000));
 }
+
+/** 75 -> "1:15". */
+export function formatTime(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Replaces el's children, skipping empty ones. replaceChildren would print null as "null". */
+export function fill(el, ...children) {
+  el.replaceChildren(...children.flat().filter((c) => c != null && c !== false && c !== ''));
+}
