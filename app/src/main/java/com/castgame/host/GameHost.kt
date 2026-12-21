@@ -5,6 +5,8 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.util.Log
+import com.castgame.engine.Room
+import com.castgame.engine.UnfinishedGame
 import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
@@ -26,6 +28,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** A game that was stopped part-way and can be carried on. */
+data class StoppedGame(val game: UnfinishedGame, val stoppedAt: Long)
+
 /** The room this phone is hosting, as the rest of the app sees it. */
 data class Hosting(
     /** The host's own game page, on this phone. Carries the host key: never show or share it. */
@@ -44,7 +49,7 @@ class GameHost private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val saved = File(app.filesDir, "room.json")
-    private var server: GameServer? = null
+    @Volatile private var server: GameServer? = null
     private var tvJob: Job? = null
     private var words: WordList? = null
     private var definitions: Definitions? = null
@@ -78,20 +83,30 @@ class GameHost private constructor(context: Context) {
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refreshAddress()
     }
 
-    /** True if a room from an earlier session is waiting to be carried on. */
-    val hasSavedRoom: Boolean get() = saved.exists()
+    /** The unfinished game in the saved room, if there is one. Reads a small file. */
+    fun stoppedGame(): StoppedGame? {
+        val game = runCatching { store.load() }.getOrNull()?.let(Room::unfinishedGame) ?: return null
+        return StoppedGame(game, saved.lastModified())
+    }
 
-    /** Starts hosting. With [fresh], any saved room is thrown away first. */
-    fun start(fresh: Boolean = false) {
+    /** True while the room being hosted has a game that isn't over. */
+    val gameInProgress: Boolean get() = server?.gameInProgress == true
+
+    /**
+     * Starts hosting, carrying on whatever was saved. With [pickGame], any saved game is
+     * dropped and the host picks a new one. The people stay, so guests don't have to scan
+     * again, unless the room is from another day.
+     */
+    fun start(pickGame: Boolean = false) {
         scope.launch {
             lock.withLock {
                 _failed.value = false
                 if (server != null) {
-                    if (fresh) server?.newRoomNow()
+                    if (pickGame) server?.backToShelf()
                     publish()
                     return@withLock
                 }
-                if (fresh) store.clear()
+                if (pickGame && System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS) store.clear()
                 try {
                     val wordList = words ?: BundledWords.load().also { words = it }
                     val started = GameServer(
@@ -102,6 +117,7 @@ class GameHost private constructor(context: Context) {
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )
+                    if (pickGame) started.backToShelf()
                     started.start()
                     server = started
                     tvJob = scope.launch { started.tv.collect { _tv.value = it } }
@@ -118,6 +134,8 @@ class GameHost private constructor(context: Context) {
 
     /** Stops hosting. The room stays saved and can be carried on later. */
     fun stop() {
+        // The file's date is when hosting stopped, not when someone last made a move.
+        saved.setLastModified(System.currentTimeMillis())
         scope.launch {
             lock.withLock {
                 val running = server ?: return@withLock
@@ -147,6 +165,9 @@ class GameHost private constructor(context: Context) {
 
     companion object {
         private const val TAG = "GameHost"
+
+        /** How long a stopped room keeps its people when the host starts something new. */
+        private const val SAME_EVENING_MS = 12 * 60 * 60 * 1000L
 
         @Volatile private var instance: GameHost? = null
 

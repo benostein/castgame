@@ -2,10 +2,12 @@
 //
 // Out: {t:"join", name, secret, host} first, then room messages ({t:"start"}, {t:"act", a}, ...).
 // In:  {t:"joined", id, secret}, {t:"state", rev, now, you, room, public, private},
-//      {t:"error", message}, {t:"refused", reason}.
+//      {t:"error", message}, {t:"refused", reason},
+//      {t:"stopped", reason}.
 // See GameServer.kt for the full list.
 
 const RETRY_MS = [300, 700, 1500, 3000];
+const WAITING_RETRY_MS = 5000; // the host has stopped for now, and may be a while
 
 /**
  * Joins the room in this page's URL (?r=<token>, plus &h=<key> on the host's own device) and
@@ -13,7 +15,7 @@ const RETRY_MS = [300, 700, 1500, 3000];
  * dropped connection gets the same seat back.
  *
  * handlers: onState(state), onStatus('connecting' | 'online' | 'offline'), onError(message),
- *           onRefused(reason)
+ *           onRefused(reason) for good, onStopped(reason) until the host comes back
  */
 export function connect(handlers) {
   const params = new URLSearchParams(location.search);
@@ -23,6 +25,7 @@ export function connect(handlers) {
   let socket = null;
   let attempts = 0;
   let stopped = false;
+  let waiting = false; // the host stopped hosting; quietly keep trying in case they come back
   let lastRev = -1;
   let name = '';
   let retryTimer = 0;
@@ -34,7 +37,7 @@ export function connect(handlers) {
   function open() {
     if (stopped) return;
     clearTimeout(retryTimer);
-    handlers.onStatus?.(attempts === 0 ? 'connecting' : 'offline');
+    handlers.onStatus?.(attempts === 0 || waiting ? 'connecting' : 'offline');
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const mine = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
     socket = mine;
@@ -51,6 +54,7 @@ export function connect(handlers) {
       switch (msg.t) {
         case 'joined':
           attempts = 0;
+          waiting = false;
           lastRev = -1;
           try { localStorage.setItem(storageKey, JSON.stringify({ secret: msg.secret })); } catch { /* private mode */ }
           handlers.onStatus?.('online');
@@ -65,6 +69,10 @@ export function connect(handlers) {
         case 'error':
           handlers.onError?.(msg.message);
           break;
+        case 'stopped':
+          waiting = true;
+          handlers.onStopped?.(msg.reason);
+          break;
         case 'refused':
           stopped = true;
           handlers.onRefused?.(msg.reason);
@@ -73,6 +81,10 @@ export function connect(handlers) {
     };
     mine.onclose = () => {
       if (stopped || !current()) return;
+      if (waiting) {
+        retryTimer = setTimeout(open, WAITING_RETRY_MS);
+        return;
+      }
       const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)];
       attempts++;
       handlers.onStatus?.('offline');

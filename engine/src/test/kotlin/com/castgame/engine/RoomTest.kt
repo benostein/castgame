@@ -25,8 +25,10 @@ class RoomTest {
 
     private fun room() = Room("token", "hostkey", games, Random(3))
 
+    /** Seats someone and connects them, as the server does. */
     private fun Room.seat(name: String, host: Boolean = false): Player =
         (join(name, secret = null, hostKey = if (host) "hostkey" else null) as JoinResult.Joined).player
+            .also { setConnected(it.id, true, 0) }
 
     private fun msg(type: String, build: JsonObjectBuilder.() -> Unit = {}): JsonObject =
         buildJsonObject { put("t", type); build() }
@@ -158,6 +160,67 @@ class RoomTest {
     }
 
     @Test
+    fun someoneAwaySitsOutUntilTheyComeBack() {
+        val room = room()
+        val host = room.seat("Ben", host = true)
+        val ann = room.seat("Ann")
+        val gone = room.seat("Gone")
+        val benched = room.seat("Benched")
+        listOf(ann, gone, benched).forEach { room.setConnected(it.id, false, 0) }
+        room.handle(host.id, pick, 0)
+        assertTrue(room.stateFor(host.id).playing(host.id))
+        assertFalse(room.stateFor(host.id).playing(ann.id))
+
+        room.setConnected(ann.id, true, 0)
+        assertTrue(room.stateFor(host.id).playing(ann.id))
+        // Once the host has chosen for someone, coming back doesn't overrule it.
+        fun seat(id: String, playing: Boolean) = msg("seat") { put("id", id); put("playing", playing) }
+        room.handle(host.id, seat(benched.id, false), 0)
+        room.setConnected(benched.id, true, 0)
+        assertFalse(room.stateFor(host.id).playing(benched.id))
+
+        // Nor does coming back once the game is on.
+        assertNull(room.handle(host.id, msg("start"), 0))
+        room.setConnected(gone.id, true, 0)
+        assertFalse(room.stateFor(host.id).playing(gone.id))
+    }
+
+    @Test
+    fun goingBackToTheShelfDropsTheGameButKeepsThePeople() {
+        val (room, host, guests) = started()
+        assertTrue(room.backToShelf())
+        assertEquals("room", room.stateFor(host.id).phase())
+        assertNull(room.session)
+        assertEquals(listOf(host.id, guests.single().id), room.players.map { it.id })
+        assertFalse(room.backToShelf())
+    }
+
+    @Test
+    fun aSavedRoomSaysWhetherAGameIsUnfinished() {
+        val (room, host, _) = started(guests = 2)
+        room.seat("Late")
+        assertEquals(UnfinishedGame("Crosstiles", listOf("Guest 0", "Guest 1")), Room.unfinishedGame(room.snapshot()))
+
+        room.handle(host.id, msg("end"), 0)
+        assertNull(Room.unfinishedGame(room.snapshot()))
+        assertNull(Room.unfinishedGame("not json"))
+    }
+
+    @Test
+    fun aGameThatIsOverIsNotUnfinished() {
+        val (room, host, _) = started()
+        // Everyone passing over and over ends the game.
+        repeat(20) {
+            if (!room.hasUnfinishedGame) return@repeat
+            val turn = room.stateFor(host.id).getValue("public").jsonObject.getValue("turn").jsonPrimitive.content
+            assertNull(room.handle(turn, pass, 0))
+        }
+        assertNotNull(room.session)
+        assertFalse(room.hasUnfinishedGame)
+        assertNull(Room.unfinishedGame(room.snapshot()))
+    }
+
+    @Test
     fun someoneJoiningMidGameWatchesAndIsInTheNextOne() {
         val (room, host, _) = started()
         val late = room.seat("Late")
@@ -231,6 +294,7 @@ class RoomTest {
         assertEquals(60_000L, room.nextDeadline())
 
         // Everyone leaves the table with 40 seconds left.
+        room.setConnected(guest.id, false, 10_000)
         room.setConnected(host.id, false, 20_000)
         assertNull(room.nextDeadline())
         assertFalse(room.tick(10_000_000))

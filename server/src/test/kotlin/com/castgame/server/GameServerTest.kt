@@ -155,17 +155,38 @@ class GameServerTest {
         val before = guest.socket.state { it.phase() == "game" }
         val path = first.joinPath
         first.stop()
-        // Players are told it's over, not left reconnecting, and the TV goes idle.
-        assertEquals("The host has stopped the game", guest.socket.next("refused").getValue("reason").jsonPrimitive.content)
+        // Players are told to wait, not that it's over, and the TV goes idle.
+        assertTrue(guest.socket.next("stopped").getValue("reason").jsonPrimitive.content.startsWith("The host has paused the game"))
         assertEquals(GameServer.IDLE, first.tv.value)
 
         val second = server()
         assertTrue(second.gameInProgress)
+        // Same address, or the pages left open couldn't find their way back.
         assertEquals(path, second.joinPath)
+        assertEquals(first.port, second.port)
         val back = join(second, "", secret = guest.secret)
         val after = back.socket.state { it.phase() == "game" }
         assertEquals(before.getValue("private"), after.getValue("private"))
         assertTrue(after.getValue("rev").jsonPrimitive.int > before.getValue("rev").jsonPrimitive.int)
+    }
+
+    @Test
+    fun pickingSomethingElseKeepsTheRoomAndItsPeople() = runBlocking {
+        val first = server()
+        val host = join(first, "Ben", host = true)
+        val guest = join(first, "Ann")
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        guest.socket.state { it.phase() == "game" }
+        first.stop()
+
+        val second = server()
+        second.backToShelf()
+        assertFalse(second.gameInProgress)
+        assertEquals(first.joinPath, second.joinPath)
+        val back = join(second, "", secret = guest.secret)
+        assertEquals(guest.id, back.id)
+        assertEquals("room", back.socket.state { true }.phase())
     }
 
     @Test
