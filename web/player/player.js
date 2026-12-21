@@ -179,13 +179,16 @@ function renderSetup() {
   const g = picked();
 
   const options = h('div.options');
-  loadGame(g.id).then((module) => {
+  const fillOptions = (module) => {
+    // A newer update may already have replaced this screen. Measuring a detached row gives zeros.
+    if (!options.isConnected) return;
     module.renderOptions?.(options, {
       options: room.options,
       canEdit: self.host,
       set: (changes) => client.send({ t: 'options', options: changes }),
     });
-  });
+    slidePills(options, g.id);
+  };
 
   // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
   // needs to know who's sitting out.
@@ -215,10 +218,61 @@ function renderSetup() {
     options,
     footer,
   );
+  // Once the game's module is in, fill its options in the same frame, so the row doesn't
+  // blink out on every update while an import resolves.
+  const module = loadedGames.get(g.id);
+  if (module) fillOptions(module); else loadGame(g.id).then(fillOptions);
 }
 
+// The picked option in a .choices row sits on a pill that slides over when the pick changes.
+// The setup screen is rebuilt on every update, so each row's last slide is kept here and
+// picked up again in the new screen, mid-slide if it hasn't finished.
+const pills = new Map(); // `${game}/${row}` -> { from, to, started }, from and to being { x, w }
+const PILL_MS = 260;
+
+function slidePills(root, scope) {
+  root.querySelectorAll('.choices').forEach((row, i) => {
+    const key = `${scope}/${i}`;
+    const on = row.querySelector('button.on');
+    if (!on) return void pills.delete(key);
+    const pill = h('span.pill');
+    row.prepend(pill);
+    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    setPill(pill, to);
+
+    const last = pills.get(key);
+    if (!last || reducedMotion() || !pill.animate) return void pills.set(key, { from: to, to, started: 0 });
+    const now = performance.now();
+    let from = last.to;
+    if (now - last.started < PILL_MS) {
+      const running = movePill(pill, last.from, last.to);
+      running.currentTime = now - last.started;
+      if (samePill(last.to, to)) return;
+      // Picked again before it arrived: turn round from wherever it is now.
+      const a = pill.getBoundingClientRect();
+      from = { x: a.left - row.getBoundingClientRect().left, w: a.width };
+      running.cancel();
+    }
+    if (samePill(from, to)) return;
+    movePill(pill, from, to);
+    pills.set(key, { from, to, started: now });
+  });
+}
+
+const pillFrame = ({ x, w }) => ({ transform: `translateX(${x}px)`, width: `${w}px` });
+const setPill = (pill, at) => Object.assign(pill.style, pillFrame(at));
+const movePill = (pill, from, to) =>
+  pill.animate([pillFrame(from), pillFrame(to)], { duration: PILL_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
+const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.5;
+const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+const loadedGames = new Map(); // game id -> its player module, once imported
+
 function loadGame(id) {
-  return import(`../games/${id}/player.js`);
+  return import(`../games/${id}/player.js`).then((module) => {
+    loadedGames.set(id, module);
+    return module;
+  });
 }
 
 function unmountGame() {
