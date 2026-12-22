@@ -6,6 +6,7 @@ CastGame is an Android app for playing games with family and friends on a Chrome
 
 ```
 ./gradlew test                    # engine and server tests (JVM)
+node --test "tests/web/*.test.js"  # tests for the pages' scripts, no install needed
 ./gradlew :server:run             # whole game on a laptop; open the /dev/ address it prints
 ./gradlew installDebug            # build and install on a USB-connected phone
 python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
@@ -37,7 +38,7 @@ The TV page updates by itself (every merge to main) and the app doesn't, so eith
 
 ## CI
 
-`.github/workflows/ci.yml` runs the engine and server tests, Android lint and a debug build, and the web checks on every pull request. On main, once they've passed, it publishes `web/` (without `dev/`) to GitHub Pages, which is the live TV page. The Cast console has the address of `web/tv/`, so that path can't change.
+`.github/workflows/ci.yml` runs the engine and server tests, Android lint and a debug build, and the web tests on every pull request. On main, once they've passed, it publishes `web/` (without `dev/`) to GitHub Pages, which is the live TV page. The Cast console has the address of `web/tv/`, so that path can't change.
 
 ## Room flow
 
@@ -58,7 +59,8 @@ When the host stops, the room is saved. The home screen only mentions the past i
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear. `waitingOn`, `hasScores`, `finish` and `winners` are what the room uses to skip, stop early and count wins.
 2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`, `sounds(was, now)` and, if it counts down, `tickTo(public)` (see Sounds). `api.send(action)` is a move; `api.nudge()` buzzes and sounds the phone when the game needs that player to look down; `api.room({t:"skip", id})` is the host skipping someone, and without an `id` moving everyone on from something nobody in particular is holding up. The player module must cope with someone who isn't in the game (a watcher).
 3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
-4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
+4. Add it to the list in `BundledGames.kt`, and give it a bot in `GameRulesTest`. That suite plays every game to the end and checks what the room, the server and the pages count on: saving and restoring at any point, pausing, stopping early, winners, nothing private on the TV, messages that fit a Cast message, and nonsense from a phone.
+5. If a rule or a number has to be in both Kotlin and JS, add it to `SameOnThePagesTest`, which fails if they drift apart. Examples both sides run go in `tests/shared/`.
 
 ## Crosstiles
 

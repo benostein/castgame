@@ -6,11 +6,14 @@ import { onTap } from './controls.js';
 
 const SIGNS = [['+', '+', 'plus'], ['-', '\u2212', 'minus'], ['*', '\u00d7', 'times'], ['/', '\u00f7', 'divided by']];
 
-function work(x, op, y) {
-  if (op === '+') return x + y;
-  if (op === '-') return x - y;
-  if (op === '*') return x * y;
-  return x % y ? null : x / y;
+const TOO_BIG = 1e6;
+
+/** One sum, as { value } or, if it isn't allowed, { problem } to show. The same rules as Numbers.apply in Numbers.kt. */
+export function work(x, op, y) {
+  if (op === '/' && x % y) return { problem: `${y} doesn't go into ${x}` };
+  const value = op === '+' ? x + y : op === '-' ? x - y : op === '*' ? x * y : x / y;
+  if (value <= 0) return { problem: 'That leaves nothing' };
+  return value > TOO_BIG ? { problem: "That's too big" } : { value };
 }
 
 /**
@@ -82,11 +85,8 @@ export function createSums(numbers, { onNumber, onNote }) {
     let b = spots[spot];
     // Taking a big number from a small one can only mean the other way round.
     if ((sign === '-' || sign === '/') && row[a] < row[b]) [a, b] = [b, a];
-    const value = work(row[a], sign, row[b]);
-    if (!value || value > 1e6) {
-      onNote(value === 0 ? 'That leaves nothing' : value ? "That's too big" : `${row[b]} doesn't go into ${row[a]}`);
-      return;
-    }
+    const { value, problem } = work(row[a], sign, row[b]);
+    if (problem) return onNote(problem);
     past.push({ row, steps, spots });
     steps = [...steps, [a, sign, b]];
     row = [...row, value];

@@ -1,0 +1,6 @@
+[
+  { "why": "a tap", "colour": 0, "size": 1, "ms": 0, "points": [[500, 500]], "stroke": [0, 1, 0, 500, 500] },
+  { "why": "steps from the point before", "colour": 3, "size": 2, "ms": 250, "points": [[100, 100], [105, 97], [115, 97]], "stroke": [3, 2, 250, 100, 100, 5, -3, 10, 0] },
+  { "why": "rounded, and the same spot twice only sent once", "colour": 8, "size": 0, "ms": 12.6, "points": [[10.4, 10.6], [10.3, 11.2], [20.5, 11]], "stroke": [8, 0, 13, 10, 11, 11, 0] },
+  { "why": "off the page is brought back to the edge", "colour": 1, "size": 0, "ms": 90000, "points": [[-20, 500], [1200, 1001]], "stroke": [1, 0, 60000, 0, 500, 1000, 500] }
+]

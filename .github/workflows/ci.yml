@@ -47,6 +47,7 @@ jobs:
         with: { node-version: 24 }
       - name: Every script parses
         run: git ls-files 'web/*.js' | grep -v '/vendor/' | xargs -n1 -P4 node --check
+      - run: node --test "tests/web/*.test.js"
 
   tv-page:
     name: Publish the TV page
