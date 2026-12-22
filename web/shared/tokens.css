@@ -70,3 +70,7 @@ button, input {
 [hidden] { display: none !important; }
 
 .icon { width: 20px; height: 20px; flex: none; display: block; }
+
+/* Games won so far, next to someone's name. Sized in em to suit whatever it sits in. */
+.wins { display: inline-flex; align-items: center; flex: none; font-size: 0.85em; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wins .icon { width: 1.15em; height: 1.15em; margin-right: 0.25em; }

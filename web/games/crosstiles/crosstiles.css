@@ -118,6 +118,8 @@
 }
 
 .ct-scores { display: flex; align-items: stretch; gap: 6px; flex: none; }
+/* Keeps its space, so the board stays where it is. */
+.ct-scores.behind { visibility: hidden; }
 .ct-score {
   flex: 1;
   min-width: 0;
@@ -277,11 +279,10 @@
 }
 .ct-sheet h2 { font-size: 22px; font-weight: 500; color: var(--text); margin: 0; text-wrap: balance; }
 .ct-sheet p { margin: 0; color: var(--text-2); }
-.ct-sheet .wait { text-align: center; padding: 8px 0 0; }
 .ct-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .ct-letters button { min-height: 44px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
 .ct-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.ct-results li { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+.ct-results li { display: flex; align-items: center; gap: 10px; font-size: 17px; line-height: 21px; }
 .ct-results .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--seat); flex: none; }
 .ct-results .adjust { font-size: 12px; color: var(--text-2); }
 .ct-results .points { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -348,6 +349,8 @@
 .ct-tv-player .dot { width: 2vh; height: 2vh; border-radius: 50%; background: var(--seat); flex: none; margin-right: 2vh; }
 .ct-tv-player .name { font-size: 3.6vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-tv-player.away .name { color: var(--text-3); }
+.ct-tv-player .won { display: flex; margin-left: 2vh; font-size: 3vh; }
+.ct-tv-player .won:empty { display: none; }
 .ct-tv-player .note { font-size: 2.2vh; color: var(--text-2); flex: none; margin-left: 2vh; }
 .ct-tv-player .note:empty { display: none; }
 .ct-tv-player .points { margin-left: auto; padding-left: 2vh; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }

@@ -3,6 +3,7 @@
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
+import { winsTag } from '../../shared/ui.js';
 import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -127,10 +128,10 @@ export function mount(root) {
     const p = state.public;
     const names = p.winners.map((id) => player(id).name);
     final.replaceChildren(
-      h('div.si-tv-title', names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} wins`),
+      h('div.si-tv-title', !names.length ? 'Nobody scored' : names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} wins`),
       h('div.si-tv-podium', ranked(p).map((e, i) => h(`div.si-tv-place.seat-${player(e.id).colour}`,
         { style: `animation-delay: ${i * 120}ms` },
-        h('span.dot'), h('span.name', player(e.id).name), h('span.points', String(e.score))))));
+        h('span.dot'), h('span.name', player(e.id).name), winsTag(player(e.id)), h('span.points', String(e.score))))));
   }
 
   function update(next) {

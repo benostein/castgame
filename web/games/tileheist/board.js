@@ -54,6 +54,7 @@ export function describePlay(play) {
 /** Who won, as a heading. */
 export function resultTitle(state, you) {
   const names = state.public.winners.map((side) => sideName(state, side, you));
+  if (!names.length) return 'Nobody scored';
   if (names.length > 1) return `${names.sort((a, b) => (b === 'You') - (a === 'You')).join(' and ')} tie`;
   const several = names[0].startsWith('You') || state.public.sides[state.public.winners[0]].players.length > 1;
   return `${names[0]} ${several ? 'win' : 'wins'}`;

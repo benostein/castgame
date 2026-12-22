@@ -105,9 +105,8 @@
 .th-team { flex: 1; min-width: 0; padding: 14px 8px 8px; border-radius: var(--radius-m); background: var(--surface); }
 .th-team + .th-team { margin-left: 10px; }
 .th-team h3 { margin: 0 8px 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
-.th-team button { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; display: flex; align-items: center; border-radius: 10px; font-size: 15px; }
-/* Not faded when it can't be tapped: guests still read their team here. */
-.th-team button:disabled { background: none; color: var(--text); }
+/* A button if the host can move them, otherwise just their name in the same place. */
+.th-team .member { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; display: flex; align-items: center; border-radius: 10px; font-size: 15px; font-weight: 500; }
 .th-team .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
 .th-team .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .th-teams .th-note { margin-top: 10px; }
@@ -154,11 +153,8 @@
 .th-scores .dot { flex: none; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--seat); }
 .th-scores .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .th-scores .you .name { font-weight: 600; }
+.th-scores .wins { margin-left: 8px; }
 .th-scores .points { margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.th-footer { padding: 0 12px; text-align: center; }
-.th-footer > * { margin-bottom: 12px; }
-.th-footer button { width: 100%; }
 
 /* ---------- TV ---------- */
 
@@ -180,6 +176,7 @@
 .th-tv-score { position: absolute; top: 0; left: 0; width: 100%; height: 6.4vh; display: flex; align-items: center; font-size: 3.6vh; transition: transform 500ms var(--ease-in-out); }
 .th-tv-score .dot { flex: none; width: 2.2vh; height: 2.2vh; margin-right: 1.8vh; border-radius: 50%; background: var(--seat); }
 .th-tv-score .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-tv-score .won { display: flex; margin-left: 1.8vh; }
 .th-tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
 .th-tv-score.away .name { color: var(--text-3); }
 .th-tv-score.won { color: var(--seat); font-weight: 600; }

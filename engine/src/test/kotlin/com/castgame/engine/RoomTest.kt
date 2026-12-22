@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -40,6 +41,30 @@ class RoomTest {
     private fun JsonObject.phase() = room().getValue("phase").jsonPrimitive.content
     private fun JsonObject.playing(id: String) = room().getValue("players").jsonArray.map { it.jsonObject }
         .first { it.getValue("id").jsonPrimitive.content == id }.getValue("playing").jsonPrimitive.boolean
+
+    private fun JsonObject.player(id: String) = room().getValue("players").jsonArray.map { it.jsonObject }
+        .first { it.getValue("id").jsonPrimitive.content == id }
+    private fun JsonObject.wins(id: String) = player(id).getValue("wins").jsonPrimitive.int
+    private fun JsonObject.next(id: String) = player(id).getValue("next").jsonPrimitive.boolean
+    private fun JsonObject.turn() = getValue("public").jsonObject.getValue("turn").jsonPrimitive.content
+
+    /** Whoever's turn it is plays two of their tiles across the middle. Every word is allowed here. Returns who. */
+    private fun Room.score(): String {
+        val id = tvState().turn()
+        val rack = stateFor(id).getValue("private").jsonObject.getValue("rack").jsonArray.map { it.jsonPrimitive.content }
+        val play = msg("act") {
+            put("a", buildJsonObject {
+                put("type", "play")
+                put("tiles", buildJsonArray {
+                    rack.filter { it != "?" }.take(2).forEachIndexed { i, letter ->
+                        add(buildJsonObject { put("r", 7); put("c", 7 + i); put("letter", letter); put("blank", false) })
+                    }
+                })
+            })
+        }
+        assertNull(handle(id, play, 0))
+        return id
+    }
 
     /** A room with a host and [guests] guests, Crosstiles picked and started. */
     private fun started(guests: Int = 1, now: Long = 0): Triple<Room, Player, List<Player>> {
@@ -229,11 +254,38 @@ class RoomTest {
         assertFalse(state.playing(late.id))
         assertFalse("rack" in state.getValue("private").jsonObject)
 
-        // After the game they're still watching until the host brings them in.
-        room.handle(host.id, msg("end"), 0)
-        assertEquals("setup", room.stateFor(late.id).phase())
-        assertNull(room.handle(host.id, msg("seat") { put("id", late.id); put("playing", true) }, 0))
+        assertTrue(state.next(late.id))
+
+        room.score()
+        assertNull(room.handle(host.id, msg("end"), 0))
+        assertNull(room.handle(host.id, msg("start"), 0))
         assertTrue(room.stateFor(late.id).playing(late.id))
+        assertEquals(7, room.stateFor(late.id).getValue("private").jsonObject.getValue("rack").jsonArray.size)
+    }
+
+    @Test
+    fun goingAgainOnlyDealsInAsManyAsFitAndNobodyTheHostSatOut() {
+        val room = room()
+        val host = room.seat("Ben", host = true)
+        val guests = List(3) { room.seat("Guest $it") }
+        room.handle(host.id, pick, 0)
+        room.handle(host.id, msg("seat") { put("id", guests[2].id); put("playing", false) }, 0)
+        room.handle(host.id, msg("start"), 0)
+        val late = List(2) { room.seat("Late $it") }
+        val gone = late[0]
+        // One space, and it goes to whoever is here to take it.
+        assertTrue(room.tvState().next(gone.id))
+        assertFalse(room.tvState().next(late[1].id))
+        room.setConnected(gone.id, false, 0)
+        assertTrue(room.tvState().next(late[1].id))
+        assertFalse(room.tvState().next(guests[2].id))
+
+        room.score()
+        room.handle(host.id, msg("end"), 0)
+        assertNull(room.handle(host.id, msg("start"), 0))
+        assertTrue(room.tvState().playing(late[1].id))
+        assertFalse(room.tvState().playing(gone.id))
+        assertFalse(room.tvState().playing(guests[2].id))
     }
 
     @Test
@@ -310,20 +362,116 @@ class RoomTest {
         val turn = { room.stateFor(host.id).getValue("public").jsonObject.getValue("turn").jsonPrimitive.content }
         val first = turn()
         assertEquals("Only the host can do that", room.handle(guest.id, msg("skip"), 0))
-        assertNull(room.handle(host.id, msg("skip"), 0))
+        assertEquals(first, room.tvState().room().getValue("waitingOn").jsonPrimitive.content)
+        assertNull(room.handle(host.id, msg("skip") { put("id", first) }, 0))
+        assertNotEquals(first, turn())
+        // They went just before the host tapped: whoever's next mustn't lose their turn for it.
+        assertEquals("They've already gone", room.handle(host.id, msg("skip") { put("id", first) }, 0))
         assertNotEquals(first, turn())
     }
 
     @Test
-    fun endingAGameGoesBackToSetupForAnotherRound() {
+    fun endingAGameEarlyMakesTheScoresFinal() {
         val (room, host, guests) = started()
         val guest = guests.single()
         assertEquals("Only the host can do that", room.handle(guest.id, msg("end"), 0))
+        val scorer = room.score()
         assertNull(room.handle(host.id, msg("end"), 0))
+
         val state = room.stateFor(guest.id)
-        assertEquals("setup", state.phase())
-        assertEquals(JsonNull, state.getValue("public"))
+        assertEquals("game", state.phase())
+        assertTrue(state.getValue("public").jsonObject.getValue("over").jsonPrimitive.boolean)
+        assertEquals(1, state.wins(scorer))
+        val last = state.room().getValue("last").jsonObject
+        assertEquals("Crosstiles", last.getValue("game").jsonPrimitive.content)
+        assertEquals(listOf(scorer), last.getValue("winners").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("There's no game on", room.handle(host.id, msg("end"), 0))
+        assertNull(Room.unfinishedGame(room.snapshot()))
+    }
+
+    @Test
+    fun endingAGameNobodyHasScoredInGoesBackToTheShelf() {
+        val (room, host, _) = started()
+        assertNull(room.handle(host.id, msg("end"), 0))
+        assertEquals("room", room.tvState().phase())
+        assertEquals(JsonNull, room.tvState().room().getValue("last"))
+        assertEquals(0, room.tvState().wins(host.id))
+    }
+
+    @Test
+    fun fromTheResultTheHostGoesAgainOrBackToTheShelf() {
+        val (room, host, guests) = started()
+        fun round() = room.tvState().room().getValue("round").jsonPrimitive.int
+        val first = round()
+        val winner = room.score()
+        // Not while it's still going.
+        assertEquals("Not while a game is on", room.handle(host.id, msg("start"), 0))
+        assertEquals("Not while a game is on", room.handle(host.id, msg("unpick"), 0))
+        room.handle(host.id, msg("end"), 0)
+        assertEquals("Only the host can do that", room.handle(guests.single().id, msg("start"), 0))
+
         assertNull(room.handle(host.id, msg("start"), 0))
+        assertTrue(room.hasUnfinishedGame)
+        assertEquals(first + 1, round())
+        assertEquals(1, room.tvState().wins(winner))
+
+        val again = room.score()
+        room.handle(host.id, msg("end"), 0)
+        assertNull(room.handle(host.id, msg("unpick"), 0))
+        assertEquals("room", room.tvState().phase())
+        // Wins add up over the games and outlast them.
+        assertEquals(2, room.tvState().wins(host.id) + room.tvState().wins(guests.single().id))
+        assertTrue(room.tvState().wins(again) >= 1)
+    }
+
+    @Test
+    fun aGamePlayedOutCountsOnce() {
+        val (room, host, guests) = started()
+        while (room.hasUnfinishedGame) room.handle(room.tvState().turn(), pass, 0)
+        val winners = room.tvState().getValue("public").jsonObject.getValue("winners").jsonArray.map { it.jsonPrimitive.content }
+        room.handle(host.id, pass, 0)
+        room.tick(1_000_000)
+        for (p in listOf(host, guests.single())) assertEquals(if (p.id in winners) 1 else 0, room.tvState().wins(p.id))
+    }
+
+    @Test
+    fun someoneWhoLeavesTakesTheirWinsWithThem() {
+        val (room, host, guests) = started()
+        while (room.score() != guests.single().id) {
+            room.handle(host.id, msg("end"), 0)
+            room.handle(host.id, msg("start"), 0)
+        }
+        room.handle(host.id, msg("end"), 0)
+        room.handle(host.id, msg("unpick"), 0)
+        assertNotEquals(JsonNull, room.tvState().room().getValue("last"))
+        assertNull(room.handle(host.id, msg("kick") { put("id", guests.single().id) }, 0))
+        assertEquals(JsonNull, room.tvState().room().getValue("last"))
+    }
+
+    @Test
+    fun pickingAGameAgainKeepsItsOptions() {
+        val room = room()
+        val host = room.seat("Ben", host = true)
+        room.handle(host.id, pick, 0)
+        room.handle(host.id, msg("options") { put("options", buildJsonObject { put("timer", 120) }) }, 0)
+        room.handle(host.id, msg("unpick"), 0)
+        val restored = Room.restore(room.snapshot(), games, now = 0)!!
+        restored.handle(host.id, pick, 0)
+        assertEquals(120, restored.options.getValue("timer").jsonPrimitive.int)
+    }
+
+    @Test
+    fun winsAndTheResultSurviveARestart() {
+        val (room, host, _) = started()
+        val late = room.seat("Late")
+        val winner = room.score()
+        room.handle(host.id, msg("end"), 0)
+        val restored = Room.restore(room.snapshot(), games, now = 0)!!
+        assertEquals(1, restored.tvState().wins(winner))
+        assertEquals(room.tvState().room().getValue("last"), restored.tvState().room().getValue("last"))
+        assertEquals(room.tvState().room().getValue("round"), restored.tvState().room().getValue("round"))
+        restored.setConnected(late.id, true, 0)
+        assertTrue(restored.tvState().next(late.id))
     }
 
     @Test

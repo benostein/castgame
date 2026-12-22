@@ -2,6 +2,7 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, joinNames, loadStyle, playerName, ranked, resultTitle, sideColour, sideName, sideOf } from './board.js';
 import { createTracer } from './trace.js';
 
@@ -30,8 +31,9 @@ function teamPicker(players, options, canEdit, set) {
     h('div.th-team-row', teams.map((team, i) => h('div.th-team',
       h('h3', `Team ${i + 1}`),
       // A team can't be left empty, so its last member stays put.
-      team.map((p) => h(`button.seat-${p.colour}`, { disabled: !canEdit || team.length === 1, onclick: () => move(p) },
-        h('span.dot'), h('span.name', p.name)))))),
+      team.map((p) => (canEdit && team.length > 1
+        ? h(`button.member.seat-${p.colour}`, { onclick: () => move(p) }, h('span.dot'), h('span.name', p.name))
+        : h(`div.member.seat-${p.colour}`, h('span.dot'), h('span.name', p.name))))))),
     canEdit && h('p.th-note', 'Tap someone to switch their team.'));
 }
 
@@ -40,10 +42,7 @@ export function renderOptions(el, { options, canEdit, players, set }) {
   loadStyle();
   // Two people in teams are just two people.
   const canTeam = players.length >= 3;
-  const row = (label, key, choices) => h('div.row',
-    h('span', label),
-    h('div.choices', choices.map(([value, text]) =>
-      h(`button${options[key] === value ? '.on' : ''}`, { disabled: !canEdit && options[key] !== value, onclick: () => set({ [key]: value }) }, text))));
+  const row = (label, key, choices) => optionRow(label, choices, options[key], canEdit, (value) => set({ [key]: value }));
   fill(el,
     row('Time', 'time', TIME_CHOICES),
     canTeam && row('Teams', 'teams', TEAM_CHOICES),
@@ -73,9 +72,8 @@ export function mount(root, api) {
   const demo = h('div');
   const countdown = h('div.th-countdown');
   const ready = h('div.th-ready', team, demo, countdown);
-  const footer = h('div.th-footer');
   const top = h('div.th-top', status, timer);
-  const el = h('div.th.th-player', top, ready, word, frame, h('div.th-under', buttons, feed), scores, footer);
+  const el = h('div.th.th-player', top, ready, word, frame, h('div.th-under', buttons, feed), scores);
   root.append(el);
 
   const pub = () => state.public;
@@ -105,7 +103,7 @@ export function mount(root, api) {
     } else if (note) {
       fill(word, h('span.th-spelt.good', note.word), h('span.th-note', note.text));
     } else {
-      fill(word, h('span.th-note', mySide() < 0 ? "You're watching this one. You can play in the next." : 'Drag across the letters'));
+      fill(word, h('span.th-note', mySide() < 0 ? watchingLine(state) : 'Drag across the letters'));
     }
   }
 
@@ -130,7 +128,9 @@ export function mount(root, api) {
   function fit() {
     if (!state?.public || pub().phase === 'ready') return;
     const others = [...el.children].filter((c) => c !== frame).reduce((sum, c) => sum + c.offsetHeight, 0);
-    const px = Math.floor(Math.min(el.clientWidth - 16, Math.max(220, el.clientHeight - others - 8)));
+    // At the end the scores matter more, so on a small phone the grid gives way to them.
+    const least = pub().over ? 140 : 220;
+    const px = Math.floor(Math.min(el.clientWidth - 16, Math.max(least, el.clientHeight - others - 8)));
     board.el.style.width = `${px}px`;
     board.el.style.height = `${px}px`;
     board.resize(px);
@@ -143,7 +143,7 @@ export function mount(root, api) {
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : null;
     status.className = `th-status${side >= 0 ? ` seat-${sideColour(state, side)}` : ''}`;
     const tiles = side >= 0 ? p.sides[side].tiles : 0;
-    status.textContent = p.over ? "Time's up" : side < 0 ? 'Watching' : `${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`;
+    status.textContent = side < 0 ? 'Watching' : `${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`;
     countdown.textContent = p.paused ? 'Paused' : String(left ?? '');
     timer.textContent = p.paused ? 'Paused' : left == null ? '' : formatTime(left);
     timer.classList.toggle('low', p.phase === 'play' && left != null && left <= 10);
@@ -153,7 +153,9 @@ export function mount(root, api) {
     const p = pub();
     scores.classList.toggle('final', p.over);
     fill(scores, ranked(p).map((s) => h(`li.seat-${sideColour(state, s.i)}${s.i === mySide() ? '.you' : ''}`,
-      h('span.dot'), h('span.name', sideName(state, s.i, state.you)), h('span.points', String(s.tiles)))));
+      h('span.dot'), h('span.name', sideName(state, s.i, state.you)), h('span.points', String(s.tiles)),
+      // A team is one row for several people, so there's no one count to show.
+      p.over && s.players.length === 1 && winsTag(state.room.players.find((q) => q.id === s.players[0])))));
   }
 
   /** The get ready screen: who you're with if there are teams, and the rules acted out in your colour. */
@@ -173,16 +175,6 @@ export function mount(root, api) {
     fill(team, h('b', mates.length ? `You're with ${joinNames(mates)}` : "You're on your own"), h('span', `against ${others}`));
   }
 
-  function renderFooter() {
-    const p = pub();
-    if (!p.over) return fill(footer);
-    const self = state.room.players.find((q) => q.id === state.you);
-    const host = state.room.players.find((q) => q.host);
-    fill(footer, self?.host
-      ? h('button.primary', { onclick: () => api.room({ t: 'end' }) }, 'Play again')
-      : h('p.th-note', `Waiting for ${host ? host.name : 'the host'}`));
-  }
-
   function update(next) {
     const before = state?.public?.phase;
     state = next;
@@ -198,7 +190,7 @@ export function mount(root, api) {
     count = p.count;
 
     ready.hidden = p.phase !== 'ready';
-    top.hidden = p.phase === 'ready';
+    top.hidden = p.phase !== 'play';
     scores.hidden = p.phase === 'ready';
     word.hidden = p.phase === 'ready';
     frame.hidden = p.phase === 'ready';
@@ -219,7 +211,6 @@ export function mount(root, api) {
     renderTop();
     renderScores();
     if (p.phase === 'ready') renderReady();
-    renderFooter();
     board.update(state);
     fit();
     clearInterval(ticker);

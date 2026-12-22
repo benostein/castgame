@@ -13,6 +13,7 @@
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
+import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 import { createDrag } from './drag.js';
 
@@ -22,12 +23,7 @@ const ZOOM = 2;
 
 /** Game setup. Everyone sees the settings; only the host can change them. */
 export function renderOptions(el, { options, canEdit, set }) {
-  el.replaceChildren(
-    h('div.row',
-      h('span', 'Turn timer'),
-      h('div.choices', TIMER_CHOICES.map(([seconds, label]) =>
-        h(`button${options.timer === seconds ? '.on' : ''}`, { disabled: !canEdit && options.timer !== seconds, onclick: () => set({ timer: seconds }) }, label)))),
-  );
+  el.replaceChildren(optionRow('Turn timer', TIMER_CHOICES, options.timer, canEdit, (timer) => set({ timer })));
 }
 
 export function mount(root, api) {
@@ -458,9 +454,6 @@ export function mount(root, api) {
     const p = pub();
     const preview = state.private?.preview;
     const last = p.lastMove ? describeMove(p.lastMove, nameOf(p.lastMove.player)) : '';
-    if (p.over) {
-      return info.replaceChildren(h('span', 'Game over'));
-    }
     if (swapping) {
       return info.replaceChildren(h('span', 'Tap the tiles you want to swap'));
     }
@@ -485,7 +478,7 @@ export function mount(root, api) {
     const line = h('span.muted', `${last ? `${last}. ` : ''}${turn.name}'s turn`);
     // Someone's phone has dropped and the game is stuck on them: the host can move it on.
     if (self().host && turn.connected === false) {
-      return info.replaceChildren(line, h('button.ct-skip', { onclick: () => api.room({ t: 'skip' }) }, `Skip ${turn.name}`));
+      return info.replaceChildren(line, h('button.ct-skip', { onclick: () => api.room({ t: 'skip', id: p.turn }) }, `Skip ${turn.name}`));
     }
     info.replaceChildren(line);
   }
@@ -529,7 +522,6 @@ export function mount(root, api) {
   function renderActions() {
     const mine = myTurn();
     actions.className = 'ct-actions';
-    if (pub().over) return actions.replaceChildren();
     if (swapping) {
       actions.classList.add('two');
       return actions.replaceChildren(
@@ -551,29 +543,33 @@ export function mount(root, api) {
     );
   }
 
+  /** The result has everyone's score on it, so the cards over the board give way while it's up. */
+  function showResults(on) {
+    overlay.hidden = !on;
+    scores.classList.toggle('behind', on);
+  }
+
   function renderResults() {
     const p = pub();
     if (!p.over) {
       resultsDismissed = false;
+      scores.classList.remove('behind');
       if (!overlay.querySelector('.ct-letters')) { overlay.hidden = true; overlay.replaceChildren(); }
       return;
     }
     const names = p.winners.map(nameOf);
     const title = p.winners.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
     const ranked = [...p.players].sort((a, b) => b.score - a.score);
-    const host = state.room.players.find((q) => q.host);
     overlay.replaceChildren(h('div.ct-sheet',
       h('h2', title),
       h('ul.ct-results', ranked.map((entry) => h(`li.seat-${player(entry.id).colour}`,
         h('span.dot'),
         h('span.name', nameOf(entry.id)),
+        winsTag(player(entry.id)),
         entry.adjustment ? h('span.adjust', `${signed(entry.adjustment)} for tiles left`) : null,
         h('span.points', points(entry.score))))),
-      self().host
-        ? h('button.primary', { onclick: () => api.room({ t: 'end' }) }, 'Play again')
-        : h('p.wait', `Waiting for ${host ? host.name : 'the host'}`),
-      h('button.quiet', { onclick: () => { resultsDismissed = true; overlay.hidden = true; } }, 'See the board')));
-    overlay.hidden = resultsDismissed;
+      h('button.quiet', { onclick: () => { resultsDismissed = true; showResults(false); } }, 'See the board')));
+    showResults(!resultsDismissed);
   }
 
   function render() {
@@ -588,15 +584,19 @@ export function mount(root, api) {
     zoom.replaceChildren(icon(zoomed ? 'zoomOut' : 'zoomIn'));
     zoom.setAttribute('aria-label', zoomed ? 'Zoom out' : 'Zoom in');
     renderScores();
-    rack.hidden = !playing;
-    actions.hidden = !playing;
-    if (playing) {
+    // Once it's over the room says what's next down here instead.
+    info.hidden = p.over;
+    rack.hidden = !playing || p.over;
+    actions.hidden = !playing || p.over;
+    if (p.over) {
+      // Nothing left to say or do under the board.
+    } else if (playing) {
       renderInfo();
       renderRack();
       renderActions();
     } else {
       const last = p.lastMove ? `${describeMove(p.lastMove, player(p.lastMove.player).name)}. ` : '';
-      info.replaceChildren(h('span.muted', p.over ? 'Game over' : `${last}You're watching this one. You can play in the next.`));
+      info.replaceChildren(h('span.muted', `${last}${watchingLine(state)}`));
     }
     renderResults();
   }

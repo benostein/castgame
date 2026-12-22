@@ -73,6 +73,25 @@ class CrosstilesTest {
     }
 
     @Test
+    fun stoppingEarlyKeepsTheScoresAndCostsNobodyTheirTiles() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), timer = 60, deadline = 60_000)
+        assertFalse(s.hasScores)
+        s.handle("a", place("CAT", 7, 6), 0)
+        s.handle("a", action("play"), 0)
+        assertTrue(s.hasScores)
+        assertEquals("b", s.waitingOn)
+        assertEquals(emptyList<String>(), s.winners)
+        val scores = s.state.scores
+
+        s.finish(1_000)
+        assertTrue(s.isOver)
+        assertEquals(scores, s.state.scores)
+        assertEquals(listOf("a"), s.winners)
+        assertNull(s.waitingOn)
+        assertNull(s.nextDeadline())
+    }
+
+    @Test
     fun placingShowsAPreviewOnlyToThePlayer() {
         val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
         assertEquals(ActionResult.Ok, s.handle("a", place("CAT", 7, 6), 0))

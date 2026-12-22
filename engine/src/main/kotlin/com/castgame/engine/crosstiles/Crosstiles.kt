@@ -132,6 +132,17 @@ class CrosstilesSession internal constructor(
 
     override val isOver: Boolean get() = state.over
 
+    override val waitingOn: PlayerId? get() = if (state.over) null else current
+
+    override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
+
+    override val winners: List<PlayerId>
+        get() {
+            if (!state.over) return emptyList()
+            val best = state.scores.values.max()
+            return state.order.filter { state.scores[it] == best }
+        }
+
     override fun nextDeadline(): Long? = state.deadline
 
     override fun onDeadline(now: Long) {
@@ -156,6 +167,11 @@ class CrosstilesSession internal constructor(
         if (state.over) return false
         missedTurn("skipped", now)
         return true
+    }
+
+    /** Nobody chose to stop with tiles in hand, so unlike a game that's played out, they cost nothing. */
+    override fun finish(now: Long) {
+        if (!state.over) end(state.order.associateWith { 0 })
     }
 
     /**
@@ -239,7 +255,7 @@ class CrosstilesSession internal constructor(
                 definition = defined?.second,
             ),
         )
-        if (rack.isEmpty()) finish(wentOut = player) else nextTurn(now)
+        if (rack.isEmpty()) playedOut(wentOut = player) else nextTurn(now)
         return ActionResult.Ok
     }
 
@@ -260,7 +276,7 @@ class CrosstilesSession internal constructor(
     private fun scorelessTurn(move: LastMove, racks: Map<PlayerId, List<Char>>, bag: List<Char>, now: Long) {
         state = state.copy(racks = racks, bag = bag, scoreless = state.scoreless + 1, lastMove = move)
         // Everyone has gone twice without scoring: nobody can or wants to move.
-        if (state.scoreless >= state.order.size * 2) finish(wentOut = null) else nextTurn(now)
+        if (state.scoreless >= state.order.size * 2) playedOut(wentOut = null) else nextTurn(now)
     }
 
     private fun nextTurn(now: Long) {
@@ -274,9 +290,12 @@ class CrosstilesSession internal constructor(
     }
 
     /** Everyone loses the value of the tiles they still hold; whoever went out gains the lot. */
-    private fun finish(wentOut: PlayerId?) {
+    private fun playedOut(wentOut: PlayerId?) {
         val held = state.racks.mapValues { (_, rack) -> rack.sumOf { Tiles.value(it) } }
-        val adjustments = state.order.associateWith { id -> if (id == wentOut) held.values.sum() else -held.getValue(id) }
+        end(state.order.associateWith { id -> if (id == wentOut) held.values.sum() else -held.getValue(id) })
+    }
+
+    private fun end(adjustments: Map<PlayerId, Int>) {
         state = state.copy(
             scores = state.scores.mapValues { (id, score) -> score + adjustments.getValue(id) },
             adjustments = adjustments,
@@ -322,8 +341,7 @@ class CrosstilesSession internal constructor(
         put("paused", state.pausedRemaining != null)
         put("over", state.over)
         if (state.over) {
-            val best = state.scores.values.max()
-            putJsonArray("winners") { state.order.filter { state.scores[it] == best }.forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("winners") { winners.forEach { add(JsonPrimitive(it)) } }
         }
     }
 

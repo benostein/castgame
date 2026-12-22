@@ -159,7 +159,7 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         if (now < deadline) return
         state = when (state.phase) {
             Phase.READY -> state.copy(phase = Phase.PLAY, deadline = now + state.playMs)
-            else -> state.copy(phase = Phase.OVER, deadline = null)
+            else -> return finish(now)
         }
     }
 
@@ -176,7 +176,23 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
     }
 
     /** Everyone plays at once, so nobody is ever holding the game up. */
+    override val waitingOn: PlayerId? get() = null
+
     override fun skip(now: Long): Boolean = false
+
+    override val hasScores: Boolean get() = state.owner.any { it != TileHeist.NOBODY }
+
+    override fun finish(now: Long) {
+        state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
+    }
+
+    override val winners: List<PlayerId> get() = winningSides().flatMap { state.sides[it] }
+
+    private fun winningSides(): List<Int> {
+        if (!isOver || !hasScores) return emptyList()
+        val most = state.sides.indices.maxOf(::tiles)
+        return state.sides.indices.filter { tiles(it) == most }
+    }
 
     override fun snapshot(): String = Json.encodeToString(TileHeistState.serializer(), state)
 
@@ -249,8 +265,7 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         putJsonArray("feed") { s.plays.takeLast(TileHeist.FEED_SIZE).forEach { add(it.toJson()) } }
         put("over", isOver)
         if (isOver) {
-            val most = s.sides.indices.maxOf(::tiles)
-            putJsonArray("winners") { s.sides.indices.filter { tiles(it) == most }.forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("winners") { winningSides().forEach { add(JsonPrimitive(it)) } }
             put("longest", s.plays.maxByOrNull { it.word.length }?.toJson() ?: JsonNull)
         }
     }
