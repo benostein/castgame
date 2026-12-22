@@ -7,6 +7,7 @@
 // - Tap a square to put the cursor there (tap it again to switch between across and down),
 //   then tap rack tiles to lay them from the cursor. Tap a laid tile, or its empty slot in the
 //   rack, to take it back.
+// Pinch to zoom and drag the board to move round it, or use the button (zoom.js).
 // Each change is sent as {type:"place"} so the TV shows tiles as they go down and the host
 // replies with what the move would score. Play sends the tiles again, so what's played is
 // always what this screen shows.
@@ -14,11 +15,12 @@
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createWarning, nameFor, namesFor, playerOf, points, ranked, reducedMotion, replay, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed } from './board.js';
+import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
 import { createDrag } from './drag.js';
+import { createZoom } from './zoom.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-const ZOOM = 2;
+const ZOOM = 2;   // from a tap or the button; pinching goes further
 
 export function mount(root, api) {
   let state = null;
@@ -28,11 +30,10 @@ export function mount(root, api) {
   let cursor = null;     // {r, c, down}
   let moveSeen = -1;
   let swapping = null;   // Set of slot ids while choosing tiles to swap
-  let zoomed = false;
   let ticker = 0;
   let resultsDismissed = false;
   let scoreKey = '';
-  let drag = null;       // {slot, over: {r, c} | 'rack' | null, onBoard} while a tile is being dragged
+  let drag = null;       // {slot, over: {r, c} | 'rack' | null, onBoard, inside} while a tile is being dragged
   const shownScores = new Map(); // player id -> score on screen, so a change can pop
   const rackTiles = new Map();   // slot id -> its button, kept so tiles can move and deal in
   let dealt = 0;                 // highest slot id already drawn: anything newer was just dealt
@@ -42,7 +43,7 @@ export function mount(root, api) {
   const board = createBoard(tapCell);
   const scores = h('div.ct-scores');
   const boardWrap = h('div.ct-board-wrap', board.el);
-  const zoom = h('button.ct-zoom', { onclick: () => setZoom(!zoomed) });
+  const zoom = h('button.ct-zoom', { onclick: toggleZoom });
   const info = h('div.ct-info', { role: 'status' });
   const rack = h('div.ct-rack');
   const actions = h('div.ct-actions');
@@ -50,15 +51,14 @@ export function mount(root, api) {
   const shell = h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions);
   root.append(shell);
 
-  // The board is the biggest square that fits, or twice that when zoomed in.
-  const fitBoard = () => {
-    const base = Math.min(boardWrap.clientWidth, boardWrap.clientHeight);
-    if (base <= 0) return;
-    const side = `${Math.floor(base * (zoomed ? ZOOM : 1))}px`;
-    board.el.style.width = side;
-    board.el.style.height = side;
-  };
-  const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitBoard) : null;
+  const view = createZoom(boardWrap, board.el, {
+    canMove: (target) => !(myTurn() && target.closest('.tile.pending')),
+    busy: () => Boolean(drag),
+    pinching: () => dragger.cancel(),
+    changed: drawZoom,
+  });
+  drawZoom();
+  const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(view.fit) : null;
   resizer?.observe(boardWrap);
 
   const pub = () => state.public;
@@ -78,7 +78,7 @@ export function mount(root, api) {
       moveSeen = pub().move;
       cursor = null;
       swapping = null;
-      zoomed = false;
+      view.out();
       placed = myTurn() ? adopt(pub().pending) : [];
       api.closeSheet();   // the letter picker
       if (!first && myTurn()) api.nudge();
@@ -120,20 +120,39 @@ export function mount(root, api) {
   const occupied = (r, c) => pub().board[r][c] !== '.' || placed.some((p) => p.r === r && p.c === c);
   const inBounds = (r, c) => r >= 0 && c >= 0 && r < pub().size && c < pub().size;
 
-  function setZoom(on, focus = cursor) {
-    zoomed = on;
-    render();
-    const target = on && focus && board.cell(focus.r, focus.c);
-    if (target) target.scrollIntoView({ block: 'center', inline: 'center' });
+  function drawZoom() {
+    zoom.replaceChildren(icon(view.zoomed ? 'zoomOut' : 'zoomIn'));
+    zoom.setAttribute('aria-label', view.zoomed ? 'Zoom out' : 'Zoom in');
+  }
+
+  /** The button has no square to zoom in on, so it goes to where things are happening. */
+  function toggleZoom() {
+    if (view.zoomed) return view.out();
+    const { size, lastMove } = pub();
+    const at = cursor ? [cursor]
+      : placed.length ? placed
+        : (lastMove?.cells || []).map((i) => ({ r: Math.floor(i / size), c: i % size }));
+    view.centreOn(at.map(({ r, c }) => board.cell(r, c)), ZOOM);
   }
 
   function followCursor() {
-    if (!zoomed || !cursor) return;
-    board.cell(cursor.r, cursor.c)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    if (view.zoomed && cursor) view.show(board.cell(cursor.r, cursor.c));
+  }
+
+  /** Someone's tried to play while it isn't their turn: say whose it is, and point at them. */
+  function notYet() {
+    if (!inGame() || pub().over) return;
+    const { turn } = pub();
+    api.toast(`It's ${player(turn).name}'s turn`);
+    if (reducedMotion()) return;
+    scores.querySelector(`[data-id="${turn}"]`)?.animate?.(
+      [{ transform: 'none' }, { transform: 'scale(1.08)' }, { transform: 'none' }],
+      { duration: 420, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
 
   function tapCell(r, c) {
-    if (!myTurn() || swapping) return;
+    if (swapping) return;
+    if (!myTurn()) return pub().board[r][c] === '.' ? notYet() : undefined;
     const mine = placed.findIndex((p) => p.r === r && p.c === c);
     if (mine >= 0) {
       placed.splice(mine, 1);
@@ -148,7 +167,7 @@ export function mount(root, api) {
     }
     // Squares are too small to hit reliably zoomed out, so the first tap also zooms in on
     // where you tapped. From there every square is finger-sized.
-    if (!zoomed) return setZoom(true);
+    if (!view.zoomed) view.into(board.cell(r, c), ZOOM);
     render();
   }
 
@@ -157,13 +176,12 @@ export function mount(root, api) {
       if (swapping.has(slot.id)) swapping.delete(slot.id); else swapping.add(slot.id);
       return render();
     }
-    if (!myTurn()) return;
+    if (!myTurn()) return notYet();
     // Tapping the gap a laid tile left behind takes it back.
     const down = placed.findIndex((p) => p.slot === slot.id);
     if (down >= 0) {
       placed.splice(down, 1);
       sendPlaced();
-      if (!placed.length) zoomed = false;
       return render();
     }
     if (!cursor) {
@@ -199,7 +217,7 @@ export function mount(root, api) {
 
   const dragger = createDrag(shell, {
     pick(target) {
-      if (!state?.public || !inGame() || pub().over || swapping || !overlay.hidden) return null;
+      if (view.moving || !state?.public || !inGame() || pub().over || swapping || !overlay.hidden) return null;
       const rackTile = target.closest('.ct-rack-tile');
       if (rackTile) {
         const slot = Number(rackTile.dataset.slot);
@@ -212,7 +230,7 @@ export function mount(root, api) {
     },
 
     start({ slot }) {
-      drag = { slot, over: null, onBoard: false };
+      drag = { slot, over: null, onBoard: false, inside: false };
       navigator.vibrate?.(8);
       render();
     },
@@ -255,17 +273,19 @@ export function mount(root, api) {
     },
 
     frame({ gx, gy }) {
-      // Zoomed in, holding a tile near the edge of the board scrolls it that way.
-      if (!zoomed) return false;
+      // Zoomed in, holding a tile near the edge of the board moves it along that way.
+      if (!view.zoomed) return false;
       const box = boardWrap.getBoundingClientRect();
       if (!inside(box, gx, gy)) return false;
       const edge = 44;
+      // Only once it's been clear of the edges, or every tile from the rack would move the board
+      // on its way in.
+      if (Math.min(gx - box.left, box.right - gx, gy - box.top, box.bottom - gy) > edge) drag.inside = true;
+      if (!drag.inside) return false;
       const push = (near, far) => (near < edge ? -(edge - near) : far < edge ? edge - far : 0) / edge * 12;
-      const left = boardWrap.scrollLeft;
-      const top = boardWrap.scrollTop;
-      boardWrap.scrollLeft += push(gx - box.left, box.right - gx);
-      boardWrap.scrollTop += push(gy - box.top, box.bottom - gy);
-      return boardWrap.scrollLeft !== left || boardWrap.scrollTop !== top;
+      const dx = push(gx - box.left, box.right - gx);
+      const dy = push(gy - box.top, box.bottom - gy);
+      return Boolean(dx || dy) && view.moveBy(-dx, -dy);
     },
 
     drop() {
@@ -287,8 +307,9 @@ export function mount(root, api) {
       } else if (laid && !onBoard) {
         // Dropped on the rack, or anywhere off the board: back it goes.
         placed = placed.filter((p) => p !== laid);
-        if (!placed.length) zoomed = false;
         sendPlaced();
+      } else if (onBoard && !myTurn()) {
+        notYet();
       }
       // Anything else (a taken square, the gaps round the board) leaves the tile where it was.
     },
@@ -332,7 +353,7 @@ export function mount(root, api) {
     cursor = null;
     sendPlaced();
     // Like a first tap, the first tile down zooms in on where it went.
-    if (!zoomed) return setZoom(true, at);
+    if (!view.zoomed) view.into(board.cell(at.r, at.c), ZOOM);
     render();
   }
 
@@ -346,7 +367,7 @@ export function mount(root, api) {
 
   function recall() {
     placed = [];
-    zoomed = false;
+    view.out();
     sendPlaced();
     render();
   }
@@ -372,7 +393,7 @@ export function mount(root, api) {
   function startSwap() {
     if (placed.length) { placed = []; sendPlaced(); }
     cursor = null;
-    zoomed = false;
+    view.out();
     swapping = new Set();
     render();
   }
@@ -397,7 +418,7 @@ export function mount(root, api) {
       scoreKey = key;
       scores.replaceChildren(
         ...p.players.map((entry) => h('div.ct-score', { 'data-id': entry.id }, h('span.name'), h('span.points'))),
-        h('div.ct-meta', h('span.timer'), h('span.bag')));
+        h('div.ct-meta', h('span.timer'), h('span.left')));
     }
     for (const entry of p.players) {
       const who = player(entry.id);
@@ -414,7 +435,8 @@ export function mount(root, api) {
     const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
     timer.textContent = p.paused ? 'Paused' : left == null ? '' : formatTime(left);
     timer.classList.toggle('low', left != null && left <= 10);
-    scores.querySelector('.bag').textContent = `${p.bag} in the bag`;
+    const [count, label] = tilesLeft(p.bag);
+    scores.querySelector('.left').replaceChildren(h('b', String(count)), ` ${label}`);
   }
 
   function renderInfo() {
@@ -490,19 +512,22 @@ export function mount(root, api) {
         h('button.primary', { disabled: swapping.size === 0, onclick: confirmSwap },
           swapping.size ? `Swap ${swapping.size}` : 'Swap'));
     }
+    // On someone else's turn these look disabled, but say why when they're tapped.
+    const notMine = (spec, ...label) => h(spec, { 'aria-disabled': 'true', onclick: notYet }, ...label);
     const playable = mine && placed.length > 0 && state.private?.preview?.playable;
     // Pass sits furthest from Play, so the turn-losing button isn't next to the main one.
     // The others are icon-and-word, so Play is the only big word on the row.
     actions.replaceChildren(
-      twoTap(`pass:${pub().move}`, {
+      !mine ? notMine('button.tool', icon('pass'), h('span', 'Pass')) : twoTap(`pass:${pub().move}`, {
         label: [icon('pass'), h('span', 'Pass')], armed: [icon('pass'), h('span', 'Tap again')],
-        spec: 'button.tool', attrs: { disabled: !mine }, act: () => api.send({ type: 'pass' }),
+        spec: 'button.tool', act: () => api.send({ type: 'pass' }),
       }),
-      h('button.tool', { disabled: !mine || !state.private?.canSwap, onclick: startSwap }, icon('swap'), h('span', 'Swap')),
+      !mine ? notMine('button.tool', icon('swap'), h('span', 'Swap'))
+        : h('button.tool', { disabled: !state.private?.canSwap, onclick: startSwap }, icon('swap'), h('span', 'Swap')),
       placed.length
         ? h('button.tool', { onclick: recall }, icon('undo'), h('span', 'Recall'))
         : h('button.tool', { onclick: shuffle }, icon('shuffle'), h('span', 'Shuffle')),
-      h('button.primary', { disabled: !playable, onclick: () => api.send({ type: 'play', tiles: tiles() }) }, 'Play'),
+      !mine ? notMine('button.primary', 'Play') : h('button.primary', { disabled: !playable, onclick: () => api.send({ type: 'play', tiles: tiles() }) }, 'Play'),
     );
   }
 
@@ -537,10 +562,7 @@ export function mount(root, api) {
     // A tile being dragged is in your hand, not on the board.
     const mine = drag ? placed.filter((t) => t.slot !== drag.slot) : placed;
     board.update(p, { pending: myTurn() ? mine : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
-    boardWrap.classList.toggle('zoomed', zoomed);
-    fitBoard();
-    zoom.replaceChildren(icon(zoomed ? 'zoomOut' : 'zoomIn'));
-    zoom.setAttribute('aria-label', zoomed ? 'Zoom out' : 'Zoom in');
+    view.fit();
     renderScores();
     // Once it's over the room says what's next down here instead.
     info.hidden = p.over;
@@ -567,6 +589,7 @@ export function mount(root, api) {
       rackTiles.clear();
       state = null;
       dragger.destroy();
+      view.destroy();
       root.replaceChildren();
     },
   };

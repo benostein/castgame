@@ -10,7 +10,7 @@ node --test "tests/web/*.test.js"  # tests for the pages' scripts, no install ne
 ./gradlew :server:installDist && (cd tests/browser && npm ci && npm test)   # every game on the real pages, in Chrome
 ./gradlew :server:run             # whole game on a laptop; open the /dev/ address it prints
 ./gradlew installDebug            # build and install on a USB-connected phone
-python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
+python3 -I tools/build_words.py <enable1.txt> <2of4brif.txt> <3of6game.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
 (cd store && npm run render)       # the Play Store images, into store/out/
@@ -79,7 +79,7 @@ While the page loads the app draws its shape (`Skeleton.kt`, with sizes from `pl
 
 ## Crosstiles
 
-Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE plus 12dicts' British list, both public domain. The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/words/WORDNET-LICENSE.txt`.
+Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE, 12dicts' British list and its newer word-game list, all public domain, plus a few short words of our own like OK (`EXTRA` in the script, the place to add one somebody misses). The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/words/WORDNET-LICENSE.txt`.
 
 ## Sketch It
 

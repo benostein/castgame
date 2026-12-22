@@ -141,6 +141,10 @@
 .ct-meta .timer { font-size: 22px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .ct-meta .timer.low { color: var(--danger); }
 .ct-meta .timer:empty { display: none; }
+.ct-meta .left b { font-weight: inherit; font-variant-numeric: tabular-nums; }
+/* With no clock above it, the count is the big number. */
+.ct-meta .timer:empty + .left { text-align: right; }
+.ct-meta .timer:empty + .left b { display: block; font-size: 20px; font-weight: 600; line-height: 1.2; color: var(--text); }
 
 .ct-board-area { position: relative; flex: 1; min-height: 0; }
 .ct-board-wrap {
@@ -149,13 +153,13 @@
   left: 0;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
+  /* zoom.js handles every touch here. The browser would scroll or zoom the whole page. */
+  touch-action: none;
 }
-.ct-board-wrap.zoomed { display: block; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.ct-board-wrap .cell { touch-action: manipulation; }
+.ct-board-wrap .board { position: relative; }
+.ct-board-wrap.easing .board { transition: transform 260ms var(--ease-out); }
+.ct-board-wrap.moving .board { will-change: transform; }
 
 .ct-zoom {
   display: flex;
@@ -214,7 +218,8 @@
 .ct-rack-tile.lifted span { visibility: hidden; }
 
 /* Tiles you can drag. Without this the browser would scroll or zoom instead. */
-.ct-rack-tile, .ct-player .tile.pending { touch-action: none; -webkit-touch-callout: none; }
+.ct-rack-tile { touch-action: none; }
+.ct-rack-tile, .ct-player .tile.pending { -webkit-touch-callout: none; }
 
 /* The tile following your finger. The holder tracks the finger; the face scales smoothly. */
 .ct-drag {
@@ -245,7 +250,7 @@
 .ct-actions.two { grid-template-columns: 1fr 1.3fr; }
 .ct-actions button { padding: 0 6px; }
 .ct-actions .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--text-2); }
-.ct-actions .tool:not(:disabled) .icon { color: var(--text); }
+.ct-actions .tool:not(:disabled):not([aria-disabled="true"]) .icon { color: var(--text); }
 .ct-actions .tool.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); }
 .ct-actions .tool.armed .icon { color: var(--danger); }
 
@@ -391,5 +396,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-turn.fresh, .ct-tv-move.fresh *, .gain { animation: none; }
-  .ct-drag-tile { transition: none; }
+  .ct-drag-tile, .ct-board-wrap.easing .board { transition: none; }
 }

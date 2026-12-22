@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Builds the Crosstiles word list and prints the tile set derived from it.
+"""Builds the word list the word games share, and prints the tile set derived from it.
 
-Sources, both public domain:
+Sources, all public domain:
   ENABLE (enable1.txt)       https://github.com/dolph/dictionary
   12dicts 2of4brif.txt       https://github.com/en-wl/wordlist/tree/master/alt12dicts
-ENABLE is the base. 2of4brif adds British spellings ENABLE lacks (favourite, colourful).
+  12dicts 6 3of6game.txt     http://wordlist.aspell.net/12dicts/
+ENABLE is the base. 2of4brif adds British spellings ENABLE lacks (favourite, colourful), and
+3of6game adds newer words, as ENABLE is from the 1990s (app, blog, texted).
 
-  python3 tools/build_words.py path/to/enable1.txt path/to/2of4brif.txt
+  python3 -I tools/build_words.py path/to/enable1.txt path/to/2of4brif.txt path/to/3of6game.txt
 """
 import gzip
 import re
@@ -16,13 +18,18 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "engine/src/main/resources/words/words.txt.gz"
 PLAYABLE = re.compile(r"[a-z]{2,15}")  # no capitals, hyphens or apostrophes; fits the board
+MARKS = "!$&+^"  # 3of6game ends some words with notes on where they came from
 LETTER_TILES = 98
 MOST_OF_ONE_LETTER = 11
 MOST_S = 5  # plurals make S far commoner in a word list than is fun in a bag
 
+# Words people expect to be able to play that none of the lists have. OK is only there in capitals.
+EXTRA = "covid da das gi gis ki kis ok qi qis wifi za zas zen".split()
+
 
 def read(path, encoding):
-    return {w for w in Path(path).read_text(encoding=encoding).split() if PLAYABLE.fullmatch(w)}
+    words = (w.rstrip(MARKS) for w in Path(path).read_text(encoding=encoding).split())
+    return {w for w in words if PLAYABLE.fullmatch(w)}
 
 
 def tile_set(words):
@@ -46,8 +53,10 @@ def tile_set(words):
 
 
 def main():
-    enable, british = sys.argv[1:3]
-    words = sorted(read(enable, "ascii") | read(british, "latin-1"))
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    enable, british, newer = sys.argv[1:]
+    words = sorted(read(enable, "ascii") | read(british, "latin-1") | read(newer, "latin-1") | {*EXTRA})
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with gzip.GzipFile(OUT, "wb", mtime=0) as f:
         f.write("\n".join(words).upper().encode("ascii") + b"\n")

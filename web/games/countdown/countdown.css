@@ -81,8 +81,6 @@
 .cd-actions button { flex: 1; min-height: 56px; }
 .cd-actions .cd-icon { flex: none; width: 56px; padding: 0; display: flex; align-items: center; justify-content: center; }
 .cd-actions button + button { margin-left: 8px; }
-/* The same as a disabled button */
-.cd-actions button[aria-disabled="true"] { background: var(--surface-2); color: var(--text-3); cursor: default; transform: none; }
 
 /* Sums */
 .cd-target { font-size: 96px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
