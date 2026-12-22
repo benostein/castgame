@@ -2,6 +2,7 @@
 // the latest words. The final grid stays up at the end, next to who won.
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { winsTag } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, playerName, ranked, resultTitle, sideColour, sideName, sideOf } from './board.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -55,7 +56,7 @@ export function mount(root) {
     const key = p.sides.map((s) => s.players.join('+')).join(',');
     if (key !== lineUp) {
       lineUp = key;
-      fill(scores, p.sides.map(() => h('div', h('span.dot'), h('span.name'), h('span.points'))));
+      fill(scores, p.sides.map(() => h('div', h('span.dot'), h('span.name'), h('span.won'), h('span.points'))));
     }
     scores.style.height = `${p.sides.length * 6.4}vh`;
     ranked(p).forEach((s, place) => {
@@ -64,7 +65,10 @@ export function mount(root) {
       row.className = `th-tv-score seat-${sideColour(state, s.i)}${away ? ' away' : ''}${p.over && p.winners.includes(s.i) ? ' won' : ''}`;
       row.style.transform = `translateY(${place * 6.4}vh)`;
       row.children[1].textContent = sideName(state, s.i);
-      row.children[2].textContent = String(s.tiles);
+      // A team is one row for several people, so there's no one count to show.
+      const alone = p.over && s.players.length === 1 && state.room.players.find((q) => q.id === s.players[0]);
+      fill(row.children[2], alone && winsTag(alone));
+      row.children[3].textContent = String(s.tiles);
     });
   }
 

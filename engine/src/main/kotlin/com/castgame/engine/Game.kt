@@ -55,13 +55,25 @@ interface GameSession {
      */
     fun setPaused(paused: Boolean, now: Long)
 
+    /** Whoever the game can't go on without right now, or null if it isn't waiting on any one person. */
+    val waitingOn: PlayerId?
+
     /**
-     * The host wants to move on without whoever the game is waiting for, usually because their
-     * phone has dropped. False if the game isn't waiting on anyone.
+     * The host wants to move on without [waitingOn], because their phone has dropped or they're
+     * taking for ever. False if the game isn't waiting on anyone.
      */
     fun skip(now: Long): Boolean
+
+    /** True once somebody has something to show for it, so stopping here would leave a result. */
+    val hasScores: Boolean
+
+    /** The host is stopping the game here: it's over, and the scores as they stand are final. */
+    fun finish(now: Long)
 
     fun snapshot(): String
 
     val isOver: Boolean
+
+    /** Everyone who won, more than one for a tie or a team. Empty until it's over, or if nobody scored. */
+    val winners: List<PlayerId>
 }

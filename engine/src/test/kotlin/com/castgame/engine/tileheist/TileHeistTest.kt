@@ -53,6 +53,19 @@ class TileHeistTest {
     }
 
     @Test
+    fun stoppingEarlyGivesItToWhoeverHoldsMost() {
+        val s = session(listOf(listOf("ann", "cy"), listOf("bob")))
+        assertFalse(s.hasScores)
+        s.ok("ann", 0, 1, 2)
+        assertTrue(s.hasScores)
+        s.finish(1_000)
+        assertTrue(s.isOver)
+        // Everyone on the winning side wins.
+        assertEquals(listOf("ann", "cy"), s.winners)
+        assertNull(s.nextDeadline())
+    }
+
+    @Test
     fun onlyALongerWordSteals() {
         val s = session()
         s.ok("ann", 0, 1, 2)
@@ -142,10 +155,12 @@ class TileHeistTest {
     }
 
     @Test
-    fun aGameWithNoWordsIsATie() {
+    fun nobodyWinsAGameWithNoWords() {
         val s = session()
         s.onDeadline(60_000)
-        assertEquals(2, s.pub()["winners"]!!.jsonArray.size)
+        assertTrue(s.isOver)
+        assertEquals(emptyList<String>(), s.winners)
+        assertEquals(0, s.pub()["winners"]!!.jsonArray.size)
         assertEquals(JsonNull, s.pub()["longest"])
     }
 

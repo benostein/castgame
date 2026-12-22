@@ -94,6 +94,34 @@ class SketchItTest {
     }
 
     @Test
+    fun theDrawerCanGiveUpAndRightGuessesStillCount() {
+        val s = start()
+        assertEquals("Not now", s.rejected("ann", "giveUp"))
+        val word = s.chooseFirst()
+        s.ok("bob", "guess", mapOf("text" to word))
+        assertEquals("It's not your turn to draw", s.rejected("cy", "giveUp"))
+        s.ok("ann", "giveUp", now = 5_000)
+        assertEquals("reveal", s.pub()["phase"]!!.jsonPrimitive.content)
+        assertFalse(s.pub()["skipped"]!!.jsonPrimitive.boolean)
+        assertTrue(s.score("bob") > 0)
+    }
+
+    @Test
+    fun stoppingEarlyLeavesTheScoresAsTheyStand() {
+        val s = start()
+        assertEquals("ann", s.waitingOn)
+        assertFalse(s.hasScores)
+        val word = s.chooseFirst()
+        s.ok("bob", "guess", mapOf("text" to word))
+        assertTrue(s.hasScores)
+        s.finish(1_000)
+        assertTrue(s.isOver)
+        assertEquals(listOf("bob"), s.winners)
+        assertNull(s.waitingOn)
+        assertNull(s.nextDeadline())
+    }
+
+    @Test
     fun theWordNeverGoesOutUntilTheReveal() {
         val s = start(mapOf("words" to "hard"))
         val word = s.chooseFirst()
@@ -232,7 +260,8 @@ class SketchItTest {
         assertTrue(s.isOver)
         assertNull(s.nextDeadline())
         assertEquals("The game is over", s.rejected("ann", "choose", mapOf("i" to 0)))
-        assertEquals(3, s.pub()["winners"]!!.jsonArray.size)
+        // Nobody guessed anything, so nobody won.
+        assertEquals(0, s.pub()["winners"]!!.jsonArray.size)
     }
 
     @Test

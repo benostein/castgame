@@ -3,18 +3,23 @@
 // and starts it. The host's phone shows this same page inside the app.
 //
 // Screens follow room.phase (see Room.kt): join -> room (shelf) -> setup -> game.
+//
+// Around a game, every phone has the same bar along the top and, once it's over, the same strip
+// along the bottom saying what happens next. Only what the host can do in them differs.
 
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
+import { lastGameLine, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
 const toastEl = document.getElementById('toast');
+const menu = document.getElementById('menu');
 
 let state = null;
-let game = null;       // { id, view } for the mounted game module
-let gameLoading = null;
+let game = null;       // { key, view } for the mounted game module
+let gameLoading = null;  // key of the game being loaded
 let toastTimer = 0;
 const armed = new Map(); // two-tap buttons waiting for their second tap: key -> expiry time
 let screen = '';         // the screen showing now, so only a change of screen animates
@@ -43,6 +48,7 @@ const client = connect({
 
 function leaveRoom(reason) {
   unmountGame();
+  closeMenu();
   state = null;
   renaming = false;
   banner.hidden = true;
@@ -172,6 +178,7 @@ function playerList(extra, row) {
     return h(`li.seat-${p.colour}${p.connected ? '' : '.away'}${fresh ? '.new' : ''}${custom.cls || ''}`, custom.attrs,
       h('span.dot'),
       h('span.name', p.name),
+      winsTag(p),
       p.host && h('span.host', { title: 'Host', 'aria-label': 'Host', role: 'img' }, icon('crown')),
       p.id === state.you && h('button.rename', {
         'aria-label': 'Change your name',
@@ -200,8 +207,6 @@ function renderRoom() {
   // Someone who's away can't play, and may have gone home.
   const count = room.players.filter((p) => p.connected).length;
 
-  const here = count === 1 ? 'Just you so far' : `${count} of you here`;
-
   const heading = self.host
     ? [h('h1', 'Pick a game'), h('div.shelf', room.games.map((g) => {
       const short = count < g.min;
@@ -209,19 +214,20 @@ function renderRoom() {
         gameIcon(g.id),
         h('span.title', g.name),
         short ? h('span.count', icon('people'), `Needs ${g.min - count} more`) : playerCount(g));
-    })), h('h2', here)]
-    : h('h1', here);
+    }))]
+    : [h('h1', hostPlayer() ? `${hostPlayer().name} is choosing a game` : 'Waiting for the host')];
 
-  const footer = self.host
-    ? (count < 2 && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')))
-    : h('div.footer', h('p.hint', hostPlayer() ? `${hostPlayer().name} is choosing a game` : 'Waiting for the host'));
+  const last = lastGameLine(room, state.you);
+  const alone = self.host && count < 2;
 
   show('room',
     brand(),
-    heading,
+    ...heading,
+    h('h2', "Who's here"),
     playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, icon('x'), 'Remove',
       () => client.send({ t: 'kick', id: p.id }), 'button.kick', { 'aria-label': `Remove ${p.name}` })),
-    footer,
+    last && h('p.hint.last-game', last),
+    alone && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')),
   );
 }
 
@@ -267,7 +273,7 @@ function renderSetup() {
       ? h('header.brand', h('button.back', { onclick: () => client.send({ t: 'unpick' }) }, icon('back'), 'Games'))
       : brand(),
     h('div.picked', gameIcon(g.id), h('div', h('h1', g.name), h('p.hint', g.blurb))),
-    h('h2.who', "Who's playing", self.host && playerCount(g)),
+    h('h2.who', "Who's playing", playerCount(g)),
     players,
     options,
     footer,
@@ -334,25 +340,31 @@ function unmountGame() {
   game = null;
 }
 
+/** The game on now. Changes when the same game is played again, so each one starts clean. */
+const gameKey = () => `${state.room.game}:${state.room.round}`;
+
 function renderGame() {
   const id = state.room.game;
-  if (game && game.id === id) {
-    updateGameChrome();
+  const key = gameKey();
+  if (game && game.key === key) {
+    renderAroundGame();
     game.view.update(state);
     return;
   }
-  if (gameLoading === id) return;
+  if (gameLoading === key) return;
   unmountGame();
-  gameLoading = id;
+  gameLoading = key;
   loadGame(id).then((module) => {
+    // Another game may have been started while this one was loading.
+    if (gameLoading !== key) return;
     gameLoading = null;
-    if (!state || state.room.phase !== 'game' || state.room.game !== id) return;
+    if (!state || state.room.phase !== 'game' || gameKey() !== key) return;
     const stage = h('div.stage');
-    show('game', h('div.chrome'), stage);
+    show('game', h('div.chrome'), stage, h('div.after', { hidden: true }));
     const view = module.mount(stage, {
       /** A move in the game. */
       send: (action) => client.send({ t: 'act', a: action }),
-      /** Something the room handles for the host: {t:"end"} or {t:"skip"}. */
+      /** Something the room handles for the host: {t:"skip", id}. */
       room: (msg) => client.send(msg),
       toast,
       /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound. */
@@ -361,27 +373,81 @@ function renderGame() {
         sounds.play('nudge');
       },
     });
-    game = { id, view };
-    updateGameChrome();
+    game = { key, view };
+    renderAroundGame();
     view.update(state);
   }).catch((e) => {
-    gameLoading = null;
+    if (gameLoading === key) gameLoading = null;
     console.error(e);
     showMessage("Couldn't load the game. Try reloading the page.");
   });
 }
 
-/** For the host only: a way to end the game. Guests get that height back for the game. */
-function updateGameChrome() {
+/** The bar over the game, and the strip under it once it's over. */
+function renderAroundGame() {
   const chrome = app.querySelector('.chrome');
-  if (!chrome) return;
-  const host = me()?.host;
-  chrome.hidden = !host;
-  if (!host) return;
-  chrome.replaceChildren(state.public?.over
-    ? h('button.quiet', { onclick: () => client.send({ t: 'end' }) }, 'Play again')
-    : twoTap('end', 'End game', 'Tap again to end', () => client.send({ t: 'end' })));
+  const after = app.querySelector('.after');
+  if (!chrome || !after) return;
+  const over = Boolean(state.public?.over);
+  const host = me().host;
+  if (!chrome.firstChild) {
+    chrome.append(h('span.title', picked().name),
+      h('button.more', { 'aria-label': 'Skip or end', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
+  }
+  chrome.lastChild.hidden = !host || over;
+  if (over) closeMenu(); else if (!menu.hidden) renderMenu();
+  renderAfter(after, over, host);
 }
+
+/** What's next: up to the host, so everyone else is told they're waiting for that. */
+function renderAfter(after, over, host) {
+  after.hidden = !over;
+  if (!over) return;
+  after.replaceChildren(...(host
+    ? [h('button.primary', { onclick: () => client.send({ t: 'start' }) }, 'Play again'),
+      h('button.quiet', { onclick: () => client.send({ t: 'unpick' }) }, 'Choose another game')]
+    : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
+}
+
+// The host's menu during a game: move on without whoever it's waiting for, or stop here.
+let menuFor = '';       // what the menu last showed, so an update doesn't rebuild it under a finger
+let menuOpener = null;  // gets the focus back
+
+function openMenu(e) {
+  menuOpener = e.currentTarget;
+  menuFor = '';
+  menu.hidden = false;
+  renderMenu();
+  menu.querySelector('button')?.focus({ preventScroll: true });
+}
+
+function closeMenu() {
+  if (menu.hidden) return;
+  menu.hidden = true;
+  menu.replaceChildren();
+  if (menuOpener?.isConnected) menuOpener.focus({ preventScroll: true });
+  menuOpener = null;
+}
+
+function renderMenu() {
+  const { room } = state;
+  // On your own turn the game itself has a way to move on.
+  const stuck = room.players.find((p) => p.id === room.waitingOn && p.id !== state.you);
+  const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}`;
+  if (key === menuFor) return;
+  menuFor = key;
+  const act = (msg) => () => { closeMenu(); client.send(msg); };
+  menu.replaceChildren(h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': picked().name },
+    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
+    h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
+    h('p.hint', room.hasScores
+      ? 'Ending now makes the scores so far final.'
+      : 'Nobody has scored yet, so ending now goes back to the games.'),
+    h('button.quiet', { onclick: closeMenu }, 'Keep playing')));
+}
+
+menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
 function render() {
   if (!state || !me()) return;
@@ -390,6 +456,7 @@ function render() {
     renaming = false; // the game won't wait
     return renderGame();
   }
+  closeMenu();
   if (renaming) return;
   unmountGame();
   if (phase === 'setup') renderSetup(); else renderRoom();

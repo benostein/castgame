@@ -156,6 +156,17 @@ class SketchItSession internal constructor(
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
+    override val waitingOn: PlayerId? get() = if (state.phase == Phase.CHOOSE || state.phase == Phase.DRAW) drawer else null
+
+    override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
+
+    override val winners: List<PlayerId>
+        get() {
+            if (!isOver || !hasScores) return emptyList()
+            val best = state.scores.values.max()
+            return state.order.filter { state.scores[it] == best }
+        }
+
     /** How long the current phase lasts in all, in ms. */
     private val phaseMs: Long
         get() = when (state.phase) {
@@ -208,9 +219,13 @@ class SketchItSession internal constructor(
 
     /** The drawer has gone quiet: show what there is and move on. */
     override fun skip(now: Long): Boolean {
-        if (state.phase != Phase.CHOOSE && state.phase != Phase.DRAW) return false
+        if (waitingOn == null) return false
         reveal(now, skipped = true)
         return true
+    }
+
+    override fun finish(now: Long) {
+        state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
     }
 
     override fun snapshot(): String = Json.encodeToString(SketchState.serializer(), state)
@@ -221,7 +236,7 @@ class SketchItSession internal constructor(
         val type = action.string("type")
         val drawing = state.phase == Phase.DRAW
         when (type) {
-            "choose", "stroke", "undo", "clear", "award" -> {
+            "choose", "stroke", "undo", "clear", "award", "giveUp" -> {
                 if (player != drawer) return ActionResult.Rejected("It's not your turn to draw")
                 if (type == "choose") return choose(action, now)
                 if (!drawing) return ActionResult.Rejected("Not now")
@@ -248,6 +263,11 @@ class SketchItSession internal constructor(
                 ActionResult.Ok
             }
             "award" -> award(action, now)
+            // Nobody's getting it, and there's no need to sit out the clock. Anyone who did keeps their points.
+            "giveUp" -> {
+                reveal(now)
+                ActionResult.Ok
+            }
             else -> guess(player, action, now)
         }
     }
@@ -304,10 +324,7 @@ class SketchItSession internal constructor(
     }
 
     internal fun startTurn(turn: Int, now: Long) {
-        if (turn >= turns) {
-            state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
-            return
-        }
+        if (turn >= turns) return finish(now)
         val offered = offer()
         state = state.copy(
             turn = turn,
@@ -397,8 +414,7 @@ class SketchItSession internal constructor(
         }
         put("over", isOver)
         if (isOver) {
-            val best = s.scores.values.max()
-            putJsonArray("winners") { s.order.filter { s.scores[it] == best }.forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("winners") { winners.forEach { add(JsonPrimitive(it)) } }
         }
     }
 

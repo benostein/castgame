@@ -14,8 +14,9 @@
 // (…/tv/?debug&r=<room>). It then follows the dev server over a WebSocket. With plain ?debug
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
-import { h } from '../shared/client.js';
+import { fill, h } from '../shared/client.js';
 import { createSounds } from '../shared/sound.js';
+import { lastGameLine, winsTag } from '../shared/ui.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
 const params = new URLSearchParams(location.search);
@@ -29,12 +30,13 @@ const qrCard = document.querySelector('.qr-card');
 const lobbyTitle = document.getElementById('lobby-title');
 const lobbyHint = document.getElementById('lobby-hint');
 const lobbyPlayers = document.getElementById('lobby-players');
+const lobbyLast = document.getElementById('lobby-last');
 const lobbyNext = document.getElementById('lobby-next');
 const chips = new Map();   // player id -> chip element
 
 let state = null;
 let lastRev = -1;
-let game = null;      // { id, view, module } for the mounted game module
+let game = null;      // { key, view, module } for the mounted game module
 let loading = null;
 let shownUrl = null;
 let heard = null;     // the state the last sounds were about
@@ -88,7 +90,9 @@ function gameSounds() {
   const { module } = game;
   // The first look at a game that was already going isn't news.
   if (heard && now) {
-    const was = heard.room.phase === 'game' ? heard.public : null;
+    // Going again straight from the result is a new game, not the next move in the old one.
+    const same = heard.room.phase === 'game' && heard.room.round === state.room.round;
+    const was = same ? heard.public : null;
     for (const [name, after] of module.sounds?.(was, now) || []) sounds.play(name, after);
   }
   heard = state;
@@ -112,23 +116,25 @@ function unmountGame() {
   stage.replaceChildren();
 }
 
-/** Chips are kept between updates, so only someone new animates in. */
+/**
+ * Chips are kept between updates, and only moved if they're out of place: putting one back in the
+ * page, even where it already was, would play its entrance again.
+ */
 function renderChips(players, choosing) {
-  const seen = new Set();
-  for (const p of players) {
-    seen.add(p.id);
+  for (const [id, chip] of chips) {
+    if (!players.some((p) => p.id === id)) { chip.remove(); chips.delete(id); }
+  }
+  players.forEach((p, i) => {
     let chip = chips.get(p.id);
     if (!chip) {
-      chip = h('div.chip', h('span.dot'), h('span'));
+      chip = h('div.chip', h('span.dot'), h('span.name'), h('span.won'));
       chips.set(p.id, chip);
     }
     chip.className = `chip seat-${p.colour}${p.connected ? '' : ' away'}${choosing && p.playing === false ? ' watching' : ''}`;
-    chip.lastChild.textContent = p.name;
-    lobbyPlayers.append(chip);   // also puts them in seat order
-  }
-  for (const [id, chip] of chips) {
-    if (!seen.has(id)) { chip.remove(); chips.delete(id); }
-  }
+    chip.children[1].textContent = p.name;
+    fill(chip.lastChild, winsTag(p));
+    if (lobbyPlayers.children[i] !== chip) lobbyPlayers.insertBefore(chip, lobbyPlayers.children[i] || null);
+  });
 }
 
 /** Before a game: the join code, who's here, and what's coming up once the host picks. */
@@ -149,10 +155,11 @@ function renderRoom() {
   qrCard.classList.toggle('empty', !joinUrl);
   const picked = room.games.find((g) => g.id === room.game);
   const host = room.players.find((p) => p.host);
-  lobbyTitle.textContent = joinUrl ? 'Scan to join' : 'Nearly there';
+  lobbyTitle.textContent = joinUrl ? 'Scan to join' : 'Waiting for Wi-Fi';
   lobbyHint.textContent = joinUrl
-    ? "Point your phone's camera at the code. No app needed, just the same Wi-Fi."
-    : "Connect the host's phone to Wi-Fi so others can join.";
+    ? "Join the session and play along\n(make sure you're on the same Wi-Fi)"
+    : "Connect the host's phone to Wi-Fi so others can join";
+  lobbyLast.textContent = lastGameLine(room);
   const next = picked
     ? `Up next: ${picked.name}`
     : room.players.length ? `${host ? host.name : 'The host'} is choosing a game` : '';
@@ -165,25 +172,31 @@ function renderRoom() {
   show('lobby');
 }
 
+/** The game on now. Changes when the same game is played again, so each one starts clean. */
+const gameKey = () => `${state.room.game}:${state.room.round}`;
+
 function renderGame() {
   const id = state.room.game;
-  if (game && game.id === id) {
+  const key = gameKey();
+  if (game && game.key === key) {
     show('game');
     game.view.update(state);
     return gameSounds();
   }
-  if (loading === id) return;
+  if (loading === key) return;
   unmountGame();
-  loading = id;
+  loading = key;
   import(`../games/${id}/tv.js`).then((module) => {
+    // Another game may have been started while this one was loading.
+    if (loading !== key) return;
     loading = null;
-    if (!state || state.room.phase !== 'game' || state.room.game !== id) return;
-    game = { id, view: module.mount(stage), module };
+    if (!state || state.room.phase !== 'game' || gameKey() !== key) return;
+    game = { key, view: module.mount(stage), module };
     show('game');
     game.view.update(state);
     gameSounds();
   }).catch((e) => {
-    loading = null;
+    if (loading === key) loading = null;
     console.error(e);
   });
 }

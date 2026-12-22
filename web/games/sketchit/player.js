@@ -8,6 +8,7 @@
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
+import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
 import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
 const WORD_CHOICES = [['easy', 'Easy'], ['mixed', 'Mixed'], ['hard', 'Hard']];
@@ -18,10 +19,7 @@ const LEVELS = ['Easy', 'Medium', 'Hard'];
 
 /** Game setup. Everyone sees the settings; only the host can change them. */
 export function renderOptions(el, { options, canEdit, set }) {
-  const row = (label, key, choices) => h('div.row',
-    h('span', label),
-    h('div.choices', choices.map(([value, text]) =>
-      h(`button${options[key] === value ? '.on' : ''}`, { disabled: !canEdit && options[key] !== value, onclick: () => set({ [key]: value }) }, text))));
+  const row = (label, key, choices) => optionRow(label, choices, options[key], canEdit, (value) => set({ [key]: value }));
   el.replaceChildren(
     row('Words', 'words', WORD_CHOICES),
     row('Guesses', 'guessing', GUESS_CHOICES),
@@ -39,7 +37,7 @@ export function mount(root, api) {
   loadStyle();
   const status = h('div.si-status');
   // The drawer's phone has dropped and the game is stuck on them: the host can move it on.
-  const skip = h('button.si-skip', { hidden: true, onclick: () => api.room({ t: 'skip' }) });
+  const skip = h('button.si-skip', { hidden: true, onclick: () => api.room({ t: 'skip', id: pub().drawer }) });
   const timer = h('div.si-timer');
   const main = h('div.si-main');
   root.append(h('div.si.si-player', h('div.si-top', status, skip, timer), main));
@@ -92,11 +90,13 @@ export function mount(root, api) {
     const p = pub();
     const who = p.drawer ? player(p.drawer) : null;
     let text;
-    if (p.over) text = 'Game over';
-    else if (p.phase === 'choose') text = drawing() ? 'Your turn to draw' : `${who.name} is choosing`;
+    // The result says it all.
+    status.parentElement.hidden = p.over;
+    if (p.over) return;
+    if (p.phase === 'choose') text = drawing() ? 'Your turn to draw' : `${who.name} is choosing`;
     else if (p.phase === 'draw') text = drawing() ? "You're drawing" : `${who.name} is drawing`;
     else text = `Drawing ${p.turn + 1} of ${p.turns}`;
-    status.className = `si-status${who && !p.over && p.phase !== 'reveal' ? ` seat-${who.colour}` : ''}`;
+    status.className = `si-status${who && p.phase !== 'reveal' ? ` seat-${who.colour}` : ''}`;
     status.textContent = text;
     const self = state.room.players.find((q) => q.id === state.you);
     const stuck = self?.host && who && !drawing() && who.connected === false && (p.phase === 'choose' || p.phase === 'draw');
@@ -110,7 +110,7 @@ export function mount(root, api) {
   function scoreboard() {
     return h('ul.si-scores', ranked(pub()).map((entry) =>
       h(`li.seat-${player(entry.id).colour}${entry.id === state.you ? '.you' : ''}`,
-        h('span.dot'), h('span.name', nameOf(entry.id)), h('span.points', String(entry.score)))));
+        h('span.dot'), h('span.name', nameOf(entry.id)), pub().over && winsTag(player(entry.id)), h('span.points', String(entry.score)))));
   }
 
   const BUILDERS = {
@@ -142,7 +142,7 @@ export function mount(root, api) {
         update() {
           box.replaceChildren(
             h('p.si-big', `${player(pub().drawer).name} is picking a word`),
-            inGame() ? h('p.si-hint', 'Get ready to guess.') : h('p.si-hint', "You're watching this one. You can play in the next."),
+            inGame() ? h('p.si-hint', 'Get ready to guess.') : h('p.si-hint', watchingLine(state)),
             scoreboard(),
           );
         },
@@ -152,7 +152,16 @@ export function mount(root, api) {
 
     /** The drawer: the word, the pad and its tools. */
     draw() {
-      const word = h('div.si-banner', h('span.si-label', 'Draw'), h('span.si-the-word'));
+      // For when nobody's going to get it: shows the word now rather than when the clock runs out.
+      let givingUp = 0;
+      const giveUp = h('button.quiet.si-give-up', { onclick: () => {
+        if (Date.now() < givingUp) return api.send({ type: 'giveUp' });
+        givingUp = Date.now() + 3000;
+        giveUp.textContent = 'Tap again';
+        giveUp.classList.add('armed');
+        setTimeout(() => { giveUp.textContent = 'Give up'; giveUp.classList.remove('armed'); }, 3000);
+      } }, 'Give up');
+      const word = h('div.si-banner', h('span.si-label', 'Draw'), h('span.si-the-word'), giveUp);
       const frame = h('div.si-pad-frame');
       const info = h('div.si-drawer-info');
       const sheet = h('div.si-sheet-wrap', { hidden: true });
@@ -194,7 +203,7 @@ export function mount(root, api) {
       return {
         update() {
           const p = pub();
-          word.lastChild.textContent = priv().word || '';
+          word.children[1].textContent = priv().word || '';
           if (p.aloud) {
             if (!info.firstChild) {
               const others = p.players.filter((q) => q.id !== state.you);
@@ -259,16 +268,8 @@ export function mount(root, api) {
           const p = pub();
           // "You and Bob tie" reads better than "Bob and You tie".
           const names = [...p.winners].sort((a, b) => (b === state.you) - (a === state.you)).map(nameOf);
-          const title = names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
-          const host = state.room.players.find((q) => q.host);
-          const self = state.room.players.find((q) => q.id === state.you);
-          box.replaceChildren(
-            h('h2', title),
-            scoreboard(),
-            self?.host
-              ? h('button.primary', { onclick: () => api.room({ t: 'end' }) }, 'Play again')
-              : h('p.si-hint', `Waiting for ${host ? host.name : 'the host'}`),
-          );
+          const title = !names.length ? 'Nobody scored' : names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
+          box.replaceChildren(h('h2', title), scoreboard());
         },
         destroy() {},
       };
@@ -306,7 +307,7 @@ export function mount(root, api) {
     } else if (kind === 'shout') {
       bottom.append(h('p.si-shout', 'Shout out your guesses!'));
     } else {
-      bottom.append(h('p.si-hint', "You're watching this one. You can play in the next."));
+      bottom.append(h('p.si-hint', watchingLine(state)));
     }
 
     return {

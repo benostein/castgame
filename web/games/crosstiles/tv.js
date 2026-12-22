@@ -1,6 +1,7 @@
 // Crosstiles on the TV: the board, whose turn it is, the scores and the last move.
 
-import { h, secondsLeft } from '../../shared/client.js';
+import { fill, h, secondsLeft } from '../../shared/client.js';
+import { winsTag } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
 /** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
@@ -48,7 +49,7 @@ export function mount(root) {
     if (key !== lineUp) {
       lineUp = key;
       players.replaceChildren(...p.players.map((entry) =>
-        h('div.ct-tv-player', { 'data-id': entry.id }, h('span.dot'), h('span.name'), h('span.note'), h('span.points'))));
+        h('div.ct-tv-player', { 'data-id': entry.id }, h('span.dot'), h('span.name'), h('span.won'), h('span.note'), h('span.points'))));
     }
     // When the game's over the list is a podium: highest score first.
     const rank = [...p.players].sort((a, b) => b.score - a.score).map((entry) => entry.id);
@@ -59,12 +60,13 @@ export function mount(root) {
       row.className = `ct-tv-player seat-${who.colour}${active ? ' active' : ''}${who.connected === false ? ' away' : ''}`;
       row.style.order = p.over ? String(rank.indexOf(entry.id)) : '';
       row.children[1].textContent = who.name;
-      row.children[2].textContent = p.over && entry.adjustment ? signed(entry.adjustment)
+      fill(row.children[2], p.over && winsTag(who));
+      row.children[3].textContent = p.over && entry.adjustment ? signed(entry.adjustment)
         : who.connected === false ? 'away' : '';
-      row.children[3].textContent = points(entry.score);
+      row.children[4].textContent = points(entry.score);
       const was = shownScores.get(entry.id);
       if (was != null && entry.score > was) {
-        replay(row.children[3], 'pop');
+        replay(row.children[4], 'pop');
         const gain = h('span.gain', `+${entry.score - was}`);
         row.append(gain);
         setTimeout(() => gain.remove(), 1700);
