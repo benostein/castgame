@@ -12,6 +12,7 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -34,7 +36,7 @@ class DevServerTest {
 
     @Before
     fun setUp() {
-        dev = DevServer(File(System.getProperty("castgame.root"), "web").canonicalFile, File(folder.root, "room.json"), File(folder.root, "seats.json"))
+        dev = DevServer(File(System.getProperty("castgame.root"), "web").canonicalFile, File(folder.root, "room.json"), File(folder.root, "seats.json"), listOf(folder.newFolder("code")))
         dev.start(preferredPort = 18865)
     }
 
@@ -95,6 +97,18 @@ class DevServerTest {
         first.send(Frame.Text("""{"t":"fresh"}"""))
         withTimeout(10_000) { while (dev.server.joinPath == before || dev.server.port == 0) delay(50) }
         assertEquals(JsonNull, socket("/ws-dev").next { it.str("t") == "hello" }.getValue("seats"))
+    }
+
+    @Test
+    fun theDevPageHearsWhenTheCodeHasChanged() = runBlocking {
+        val watcher = socket("/ws-dev")
+        assertEquals("hello", watcher.next { true }.str("t"))
+        assertNull(withTimeoutOrNull(1_500) { watcher.incoming.receive() })
+        File(folder.root, "code/Game.kt").apply { writeText("") }.setLastModified(System.currentTimeMillis() + 5_000)
+        assertEquals("old", watcher.next { true }.str("t"))
+        // And so does a page opened after that.
+        socket("/ws-dev").next { it.str("t") == "old" }
+        Unit
     }
 
     @Test
