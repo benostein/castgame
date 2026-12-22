@@ -34,7 +34,7 @@
   white-space: nowrap;
   animation: si-pop 400ms var(--ease-out);
 }
-.si-chip .dot, .si-scores .dot, .si-got-list .dot, .si-award-list .dot, .si-tv-score .dot, .si-tv-place .dot {
+.si-chip .dot, .si-tv-score .dot {
   border-radius: 50%;
   background: var(--seat);
   flex: none;
@@ -56,13 +56,6 @@
 
 .si-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.si-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; }
-.si-status { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.si-status[class*="seat-"] { color: var(--seat); }
-.si-skip { min-height: 32px; padding: 0 12px; font-size: 13px; margin-left: auto; border-radius: 10px; }
-.si-timer { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 12px; }
-.si-timer.low { color: var(--danger); }
-
 .si-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
 
 /* Choosing a word */
@@ -83,13 +76,6 @@
 .si-word small { font-size: 13px; font-weight: 400; color: var(--text-2); margin-left: 12px; }
 .si-big { font-size: 22px; font-weight: 500; margin: 8px 0 0; }
 
-.si-scores, .si-got-list { list-style: none; margin: 8px 0 0; padding: 0; background: var(--surface); border-radius: var(--radius-l); overflow: hidden; }
-.si-scores li, .si-got-list li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; font-size: 17px; line-height: 21px; }
-.si-scores li + li, .si-got-list li + li { box-shadow: inset 0 1px var(--line); }
-.si-scores .dot, .si-got-list .dot { width: 12px; height: 12px; }
-.si-scores .you .name { font-weight: 600; }
-.si-scores .points, .si-got-list .points { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-
 /* The drawer */
 .si-banner { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 10px; }
 .si-the-word { font-size: 26px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -98,37 +84,6 @@
 .si-drawer-info { flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 40px; justify-content: center; font-size: 14px; color: var(--text-2); padding: 0 4px; }
 .si-last-guess { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .si-drawer-info .si-award { width: 100%; min-height: 52px; }
-
-.si-sheet-wrap {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  z-index: 10;
-  animation: si-fade 200ms ease-out;
-}
-.si-sheet {
-  width: 100%;
-  max-width: 560px;
-  background: var(--surface-2);
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
-  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  animation: si-sheet 300ms var(--ease-out);
-}
-.si-sheet h2 { font-size: 20px; font-weight: 500; color: var(--text); margin: 0 4px; }
-.si-award-list { display: flex; flex-direction: column; gap: 8px; }
-.si-award-list button { display: flex; align-items: center; gap: 12px; min-height: 56px; background: var(--surface-3); text-align: left; font-size: 18px; }
-.si-award-list .dot { width: 14px; height: 14px; }
-@keyframes si-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes si-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* Guessing and watching */
 .si-word-area { flex: none; padding: 4px 0 10px; font-size: 26px; }
@@ -150,7 +105,7 @@
 .si-reveal .si-answer { font-size: 32px; margin: 4px 0 12px; }
 .si-reveal .si-view-frame.small { flex: 1; width: 100%; max-height: 46vh; }
 .si-results { flex: none; width: 100%; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.si-results .si-got-list { margin: 0; text-align: left; }
+.si-results .scores { text-align: left; }
 
 /* ---------- TV ---------- */
 
@@ -185,14 +140,8 @@
 .si-tv-word.reveal .si-label { font-size: 2.6vh; }
 .si-tv-word.reveal .si-answer { font-size: 7.5vh; margin-top: 0.6vh; color: var(--accent-soft); animation: si-pop 500ms var(--ease-out); }
 
-.si-tv-clock { flex: none; margin-top: 3vh; transition: opacity 300ms ease-out; }
+.si-tv-clock { margin-top: 3vh; font-size: 4.4vh; transition: opacity 300ms ease-out; }
 .si-tv-clock.off { opacity: 0; }
-.si-tv-clock .time { font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
-.si-tv-clock.low .time { color: var(--danger); }
-.si-tv-clock .bar { margin-top: 1vh; height: 0.8vh; border-radius: 0.4vh; background: var(--surface-2); overflow: hidden; }
-.si-tv-clock .fill { height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 250ms linear; }
-.si-tv-clock.low .fill { background: var(--danger); }
-
 .si-tv-guesses { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 2vh 0; }
 .si-tv-guesses .si-chips { justify-content: flex-start; margin-bottom: 1vh; }
 .si-tv-guesses .si-chip { font-size: 2.6vh; padding: 0.8vh 2vh 0.8vh 1.6vh; margin: 0 1.2vh 1.2vh 0; }
@@ -211,15 +160,6 @@
 .si-tv-score .gain { margin-left: 1.6vh; font-size: 2.4vh; font-weight: 600; color: var(--good); }
 .si-tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.si-tv-final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.si-tv-title { font-size: 9vh; font-weight: 500; letter-spacing: -0.02em; animation: si-pop 600ms var(--ease-out); }
-.si-tv-podium { margin-top: 5vh; width: 80vh; }
-.si-tv-place { display: flex; align-items: center; padding: 1.6vh 3vh; margin-bottom: 1.2vh; background: var(--surface); border-radius: 2vh; font-size: 4vh; animation: si-rise 500ms var(--ease-out) both; }
-.si-tv-place:first-child { background: var(--surface-2); font-size: 4.8vh; }
-.si-tv-place .dot { width: 2.2vh; height: 2.2vh; margin-right: 2.4vh; }
-.si-tv-place .wins { margin-left: 2.4vh; }
-.si-tv-place .points { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-
 @media (prefers-reduced-motion: reduce) {
-  .si-slot.fresh, .si-chip, .si-got, .si-sheet, .si-sheet-wrap, .si-tv-place, .si-tv-title, .si-tv-guesses .si-guess-line, .si-tv-word.reveal .si-answer { animation: none; }
+  .si-slot.fresh, .si-chip, .si-got, .si-tv-guesses .si-guess-line, .si-tv-word.reveal .si-answer { animation: none; }
 }

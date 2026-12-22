@@ -6,7 +6,7 @@ import { work } from '../../web/games/countdown/sums.js';
 import { formatTime, secondsLeft } from '../../web/shared/client.js';
 import { decode, encode, MAX_STROKE_MS, simplify } from '../../web/shared/sketch/sketch.js';
 import { render, SOUNDS } from '../../web/shared/sound.js';
-import { lastGameLine, listNames, resultTitle } from '../../web/shared/ui.js';
+import { lastGameLine, listNames, namesFor, playerOf, points, ranked, resultTitle } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
 const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
@@ -41,6 +41,15 @@ test('names and results read as sentences', () => {
   const room = { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }], last: { game: 'Crosstiles', winners: ['a', 'b'] } };
   assert.equal(lastGameLine(room, 'b'), 'Last game: you and Ann won Crosstiles');
   assert.equal(lastGameLine({ players: [] }), '');
+});
+
+test('people and scores', () => {
+  const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] } };
+  assert.deepEqual(namesFor(state, ['a', 'b']), ['You', 'Ann']);
+  assert.equal(playerOf(state, 'gone').name, 'Someone', 'they may have been removed from the room');
+  const scores = [{ id: 'a', score: 1 }, { id: 'b', score: 5 }, { id: 'c', score: 5 }];
+  assert.deepEqual(ranked(scores).map((p) => [p.id, p.i]), [['b', 1], ['c', 2], ['a', 0]], 'ties keep their order');
+  assert.equal(points(-8), '\u22128');
 });
 
 test('times', () => {

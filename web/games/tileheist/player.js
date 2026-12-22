@@ -1,9 +1,9 @@
 // Tile Heist on a phone: the grid to trace words on, the word as it's traced, and who holds how many
 // tiles. People who aren't in the game see the same grid without being able to play.
 
-import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
-import { watchingLine, winsTag } from '../../shared/ui.js';
-import { createBoard, createDemo, describePlay, joinNames, loadStyle, playerName, ranked, resultTitle, sideColour, sideName, sideOf } from './board.js';
+import { fill, h, secondsLeft } from '../../shared/client.js';
+import { createStatusBar, nameFor, playerOf, watchingLine, winsTag } from '../../shared/ui.js';
+import { createBoard, createDemo, describePlay, joinNames, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
 const MIN_WORD = 3;
@@ -16,8 +16,7 @@ export function mount(root, api) {
   let noteTimer = 0;
 
   loadStyle(() => fit());
-  const status = h('div.th-status');
-  const timer = h('div.th-timer');
+  const bar = createStatusBar();
   const word = h('div.th-word');
   const buttons = h('div.th-buttons', { hidden: true },
     h('button', { onclick: () => tracer.clear() }, 'Clear'),
@@ -30,8 +29,7 @@ export function mount(root, api) {
   const demo = h('div');
   const countdown = h('div.th-countdown');
   const ready = h('div.th-ready', team, demo, countdown);
-  const top = h('div.th-top', status, timer);
-  const el = h('div.th.th-player', top, ready, word, frame, h('div.th-under', buttons, feed), scores);
+  const el = h('div.th.th-player', bar.el, ready, word, frame, h('div.th-under', buttons, feed), scores);
   root.append(el);
 
   const pub = () => state.public;
@@ -99,21 +97,18 @@ export function mount(root, api) {
     const p = pub();
     const side = mySide();
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : null;
-    status.className = `th-status${side >= 0 ? ` seat-${sideColour(state, side)}` : ''}`;
     const tiles = side >= 0 ? p.sides[side].tiles : 0;
-    status.textContent = side < 0 ? 'Watching' : `${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`;
+    if (side < 0) bar.say('Watching'); else bar.say(`${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`, sideColour(state, side));
     countdown.textContent = p.paused ? 'Paused' : String(left ?? '');
-    timer.textContent = p.paused ? 'Paused' : left == null ? '' : formatTime(left);
-    timer.classList.toggle('low', p.phase === 'play' && left != null && left <= 10);
+    bar.time(state);
   }
 
   function renderScores() {
     const p = pub();
-    scores.classList.toggle('final', p.over);
-    fill(scores, ranked(p).map((s) => h(`li.seat-${sideColour(state, s.i)}${s.i === mySide() ? '.you' : ''}`,
-      h('span.dot'), h('span.name', sideName(state, s.i, state.you)), h('span.points', String(s.tiles)),
+    fill(scores, standings(p).map((s) => h(`li.seat-${sideColour(state, s.i)}${s.i === mySide() ? '.you' : ''}`,
+      h('span.dot'), h('span.name', sideName(state, s.i)), h('span.points', String(s.tiles)),
       // A team is one row for several people, so there's no one count to show.
-      p.over && s.players.length === 1 && winsTag(state.room.players.find((q) => q.id === s.players[0])))));
+      p.over && s.players.length === 1 && winsTag(playerOf(state, s.players[0])))));
   }
 
   /** The get ready screen: who you're with if there are teams, and the rules acted out in your colour. */
@@ -127,7 +122,7 @@ export function mount(root, api) {
       fill(team, h('b', 'Get ready'));
       return;
     }
-    const mates = p.sides[side].players.filter((id) => id !== state.you).map((id) => playerName(state, id));
+    const mates = p.sides[side].players.filter((id) => id !== state.you).map((id) => playerOf(state, id).name);
     const others = sideName(state, 1 - side);
     team.className = `th-with seat-${sideColour(state, side)}`;
     fill(team, h('b', mates.length ? `You're with ${joinNames(mates)}` : "You're on your own"), h('span', `against ${others}`));
@@ -148,7 +143,7 @@ export function mount(root, api) {
     count = p.count;
 
     ready.hidden = p.phase !== 'ready';
-    top.hidden = p.phase !== 'play';
+    bar.el.hidden = p.phase !== 'play';
     scores.hidden = p.phase === 'ready';
     word.hidden = p.phase === 'ready';
     frame.hidden = p.phase === 'ready';
@@ -161,10 +156,10 @@ export function mount(root, api) {
       feed.hidden = false;
     }
     if (p.over) {
-      fill(word, h('span.th-spelt', resultTitle(state, state.you)));
-      fill(feed, p.longest && `Longest word: ${p.longest.word}, by ${p.longest.id === state.you ? 'you' : playerName(state, p.longest.id)}`);
+      fill(word, h('span.th-spelt', sidesTitle(state)));
+      fill(feed, p.longest && `Longest word: ${p.longest.word}, by ${p.longest.id === state.you ? 'you' : playerOf(state, p.longest.id).name}`);
     } else {
-      fill(feed, newest && h('span', h('b', newest.id === state.you ? 'You' : playerName(state, newest.id)), ` ${newest.word}`));
+      fill(feed, newest && h('span', h('b', nameFor(state, newest.id)), ` ${newest.word}`));
     }
     renderTop();
     renderScores();

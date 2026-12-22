@@ -1,10 +1,10 @@
 // Sketch It on the TV: the drawing big on the left, and beside it who's drawing, the blanks,
 // the clock, the guesses and the scores. At the end, the final scores.
 
-import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { winsTag } from '../../shared/ui.js';
-import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
+import { createClockBar, playerOf, podium, ranked } from '../../shared/ui.js';
+import { letterCount, loadStyle, renderBlanks } from './common.js';
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -33,32 +33,23 @@ export function mount(root) {
   const word = h('div.si-tv-word');
   const blanks = h('div.si-blanks');
   const count = h('div.si-count');
-  const clock = h('div.si-tv-clock', h('span.time'), h('div.bar', h('div.fill')));
+  const clock = createClockBar('si-tv-clock');
   const guesses = h('div.si-tv-guesses');
   const scores = h('div.si-tv-scores');
-  const final = h('div.si-tv-final', { hidden: true });
+  const final = h('div.final', { hidden: true });
   const layout = h('div.si-tv-layout',
     h('div.si-tv-left', frame, note),
-    h('div.si-tv-side', h('div.si-tv-head', who, progress), word, clock, guesses, scores));
+    h('div.si-tv-side', h('div.si-tv-head', who, progress), word, clock.el, guesses, scores));
   root.append(h('div.si.si-tv', layout, final));
   const view = createSketchView(frame);
 
-  const player = (id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+  const player = (id) => playerOf(state, id);
 
   function renderClock() {
     const p = state.public;
     const timed = (p.phase === 'draw' || p.phase === 'choose') && p.deadline;
-    clock.classList.toggle('off', !timed && !p.paused);
-    if (p.paused) {
-      clock.firstChild.textContent = 'Paused';
-      return;
-    }
-    if (!timed) return;
-    const msLeft = Math.max(0, p.deadline - (Date.now() + state.clockOffset));
-    const left = secondsLeft(p.deadline, state.clockOffset);
-    clock.firstChild.textContent = formatTime(left);
-    clock.classList.toggle('low', p.phase === 'draw' && left <= 10);
-    clock.querySelector('.fill').style.transform = `scaleX(${Math.min(1, msLeft / p.time)})`;
+    clock.el.classList.toggle('off', !timed && !p.paused);
+    if (timed || p.paused) clock.show(state, { matters: p.phase === 'draw' });
   }
 
   /** Score rows are built once per line-up and then updated, so they can slide into rank order. */
@@ -70,7 +61,7 @@ export function mount(root) {
       scores.replaceChildren(...p.players.map((e) =>
         h('div.si-tv-score', { 'data-id': e.id }, h('span.dot'), h('span.name'), h('span.gain'), h('span.points'))));
     }
-    const order = ranked(p).map((e) => e.id);
+    const order = ranked(p.players).map((e) => e.id);
     const gains = new Map((p.correct || []).map((c) => [c.id, c.points]));
     if (p.drawer && p.drawerPoints) gains.set(p.drawer, p.drawerPoints);
     for (const e of p.players) {
@@ -124,16 +115,6 @@ export function mount(root) {
     }
   }
 
-  function renderFinal() {
-    const p = state.public;
-    const names = p.winners.map((id) => player(id).name);
-    final.replaceChildren(
-      h('div.si-tv-title', !names.length ? 'Nobody scored' : names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} wins`),
-      h('div.si-tv-podium', ranked(p).map((e, i) => h(`div.si-tv-place.seat-${player(e.id).colour}`,
-        { style: `animation-delay: ${i * 120}ms` },
-        h('span.dot'), h('span.name', player(e.id).name), winsTag(player(e.id)), h('span.points', String(e.score))))));
-  }
-
   function update(next) {
     state = next;
     const p = state.public;
@@ -141,7 +122,7 @@ export function mount(root) {
     layout.hidden = p.over;
     final.hidden = !p.over;
     clearInterval(ticker);
-    if (p.over) return renderFinal();
+    if (p.over) return fill(final, podium(state, ranked(p.players)));
 
     view.show(p.strokes || [], { animate: p.phase === 'draw' });
     note.hidden = p.phase !== 'choose';

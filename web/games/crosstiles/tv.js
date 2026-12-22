@@ -1,8 +1,8 @@
 // Crosstiles on the TV: the board, whose turn it is, the scores and the last move.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
-import { resultTitle, winsTag } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
+import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { playerOf, points, ranked, replay, resultTitle, winsTag } from '../../shared/ui.js';
+import { createBoard, describeMove, loadStyle, signed } from './board.js';
 
 /** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
 export function sounds(was, now) {
@@ -30,7 +30,7 @@ export function mount(root) {
   const move = h('div.ct-tv-move');
   root.append(h('div.ct.ct-tv', board.el, h('div.ct-side', turn, players, status, move)));
 
-  const player = (id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+  const player = (id) => playerOf(state, id);
 
   function renderStatus() {
     const p = state.public;
@@ -38,7 +38,7 @@ export function mount(root) {
     status.replaceChildren(...[
       h('span', p.over ? '' : `${p.bag} in the bag`),
       p.paused ? h('span.timer', 'Paused')
-        : left != null && h(`span.timer${left <= 10 ? '.low' : ''}`, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`),
+        : left != null && h(`span.timer${left <= 10 ? '.low' : ''}`, formatTime(left)),
     ].filter(Boolean));
   }
 
@@ -52,7 +52,7 @@ export function mount(root) {
         h('div.ct-tv-player', { 'data-id': entry.id }, h('span.dot'), h('span.name'), h('span.won'), h('span.note'), h('span.points'))));
     }
     // When the game's over the list is a podium: highest score first.
-    const rank = [...p.players].sort((a, b) => b.score - a.score).map((entry) => entry.id);
+    const rank = ranked(p.players).map((entry) => entry.id);
     for (const entry of p.players) {
       const who = player(entry.id);
       const row = players.querySelector(`[data-id="${entry.id}"]`);
@@ -127,11 +127,4 @@ export function mount(root) {
       root.replaceChildren();
     },
   };
-}
-
-/** Restarts a one-shot CSS animation on an element that's already on screen. */
-function replay(el, cls) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
 }

@@ -5,11 +5,11 @@
 // Each screen is built once per drawing and then updated in place: rebuilding would wipe the pad
 // mid-stroke and close the keyboard on every new stroke.
 
-import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { watchingLine, winsTag } from '../../shared/ui.js';
-import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
+import { createStatusBar, createWarning, nameFor, namesFor, playerOf, ranked, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
+import { letterCount, loadStyle, renderBlanks } from './common.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 
@@ -17,20 +17,17 @@ export function mount(root, api) {
   let state = null;
   let screen = null;   // { key, update(), destroy() }
   let ticker = 0;
-  let warned = -1;     // the drawing we've already buzzed the ten-second warning for
 
   loadStyle();
-  const status = h('div.si-status');
-  // The drawer's phone has dropped and the game is stuck on them: the host can move it on.
-  const skip = h('button.si-skip', { hidden: true, onclick: () => api.room({ t: 'skip', id: pub().drawer }) });
-  const timer = h('div.si-timer');
+  const bar = createStatusBar();
+  const warn = createWarning();
   const main = h('div.si-main');
-  root.append(h('div.si.si-player', h('div.si-top', status, skip, timer), main));
+  root.append(h('div.si.si-player', bar.el, main));
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const player = (id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
-  const nameOf = (id) => (id === state.you ? 'You' : player(id).name);
+  const player = (id) => playerOf(state, id);
+  const nameOf = (id) => nameFor(state, id);
   const inGame = () => pub().players.some((p) => p.id === state.you);
   const drawing = () => pub().drawer === state.you;
 
@@ -63,40 +60,22 @@ export function mount(root, api) {
 
   function tick() {
     renderTop();
-    const p = pub();
-    if (p.phase !== 'draw' || !drawing() || warned === p.turn || !p.deadline) return;
-    if (secondsLeft(p.deadline, state.clockOffset) <= 10) {
-      warned = p.turn;
-      navigator.vibrate?.(30);
-    }
+    if (pub().phase === 'draw' && drawing()) warn(state, pub().turn);
   }
 
   function renderTop() {
     const p = pub();
-    const who = p.drawer ? player(p.drawer) : null;
-    let text;
     // The result says it all.
-    status.parentElement.hidden = p.over;
+    bar.el.hidden = p.over;
     if (p.over) return;
-    if (p.phase === 'choose') text = drawing() ? 'Your turn to draw' : `${who.name} is choosing`;
-    else if (p.phase === 'draw') text = drawing() ? "You're drawing" : `${who.name} is drawing`;
-    else text = `Drawing ${p.turn + 1} of ${p.turns}`;
-    status.className = `si-status${who && p.phase !== 'reveal' ? ` seat-${who.colour}` : ''}`;
-    status.textContent = text;
-    const self = state.room.players.find((q) => q.id === state.you);
-    const stuck = self?.host && who && !drawing() && who.connected === false && (p.phase === 'choose' || p.phase === 'draw');
-    skip.hidden = !stuck;
-    if (stuck) skip.textContent = `Skip ${who.name}`;
-    const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : null;
-    timer.textContent = p.paused ? 'Paused' : left == null || p.phase === 'reveal' ? '' : formatTime(left);
-    timer.classList.toggle('low', p.phase === 'draw' && left != null && left <= 10);
+    const who = player(p.drawer);
+    if (p.phase === 'choose') bar.say(drawing() ? 'Your turn to draw' : `${who.name} is choosing`, who.colour);
+    else if (p.phase === 'draw') bar.say(drawing() ? "You're drawing" : `${who.name} is drawing`, who.colour);
+    else bar.say(`Drawing ${p.turn + 1} of ${p.turns}`);
+    bar.time(state, { timed: p.phase !== 'reveal', matters: p.phase === 'draw' });
   }
 
-  function scoreboard() {
-    return h('ul.si-scores', ranked(pub()).map((entry) =>
-      h(`li.seat-${player(entry.id).colour}${entry.id === state.you ? '.you' : ''}`,
-        h('span.dot'), h('span.name', nameOf(entry.id)), pub().over && winsTag(player(entry.id)), h('span.points', String(entry.score)))));
-  }
+  const scoreboard = () => scoreList(state, ranked(pub().players));
 
   const BUILDERS = {
     /** The drawer picks one of three words. */
@@ -138,18 +117,10 @@ export function mount(root, api) {
     /** The drawer: the word, the pad and its tools. */
     draw() {
       // For when nobody's going to get it: shows the word now rather than when the clock runs out.
-      let givingUp = 0;
-      const giveUp = h('button.quiet.si-give-up', { onclick: () => {
-        if (Date.now() < givingUp) return api.send({ type: 'giveUp' });
-        givingUp = Date.now() + 3000;
-        giveUp.textContent = 'Tap again';
-        giveUp.classList.add('armed');
-        setTimeout(() => { giveUp.textContent = 'Give up'; giveUp.classList.remove('armed'); }, 3000);
-      } }, 'Give up');
+      const giveUp = twoTap(`giveUp:${pub().turn}`, { label: 'Give up', spec: 'button.quiet.si-give-up', act: () => api.send({ type: 'giveUp' }) });
       const word = h('div.si-banner', h('span.si-label', 'Draw'), h('span.si-the-word'), giveUp);
       const frame = h('div.si-pad-frame');
       const info = h('div.si-drawer-info');
-      const sheet = h('div.si-sheet-wrap', { hidden: true });
       main.append(word, frame);
       const pad = createSketchPad(frame, {
         onChange(change) {
@@ -161,28 +132,24 @@ export function mount(root, api) {
       // After a reload mid-drawing, carry on from what the host has.
       pad.load(pub().strokes || []);
       const tools = createToolbar(pad);
-      main.append(tools.el, info, sheet);
+      main.append(tools.el, info);
 
-      let armed = 0;
-      function openAward(e) {
-        const guessers = pub().players.filter((p) => p.id !== state.you);
-        if (guessers.length === 1) {
-          // Two of you: nobody to choose between, but a stray tap shouldn't end the drawing.
-          const button = e.currentTarget;
-          const name = player(guessers[0].id).name;
-          if (Date.now() < armed) return api.send({ type: 'award', player: guessers[0].id });
-          armed = Date.now() + 3000;
-          button.textContent = 'Tap again to confirm';
-          setTimeout(() => { button.textContent = `${name} got it`; }, 3000);
-          return;
-        }
-        sheet.replaceChildren(h('div.si-sheet',
+      function openAward() {
+        api.sheet('Who said it first?',
           h('h2', 'Who said it first?'),
-          h('div.si-award-list', guessers.map((p) =>
-            h(`button.seat-${player(p.id).colour}`, { onclick: () => { sheet.hidden = true; api.send({ type: 'award', player: p.id }); } },
-              h('span.dot'), h('span', player(p.id).name)))),
-          h('button.quiet', { onclick: () => { sheet.hidden = true; } }, 'Not yet')));
-        sheet.hidden = false;
+          pub().players.filter((p) => p.id !== state.you).map((p) =>
+            h(`button.person.seat-${player(p.id).colour}`, { onclick: () => { api.closeSheet(); api.send({ type: 'award', player: p.id }); } },
+              h('span.dot'), h('span', player(p.id).name))),
+          h('button.quiet', { onclick: api.closeSheet }, 'Not yet'));
+      }
+
+      function awardButton() {
+        const others = pub().players.filter((p) => p.id !== state.you);
+        const spec = 'button.primary.si-award';
+        if (others.length > 1) return h(spec, { onclick: openAward }, 'Someone got it');
+        // Two of you: nobody to choose between, but a stray tap shouldn't end the drawing.
+        const [{ id }] = others;
+        return twoTap(`award:${pub().turn}`, { label: `${player(id).name} got it`, armed: 'Tap again to confirm', spec, act: () => api.send({ type: 'award', player: id }) });
       }
 
       return {
@@ -190,11 +157,7 @@ export function mount(root, api) {
           const p = pub();
           word.children[1].textContent = priv().word || '';
           if (p.aloud) {
-            if (!info.firstChild) {
-              const others = p.players.filter((q) => q.id !== state.you);
-              const label = others.length === 1 ? `${player(others[0].id).name} got it` : 'Someone got it';
-              info.append(h('button.primary.si-award', { onclick: openAward }, label));
-            }
+            if (!info.firstChild) info.append(awardButton());
           } else {
             const got = p.correct.map((c) => player(c.id).name);
             const others = p.players.length - 1;
@@ -205,6 +168,7 @@ export function mount(root, api) {
           }
         },
         destroy() {
+          api.closeSheet();
           tools.destroy();
           pad.destroy();
         },
@@ -234,8 +198,7 @@ export function mount(root, api) {
           const drawer = p.drawer;
           fill(results,
             p.correct.length
-              ? h('ul.si-got-list', p.correct.map((c) =>
-                h(`li.seat-${player(c.id).colour}`, h('span.dot'), h('span.name', nameOf(c.id)), h('span.points', `+${c.points}`))))
+              ? scoreList(state, p.correct.map((c) => ({ id: c.id, score: c.points })), { text: (n) => `+${n}` })
               : h('p.si-hint', p.skipped ? 'On to the next one.' : 'Nobody got it.'),
             p.drawerPoints > 0 && h('p.si-hint', `${nameOf(drawer)} ${drawer === state.you ? 'get' : 'gets'} +${p.drawerPoints} for drawing it`),
           );
@@ -250,11 +213,7 @@ export function mount(root, api) {
       main.append(box);
       return {
         update() {
-          const p = pub();
-          // "You and Bob tie" reads better than "Bob and You tie".
-          const names = [...p.winners].sort((a, b) => (b === state.you) - (a === state.you)).map(nameOf);
-          const title = !names.length ? 'Nobody scored' : names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
-          box.replaceChildren(h('h2', title), scoreboard());
+          box.replaceChildren(h('h2', resultTitle(namesFor(state, pub().winners))), scoreboard());
         },
         destroy() {},
       };

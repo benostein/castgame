@@ -1,49 +1,29 @@
 // The Tile Heist grid, drawn the same way on phones and on the TV, and a few bits both screens share.
 
 import { h } from '../../shared/client.js';
+import { addStyle, namesFor, playerOf, ranked, resultTitle } from '../../shared/ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-/** Adds the stylesheet, once. onLoad is for measuring again: sizes taken before it arrives are wrong. */
-export function loadStyle(onLoad) {
-  const href = new URL('./tileheist.css', import.meta.url).href;
-  if ([...document.styleSheets].some((sheet) => sheet.href === href)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  if (onLoad) link.addEventListener('load', onLoad);
-  document.head.append(link);
-}
+export const loadStyle = (onLoad) => addStyle(new URL('./tileheist.css', import.meta.url), onLoad);
 
 /** The person whose colour a side plays in: the first one in it. */
 export function sideColour(state, side) {
-  const captain = state.public.sides[side]?.players[0];
-  return state.room.players.find((p) => p.id === captain)?.colour ?? 0;
+  return playerOf(state, state.public.sides[side]?.players[0]).colour;
 }
 
-/** "Ann", or "Ann, Bob & Cy" for a team. `you` is who's reading, and comes first. */
-export function sideName(state, side, you) {
-  const names = [...state.public.sides[side].players]
-    .sort((a, b) => (b === you) - (a === you))
-    .map((id) => (id === you ? 'You' : playerName(state, id)));
-  return joinNames(names);
-}
+/** "Ann", or "Ann, Bob & Cy" for a team, with "You" first for whoever's reading. */
+export const sideName = (state, side) => joinNames(namesFor(state, state.public.sides[side].players));
 
-/** "Ann, Bob & Cy" */
+/** "Ann, Bob & Cy". Not "and", so a tie between teams still makes sense: "Ann & Bob and Cy tie". */
 export function joinNames(names) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0];
 }
 
-export function playerName(state, id) {
-  return state.room.players.find((p) => p.id === id)?.name || 'Someone';
-}
-
 export const sideOf = (pub, id) => pub.sides.findIndex((s) => s.players.includes(id));
 
-/** Sides with the most tiles first. Ties keep their order. */
-export function ranked(pub) {
-  return pub.sides.map((s, i) => ({ ...s, i })).sort((a, b) => b.tiles - a.tiles || a.i - b.i);
-}
+/** Sides with the most tiles first. */
+export const standings = (pub) => ranked(pub.sides, (s) => s.tiles);
 
 /** "+5 tiles, 2 stolen" */
 export function describePlay(play) {
@@ -52,12 +32,11 @@ export function describePlay(play) {
 }
 
 /** Who won, as a heading. */
-export function resultTitle(state, you) {
-  const names = state.public.winners.map((side) => sideName(state, side, you));
-  if (!names.length) return 'Nobody scored';
-  if (names.length > 1) return `${names.sort((a, b) => (b === 'You') - (a === 'You')).join(' and ')} tie`;
-  const several = names[0].startsWith('You') || state.public.sides[state.public.winners[0]].players.length > 1;
-  return `${names[0]} ${several ? 'win' : 'wins'}`;
+export function sidesTitle(state) {
+  const { sides, winners } = state.public;
+  const mine = sideOf(state.public, state.you);
+  const names = [...winners].sort((a, b) => (b === mine) - (a === mine)).map((side) => sideName(state, side));
+  return resultTitle(names, names[0] === 'You' || sides[winners[0]]?.players.length > 1);
 }
 
 /**
