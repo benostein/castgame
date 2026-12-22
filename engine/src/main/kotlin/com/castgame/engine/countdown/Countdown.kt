@@ -83,7 +83,7 @@ class Countdown(
         /** Seconds. Longer than you'd give people with a pen: tapping tiles is slower than writing. */
         val TIME = GameOption("time", "Time to think", 45, 30 to "30s", 45 to "45s", 60 to "60s")
 
-        internal const val PICK_MS = 20_000L
+        internal const val PICK_MS = 30_000L
 
         /** Time to look up before the conundrum appears. */
         internal const val READY_MS = 4_000L
