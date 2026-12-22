@@ -134,11 +134,12 @@ class CrosstilesSession internal constructor(
 
     override val waitingOn: PlayerId? get() = if (state.over) null else current
 
-    override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
+    /** Before the tiles left on racks are counted: those can take someone who did score below zero. */
+    override val hasScores: Boolean get() = state.scores.any { (id, score) -> score - (state.adjustments[id] ?: 0) > 0 }
 
     override val winners: List<PlayerId>
         get() {
-            if (!state.over) return emptyList()
+            if (!state.over || !hasScores) return emptyList()
             val best = state.scores.values.max()
             return state.order.filter { state.scores[it] == best }
         }

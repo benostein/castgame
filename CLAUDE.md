@@ -33,6 +33,12 @@ Host WebView   --ws-->
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
+The TV page updates by itself (every merge to main) and the app doesn't, so either can be older than the other. Each TV message carries `v` (`TV_VERSION` in `GameServer.kt`, `VERSION` in `web/tv/tv.js`), and on a mismatch the TV says what to update. Bump both when a change to the public view would make an older TV page or app show something wrong; adding a field doesn't need it.
+
+## CI
+
+`.github/workflows/ci.yml` runs the engine and server tests, Android lint and a debug build, and the web checks on every pull request. On main, once they've passed, it publishes `web/` (without `dev/`) to GitHub Pages, which is the live TV page. The Cast console has the address of `web/tv/`, so that path can't change.
+
 ## Room flow
 
 A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host picks from the shelf) -> `setup` (game picked: host chooses who plays and the options) -> `game`. The phase stays `game` once it's over, while everyone looks at the result. From there the host goes again (`start`: same game, options and people) or back to the shelf (`unpick`). Every start bumps `round`, and the pages mount the game module afresh when it changes.

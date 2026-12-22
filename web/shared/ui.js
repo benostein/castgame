@@ -15,6 +15,13 @@ export function listNames(names) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
 }
 
+/** Who won, as a heading. `names` in the order to show them, with "You" for whoever's reading. */
+export function resultTitle(names) {
+  if (!names.length) return 'Nobody scored';
+  if (names.length > 1) return `${listNames(names)} tie`;
+  return `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
+}
+
 /** "Last game: Ann won Crosstiles", or '' if there hasn't been one. `you` is who's reading. */
 export function lastGameLine(room, you) {
   if (!room.last) return '';

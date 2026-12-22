@@ -294,4 +294,24 @@ class CrosstilesTest {
         assertEquals(s.privateView("b"), restored.privateView("b"))
         assertEquals(ActionResult.Ok, restored.handle("b", action("play"), 0))
     }
+
+    @Test
+    fun nobodyWinsAGameNobodyScoredIn() {
+        val s = session(mapOf("a" to "CATDOGE", "b" to "QZEEEEE"))
+        repeat(4) { s.handle(s.waitingOn!!, action("pass"), 0) }
+        assertTrue(s.isOver)
+        assertFalse(s.hasScores)
+        assertEquals(emptyList<String>(), s.winners)
+    }
+
+    @Test
+    fun scoringCountsEvenIfTheTilesLeftCostMore() {
+        val s = session(mapOf("a" to "CATQZJX", "b" to "QZEEEEE"), bag = "")
+        s.handle("a", place("CAT", 7, 7), 0)
+        assertEquals(ActionResult.Ok, s.handle("a", action("play"), 0))
+        repeat(4) { s.handle(s.waitingOn!!, action("pass"), 0) }
+        assertTrue(s.isOver)
+        assertTrue(s.state.scores.getValue("a") < 0)
+        assertEquals(listOf("a"), s.winners)
+    }
 }

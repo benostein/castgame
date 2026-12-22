@@ -1,5 +1,7 @@
 package com.castgame.server
 
+import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameSession
 import com.castgame.engine.crosstiles.Crosstiles
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -10,6 +12,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
+import java.io.File
+import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -232,6 +237,42 @@ class GameServerTest {
         val state = late.state { it.phase() == "game" }
         assertFalse("rack" in state.getValue("private").jsonObject)
         assertEquals(15, state.getValue("public").jsonObject.getValue("board").jsonArray.size)
+    }
+
+    @Test
+    fun theTvPageAndTheAppAgreeOnTheirVersion() {
+        val page = File(System.getProperty("castgame.root"), "web/tv/tv.js").readText()
+        assertEquals(GameServer.TV_VERSION.toString(), Regex("""const VERSION = (\d+);""").find(page)!!.groupValues[1])
+        val sent = Json.parseToJsonElement(server().also { it.joinUrl = "http://x" }.let { runBlocking { it.tv.first { s -> s != null }!! } }).jsonObject
+        assertEquals(GameServer.TV_VERSION, sent.getValue("v").jsonPrimitive.int)
+    }
+
+    @Test
+    fun aTimerThatFailsIsTriedAgain() = runBlocking {
+        val real = Crosstiles(words = { true })
+        var failures = 0
+        // The first time a turn runs out, it goes wrong.
+        val flaky = object : GameDefinition by real {
+            override fun create(players: List<String>, options: JsonObject, rng: Random, now: Long): GameSession {
+                val session = real.create(players, options, rng, now)
+                var due: Long? = now
+                return object : GameSession by session {
+                    override fun nextDeadline() = due
+                    override fun onDeadline(now: Long) {
+                        if (failures++ == 0) error("oops")
+                        due = null
+                        session.skip(now)
+                    }
+                }
+            }
+        }
+        val server = GameServer(listOf(flaky), web = { null }).also { it.start(preferredPort = 18765); servers += it }
+        val host = join(server, "Ben", host = true)
+        join(server, "Ann")
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        host.socket.state { it.phase() == "game" && it.getValue("public").jsonObject.getValue("lastMove") != JsonNull }
+        assertEquals(2, failures)
     }
 
     private fun DefaultClientWebSocketSession.cancelSocket() {
