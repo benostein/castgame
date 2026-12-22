@@ -11,22 +11,73 @@ import java.net.Inet4Address
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.net.NetworkInterface
+import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 
 /**
  * Runs a whole game on a laptop, no phone or Chromecast needed:
  *   ./gradlew :server:run
- * then open the printed addresses in a few browser tabs. The room is kept in
- * build/dev-room.json, so stopping and restarting carries on the same game.
+ * then open the "All" address to see the TV and the phones side by side, or the others in tabs
+ * of their own. The room is kept in build/dev-room.json, so stopping and restarting carries on
+ * the same game.
  */
 fun main() {
     val webDir = File("web").canonicalFile
     require(File(webDir, "player/index.html").exists()) { "Run from the repo root: can't find $webDir/player/index.html" }
-    val saved = File("build/dev-room.json")
+    DevServer(webDir, saved = File("build/dev-room.json"), seats = File("build/dev-seats.json")).run {
+        start()
+        printAddresses()
+    }
+    Thread.currentThread().join()
+}
 
-    val words = BundledWords.load()
-    val server = GameServer(
-        games = listOf(Crosstiles(words, BundledDefinitions.load()), SketchIt(BundledSketchWords.load()), TileHeist(words)),
-        web = { path -> File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) }?.inputStream() },
+internal class DevServer(webDir: File, private val saved: File, private val seats: File) {
+    private val words = BundledWords.load()
+    private val games = listOf(Crosstiles(words, BundledDefinitions.load()), SketchIt(BundledSketchWords.load()), TileHeist(words))
+    // On a thread of its own: it's asked for by a socket on the server it has to stop.
+    private val tools = DevTools(webDir, seats, onFresh = { thread { startFreshRoom() } })
+
+    @Volatile
+    var server: GameServer = newServer()
+        private set
+
+    fun start(preferredPort: Int = GameServer.DEFAULT_PORT) {
+        server.start(preferredPort)
+        server.joinUrl = "http://${lanAddress() ?: "localhost"}:${server.port}${server.joinPath}"
+    }
+
+    fun stop() {
+        tools.release()
+        runBlocking { server.stop() }
+    }
+
+    /** The same address with a new room. Real phones have to scan the new code. */
+    @Synchronized
+    fun startFreshRoom() {
+        val port = server.port
+        stop()
+        saved.delete()
+        seats.delete()
+        server = newServer()
+        start(port)
+        println("Fresh room")
+        printAddresses()
+    }
+
+    fun printAddresses() {
+        val local = "http://localhost:${server.port}"
+        println("CastGame dev server" + if (server.gameInProgress) " (carrying on the saved game)" else "")
+        println("  Host:    $local${server.hostPath}")
+        println("  Guests:  $local${server.joinPath}&p=2   (p=3, p=4 for more seats in one browser)")
+        println("  Phones:  ${server.joinUrl}")
+        println("  TV:      $local${server.tvPath}")
+        // Last, because Conductor's Open button takes the last address printed.
+        println("  All:     $local/dev/   (the TV and phones on one page)")
+    }
+
+    private fun newServer() = GameServer(
+        games = games,
+        web = tools::open,
         store = object : RoomStore {
             override fun load() = saved.takeIf { it.exists() }?.readText()
             override fun save(snapshot: String) {
@@ -38,20 +89,10 @@ fun main() {
             }
             override fun clear() { saved.delete() }
         },
-    )
-    server.start()
+    ).also(tools::attach)
 
-    val lan = NetworkInterface.getNetworkInterfaces().toList()
+    private fun lanAddress() = NetworkInterface.getNetworkInterfaces().toList()
         .filter { it.isUp && !it.isLoopback }
         .flatMap { it.inetAddresses.toList() }
         .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
-    val local = "http://localhost:${server.port}"
-    server.joinUrl = "http://${lan ?: "localhost"}:${server.port}${server.joinPath}"
-
-    println("CastGame dev server" + if (server.gameInProgress) " (carrying on the saved game)" else "")
-    println("  Host:    $local${server.hostPath}")
-    println("  Guests:  $local${server.joinPath}&p=2   (p=3, p=4 for more seats in one browser)")
-    println("  Phones:  ${server.joinUrl}")
-    println("  TV:      $local/tv/?debug&r=${server.joinPath.substringAfter("r=")}")
-    Thread.currentThread().join()
 }

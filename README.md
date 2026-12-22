@@ -23,7 +23,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 ./gradlew :server:run
 ```
 
-Open the Host address it prints, then the Guests address in another tab with `&p=2` added, and the TV address in a third. Phones on the same Wi-Fi can join with the Phones address.
+Open the All address it prints to see the TV, the host and two guests on one page, with a log of the messages between them. Phones on the same Wi-Fi can join with the Phones address.
 
 ## One-off setup for a real TV
 
