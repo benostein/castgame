@@ -2,7 +2,7 @@
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { playerOf, points, ranked, replay, resultTitle, winsTag } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed } from './board.js';
+import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
 
 /** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
 export function sounds(was, now) {
@@ -36,7 +36,7 @@ export function mount(root) {
     const p = state.public;
     const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
     status.replaceChildren(...[
-      h('span', p.over ? '' : `${p.bag} in the bag`),
+      h('span', p.over ? '' : tilesLeft(p.bag).join(' ')),
       p.paused ? h('span.timer', 'Paused')
         : left != null && h(`span.timer${left <= 10 ? '.low' : ''}`, formatTime(left)),
     ].filter(Boolean));

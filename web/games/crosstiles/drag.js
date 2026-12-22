@@ -115,7 +115,10 @@ export function createDrag(root, handlers) {
   window.addEventListener('pointercancel', onCancel);
 
   return {
-    cancel: () => finish(false),
+    cancel() {
+      press = null;
+      finish(false);
+    },
     destroy() {
       finish(false);
       root.removeEventListener('pointerdown', onDown);

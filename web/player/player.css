@@ -40,13 +40,15 @@ button {
   cursor: pointer;
   transition: transform 120ms var(--ease-out), opacity 150ms ease-out, background-color 150ms ease-out;
 }
-button:active:not(:disabled) { transform: scale(0.97); }
+button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.97); }
 /* Disabled buttons keep their shape and lose their colour, rather than fading out: a faded
    blue Play still reads as a blue button. */
 button:disabled { color: var(--text-3); cursor: default; }
 button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 button.primary { background: var(--accent); color: var(--on-accent); min-height: 56px; }
 button.primary:disabled { background: var(--surface-2); color: var(--text-3); }
+/* Looks disabled, but can still be tapped to hear why. */
+button[aria-disabled="true"] { background: var(--surface-2); color: var(--text-3); cursor: default; }
 button.quiet { background: none; color: var(--text-2); min-height: 44px; padding: 0 12px; font-size: 14px; }
 /* A two-tap button waiting for its second tap. */
 button.armed:not(.primary) { color: var(--danger); }

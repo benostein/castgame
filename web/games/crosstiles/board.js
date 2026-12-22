@@ -113,6 +113,9 @@ export function describeMove(move, name) {
   }
 }
 
+/** How many tiles there are still to draw, as [52, "tiles left"]. */
+export const tilesLeft = (n) => [n, n === 1 ? 'tile left' : 'tiles left'];
+
 /** A score change with a proper minus sign: "+12", "−8". */
 export function signed(n) {
   return n < 0 ? `−${-n}` : `+${n}`;

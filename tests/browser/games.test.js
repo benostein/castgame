@@ -42,11 +42,31 @@ const tests = {
     await phone.locator('.tile.pending').waitFor();
     assert.equal(await sheet.isVisible(), false);
     await phone.getByRole('button', { name: 'Recall' }).click();
+    await zoomsTheBoard(room, phone);
 
     const rack = room.secret(first).rack;
     const [word] = pairs(rack);
     await room.act(first, { type: 'play', tiles: word.map((i, n) => ({ r: 7, c: 7 + n, letter: rack[i], blank: false })) });
     await room.shot('crosstiles-play');
+
+    // It's someone else's go now, and trying anyway says whose.
+    const toast = phone.locator('#toast.visible');
+    const { move: played } = now().public;
+    const tries = {
+      'a rack tile': () => phone.locator('.ct-rack-tile').first().click(),
+      'a square': () => phone.locator('.board .cell').first().click(),
+      Play: () => phone.getByRole('button', { name: 'Play', exact: true }).click({ force: true }),
+      'dragging a tile': () => phone.locator('.ct-rack-tile').first().dragTo(phone.locator('.board .cell').nth(20)),
+    };
+    for (const [what, attempt] of Object.entries(tries)) {
+      await phone.locator('#toast').evaluate((el) => { el.classList.remove('visible'); el.textContent = ''; });
+      await attempt();
+      await toast.waitFor();
+      assert.equal(await toast.textContent(), `It's ${turn()}'s turn`, what);
+      if (what === 'Play') await room.shot('crosstiles-not-yet');
+    }
+    assert.equal(await phone.locator('.tile.pending').count(), 0);
+    assert.equal(now().public.move, played);
 
     // Passing takes two taps.
     const second = turn();
@@ -215,6 +235,70 @@ const tests = {
     await room.until(() => now().room.players.length === 2, 'Gus to go');
   },
 };
+
+/** Crosstiles on a touch screen: two fingers, one finger, the button and a tap. */
+async function zoomsTheBoard(room, phone) {
+  const cdp = await room.page.context().newCDPSession(room.page);
+  const touch = async (type, ...points) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await room.sleep(20);   // pages hear about moves once a frame
+  };
+  const board = phone.locator('.board');
+  const middle = async (what) => {
+    const b = await what.boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, width: b.width };
+  };
+  const near = (a, b, what) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 4, `${what}: ${JSON.stringify([a, b])}`);
+  const button = (name) => phone.getByRole('button', { name });
+  const out = async () => { await button('Zoom out').click(); await room.sleep(400); };
+  await room.sleep(400);   // for the zoom out after taking the blank back
+  const cursor = () => phone.locator('.board .cell').evaluateAll((cells) => cells.findIndex((c) => c.classList.contains('cursor')));
+  const next = await cursor();   // still where the blank left it
+  const { width } = await middle(board);
+
+  // Two fingers zoom about the spot between them, then carry it along with them.
+  const square = phone.locator('.board .cell').nth(4 * 15 + 4);
+  const at = await middle(square);
+  const spread = (by, dx = 0) => [[at.x - by + dx, at.y], [at.x + by + dx, at.y]];
+  await touch('touchStart', spread(20)[0]);
+  await touch('touchStart', ...spread(20));
+  for (const by of [30, 40, 50]) await touch('touchMove', ...spread(by));
+  const zoom = (await middle(board)).width / width;
+  assert.ok(Math.abs(zoom - 2.5) < 0.05, `zoomed by as much as the fingers spread, not ${zoom}`);
+  near(await middle(square), at, 'the square between the fingers');
+  for (const dx of [10, 20, 30]) await touch('touchMove', ...spread(50, dx));
+  near(await middle(square), { x: at.x + 30, y: at.y }, 'the square moved with the fingers');
+  await touch('touchEnd');
+
+  // One finger moves it, and that isn't a tap.
+  const before = await middle(square);
+  await touch('touchStart', [at.x, at.y]);
+  for (const by of [10, 20, 30, 40]) await touch('touchMove', [at.x - by, at.y - by]);
+  await room.sleep(100);
+  await touch('touchEnd');
+  const after = await middle(square);
+  assert.ok(after.x < before.x - 20 && after.y < before.y - 20, 'moved with one finger');
+  assert.equal(await cursor(), next);
+  await out();
+  assert.equal(Math.round((await middle(board)).width), Math.round(width));
+
+  // The button puts where the next tile goes in the middle.
+  await button('Zoom in').click();
+  await room.sleep(400);
+  near(await middle(phone.locator('.cell.cursor')), await middle(phone.locator('.ct-board-wrap')), 'the cursor');
+  await out();
+
+  // A tap zooms in too, and the square stays under your finger.
+  const tapped = phone.locator('.board .cell').nth(3 * 15 + 10);
+  const spot = await middle(tapped);
+  await tapped.click();
+  await room.sleep(400);
+  assert.ok((await middle(board)).width > width * 1.9);
+  near(await middle(tapped), spot, 'the square that was tapped');
+  assert.equal(await cursor(), 3 * 15 + 10);
+  await room.shot('crosstiles-zoomed');
+  await out();
+}
 
 /** The host moves the game on when it's stuck on someone whose phone has dropped. Nobody else can. */
 async function skipWhoeverDrops(room, waitingOn, progress) {
