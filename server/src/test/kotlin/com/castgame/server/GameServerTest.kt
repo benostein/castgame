@@ -14,6 +14,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.io.File
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -237,6 +238,66 @@ class GameServerTest {
         val state = late.state { it.phase() == "game" }
         assertFalse("rack" in state.getValue("private").jsonObject)
         assertEquals(15, state.getValue("public").jsonObject.getValue("board").jsonArray.size)
+    }
+
+    /** A room with a game on, and the code asked for. */
+    private suspend fun GameServer.withCodeUp(): Seat {
+        val host = join(this, "Ben", host = true)
+        join(this, "Ann")
+        // There's nothing to put up before a game, as the code is there anyway.
+        showCode(true)
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        host.socket.state { it.phase() == "game" }
+        code(TvCode.HIDDEN)
+        assertTrue(tv.value!!.contains("\"showCode\":false"))
+        showCode(true)
+        code(TvCode.SHOWN)
+        withTimeout(5_000) { tv.first { it!!.contains("\"showCode\":true") } }
+        return host
+    }
+
+    private suspend fun GameServer.code(where: TvCode) = withTimeout(5_000) { tvCode.first { it == where } }
+
+    @Test
+    fun theHostCanPutTheCodeUpDuringAGameAndTakeItDown() = runBlocking {
+        val server = server()
+        assertEquals(TvCode.LOBBY, server.tvCode.value)
+        val host = server.withCodeUp()
+        server.showCode(false)
+        server.code(TvCode.HIDDEN)
+        withTimeout(5_000) { server.tv.first { it!!.contains("\"showCode\":false") } }
+
+        // Back at the shelf it's on the join screen, and it doesn't come back with the next game.
+        server.showCode(true)
+        server.code(TvCode.SHOWN)
+        host.socket.send(Frame.Text("""{"t":"end"}"""))
+        server.code(TvCode.LOBBY)
+        host.socket.send(Frame.Text(PICK))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        server.code(TvCode.HIDDEN)
+        Unit
+    }
+
+    @Test
+    fun theCodeGoesByItself() = runBlocking {
+        val server = server().also { it.codeFor = 500.milliseconds }
+        server.withCodeUp()
+        server.code(TvCode.HIDDEN)
+        withTimeout(5_000) { server.tv.first { it!!.contains("\"showCode\":false") } }
+        Unit
+    }
+
+    @Test
+    fun theCodeStaysUpForAMomentAfterSomebodyJoins() = runBlocking {
+        val server = server().also { it.codeAfterJoin = 300.milliseconds }
+        server.withCodeUp()
+        val late = join(server, "Late")
+        late.socket.next("state")
+        assertEquals(TvCode.SHOWN, server.tvCode.value)
+        // Long before it would have gone if nobody had come.
+        server.code(TvCode.HIDDEN)
+        Unit
     }
 
     @Test

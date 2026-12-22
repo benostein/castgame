@@ -33,7 +33,7 @@ html, body { overflow: hidden; }
   padding: 0 12vh;
 }
 .qr-card { background: #fff; border-radius: 4vh; padding: 4vh; width: 56vh; }
-#qr svg { display: block; width: 100%; height: auto; }
+.qr-card svg { display: block; width: 100%; height: auto; }
 .qr-card.empty { visibility: hidden; }
 
 .lobby-side { min-width: 0; }
@@ -71,6 +71,36 @@ html, body { overflow: hidden; }
   to { transform: none; opacity: 1; }
 }
 
+/* The code beside a game, for people who turn up late. Most games keep their board on the left, so this
+   mostly covers scores. It comes in from the side it sits on and goes back the same way, a bit
+   quicker, and what's on it follows it in. */
+#invite {
+  position: absolute;
+  top: 3vh;
+  right: 3vh;
+  width: 68vh;
+  height: 94vh;
+  padding: 5vh;
+  border-radius: 5vh;
+  background: var(--surface-2);
+  box-shadow: 0 2vh 8vh rgba(0, 0, 0, 0.6);
+  visibility: hidden;
+  transform: translateX(120%);
+  transition: transform 450ms var(--ease-out), visibility 0s linear 450ms;
+}
+#invite.up { visibility: visible; transform: none; transition: transform 700ms var(--ease-out), visibility 0s; }
+#invite .qr-card { width: 58vh; height: 58vh; }
+#invite h2 { margin: 3vh 0 0; font-size: 5.6vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
+#invite p { margin: 1.2vh 0 0; font-size: 2.8vh; color: var(--text-2); white-space: pre-line; }
+/* One line, with the latest first: whoever doesn't fit has had their moment. */
+#invite .arrived { display: flex; flex-wrap: wrap; height: 7vh; margin-top: 2vh; overflow: hidden; }
+#invite .chip { background: var(--surface-3); font-size: 2.8vh; padding: 1vh 2.2vh 1vh 1.8vh; }
+#invite > * { opacity: 0; transform: translateY(3vh); transition: opacity 0s linear 450ms, transform 0s linear 450ms; }
+#invite.up > * { opacity: 1; transform: none; transition: opacity 400ms ease-out, transform 700ms var(--ease-out); }
+#invite.up > .qr-card { transition-delay: 100ms; }
+#invite.up > h2 { transition-delay: 180ms; }
+#invite.up > p { transition-delay: 240ms; }
+
 /* ---------- Pieces games share (ui.js) ---------- */
 
 /* Who won and everyone's scores. Eight people fit, even with a long title. */
@@ -99,4 +129,7 @@ html, body { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .podium > div { animation: none; }
+  #invite, #invite.up, #invite > *, #invite.up > * { transform: none; }
+  #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
+  #invite.up { opacity: 1; transition: opacity 200ms ease-out, visibility 0s; }
 }

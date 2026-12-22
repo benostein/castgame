@@ -15,6 +15,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.put
  *        {t:"msg", at, in, who, text}         a message to or from a player or the TV (see [Trace])
  *   in   {t:"fresh"}                          throw the room away and start another
  *        {t:"keep", seats}                    remember who sits where, see [seats]
+ *        {t:"code", on}                       show the join code over the game, as the app's invite sheet does
  *
  * It gives away the host key and everyone's hands, so it only answers this machine.
  */
@@ -93,6 +95,7 @@ internal class DevTools(
                     val msg = (frame as? Frame.Text)?.readText()?.let { Json.parseToJsonElement(it).jsonObject } ?: continue
                     when (msg["t"]?.jsonPrimitive?.content) {
                         "fresh" -> onFresh()
+                        "code" -> server.showCode(msg["on"]?.jsonPrimitive?.boolean == true)
                         "keep" -> {
                             seats.absoluteFile.parentFile.mkdirs()
                             seats.writeText(msg["seats"].toString())
