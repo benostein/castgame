@@ -94,8 +94,7 @@ export function mount(root, api) {
       zoomed = false;
       placed = myTurn() ? adopt(pub().pending) : [];
       closePicker();
-      // People watch the TV and chat; a buzz says "look down, it's you".
-      if (!first && myTurn()) navigator.vibrate?.(60);
+      if (!first && myTurn()) api.nudge();
     }
     placed = placed.filter((p) => slots.some((s) => s.id === p.slot));
     render();

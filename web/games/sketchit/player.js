@@ -70,8 +70,7 @@ export function mount(root, api) {
       const build = BUILDERS[mode()];
       main.replaceChildren();
       screen = { key, ...build() };
-      // People watch the TV and chat; a buzz says "look down, it's you".
-      if (mode() === 'choose') navigator.vibrate?.(60);
+      if (mode() === 'choose') api.nudge();
     }
     screen.update();
     renderTop();

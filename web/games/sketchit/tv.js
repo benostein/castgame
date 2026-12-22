@@ -5,6 +5,20 @@ import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
+/** See "Sounds" in CLAUDE.md. */
+export function sounds(was, now) {
+  if (!was) return [['start']];
+  if (now.over) return was.over ? [] : [['win']];
+  const out = [];
+  const before = was.turn === now.turn ? was.correct?.length || 0 : 0;
+  if ((now.correct?.length || 0) > before) out.push(['good']);
+  // The last person getting it shows the word in the same moment, so let theirs finish first.
+  if (now.phase === 'reveal' && was.phase !== 'reveal' && !now.skipped) out.push(['end', out.length ? 0.6 : 0]);
+  return out;
+}
+
+export const tickTo = (p) => (p.phase === 'draw' ? p.deadline : null);
+
 export function mount(root) {
   let state = null;
   let ticker = 0;

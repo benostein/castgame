@@ -14,7 +14,7 @@ python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanin
 
 `/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
 
-The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `web/dev/` isn't bundled into the APK.
+The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/sounds.html` plays every sound, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
 
 ## Architecture
 
@@ -28,9 +28,9 @@ Host WebView   --ws-->
 - `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop, and `DevTools.kt` feeds `web/dev/`, for this machine only as it shows everyone's hands. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `sound.js` (see Sounds) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 
-State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
+State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
 ## Room flow
 
@@ -41,7 +41,7 @@ When the host stops, the room is saved. The home screen only mentions the past i
 ## Adding a game
 
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear.
-2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`. `api.send(action)` is a move; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
+2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`, `sounds(was, now)` and, if it counts down, `tickTo(public)` (see Sounds). `api.send(action)` is a move; `api.nudge()` buzzes and sounds the phone when the game needs that player to look down; `api.room({t:"skip"})` and `api.room({t:"end"})` are the host's room controls. The player module must cope with someone who isn't in the game (a watcher).
 3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
 4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
 
@@ -56,6 +56,16 @@ Draw-and-guess, our own version: none of Pictionary's name, board, cards or rule
 ## Tile Heist
 
 Everyone plays at once on one grid. A tile's strength is the length of the word holding it, and only a longer word takes it. A word can be played once per game, by anyone. `Lexicon` (`tileheist/Grid.kt`) is the word list in searchable order: Crosstiles uses it to look words up, and Tile Heist to deal grids where every tile is in some word. There's no Q, as one without a U beside it could never be taken. Players belong to sides (`sides` in the public view), which are one person each unless there are three or more and the host turns teams on and picks them; a side plays in its first member's colour.
+
+## Sounds
+
+`web/shared/sound.js` makes every sound in code from one instrument, a soft wooden bar, so there are no audio files. The TV plays nearly everything. A phone only plays `nudge`, when it needs its player: anything else there would clash with the other phones or give away something private (Sketch It's "So close!").
+
+The same kind of moment sounds the same in every game and never says who did it: `play` for an ordinary move, `good` for one worth looking up for, `turn`, then `start`, `end` and `win`. A new game picks from these rather than adding its own. The more often a sound comes, the shorter and quieter it is.
+
+A game's `tv.js` exports `sounds(was, now)`, given the public view before and after a change (`was` is null when the game has just begun), and returns a list of `[name, seconds to wait]`. `tickTo(public)` returns the deadline to tick down to over the last five seconds, or null. `tv.js` does the playing. The host's "Game sounds" switch is in the app's Cast sheet, kept by `GameHost` and sent out as `sounds`.
+
+Browsers stay silent until a page has been tapped, so a phone that's just reloaded may miss a nudge.
 
 ## Web compatibility
 
