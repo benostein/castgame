@@ -1,0 +1,104 @@
+@font-face {
+  font-family: "Store Sans";
+  src: url("../../web/shared/fonts/GoogleSans.ttf") format("truetype");
+  font-weight: 400 700;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Store Sans", sans-serif; -webkit-font-smoothing: antialiased; }
+
+/* ---- Canvas and headline ------------------------------------------------- */
+
+/* A canvas also has a class for its size in config.js, like `for-foldWide`. */
+.canvas { position: relative; overflow: hidden; }
+.abs { position: absolute; }
+
+.copy { position: absolute; left: 0; right: 0; top: 48px; padding: 0 30px; text-align: center; z-index: 10; }
+.copy h1 {
+  margin: 0;
+  font-size: 50px;
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.copy h1 em { font-style: normal; color: var(--em); }
+.copy p { margin: 16px auto 0; max-width: 490px; font-size: 18px; line-height: 1.4; text-wrap: pretty; }
+
+.for-feature .copy { top: 0; bottom: 0; right: auto; width: 500px; padding: 0 0 0 60px; text-align: left; display: flex; flex-direction: column; justify-content: center; }
+.for-feature .copy h1 { font-size: 48px; }
+.for-banner .copy { top: 0; bottom: 0; right: auto; width: 600px; padding: 0 0 0 80px; text-align: left; display: flex; flex-direction: column; justify-content: center; }
+.for-banner .copy h1 { font-size: 60px; }
+.for-banner .copy p { margin: 22px 0 0; max-width: 440px; font-size: 21px; }
+.for-foldSquare .copy h1, .for-foldWide .copy h1 { font-size: 72px; }
+.for-foldSquare .copy p, .for-foldWide .copy p { margin-top: 20px; max-width: 640px; font-size: 25px; }
+.for-foldPortrait .copy h1 { font-size: 66px; }
+.for-foldPortrait .copy p { margin-top: 18px; max-width: 560px; font-size: 23px; }
+.for-foldLandscape .copy { top: 0; bottom: 0; right: auto; width: 470px; padding: 0 0 0 64px; text-align: left; display: flex; flex-direction: column; justify-content: center; }
+.for-foldLandscape .copy h1 { font-size: 56px; }
+.for-foldLandscape .copy p { margin: 20px 0 0; max-width: 360px; font-size: 22px; }
+.for-foldTall .copy h1 { font-size: 54px; }
+.for-foldTall .copy p { font-size: 19px; }
+.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 30px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.brand img { width: 52px; height: 52px; border-radius: 22.2%; } /* same corner as web/shared/logo.svg (24 of 108) */
+
+/* ---- Devices --------------------------------------------------------------- */
+
+.phone {
+  position: relative;
+  background: #0E0E10;
+  box-shadow: inset 0 0 0 1.5px #2C2C30, 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.phone .glass { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
+.phone .glass::after { /* punch-hole camera */
+  content: ""; position: absolute; top: 2.1%; left: 50%; width: 3.6%; aspect-ratio: 1; transform: translateX(-50%);
+  border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 1px #1c1c1f;
+}
+.fold { position: relative; background: #0E0E10; box-shadow: inset 0 0 0 1.5px #2C2C30, 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.fold .glass { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
+/* Unfolded: a soft crease down the middle of the screen, and the hinge splitting the frame top and bottom. */
+.fold .crease { position: absolute; top: 0; bottom: 0; left: 50%; width: 3%; transform: translateX(-50%); pointer-events: none; z-index: 20;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05) 30%, rgba(0, 0, 0, 0.24) 50%, rgba(255, 255, 255, 0.06) 70%, transparent); }
+.fold .hinge { position: absolute; left: 50%; width: 3px; height: var(--bezel); margin-left: -1.5px; background: #000; box-shadow: -1px 0 0 #2C2C30, 1px 0 0 #2C2C30; }
+.fold .hinge.top { top: 0; }
+.fold .hinge.bottom { bottom: 0; }
+.fold .cam { position: absolute; top: calc(var(--bezel) * 0.28); right: 16%; width: calc(var(--bezel) * 0.44); aspect-ratio: 1; border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 1px #26262a; }
+/* Folded: the hinge side of the frame catches a little light; punch-hole camera on the outer screen. */
+.fold.folded { background: linear-gradient(90deg, #232327 0, #121215 calc(var(--hinge) * 0.7), #0E0E10 var(--hinge)); }
+.fold.folded .glass::after { content: ""; position: absolute; top: 1.8%; left: 50%; width: 4%; aspect-ratio: 1; transform: translateX(-50%);
+  border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 1px #1c1c1f; }
+.dp { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; }
+.shadow-lg { box-shadow: inset 0 0 0 1.5px #2C2C30, 0 2px 4px rgba(0, 0, 0, 0.2), 0 30px 60px -12px rgba(4, 8, 24, 0.55); }
+
+.tv { position: relative; }
+.tv-glow { position: absolute; inset: 8% -14% -38%; filter: blur(64px); opacity: 0.5; }
+.tv-panel { position: relative; background: #0B0B0C; box-shadow: inset 0 0 0 1px #2a2a2e, 0 24px 50px -16px rgba(0, 0, 0, 0.55); }
+.tv-screen { position: relative; overflow: hidden; background: #000; }
+.tv-feet { display: flex; justify-content: space-between; padding: 0 16%; }
+.tv-feet i { width: 7%; height: 12px; background: linear-gradient(#2a2a2e, #141416); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+
+/* ---- Pages (dp) -------------------------------------------------------------- */
+
+iframe { display: block; border: 0; background: #000; }
+.screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; color: #fff; overflow: hidden; }
+.piece { overflow: hidden; }
+/* A piece that's in front of something else. */
+.lifted { border-radius: 20px; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.6); }
+.piece iframe { background: none; transform-origin: 0 0; }
+
+/* ---- README strip ------------------------------------------------------------ */
+
+.readme-strip { display: flex; }
+.readme-strip > div { flex: none; overflow: hidden; border-radius: 16px; }
+
+/* ---- Overview page ---------------------------------------------------------- */
+
+body.overview { background: #E6E8EC; padding: 40px; font-family: "Store Sans", sans-serif; color: #333; }
+.overview h2 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
+.overview .hint { margin: 0 0 24px; font-size: 14px; color: #777; }
+.overview .strip { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 40px; }
+.overview figure { margin: 0; }
+.overview figcaption { margin-top: 8px; font-size: 13px; color: #777; }
+.overview figcaption a { color: inherit; }
+.overview .frame { overflow: hidden; border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 8px 24px rgba(0, 0, 0, 0.08); }

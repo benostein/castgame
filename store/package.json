@@ -1,0 +1,14 @@
+{
+  "name": "castgame-store-images",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "states": "cd .. && ./gradlew :server:storeStates",
+    "preview": "node render.mjs --serve",
+    "render": "node render.mjs",
+    "render:readme": "node render.mjs --readme"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

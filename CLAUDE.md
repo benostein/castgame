@@ -13,6 +13,7 @@ node --test "tests/web/*.test.js"  # tests for the pages' scripts, no install ne
 python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
+(cd store && npm run render)       # the Play Store images, into store/out/
 ```
 
 `/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
@@ -33,6 +34,7 @@ Host WebView   --ws-->
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
   Release builds are shrunk by R8 (`app/proguard-rules.pro`), and debug ones aren't. After adding a library, or anything looked up by name, try a release build on a device.
 - `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `sound.js` (see Sounds) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
+- `store/` - builds the Play Store images. They show the real pages from `web/`, fed moments the engine made (`StoreStates.kt` in the server's tests), so re-render after a visible change, and run `npm run states` first if rules or views changed. `store/config.js` hides and picks out parts of pages by class name. See `store/README.md`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 

@@ -1,0 +1,319 @@
+package com.castgame.server
+
+import com.castgame.engine.ActionResult
+import com.castgame.engine.BundledGames
+import com.castgame.engine.Clock
+import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameSession
+import com.castgame.engine.JoinResult
+import com.castgame.engine.PlayerId
+import com.castgame.engine.Room
+import com.castgame.engine.countdown.BundledConundrums
+import com.castgame.engine.countdown.Countdown
+import com.castgame.engine.countdown.CountdownState
+import com.castgame.engine.countdown.Round
+import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.crosstiles.CrosstilesSession
+import com.castgame.engine.crosstiles.CrosstilesState
+import com.castgame.engine.crosstiles.Layout
+import com.castgame.engine.crosstiles.Rack
+import com.castgame.engine.crosstiles.emptyBoard
+import com.castgame.engine.sketchit.BundledSketchWords
+import com.castgame.engine.sketchit.SketchIt
+import com.castgame.engine.sketchit.SketchState
+import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tileheist.TileHeistState
+import com.castgame.engine.words.BundledDefinitions
+import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Tiles
+import java.io.File
+import kotlin.random.Random
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import com.castgame.engine.countdown.Phase as CountdownPhase
+import com.castgame.engine.sketchit.Phase as SketchPhase
+import com.castgame.engine.tileheist.Phase as HeistPhase
+
+/**
+ * Writes the moments shown in the Play Store images to store/states/ (see store/README.md):
+ *   ./gradlew :server:storeStates
+ *
+ * Each game starts from a chosen board or grid, then goes through the real room and rules, so the
+ * scores, words and hints on a slide are what the app would show. A move that isn't allowed stops it.
+ *
+ * In the test sources because the app is built from this module's main ones.
+ */
+fun main() {
+    val store = File("store")
+    require(File(store, "config.js").exists()) { "Run from the repo root: can't find ${store.absolutePath}/config.js" }
+    StoreStates(store).writeAll()
+}
+
+/** Any fixed time will do: the pages work out countdowns from the gap between this and the deadline. */
+private const val START = 1_790_000_000_000L
+
+/** Someone's phone might really scan the code on the slide, so it goes to the listing. */
+private const val JOIN_URL = "https://play.google.com/store/apps/details?id=com.benostein.castgame"
+
+private class StoreStates(private val store: File) {
+    private val words = BundledWords.load()
+    private val definitions = BundledDefinitions.load()
+
+    fun writeAll() {
+        lobby()
+        crosstiles()
+        sketchBalloon()
+        sketchSnail()
+        tileHeist()
+        countdown()
+    }
+
+    private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
+
+    private fun crosstiles() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val game = Crosstiles(words, definitions)
+        // Leo last, so that after these thirteen it's Maya's turn.
+        val order = listOf("Leo", "Maya", "Dad", "Gran").map(table::id)
+        val plays = listOf(
+            Lay("LAUGH", 7, 7), Lay("PARTY", 6, 8, down = true), Lay("BISCUIT", 9, 2), Lay("SNACKS", 4, 4, down = true),
+            Lay("CHEER", 9, 5, down = true), Lay("TEAM", 6, 2), Lay("GRIN", 13, 4), Lay("EVENING", 1, 10, down = true),
+            Lay("SMILE", 1, 6), Lay("GAMES", 3, 7), Lay("COUSIN", 4, 1), Lay("TILES", 5, 9), Lay("HAPPY", 7, 11, down = true),
+        )
+        var state = CrosstilesState(order, emptyBoard(), Tiles.bag(), order.associateWith { emptyList() }, order.associateWith { 0 })
+        for (play in plays) {
+            val player = order[state.turn]
+            val need = play.tiles(state)
+            // Dealt just what they play, plus one so they don't go out.
+            val left = need.fold(state.bag) { bag, tile -> bag - tile.second.also { check(it in bag) { "No $it left for ${play.word}" } } }
+            val dealt = state.copy(bag = left.drop(1), racks = state.racks + (player to need.map { it.second } + left.first()))
+            val session = game.restore(Json.encodeToString(CrosstilesState.serializer(), dealt), Random(1)) as CrosstilesSession
+            val result = session.handle(player, play.action("play", dealt), START)
+            check(result == ActionResult.Ok) { "${play.word}: $result" }
+            // Everything still in hand goes back, so the racks can be dealt properly at the end.
+            state = session.state.let { s -> s.copy(bag = s.bag + s.racks.values.flatten(), racks = order.associateWith { emptyList() }) }
+        }
+        val next = Lay("WINNER", 11, 1)
+        val mine = next.tiles(state).map { it.second } + listOf('A', 'T')
+        val bag = mine.fold(state.bag) { all, tile -> all - tile }.shuffled(Random(3)).toMutableList()
+        val racks = order.associateWith { id ->
+            if (id == table.id("Maya")) mine.shuffled(Random(5)) else List(Rack.SIZE) { bag.removeAt(bag.lastIndex) }
+        }
+        state = state.copy(bag = bag, racks = racks)
+        table.start(game, Json.encodeToString(CrosstilesState.serializer(), state))
+        table.save("crosstiles")
+    }
+
+    /** Maya's drawing: three guesses in, and the halfway hint is up. */
+    private fun sketchBalloon() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        table.sketch("hot air balloon", order = listOf("Leo", "Maya", "Gran", "Dad"), turn = 1, scores = mapOf("Leo" to 50, "Dad" to 85, "Gran" to 75))
+        table.draw("Maya", "hot-air-balloon")
+        table.pass(14_000)
+        table.guess("Gran", "light bulb")
+        table.pass(9_000)
+        table.guess("Leo", "ice cream")
+        table.pass(12_000)
+        table.guess("Dad", "hot air balloon")
+        table.pass(7_000)
+        table.save("sketchit-balloon")
+    }
+
+    /** Dad's drawing, for someone who's still guessing. */
+    private fun sketchSnail() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        table.sketch("snail", order = listOf("Gran", "Maya", "Dad", "Leo"), turn = 2, scores = mapOf("Maya" to 145, "Gran" to 135, "Leo" to 80, "Dad" to 75))
+        table.draw("Dad", "snail")
+        table.pass(11_000)
+        table.guess("Gran", "slug")
+        table.pass(8_000)
+        table.guess("Leo", "cinnamon roll")
+        table.pass(6_000)
+        table.guess("Maya", "snail")
+        table.pass(4_000)
+        table.save("sketchit-snail")
+    }
+
+    private fun Table.sketch(word: String, order: List<String>, turn: Int, scores: Map<String, Int>) {
+        val state = SketchState(
+            order = order.map(::id),
+            drawSeconds = 80,
+            laps = 1,
+            aloud = false,
+            level = SketchIt.LEVEL_MIXED,
+            scores = order.associate { id(it) to (scores[it] ?: 0) },
+            turn = turn,
+            phase = SketchPhase.DRAW,
+            word = word,
+            hintOrder = word.indices.filter { word[it].isLetter() }.shuffled(Random(4)),
+            clock = Clock.start(now, 80_000),
+        )
+        start(SketchIt(BundledSketchWords.load()), Json.encodeToString(SketchState.serializer(), state))
+    }
+
+    private fun Table.draw(who: String, drawing: String) {
+        for (stroke in Json.parseToJsonElement(File(store, "drawings/$drawing.json").readText()).jsonArray) {
+            act(who, buildJsonObject { put("type", "stroke"); put("s", stroke) })
+        }
+    }
+
+    private fun Table.guess(who: String, text: String) = act(who, buildJsonObject { put("type", "guess"); put("text", text) })
+
+    /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */
+    private fun tileHeist() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        table.heist(left = 72_000)
+        table.save("tileheist")
+    }
+
+    private fun Table.heist(left: Long) {
+        val letters = "STLENW" + "DNOCRO" + "OVETUE" + "LMARSA" + "INILAK" + "SEDGOM"
+        val state = TileHeistState(
+            sides = listOf("Maya", "Dad", "Gran", "Leo").map { listOf(id(it)) },
+            size = 6,
+            letters = letters,
+            owner = List(36) { -1 },
+            strength = List(36) { 0 },
+            playMs = 180_000,
+            phase = HeistPhase.PLAY,
+            clock = Clock.start(now, left),
+        )
+        start(TileHeist(words), Json.encodeToString(TileHeistState.serializer(), state))
+        trace("Dad", 9, 10, 11, 5, 4)           // CROWN
+        trace("Gran", 33, 34, 28, 27)           // GOAL
+        trace("Leo", 7, 8, 15, 14)              // NOTE
+        trace("Maya", 27, 26, 20, 21)           // LIAR
+        trace("Gran", 35, 28, 22, 29)           // MASK
+        trace("Leo", 0, 1, 8, 2, 3, 4)          // STOLEN
+        trace("Maya", 30, 24, 18, 13, 14, 21)   // SILVER
+        trace("Dad", 22, 23, 16, 9, 3, 10)      // SAUCER
+        trace("Gran", 33, 34, 27, 32, 31, 25)   // GOLDEN
+        trace("Leo", 32, 26, 20, 19, 12, 7, 6)  // DIAMOND
+    }
+
+    private fun Table.trace(who: String, vararg path: Int) =
+        act(who, buildJsonObject { put("type", "word"); putJsonArray("path") { path.forEach { add(JsonPrimitive(it)) } } })
+
+    private fun countdown() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val letters = "GAMENIGHT"
+        val order = listOf("Dad", "Leo", "Maya", "Gran").map(table::id)
+        val state = CountdownState(
+            order = order,
+            thinkMs = 45_000,
+            rounds = "LLNLLNC".map { mapOf('L' to Round.LETTERS, 'N' to Round.NUMBERS, 'C' to Round.CONUNDRUM).getValue(it) },
+            conundrum = "ADVENTURE",
+            // Maya's eight-letter word, sevens for Dad and Leo, then Dad and Gran both hit the target.
+            scores = mapOf("Dad" to 17, "Gran" to 10, "Maya" to 8, "Leo" to 7).mapKeys { table.id(it.key) },
+            index = 3,
+            phase = CountdownPhase.THINK,
+            letters = letters,
+            clock = Clock.start(table.now, 45_000),
+        )
+        table.start(Countdown(words, definitions, BundledConundrums.load()), Json.encodeToString(CountdownState.serializer(), state))
+        fun keep(who: String, word: String) {
+            val left = letters.indices.toMutableList()
+            val tiles = word.map { ch -> left.first { letters[it] == ch }.also(left::remove) }
+            table.act(who, buildJsonObject { put("type", "word"); putJsonArray("tiles") { tiles.forEach { add(JsonPrimitive(it)) } } })
+        }
+        table.pass(9_000)
+        keep("Maya", "NIGHT")
+        keep("Dad", "MAGNET")
+        table.pass(12_000)
+        keep("Maya", "EATING")
+        keep("Leo", "THING")
+        table.pass(5_000)
+        table.save("countdown")
+    }
+
+    /** A word on the Crosstiles board. */
+    private class Lay(val word: String, val r: Int, val c: Int, val down: Boolean = false) {
+        /** The squares that still need a tile, and which. */
+        fun tiles(state: CrosstilesState) = word.mapIndexed { i, ch -> Layout.index(if (down) r + i else r, if (down) c else c + i) to ch }
+            .filter { (at, ch) ->
+                val there = state.board[at]
+                check(there == null || there.letter == ch) { "$word doesn't fit" }
+                there == null
+            }
+
+        fun action(type: String, state: CrosstilesState) = buildJsonObject {
+            put("type", type)
+            put("tiles", buildJsonArray {
+                for ((at, ch) in tiles(state)) add(buildJsonObject {
+                    put("r", at / Layout.SIZE)
+                    put("c", at % Layout.SIZE)
+                    put("letter", ch.toString())
+                    put("blank", false)
+                })
+            })
+        }
+    }
+
+    /** A game that starts from a moment of our choosing instead of a fresh deal. */
+    private class Staged(private val real: GameDefinition) : GameDefinition by real {
+        var from = ""
+        override fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long, sides: List<List<PlayerId>>): GameSession =
+            real.restore(from, rng)
+    }
+
+    /** A room with these people in it. The first is the host. */
+    private inner class Table(vararg names: String) {
+        var now = START
+            private set
+        private val games = BundledGames.load().associate { it.id to Staged(it) }
+        private val room = Room("store", "host", games.values.toList(), Random(7))
+        private val ids = names.mapIndexed { i, name ->
+            val joined = room.join(name, null, if (i == 0) "host" else null) as JoinResult.Joined
+            room.setConnected(joined.player.id, true, now)
+            name to joined.player.id
+        }.toMap()
+        private val host = names.first()
+
+        fun id(name: String) = ids.getValue(name)
+
+        private fun send(who: String, msg: JsonObject) {
+            room.handle(id(who), msg, now)?.let { error("$who: $msg: $it") }
+        }
+
+        private fun send(who: String, type: String) = send(who, buildJsonObject { put("t", type) })
+
+        fun act(who: String, action: JsonObject) = send(who, buildJsonObject { put("t", "act"); put("a", action) })
+
+        fun start(game: GameDefinition, from: String) {
+            games.getValue(game.id).from = from
+            send(host, buildJsonObject { put("t", "pick"); put("game", game.id) })
+            send(host, "start")
+        }
+
+
+        /** Lets time pass, with whatever comes due on the way. */
+        fun pass(ms: Long) {
+            val until = now + ms
+            while (true) {
+                now = room.nextDeadline()?.takeIf { it <= until } ?: break
+                room.tick(now)
+            }
+            now = until
+        }
+
+        /** What everyone's screen has been sent, as {tv, players: {name: state}}. */
+        fun save(name: String) {
+            fun complete(state: JsonObject) = JsonObject(state + mapOf("now" to JsonPrimitive(now), "sounds" to JsonPrimitive(false)))
+            val states = buildJsonObject {
+                put("tv", JsonObject(complete(room.tvState()) + mapOf("v" to JsonPrimitive(GameServer.TV_VERSION), "joinUrl" to JsonPrimitive(JOIN_URL))))
+                putJsonObject("players") { ids.forEach { (who, id) -> put(who, complete(room.stateFor(id))) } }
+            }
+            File(store, "states").mkdirs()
+            File(store, "states/$name.json").writeText("$states\n")
+            println("  store/states/$name.json")
+        }
+    }
+}
