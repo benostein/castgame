@@ -2,7 +2,7 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, nameFor, playerOf, watchingLine, winsTag } from '../../shared/ui.js';
+import { createStatusBar, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, joinNames, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
@@ -106,9 +106,7 @@ export function mount(root, api) {
   function renderScores() {
     const p = pub();
     fill(scores, standings(p).map((s) => h(`li.seat-${sideColour(state, s.i)}${s.i === mySide() ? '.you' : ''}`,
-      h('span.dot'), h('span.name', sideName(state, s.i)), h('span.points', String(s.tiles)),
-      // A team is one row for several people, so there's no one count to show.
-      p.over && s.players.length === 1 && winsTag(playerOf(state, s.players[0])))));
+      h('span.dot'), h('span.name', sideName(state, s.i)), h('span.points', String(s.tiles)))));
   }
 
   /** The get ready screen: who you're with if there are teams, and the rules acted out in your colour. */
