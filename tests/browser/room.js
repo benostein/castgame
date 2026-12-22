@@ -39,17 +39,34 @@ async function startServer() {
   return { url, stop };
 }
 
+/** Runs in every frame before its page does. The app is only around the host's. */
+function standInForApp(status) {
+  if (window.frameElement?.title !== 'Host') return;
+  const asked = [];
+  const ask = (what) => () => { asked.push(what); };
+  window.castgameApp = {
+    status: () => JSON.stringify(status),
+    ready: ask('ready'), cast: ask('cast'), invite: ask('invite'), about: ask('about'), stop: ask('stop'),
+  };
+  /** What the page has asked the app for, and a way to change what the app says. */
+  window.standIn = { asked, set(change) { Object.assign(status, change); window.castgameAppChanged(); } };
+}
+
 /**
  * Opens a room with the host and `guests` others. Everyone is known by their name: Host, Gus, Gwen...
  * Closes itself when the test ends, which fails if any page had an error.
+ *
+ * With `app`, the host's page is as it is inside the app, where nobody has typed a name yet, so the
+ * host is Player 1. It's a stand-in for PageBridge in MainActivity.kt, starting with that status.
  */
-export async function openRoom(t, guests = 2) {
+export async function openRoom(t, guests = 2, app = null) {
   const { url, stop } = await serve();
   t.after(stop);
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1700, height: 1250 } });
   page.setDefaultTimeout(10_000);
+  if (app) await page.addInitScript(standInForApp, app);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -114,8 +131,8 @@ export async function openRoom(t, guests = 2) {
       await this.send('Host', { t: 'pick', game });
       if (options) await this.send('Host', { t: 'options', options });
     },
-    async start() {
-      await phones.Host.getByRole('button', { name: /^Start / }).click();
+    async start(host = phones.Host) {
+      await host.getByRole('button', { name: /^Start / }).click();
       await until(() => latest.get('tv').room.phase === 'game', 'the game to start');
     },
     async goOffline(name, yes = true) {

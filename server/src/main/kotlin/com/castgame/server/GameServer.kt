@@ -179,6 +179,11 @@ class GameServer(
     /** True while there's a game that's been started and isn't over. */
     val gameInProgress: Boolean get() = room.hasUnfinishedGame
 
+    private val _company = MutableStateFlow(false)
+
+    /** True while anyone but the host is connected. */
+    val company: StateFlow<Boolean> = _company.asStateFlow()
+
     fun start(preferredPort: Int = DEFAULT_PORT) {
         check(engine == null) { "Already started" }
         port = (preferredPort until preferredPort + 20).firstOrNull(::isFree) ?: error("No free port")
@@ -370,6 +375,7 @@ class GameServer(
 
     /** Call with [lock] held after the room changes: tells everyone, saves, and resets the timer. */
     private fun changed() {
+        _company.value = room.players.any { it.connected && !it.isHost }
         publishPlayers()
         publishTv()
         // A full disk shouldn't stop the game; it just won't survive a restart.

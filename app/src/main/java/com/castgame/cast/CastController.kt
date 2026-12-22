@@ -64,6 +64,9 @@ class CastController private constructor(context: Context) {
         scope.launch { host.tv.collect { it?.let(::send) } }
     }
 
+    /** False on a phone without Play services, which can't cast at all. */
+    val available: Boolean get() = castContext != null
+
     val isCasting: Boolean get() = session?.isConnected == true
 
     /** Which devices can run our receiver, for discovering them with MediaRouter. Null without Cast. */

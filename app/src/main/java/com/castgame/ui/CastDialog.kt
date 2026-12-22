@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -69,15 +71,23 @@ fun rememberCastDialog(): () -> Unit {
     return remember { { sheet = if (cast.isCasting) CastSheet.Controls else CastSheet.Picker } }
 }
 
-/** Dark, rounded sheet shared by the Cast picker, Cast controls and invite. [content] gets a function that animates it away. */
+/**
+ * Dark, rounded sheet shared by everything that slides up. [content] gets a function that animates
+ * it away. One that [mustAnswer] can't be swiped or tapped away, and [onDismiss] is only the back button.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CastSheetFrame(onDismiss: () -> Unit, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+internal fun CastSheetFrame(onDismiss: () -> Unit, mustAnswer: Boolean = false, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
+    var answered by remember { mutableStateOf(!mustAnswer) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || answered },
+    )
     val scope = rememberCoroutineScope()
     val close: (() -> Unit) -> Unit = { then ->
+        answered = true
         scope.launch { sheetState.hide() }.invokeOnCompletion {
-            onDismiss()
+            if (!mustAnswer) onDismiss()
             then()
         }
     }
@@ -86,8 +96,10 @@ internal fun CastSheetFrame(onDismiss: () -> Unit, content: @Composable ColumnSc
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        // No handle on one that can't be dragged away.
+        dragHandle = if (mustAnswer) null else { { BottomSheetDefaults.DragHandle() } },
     ) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) { content(close) }
+        Column(Modifier.padding(start = 24.dp, top = if (mustAnswer) 28.dp else 0.dp, end = 24.dp, bottom = 24.dp)) { content(close) }
     }
 }
 

@@ -4,8 +4,9 @@
 // Build the server first (./gradlew :server:installDist), then npm ci && npm test in this folder.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { openRoom } from './room.js';
 
@@ -241,10 +242,117 @@ async function endGame(room, name, title) {
   await room.shot(`${name}-over`);
 }
 
+/** The host inside the app: from the first time they open it to picking a game. */
+async function hostInTheApp(room) {
+  const { phones, now, page } = room;
+  const host = phones['Player 1'];
+  const step = host.locator('.step');
+  const sheet = host.locator('#sheet');
+  const button = (name, inside = host) => inside.getByRole('button', { name, exact: true });
+  const asked = () => host.evaluate(() => window.standIn.asked.splice(0));
+  const app = (change) => host.evaluate((c) => window.standIn.set(c), change);
+  const picture = async (name) => {
+    mkdirSync(new URL('shots/', import.meta.url), { recursive: true });
+    await room.sleep(600);
+    await (await host.frameElement()).screenshot({ path: fileURLToPath(new URL(`shots/app-${name}.png`, import.meta.url)) });
+  };
+
+  // Straight to the games, with nothing to fill in, and the app told to lift its cover.
+  await host.getByRole('heading', { name: 'Pick a game' }).waitFor();
+  await host.waitForFunction(() => window.standIn.asked.includes('ready'));
+  await asked();
+  await step.getByText('Play on your TV').waitFor();
+  const gap = await step.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom);
+  assert.ok(Math.abs(gap) < 1, `the drawer goes to the bottom edge, under the phone's own bar: ${gap}`);
+  await picture('opened');
+  await button('Cast to a TV', step).click();
+  await button('Invite players', step).click();
+  await button('About CastGame').click();
+  assert.deepEqual(await asked(), ['cast', 'invite', 'about']);
+  assert.equal(await button('Stop hosting').count(), 0, 'nobody else is here');
+
+  // A game can be looked at before there's a TV or anyone to play with. Back only closes that.
+  const back = () => host.evaluate(() => window.castgameBack());
+  await host.getByRole('button', { name: /^Tile Heist/ }).click();
+  const tv = sheet.getByRole('img', { name: 'Tile Heist on a TV' });
+  await tv.waitFor();
+  assert.ok(await tv.evaluate((img) => img.decode().then(() => img.naturalWidth)));
+  await picture('look');
+  assert.equal(await back(), true);
+  await sheet.waitFor({ state: 'hidden' });
+  assert.equal(await back(), false, 'nothing left to close, so the app hides');
+
+  // The drawer keeps up with the TV and the Wi-Fi.
+  await app({ tv: 'connecting' });
+  assert.equal(await button('Connecting to the TV', step).isDisabled(), true);
+  await app({ tv: 'on' });
+  await step.getByText('Get everyone to scan the code').waitFor();
+  await picture('on-tv');
+  await app({ tv: 'none' });
+  await step.getByText('Play together').waitFor();
+  assert.equal(await host.locator('.cast').count(), 0, 'this phone has nothing to cast with');
+  await app({ tv: 'off', wifi: false });
+  await step.getByText('Connect to Wi-Fi to play').waitFor();
+  await picture('no-wifi');
+  await app({ wifi: true });
+
+  // Someone joins while the host is looking at a game: now it can be played.
+  await host.getByRole('button', { name: /^Tile Heist/ }).click();
+  await page.getByRole('button', { name: 'Add a guest' }).click();
+  await button('Play Tile Heist', sheet).waitFor();
+  assert.equal(await step.evaluate((el) => el.classList.contains('slim')), true);
+  await picture('company');
+  const guest = await (await page.waitForSelector('iframe[title="Guest 2"]')).contentFrame();
+  await guest.getByRole('heading', { name: 'Player 1 is choosing a game' }).waitFor();
+  assert.equal(await guest.locator('.cast, .step, .small-print, .players .add').count(), 0, "a guest has none of the host's controls");
+
+  // Picking the first game is when the host is asked who they are. Every frame here shares one
+  // browser's memory, which has just remembered the guest's name.
+  await host.evaluate(() => localStorage.removeItem('castgame:name'));
+  await button('Play Tile Heist', sheet).click();
+  await host.getByRole('textbox', { name: 'Your name' }).fill('Maya');
+  await button('Next').click();
+  await button('Start Tile Heist').waitFor();
+  assert.equal(now().room.players[0].name, 'Maya');
+  assert.equal(await back(), true);
+  await host.getByRole('heading', { name: 'Pick a game' }).waitFor();
+  await picture('slim');
+  await host.getByRole('button', { name: /^Tile Heist/ }).click();
+  await button('Start Tile Heist').waitFor();     // and only the first
+  await picture('setup');
+  assert.equal(await button('Cast to a TV').isVisible(), true);
+
+  // Inviting people from a game is in its menu, and in the bar while the code is up on the TV.
+  await room.start(host);
+  await app({ tv: 'on' });
+  await button('Casting').waitFor();
+  await asked();
+  await button('Skip or end').click();
+  await button('Invite players', sheet).click();
+  await sheet.waitFor({ state: 'hidden' });
+  const onTv = button('Invite players. The code is on the TV');
+  assert.equal(await onTv.isVisible(), false);
+  await app({ code: true });
+  await onTv.click();
+  await picture('code-up');
+  assert.deepEqual(await asked(), ['invite', 'invite']);
+  await app({ code: false });
+  assert.equal(await onTv.isVisible(), false);
+}
+
 describe('on the real pages', { concurrency: 3 }, () => {
   test('every game is played here', () => {
     const games = readdirSync(new URL('../../web/games/', import.meta.url), { withFileTypes: true }).filter((f) => f.isDirectory());
-    for (const { name } of games) assert.ok(tests[name], name);
+    for (const { name } of games) {
+      assert.ok(tests[name], name);
+      assert.ok(existsSync(new URL(`../../web/games/${name}/tv.png`, import.meta.url)), `${name} has no tv.png: see pictures.js`);
+    }
+  });
+
+  test('hosting from the app', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 0, { tv: 'off', wifi: true, bottom: 24 });
+    await hostInTheApp(room);
+    assert.deepEqual(room.errors, []);
   });
 
   for (const [name, play] of Object.entries(tests)) {

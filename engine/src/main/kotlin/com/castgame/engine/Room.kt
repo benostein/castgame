@@ -26,7 +26,10 @@ data class Player(
     val connected: Boolean = false,
 )
 
-/** A game someone could come back to, as the home screen describes it. */
+/** What can be told about a saved room before it's opened. */
+data class RoomGlance(val people: Int, val atShelf: Boolean)
+
+/** A game someone could come back to, as the app describes it. */
 data class UnfinishedGame(
     val name: String,
     /** Names of everyone playing except the host, who's the one reading this. */
@@ -485,7 +488,7 @@ class Room(
         val watching: Set<PlayerId> = emptySet(),
         val session: String?,
         val rev: Int,
-        /** Name of the game if it's still going, so the home screen can tell without loading any games. */
+        /** Name of the game if it's still going, so the app can tell without loading any games. */
         val unfinished: String? = null,
         val waiting: Set<PlayerId> = emptySet(),
         val wins: Map<PlayerId, Int> = emptyMap(),
@@ -506,11 +509,17 @@ class Room(
 
         /** The unfinished game in a saved room, or null if there isn't one. */
         fun unfinishedGame(snapshot: String): UnfinishedGame? {
-            val s = runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull() ?: return null
-            if (s.v != SNAPSHOT_VERSION) return null
+            val s = read(snapshot) ?: return null
             val name = s.unfinished ?: return null
             return UnfinishedGame(name, s.players.filter { !it.isHost && it.id !in s.watching }.map { it.name })
         }
+
+        /** Who's in a saved room and whether it's at the shelf, without loading any games. Null if it can't be read. */
+        fun glance(snapshot: String): RoomGlance? =
+            read(snapshot)?.let { s -> RoomGlance(s.players.size, atShelf = s.gameId == null) }
+
+        private fun read(snapshot: String): Snapshot? =
+            runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull()?.takeIf { it.v == SNAPSHOT_VERSION }
 
         /**
          * Null if the snapshot can't be read at all. If it's only the game that can't be carried on
@@ -519,8 +528,7 @@ class Room(
          * yet, so a restored game starts paused.
          */
         fun restore(snapshot: String, games: List<GameDefinition>, now: Long, rng: Random = Random.Default): Room? {
-            val s = runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull() ?: return null
-            if (s.v != SNAPSHOT_VERSION) return null
+            val s = read(snapshot) ?: return null
             val game = games.firstOrNull { it.id == s.gameId }
             val restored = s.session?.let { saved -> runCatching { game?.restore(saved, rng) }.getOrNull() }
             val lost = s.gameId != null && (game == null || (s.session != null && restored == null))

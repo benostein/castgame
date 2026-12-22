@@ -1,9 +1,10 @@
 <resources>
     <!-- AppCompat (dark): the Cast framework expects an AppCompat activity theme. -->
-    <style name="Theme.CastGame" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.CastGame.Base" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">#FF2D6BFF</item>
         <item name="colorPrimaryDark">#FF000000</item>
         <item name="colorAccent">#FF8FB1FF</item>
         <item name="android:windowBackground">#FF000000</item>
     </style>
+    <style name="Theme.CastGame" parent="Theme.CastGame.Base" />
 </resources>
