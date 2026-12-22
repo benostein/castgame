@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sounds</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <style>
+    /* Every sound on its own, and a few stretches of play to hear them the way a room would. */
+    main { max-width: 860px; margin: 0 auto; padding: 24px 20px 48px; }
+    h1 { font-size: 24px; margin: 0; }
+    h2 { font-size: 16px; margin: 28px 0 10px; }
+    p { color: var(--text-2); font-size: 14px; margin: 4px 0 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    button { text-align: left; background: var(--surface); border: 0; border-radius: var(--radius-m); padding: 12px 14px; cursor: pointer; }
+    button:hover { background: var(--surface-2); }
+    button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+    button.on { background: var(--accent); color: var(--on-accent); }
+    button b { display: block; font-size: 15px; font-weight: 600; }
+    button span { display: block; font-size: 13px; color: var(--text-2); margin-top: 3px; }
+    button.on span { color: inherit; }
+    #now { min-height: 20px; color: var(--text); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sounds</h1>
+    <p>Set your volume so someone talking in a video sounds normal, then leave it. These are meant to sit under that.</p>
+    <h2>In play</h2>
+    <div class="grid" id="scenes"></div>
+    <p id="now" role="status"></p>
+    <div id="groups"></div>
+  </main>
+  <script type="module">
+    import { createSounds } from '../shared/sound.js';
+
+    const sounds = createSounds();
+    sounds.wake();
+
+    const now = document.getElementById('now');
+    let timers = [];
+    let playing = null;
+    function stop() {
+      timers.forEach(clearTimeout);
+      timers = [];
+      playing?.classList.remove('on');
+      playing = null;
+      now.textContent = '';
+    }
+
+    const GROUPS = [
+      ['Someone did something', [
+        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed', 'play'],
+        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it', 'good'],
+        ['Joined', 'In the room, before a game', 'join'],
+        ['Next turn', "Crosstiles: low and very quiet", 'turn'],
+        ['Your turn', 'On your phone only: one note, twice', 'nudge'],
+      ]],
+      ['The whole room: up to begin, down to end', [
+        ['Start', 'Any game', 'start'],
+        ['End', "Tile Heist: time's up. Sketch It: the word", 'end'],
+        ['Winner', 'Start, with one more step', 'win'],
+        ['Tick', 'Last five seconds, leading into End', 'tick'],
+      ]],
+    ];
+    for (const [title, list] of GROUPS) {
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      for (const [name, note, id] of list) {
+        grid.append(button(name, note, () => {
+          stop();
+          sounds.play(id);
+        }));
+      }
+      document.getElementById('groups').append(heading, grid);
+    }
+
+    function button(name, note, onclick) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.append(Object.assign(document.createElement('b'), { textContent: name }), Object.assign(document.createElement('span'), { textContent: note }));
+      el.onclick = () => onclick(el);
+      return el;
+    }
+
+    // [seconds, what's happening, sound]
+    const ticks = (from) => [0, 1, 2, 3, 4].map((i) => [from + i, `${5 - i}`, 'tick']);
+    const heist = [
+      [0, 'The letters appear', 'start'], [2.6, 'Ann claims four', 'play'], [3.5, 'Cat claims three', 'play'],
+      [5.4, 'Bob steals from Ann', 'good'], [6.1, 'Dev claims four', 'play'], [6.4, 'Ann claims two', 'play'],
+      [8.3, 'Cat steals from Dev', 'good'], [10.2, 'Bob claims four', 'play'], [11.1, 'Ann steals from Bob', 'good'], [12.4, 'Dev steals from Cat', 'good'],
+    ];
+    const SCENES = [
+      ['Tile Heist', 'The busiest game, with ticks at the end', [...heist, ...ticks(14), [16.4, 'Ann claims one', 'play'], [19, "Time's up", 'end'], [21, 'Winner', 'win']]],
+      ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
+      ['Sketch It', 'The end of one drawing', [[0, 'Bob got it', 'good'], [3, 'Dev got it', 'good'], [4.2, 'Ann got it', 'good'], [6.5, 'The word', 'end']]],
+      ['People arriving', 'Four people, then a game', [[0, 'Ann', 'join'], [1.8, 'Bob', 'join'], [2.5, 'Cat', 'join'], [4.6, 'Dev', 'join'], [7, 'A game starts', 'start']]],
+    ];
+    for (const [name, note, events] of SCENES) {
+      document.getElementById('scenes').append(button(name, note, (el) => {
+        const again = playing === el;
+        stop();
+        if (again) return;
+        playing = el;
+        el.classList.add('on');
+        for (const [at, text, id] of events) {
+          timers.push(setTimeout(() => { sounds.play(id); now.textContent = text; }, at * 1000 + 150));
+        }
+        timers.push(setTimeout(stop, events[events.length - 1][0] * 1000 + 2000));
+      }));
+    }
+  </script>
+</body>
+</html>

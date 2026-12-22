@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -16,6 +17,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -32,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,14 +43,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.mediarouter.media.MediaRouter
 import com.castgame.R
 import com.castgame.cast.CastController
+import com.castgame.host.GameHost
 import kotlinx.coroutines.launch
 
 private enum class CastSheet { Picker, Controls }
 
 /**
  * Returns a function for our Cast buttons. Disconnected, it opens [CastPickerSheet] to choose
- * a TV; connected, [CastControlsSheet] with the TV's volume and "Stop casting". Both replace
- * the system MediaRouter dialogs, which can't be styled to match.
+ * a TV; connected, [CastControlsSheet] with the TV's volume, game sounds and "Stop casting".
+ * Both replace the system MediaRouter dialogs, which can't be styled to match.
  */
 @Composable
 fun rememberCastDialog(): () -> Unit {
@@ -190,10 +195,13 @@ private fun DeviceRow(route: MediaRouter.RouteInfo, onClick: () -> Unit) {
     }
 }
 
-/** The TV's name, its volume, and a way to stop casting. */
+/** The TV's name, its volume, whether games make sounds, and a way to stop casting. */
 @Composable
 private fun CastControlsSheet(deviceName: String, cast: CastController, onDismiss: () -> Unit) {
     val volume by cast.volume.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val host = remember { GameHost.get(context) }
+    val sounds by host.sounds.collectAsStateWithLifecycle()
     // While dragging, follow the finger rather than the TV's (slightly behind) reports.
     var dragging by remember { mutableStateOf<Float?>(null) }
 
@@ -224,11 +232,24 @@ private fun CastControlsSheet(deviceName: String, cast: CastController, onDismis
                 modifier = Modifier.weight(1f).padding(start = 16.dp),
             )
         }
+        // The whole row is the switch, so it's an easy tap.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp)
+                .toggleable(value = sounds, role = Role.Switch, onValueChange = host::setSounds),
+        ) {
+            Text("Game sounds", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+            Switch(
+                checked = sounds,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedThumbColor = OnAccent, checkedTrackColor = Accent),
+            )
+        }
         Button(
             onClick = { close { cast.stop() } },
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(52.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
         ) {
             Text("Stop casting", style = MaterialTheme.typography.labelLarge)
         }

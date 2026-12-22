@@ -3,6 +3,16 @@
 import { h, secondsLeft } from '../../shared/client.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
+/** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
+export function sounds(was, now) {
+  if (!was) return [['start']];
+  if (was.move === now.move) return [];
+  const next = now.over ? ['win', 0.9] : ['turn', 0.9];
+  // Passing and swapping leave nothing on the board to hear.
+  if (now.lastMove?.type !== 'play') return [[next[0]]];
+  return [[now.lastMove.bonus ? 'good' : 'play'], next];
+}
+
 export function mount(root) {
   let state = null;
   let ticker = 0;

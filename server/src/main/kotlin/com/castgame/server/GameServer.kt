@@ -78,7 +78,7 @@ interface RoomStore {
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
  *        {t:"stopped", reason}                 the host has stopped for now; keep trying, the room may come back
- *        {t:"state", rev, now, you, room, public, private}
+ *        {t:"state", rev, now, sounds, you, room, public, private}
  *        {t:"error", message}                  the last message was rejected
  */
 class GameServer(
@@ -111,9 +111,18 @@ class GameServer(
             scope.launch { lock.withLock { publishTv() } }
         }
 
+    /** Whether the TV and phones make sounds. The host's choice, so it goes out with every state. */
+    @Volatile
+    var sounds: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            scope.launch { lock.withLock { publishPlayers(); publishTv() } }
+        }
+
     private val _tv = MutableStateFlow<String?>(null)
 
-    /** The latest message for the TV, as JSON: {t:"state", rev, now, joinUrl, room, public}. */
+    /** The latest message for the TV, as JSON: {t:"state", rev, now, sounds, joinUrl, room, public}. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
     /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
@@ -278,27 +287,31 @@ class GameServer(
 
     /** Call with [lock] held after the room changes: tells everyone, saves, and resets the timer. */
     private fun changed() {
-        val now = clock()
-        val seated = room.players.mapTo(HashSet()) { it.id }
-        val each = connections.entries.iterator()
-        while (each.hasNext()) {
-            val (id, sockets) = each.next()
-            if (id in seated) {
-                val text = withNow(room.stateFor(id), now).toString()
-                sockets.forEach { it.pushText(text) }
-            } else {
-                each.remove()
-                sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room") } }
-            }
-        }
+        publishPlayers()
         publishTv()
         // A full disk shouldn't stop the game; it just won't survive a restart.
         runCatching { store?.save(room.snapshot()) }.onFailure { System.err.println("GameServer: couldn't save the room: $it") }
         scheduleTimer()
     }
 
+    private fun publishPlayers() {
+        val now = clock()
+        val seated = room.players.mapTo(HashSet()) { it.id }
+        val each = connections.entries.iterator()
+        while (each.hasNext()) {
+            val (id, sockets) = each.next()
+            if (id in seated) {
+                val text = complete(room.stateFor(id), now).toString()
+                sockets.forEach { it.pushText(text) }
+            } else {
+                each.remove()
+                sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room") } }
+            }
+        }
+    }
+
     private fun publishTv() {
-        val state = JsonObject(withNow(room.tvState(), clock()) + ("joinUrl" to JsonPrimitive(joinUrl)))
+        val state = JsonObject(complete(room.tvState(), clock()) + ("joinUrl" to JsonPrimitive(joinUrl)))
         val text = state.toString()
         _tv.value = text
         tvSockets.forEach { it.pushText(text) }
@@ -317,7 +330,9 @@ class GameServer(
         }
     }
 
-    private fun withNow(state: JsonObject, now: Long) = JsonObject(state + ("now" to JsonPrimitive(now)))
+    /** The room's state plus what only the server knows. */
+    private fun complete(state: JsonObject, now: Long) =
+        JsonObject(state + mapOf("now" to JsonPrimitive(now), "sounds" to JsonPrimitive(sounds)))
 
     private fun DefaultWebSocketServerSession.push(msg: JsonObject) = pushText(msg.toString())
 
