@@ -10,6 +10,7 @@
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
+import * as host from './app.js';
 import { choices, lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
@@ -72,6 +73,30 @@ function show(name, ...children) {
     void app.offsetWidth;
     app.classList.add('enter');
   }
+  tellApp();
+}
+
+/**
+ * Inside the app there's a cover over this page until it has something to show (GamePage in
+ * MainActivity.kt). Fonts and pictures come first, so they don't pop in once it lifts.
+ */
+let appTold = false;
+function tellApp() {
+  if (appTold || !host.inApp || screen === 'joining') return;
+  appTold = true;
+  const pictures = [...app.querySelectorAll('img')].map((img) => img.decode());
+  // One that can't be had isn't worth waiting for.
+  Promise.all([document.fonts.load('16px "CastGame Sans"'), ...pictures].map((p) => p.catch(() => {})))
+    .then(() => requestAnimationFrame(() => host.ready()));
+}
+
+// Joining usually takes no time at all, and then a word about it is only a flash.
+const JOINING_MS = 400;
+function join(name) {
+  client.start(name);
+  setTimeout(() => {
+    if (!screen || screen === 'join') show('joining', h('div.message', h('p', 'Joining…')));
+  }, JOINING_MS);
 }
 
 function showMessage(text) {
@@ -79,7 +104,7 @@ function showMessage(text) {
 }
 
 /** Asks for a name, to join with or to change to. onSubmit gets it trimmed, and maybe empty. */
-function showNameForm(name, { value, submit, onSubmit, onCancel }) {
+function showNameForm(name, { value = '', submit, onSubmit, onCancel }) {
   const input = h('input', {
     type: 'text', maxlength: 16, placeholder: 'Your name', 'aria-label': 'Your name',
     autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'go',
@@ -102,23 +127,29 @@ function rememberName(name) {
   try { localStorage.setItem('castgame:name', name); } catch { /* private mode */ }
 }
 
+function rememberedName() {
+  try { return localStorage.getItem('castgame:name') || ''; } catch { return ''; }
+}
+
 function showJoin() {
-  let value = '';
-  try { value = localStorage.getItem('castgame:name') || ''; } catch { /* private mode */ }
+  let joining = false; // the form stays up for a moment, and a second tap mustn't take a second seat
   showNameForm('join', {
-    value,
+    value: rememberedName(),
     submit: 'Join',
     onSubmit: (name) => {
+      if (joining) return;
+      joining = true;
       rememberName(name);
-      show('message', h('div.message', h('p', 'Joining…')));
-      client.start(name);
+      join(name);
     },
   });
 }
 
+const closeRename = () => { renaming = false; render(); };
+
 function showRename() {
   renaming = true;
-  const close = () => { renaming = false; render(); };
+  const close = closeRename;
   showNameForm('rename', {
     value: me().name,
     submit: 'Save',
@@ -132,6 +163,25 @@ function showRename() {
       renaming = false;
     },
     onCancel: close,
+  });
+}
+
+/**
+ * The host goes straight in, so the first thing they see is the games. They're asked for a name
+ * once it matters, which is when they pick one.
+ */
+function pickGame(id) {
+  if (!host.inApp || rememberedName()) return client.send({ t: 'pick', game: id });
+  renaming = 'picking'; // over once the game's picked, not before: the shelf would flash by
+  showNameForm('rename', {
+    submit: 'Next',
+    onSubmit: (name) => {
+      if (!name) return toast('Type a name first');
+      if (!client.send({ t: 'rename', name })) return;
+      rememberName(name);
+      client.send({ t: 'pick', game: id });
+    },
+    onCancel: closeRename,
   });
 }
 
@@ -168,37 +218,115 @@ function playerList(extra, row) {
       !p.connected && h('span.tag', 'Away'),
       h('span.end', extra?.(p)),
     );
-  }));
+  }), me().host && host.inApp && h('li.add', h('button', { onclick: host.invite }, icon('plus'), 'Invite players')));
 }
 
 // Kept between redraws: the room redraws on every update, and a new <img> each time can blink.
+// With a size, so its place is kept until it arrives.
 const icons = new Map(); // game id -> its <img>
 function gameIcon(id) {
-  if (!icons.has(id)) icons.set(id, h('img.game-icon', { src: `../games/${id}/icon.svg`, alt: '' }));
+  if (!icons.has(id)) icons.set(id, h('img.game-icon', { src: `../games/${id}/icon.svg`, alt: '', width: 120, height: 120 }));
   return icons.get(id);
 }
 
-const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'));
+const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'), castButton());
+
+/** In the corner of every screen the host sees, as in any app that casts. */
+function castButton() {
+  const { tv } = host.status();
+  if (!host.inApp || !me().host || tv === 'none') return null;
+  const label = { off: 'Cast to a TV', connecting: 'Connecting to the TV', on: 'Casting' }[tv];
+  return h(`button.cast.${tv}`, { 'aria-label': label, onclick: host.cast }, icon('cast'));
+}
+
+/**
+ * In the bar over a game while the join code is beside it on the TV, lit up, as that's where to take
+ * it down. Also once it's over, when there's no menu to invite people from.
+ */
+function inviteButton(over) {
+  const { code } = host.status();
+  if (!host.inApp || !me().host || !(code || over)) return null;
+  return h(`button.cast${code ? '.on' : ''}`, {
+    'aria-label': code ? 'Invite players. The code is on the TV' : 'Invite players', onclick: host.invite,
+  }, icon('qr'));
+}
+
+/**
+ * What the host needs to do before there's a game to play: a TV, then people. It sits over the
+ * games, which can be looked at all the while. Someone who's away still counts as here, or it
+ * would come back whenever a phone went to sleep.
+ */
+function nextStep() {
+  const { tv, wifi } = host.status();
+  const alone = state.room.players.length < 2;
+  const castTo = (label, busy) => h('button.primary', { disabled: tv === 'connecting', onclick: host.cast },
+    icon('cast'), tv === 'connecting' ? busy : label);
+  const noTv = tv === 'off' || tv === 'connecting';
+  if (!alone) return noTv && h('div.step.slim', h('b', 'Play on your TV'), castTo('Cast', 'Connecting'));
+  if (!wifi) return h('div.step', h('b', 'Connect to Wi-Fi to play'), h('p.hint', 'Everyone else joins on their phone, over the same Wi-Fi.'));
+  if (noTv) {
+    return h('div.step', h('b', 'Play on your TV'), h('p.hint', 'Everyone else joins on their phone, no app needed.'),
+      castTo('Cast to a TV', 'Connecting to the TV'), h('button.quiet', { onclick: host.invite }, 'Invite players'));
+  }
+  if (tv === 'none') {
+    return h('div.step', h('b', 'Play together'), h('p.hint', 'Everyone else joins on their phone, no app needed.'),
+      h('button.primary', { onclick: host.invite }, icon('qr'), 'Invite players'));
+  }
+  return h('div.step', h('b', 'Get everyone to scan the code'), h('p.hint', "It's on the TV. They need to be on the same Wi-Fi as you."),
+    host.inApp && h('button', { onclick: host.invite }, icon('qr'), 'Show it on this phone'));
+}
+
+let stepShows = null;   // which step that was, so only a new one slides in
+let stepLeft = 0;       // when it went, as a tap meant for it mustn't pick the game underneath
+
+/** Who's here and not away. Someone who's away can't play, and may have gone home. */
+const here = () => state.room.players.filter((p) => p.connected).length;
+
+/** A game up close: what it looks like, and what's missing before it can be played. */
+let looking = null;     // { id, shows }: the game, and what the sheet says about it
+
+function lookAt(id) {
+  looking = { id, shows: '' };
+  openSheet(renderLook);
+}
+
+function renderLook() {
+  const g = state.room.games.find((x) => x.id === looking.id);
+  const { tv, wifi } = host.status();
+  const enough = here() >= g.min;
+  const shows = `${enough}/${tv}/${wifi}`;
+  if (shows === looking.shows) return;
+  looking.shows = shows;
+  // Their own sheets come up from the same place, so this one makes way.
+  const instead = (act) => () => { closeSheet(); act(); };
+  const invite = (spec) => host.inApp && h(spec, { onclick: instead(host.invite) }, spec === 'button.primary' && icon('qr'), 'Invite players');
+  fillSheet(g.name,
+    h('img.tv-picture', { src: `../games/${g.id}/tv.png`, alt: `${g.name} on a TV`, width: 960, height: 540 }),
+    h('div.about-game', h('h2', g.name), playerCount(g), h('p', g.blurb)),
+    ...(enough ? [h('button.primary', { onclick: instead(() => pickGame(g.id)) }, `Play ${g.name}`)]
+      : tv === 'off' && wifi ? [h('button.primary', { onclick: instead(host.cast) }, icon('cast'), 'Cast to a TV'), invite('button.quiet')]
+      : [invite('button.primary') || h('p.hint', 'Others join by scanning the code on the TV.')]));
+}
 
 /** Nothing picked yet: everyone gathers. The host gets the shelf of games, above who's here. */
 function renderRoom() {
   const { room } = state;
   const self = me();
-  // Someone who's away can't play, and may have gone home.
-  const count = room.players.filter((p) => p.connected).length;
-
   const heading = self.host
-    ? [h('h1', 'Pick a game'), h('div.shelf', room.games.map((g) => {
-      const short = count < g.min;
-      return h('button.game-card', { disabled: short, onclick: () => client.send({ t: 'pick', game: g.id }) },
-        gameIcon(g.id),
-        h('span.title', g.name),
-        short ? h('span.count', icon('people'), `Needs ${g.min - count} more`) : playerCount(g));
-    }))]
+    ? [h('h1', 'Pick a game'), h('div.shelf', room.games.map((g) => h('button.game-card', {
+      onclick: () => {
+        if (performance.now() - stepLeft < 500) return;
+        if (here() < g.min) lookAt(g.id); else pickGame(g.id);
+      },
+    }, gameIcon(g.id), h('span.title', g.name), playerCount(g))))]
     : [h('h1', hostPlayer() ? `${hostPlayer().name} is choosing a game` : 'Waiting for the host')];
 
   const last = lastGameLine(room, state.you);
-  const alone = self.host && count < 2;
+  const step = self.host && nextStep();
+  const stepNow = step ? step.firstChild.textContent + step.className : '';
+  if (step && stepShows !== null && stepNow !== stepShows) step.classList.add('new');
+  if (!step && stepShows) stepLeft = performance.now();
+  stepShows = stepNow;
 
   show('room',
     brand(),
@@ -209,7 +337,10 @@ function renderRoom() {
       act: () => client.send({ t: 'kick', id: p.id }),
     })),
     last && h('p.hint.last-game', last),
-    alone && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')),
+    self.host && host.inApp && h('div.small-print',
+      room.players.length > 1 && h('button.quiet', { onclick: host.stopHosting }, 'Stop hosting'),
+      h('button.quiet', { onclick: host.about }, 'About CastGame')),
+    step,
   );
 }
 
@@ -249,7 +380,7 @@ function renderSetup() {
 
   show('setup',
     self.host
-      ? h('header.brand', h('button.back', { onclick: () => client.send({ t: 'unpick' }) }, icon('back'), 'Games'))
+      ? h('header.brand', h('button.back', { onclick: () => client.send({ t: 'unpick' }) }, icon('back'), 'Games'), castButton())
       : brand(),
     h('div.picked', gameIcon(g.id), h('div', h('h1', g.name), h('p.hint', g.blurb))),
     h('h2.who', "Who's playing", playerCount(g)),
@@ -363,27 +494,36 @@ function renderAroundGame() {
   const after = app.querySelector('.after');
   if (!chrome || !after) return;
   const over = Boolean(state.public?.over);
-  const host = me().host;
+  const isHost = me().host;
   if (!chrome.firstChild) {
     chrome.append(h('span.title', picked().name),
       h('button.skip', { hidden: true, onclick: () => client.send({ t: 'skip', id: state.room.waitingOn }) }),
+      h('span.corner'),
       h('button.more', { 'aria-label': 'Skip or end', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
   }
-  const [, skip, more] = chrome.children;
+  const [, skip, corner, more] = chrome.children;
+  // Only when they'd be different: a game can update many times a second, and a button that's
+  // replaced under a finger never hears the tap.
+  const { tv, code } = host.status();
+  const shows = `${tv}/${code}/${over}/${isHost}`;
+  if (corner.dataset.shows !== shows) {
+    corner.dataset.shows = shows;
+    corner.replaceChildren(...[inviteButton(over), castButton()].filter(Boolean));
+  }
   // Their phone has dropped and the game's stuck on them, so this is out here rather than in the menu.
-  const gone = !over && host && heldUpBy();
+  const gone = !over && isHost && heldUpBy();
   skip.hidden = !gone || gone.connected;
   if (!skip.hidden) skip.textContent = `Skip ${gone.name}`;
-  more.hidden = !host || over;
+  more.hidden = !isHost || over;
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
-  renderAfter(after, over, host);
+  renderAfter(after, over, isHost);
 }
 
 /** What's next: up to the host, so everyone else is told they're waiting for that. */
-function renderAfter(after, over, host) {
+function renderAfter(after, over, isHost) {
   after.hidden = !over;
   if (!over) return;
-  after.replaceChildren(...(host
+  after.replaceChildren(...(isHost
     ? [h('button.primary', { onclick: () => client.send({ t: 'start' }) }, 'Play again'),
       h('button.quiet', { onclick: () => client.send({ t: 'unpick' }) }, 'Choose another game')]
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
@@ -392,27 +532,71 @@ function renderAfter(after, over, host) {
 /** Who the game is waiting for, unless it's this player: the game itself has a way for them to move on. */
 const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn && p.id !== state.you);
 
-// One sheet slides up over a game: the host's menu, or something the game is asking.
+// One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
 let sheetOpener = null;  // gets the focus back
 
 function openSheet(draw, opener = document.activeElement) {
   sheetOpener = opener;
   sheet.hidden = false;
+  sheet.classList.remove('going');
   draw();
   sheet.querySelector('button')?.focus({ preventScroll: true });
 }
 
 const fillSheet = (label, ...content) =>
-  sheet.replaceChildren(h('div.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, ...content));
+  sheet.replaceChildren(h('div.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, h('span.handle'), ...content));
 
 function closeSheet() {
   menuShows = null;
+  looking = null;
   if (sheet.hidden) return;
   sheet.hidden = true;
+  sheet.classList.remove('going');
   sheet.replaceChildren();
   if (sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
   sheetOpener = null;
+}
+
+/** Closes it when nothing was picked: it slides away first, as the app's own do. */
+function putAway() {
+  const panel = sheet.firstChild;
+  if (sheet.hidden || sheet.classList.contains('going')) return;
+  if (!panel || reducedMotion()) return closeSheet();
+  sheet.classList.add('going');
+  Object.assign(panel.style, { transition: 'transform 200ms ease-out', transform: 'translateY(100%)' });
+  // Unless another has come up in its place since.
+  setTimeout(() => { if (panel.isConnected) closeSheet(); }, 200);
+}
+
+/** Pulled down with a finger, it follows, and goes if it was pulled far or fast enough. */
+let pull = null;        // { panel, from, at, by }
+sheet.addEventListener('touchstart', (e) => {
+  const panel = sheet.firstChild;
+  // One that's scrolled down is being scrolled back up, not pulled.
+  pull = e.touches.length === 1 && panel?.contains(e.target) && panel.scrollTop <= 0 && !sheet.classList.contains('going')
+    ? { panel, from: e.touches[0].clientY, at: performance.now(), by: 0 } : null;
+}, { passive: true });
+sheet.addEventListener('touchmove', (e) => {
+  if (!pull) return;
+  const by = e.touches[0].clientY - pull.from;
+  if (!pull.by && by < 6) {
+    if (by < -6) pull = null; // scrolling down
+    return;
+  }
+  if (e.cancelable) e.preventDefault();
+  pull.by = Math.max(1, by);
+  Object.assign(pull.panel.style, { animation: 'none', transition: 'none', transform: `translateY(${pull.by}px)` });
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel']) {
+  sheet.addEventListener(type, () => {
+    if (!pull?.by) return void (pull = null);
+    const { panel, by, at } = pull;
+    pull = null;
+    const flung = by > 30 && by / (performance.now() - at) > 0.5;
+    if (type === 'touchend' && (flung || by > panel.offsetHeight / 3)) putAway();
+    else Object.assign(panel.style, { transition: 'transform 200ms ease-out', transform: '' });
+  });
 }
 
 /** The host's menu: move on without whoever it's waiting for, or stop here. */
@@ -430,6 +614,7 @@ function renderMenu() {
   const act = (msg) => () => { closeSheet(); client.send(msg); };
   fillSheet(picked().name,
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
+    host.inApp && h('button', { onclick: () => { closeSheet(); host.invite(); } }, 'Invite players'),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
     h('p.hint', room.hasScores
       ? 'Ending now makes the scores so far final.'
@@ -437,8 +622,8 @@ function renderMenu() {
     h('button.quiet', { onclick: closeSheet }, 'Keep playing'));
 }
 
-sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+sheet.addEventListener('click', (e) => { if (e.target === sheet) putAway(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') putAway(); });
 
 function render() {
   if (!state || !me()) return;
@@ -447,17 +632,31 @@ function render() {
     renaming = false; // the game won't wait
     return renderGame();
   }
-  closeSheet();
+  // A look at a game stays up as people come and go, and says when there are enough.
+  if (looking && phase === 'room') renderLook(); else closeSheet();
+  if (renaming === 'picking' && phase === 'setup') renaming = false;
   if (renaming) return;
   unmountGame();
   if (phase === 'setup') renderSetup(); else renderRoom();
 }
 
+host.listen({
+  changed: () => render(),
+  back() {
+    if (!sheet.hidden) putAway();
+    else if (renaming) closeRename();
+    else if (state?.room.phase === 'setup' && me()?.host) client.send({ t: 'unpick' });
+    else return false;
+    return true;
+  },
+});
+
 if (!client.hasRoom()) {
   showMessage('Scan the code on the TV to join.');
 } else if (client.hasSeat()) {
-  show('message', h('div.message', h('p', 'Joining…')));
-  client.start('');
+  join('');
+} else if (host.inApp) {
+  join(rememberedName());
 } else {
   showJoin();
 }

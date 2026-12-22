@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -15,64 +17,68 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.castgame.cast.CastController
+import com.castgame.host.FirstScreen
 import com.castgame.host.GameHost
 import com.castgame.host.Hosting
 import com.castgame.host.StoppedGame
@@ -81,11 +87,14 @@ import com.castgame.ui.Accent
 import com.castgame.ui.CastGameTheme
 import com.castgame.ui.CastSheetFrame
 import com.castgame.ui.OnAccent
+import com.castgame.ui.RoomSkeleton
 import com.castgame.ui.rememberCastDialog
 import com.google.android.gms.cast.framework.CastState
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -95,8 +104,14 @@ class MainActivity : AppCompatActivity() {
         val host = GameHost.get(this)
         val cast = CastController.get(this)
         setContent {
-            CastGameTheme { CastGameApp(host, cast) }
+            CastGameTheme { CastGameApp(host, cast, onClose = ::finish, onHide = { moveTaskToBack(true) }) }
         }
+        host.onQuit = ::finish
+    }
+
+    override fun onDestroy() {
+        GameHost.get(this).onQuit = null
+        super.onDestroy()
     }
 
     /** While casting, the phone's volume buttons change the TV's volume. */
@@ -113,88 +128,80 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
+/**
+ * Opening the app opens the room, so the first thing on screen is the games. Only a game that was
+ * left unfinished gets asked about first. [onClose] closes the app, [onHide] leaves it running.
+ */
 @Composable
-private fun CastGameApp(host: GameHost, cast: CastController) {
+private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Unit, onHide: () -> Unit) {
+    val context = LocalContext.current
     val hosting by host.hosting.collectAsStateWithLifecycle()
-    // Hosting carries on in the background; reopening the app goes straight back to the game.
-    var playing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(hosting) { if (hosting != null) playing = true }
-    // If Android killed the app mid-game, "playing" comes back but the server doesn't: start it
-    // again from the saved room. Starting twice is harmless.
-    LaunchedEffect(playing) { if (playing) host.start() }
     val failed by host.failed.collectAsStateWithLifecycle()
+    val company by host.company.collectAsStateWithLifecycle()
     val tvCode by host.tvCode.collectAsStateWithLifecycle()
 
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    val begin = { pickGame: Boolean ->
-        // The "hosting" notification is how the host gets back to a game; it works without it too.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        playing = true
+    // Hosting carries on in the background; reopening the app goes straight back to the room. Saved,
+    // so it also does if Android killed the app mid-game.
+    var opened by rememberSaveable { mutableStateOf(host.hosting.value != null) }
+    var unfinished by remember { mutableStateOf(if (opened) null else host.stoppedGame()) }
+    var first by remember { mutableStateOf(host.firstScreen(pickGame = !opened)) }
+    val open = { pickGame: Boolean ->
+        // Asked before starting, which changes what's saved.
+        first = host.firstScreen(pickGame)
+        unfinished = null
+        opened = true
         host.start(pickGame)
     }
+    LaunchedEffect(Unit) { if (!opened && unfinished == null) open(true) }
+    LifecycleStartEffect(Unit) {
+        host.back()
+        // It may have stopped while the app was away. Starting twice is harmless.
+        if (opened) {
+            if (host.hosting.value == null) first = host.firstScreen(pickGame = false)
+            host.start()
+        }
+        onStopOrDispose { host.away(casting = { cast.deviceName.value != null }) }
+    }
+    // The first WebView holds everything up while Android loads its browser, which would freeze the
+    // skeleton. Asking for this does most of the loading on another thread, while the server starts.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { runCatching { WebSettings.getDefaultUserAgent(context.applicationContext) } }
+    }
 
-    if (playing) {
-        PlayScreen(hosting, failed, cast, tvCode, onShowCode = host::showCode, gameInProgress = { host.gameInProgress }, onRetry = { host.start() }, onLeave = {
-            playing = false
+    // The "hosting" notification is how the host gets back to a game; it works without it too.
+    // Asked once there's someone to get back to, rather than the moment the app opens.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(company) {
+        if (!company || asked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        asked = true
+        askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    PlayScreen(
+        hosting, failed, first, cast,
+        opened = opened,
+        company = company,
+        tvCode = tvCode,
+        onShowCode = host::showCode,
+        gameInProgress = { host.gameInProgress },
+        onRetry = { host.start() },
+        onHide = onHide,
+        onLeave = {
+            onClose()
+            cast.stop()
             host.stop()
-        })
-    } else {
-        HomeScreen(remember { host.stoppedGame() }, onPickGame = { begin(true) }, onCarryOn = { begin(false) })
-    }
+        },
+    )
+    unfinished?.let { UnfinishedSheet(it, onCarryOn = { open(false) }, onPickGame = { open(true) }, onBack = onClose) }
 }
 
+private const val FADE_MS = 220
+
+/** The game that was stopped part-way: what it was, who was in it and when, and whether to go back to it. */
 @Composable
-private fun HomeScreen(stopped: StoppedGame?, onPickGame: () -> Unit, onCarryOn: () -> Unit) {
+private fun UnfinishedSheet(stopped: StoppedGame, onCarryOn: () -> Unit, onPickGame: () -> Unit, onBack: () -> Unit) {
     var dropping by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().padding(24.dp),
-    ) {
-        Spacer(Modifier.weight(1f))
-        Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(72.dp))
-        Text(
-            "CastGame",
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Medium,
-            color = Color.White,
-            modifier = Modifier.padding(top = 20.dp),
-        )
-        Text(
-            "Games night on your TV. You host from this phone. Everyone else scans a code and plays in their browser.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        Spacer(Modifier.weight(1f))
-        if (stopped != null) {
-            StoppedGameCard(stopped, onCarryOn)
-            TextButton(onClick = { dropping = true }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
-                Text("Play something else", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            }
-        } else {
-            BigButton("Host a game", onClick = onPickGame)
-        }
-    }
-
-    if (dropping && stopped != null) {
-        CastSheetFrame(onDismiss = { dropping = false }) { close ->
-            Text("Play something else?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(
-                "You won't be able to carry on this game of ${stopped.game.name}.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
-            )
-            BigButton("Pick another game", onClick = { close(onPickGame) })
-            TextButton(onClick = { close {} }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
-                Text("Keep this one", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-/** The game that was stopped part-way: what it was, who was in it and when. */
-@Composable
-private fun StoppedGameCard(stopped: StoppedGame, onCarryOn: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -202,25 +209,64 @@ private fun StoppedGameCard(stopped: StoppedGame, onCarryOn: () -> Unit) {
             now = System.currentTimeMillis()
         }
     }
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp),
-    ) {
-        Text(stopped.game.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
-        if (stopped.game.others.isNotEmpty()) {
-            Text(
-                "With ${listNames(stopped.game.others)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White,
-                modifier = Modifier.padding(top = 6.dp),
+    val game = stopped.game
+    CastSheetFrame(onDismiss = onBack, mustAnswer = true) { close ->
+        if (dropping) {
+            SheetText("Play something else?", "You won't be able to carry on this game of ${game.name}.")
+            BigButton("Pick another game", onClick = { close(onPickGame) })
+            QuietButton("Keep this one", onClick = { dropping = false })
+        } else {
+            val ago = ago(now - stopped.stoppedAt)
+            SheetText(
+                "Carry on ${game.name}?",
+                if (game.others.isEmpty()) "Stopped $ago." else "With ${listNames(game.others)}, stopped $ago.",
             )
+            BigButton("Carry on", onClick = { close(onCarryOn) })
+            QuietButton("Play something else", onClick = { dropping = true })
+        }
+    }
+}
+
+/** The question at the top of a sheet, and a line about it. */
+@Composable
+private fun SheetText(title: String, text: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+    )
+}
+
+@Composable
+private fun QuietButton(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** What the app is, and which version. */
+@Composable
+private fun AboutSheet(onDismiss: () -> Unit) {
+    CastSheetFrame(onDismiss) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
+            Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(56.dp))
+            Column(Modifier.padding(start = 16.dp)) {
+                Text("CastGame", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text(
+                    "Version ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Text(
-            "Stopped ${ago(now - stopped.stoppedAt)}",
+            "Games night on your TV. You host from this phone. Everyone else scans a code and plays in their browser, on the same Wi-Fi.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         )
-        BigButton("Carry on", onClick = onCarryOn)
     }
 }
 
@@ -258,73 +304,47 @@ private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = M
 private fun PlayScreen(
     hosting: Hosting?,
     failed: Boolean,
+    first: FirstScreen,
     cast: CastController,
+    opened: Boolean,
+    company: Boolean,
     tvCode: TvCode,
     onShowCode: (Boolean) -> Unit,
     gameInProgress: () -> Boolean,
     onRetry: () -> Unit,
+    onHide: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val castState by cast.castState.collectAsStateWithLifecycle()
     val casting = castState == CastState.CONNECTED
-    var castHintDismissed by rememberSaveable { mutableStateOf(false) }
     val openCast = rememberCastDialog()
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
-    BackHandler { leaving = true }
+    var about by remember { mutableStateOf(false) }
+    // Only worth asking about if it would interrupt something.
+    val leave = {
+        val idle = !company && !gameInProgress() && !casting && castState != CastState.CONNECTING
+        if (idle) onLeave() else leaving = true
+    }
+    var page by remember { mutableStateOf<WebView?>(null) }
+    // Back closes whatever the page has open. With nothing open it's like pressing home: the room stays.
+    BackHandler {
+        page?.evaluateJavascript("window.castgameBack ? castgameBack() : false") { if (it != "true") onHide() } ?: onHide()
+    }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp)) {
-            IconButton(onClick = { leaving = true }) {
-                Icon(Icons.Filled.Close, contentDescription = "Stop hosting", tint = Color.White)
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { inviting = true }) {
-                // Lit up while the code is over the game, as that's where to take it down.
-                val onTv = casting && tvCode == TvCode.SHOWN
-                Icon(
-                    painterResource(R.drawable.ic_qr),
-                    contentDescription = if (onTv) "Invite players. The code is on the TV" else "Invite players",
-                    tint = if (onTv) Accent else Color.White,
-                )
-            }
-            IconButton(onClick = openCast) {
-                val connecting = castState == CastState.CONNECTING
-                Icon(
-                    painterResource(if (casting) R.drawable.ic_cast_connected else R.drawable.ic_cast),
-                    contentDescription = when {
-                        casting -> "Casting"
-                        connecting -> "Connecting to the TV"
-                        else -> "Cast to a TV"
-                    },
-                    tint = if (casting || connecting) Accent else Color.White,
-                    modifier = if (connecting) Modifier.alpha(pulse()) else Modifier,
-                )
-            }
-        }
-        // The TV is the point of the app, but nothing else on this screen says so.
-        if (castState == CastState.NOT_CONNECTED && !castHintDismissed && hosting != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = openCast).padding(start = 16.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_tv), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Text(
-                    "Put the game on your TV",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                )
-                IconButton(onClick = { castHintDismissed = true }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Hide", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
+    // The page goes right to the bottom edge, under the phone's own bar, so its drawers do too. It's
+    // told how much to leave clear, which is nothing while the keyboard is there instead.
+    val density = LocalDensity.current
+    val bars = WindowInsets.navigationBars
+    val keyboard = WindowInsets.ime
+    val underBar by remember(density, bars, keyboard) {
+        derivedStateOf { with(density) { if (keyboard.getBottom(this) > 0) 0.dp else bars.getBottom(this).toDp() } }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().imePadding()) {
         if (hosting == null && failed) {
             Column(
-                Modifier.fillMaxSize().padding(24.dp),
+                Modifier.fillMaxSize().navigationBarsPadding().padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -338,56 +358,104 @@ private fun PlayScreen(
                 )
                 BigButton("Try again", onClick = onRetry)
             }
-        } else if (hosting == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-            }
         } else {
-            GamePage(hosting.hostUrl, Modifier.fillMaxSize())
+            // One wait from the tap to a page with something on it, however many steps that takes.
+            var drawn by remember(hosting?.hostUrl) { mutableStateOf(false) }
+            Box(Modifier.fillMaxSize()) {
+                if (hosting != null) {
+                    GamePage(
+                        hosting.hostUrl,
+                        AppStatus(tv = tvStatus(cast, castState), wifi = hosting.joinUrl != null, code = casting && tvCode == TvCode.SHOWN, bottom = underBar.value),
+                        PageActions(
+                            drawn = { drawn = true },
+                            cast = openCast,
+                            invite = { inviting = true },
+                            about = { about = true },
+                            stop = leave,
+                        ),
+                        onPage = { page = it },
+                        Modifier.fillMaxSize(),
+                    )
+                }
+                // Fully qualified, or the Column's own version is picked, which can't be used in here.
+                androidx.compose.animation.AnimatedVisibility(!drawn, enter = EnterTransition.None, exit = fadeOut(tween(FADE_MS))) {
+                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                        when (first) {
+                            is FirstScreen.Shelf -> RoomSkeleton(first.games, first.people, underBar, Modifier.fillMaxSize().clipToBounds(), loading = opened)
+                            FirstScreen.Game -> LateSpinner()
+                        }
+                    }
+                }
+            }
         }
     }
 
+    if (about) AboutSheet(onDismiss = { about = false })
     if (inviting) InviteSheet(hosting?.joinUrl, tvCode, casting, onShowCode, onDismiss = { inviting = false })
     if (leaving) {
         // Decided once, so the words don't change while the sheet is up.
         val midGame = remember { gameInProgress() }
         CastSheetFrame(onDismiss = { leaving = false }) { close ->
-            Text(if (midGame) "Stop for now?" else "Stop hosting?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(
-                if (midGame) "The game is saved. You can carry on from the home screen, and everyone's phones will reconnect."
+            SheetText(
+                if (midGame) "Stop for now?" else "Stop hosting?",
+                if (midGame) "The game is saved. You can carry on when you next open the app, and everyone's phones will reconnect."
                 else "Everyone will be disconnected.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
             )
             BigButton(if (midGame) "Stop for now" else "Stop hosting", onClick = { close(onLeave) })
-            TextButton(onClick = { close {} }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
-                Text(if (midGame) "Keep playing" else "Stay", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            }
+            QuietButton(if (midGame) "Keep playing" else "Stay", onClick = { close {} })
         }
     }
 }
 
-/** A slow fade in and out, for "still connecting". */
+/** A spinner that only turns up if the wait is long enough to need one. */
 @Composable
-private fun pulse(): Float {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val alpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-        label = "pulse",
-    )
-    return alpha
+private fun LateSpinner() {
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { alpha.animateTo(1f, tween(FADE_MS, delayMillis = 400)) }
+    CircularProgressIndicator(color = Accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp).graphicsLayer { this.alpha = alpha.value })
+}
+
+/** What the page needs to know about the app, as it reads it (see web/player/app.js). */
+private data class AppStatus(val tv: String, val wifi: Boolean, val code: Boolean = false, val bottom: Float = 0f) {
+    fun toJson() = """{"tv":"$tv","wifi":$wifi,"code":$code,"bottom":$bottom}"""
+}
+
+private fun tvStatus(cast: CastController, castState: Int) = when {
+    !cast.available -> "none"
+    castState == CastState.CONNECTED -> "on"
+    castState == CastState.CONNECTING -> "connecting"
+    else -> "off"
+}
+
+/** What the page can ask the app to do. [drawn] is once its first screen is up, fonts and pictures included. */
+private class PageActions(
+    val drawn: () -> Unit,
+    val cast: () -> Unit,
+    val invite: () -> Unit,
+    val about: () -> Unit,
+    val stop: () -> Unit,
+)
+
+/** `castgameApp` in the page (see web/player/app.js). The page calls these on a thread of its own. */
+private class PageBridge(private val run: (PageActions.() -> Unit) -> Unit, private val onReady: () -> Unit) {
+    @Volatile var status = AppStatus(tv = "none", wifi = true)
+
+    @JavascriptInterface fun status() = status.toJson()
+    @JavascriptInterface fun ready() = onReady()
+    @JavascriptInterface fun cast() = run { cast() }
+    @JavascriptInterface fun invite() = run { invite() }
+    @JavascriptInterface fun about() = run { about() }
+    @JavascriptInterface fun stop() = run { stop() }
 }
 
 /** The host's own seat: the same page guests get, loaded from the server on this phone. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun GamePage(url: String, modifier: Modifier = Modifier) {
+private fun GamePage(url: String, status: AppStatus, actions: PageActions, onPage: (WebView?) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val webView = remember {
-        WebView(context).apply {
+    val current by rememberUpdatedState(actions)
+    val (webView, bridge) = remember {
+        val view = WebView(context).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -396,10 +464,37 @@ private fun GamePage(url: String, modifier: Modifier = Modifier) {
             webViewClient = WebViewClient()
             overScrollMode = WebView.OVER_SCROLL_NEVER
         }
+        // The page says it's ready a frame or so before that's on the screen.
+        val onScreen = object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) = current.drawn()
+        }
+        val bridge = PageBridge(
+            run = { action -> view.post { current.action() } },
+            onReady = { view.post { view.postVisualStateCallback(0, onScreen) } },
+        )
+        bridge.status = status
+        view.addJavascriptInterface(bridge, "castgameApp")
+        view to bridge
     }
-    LaunchedEffect(url) { webView.loadUrl(url) }
-    DisposableEffect(Unit) { onDispose { webView.destroy() } }
-    AndroidView(factory = { webView }, modifier = modifier)
+    LaunchedEffect(status) {
+        bridge.status = status
+        webView.evaluateJavascript("window.castgameAppChanged && castgameAppChanged()", null)
+    }
+    LaunchedEffect(url) {
+        webView.loadUrl(url)
+        // If the page never says it's ready, whatever it does show beats a spinner.
+        delay(5_000)
+        current.drawn()
+    }
+    DisposableEffect(Unit) {
+        onPage(webView)
+        onDispose {
+            onPage(null)
+            webView.destroy()
+        }
+    }
+    // Clipped, as a WebView with nothing to show yet paints black over everything around it too.
+    AndroidView(factory = { webView }, modifier = modifier.clipToBounds())
 }
 
 @Composable

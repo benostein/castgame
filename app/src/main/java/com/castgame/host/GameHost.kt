@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,13 @@ import kotlinx.coroutines.sync.withLock
 
 /** A game that was stopped part-way and can be carried on. */
 data class StoppedGame(val game: UnfinishedGame, val stoppedAt: Long)
+
+/** What the host's page will open on, so the app can show the shape of it while it loads. */
+sealed interface FirstScreen {
+    data class Shelf(val games: Int, val people: Int) : FirstScreen
+    /** A game, or setting one up. They all look different. */
+    data object Game : FirstScreen
+}
 
 /** The room this phone is hosting, as the rest of the app sees it. */
 data class Hosting(
@@ -46,7 +54,7 @@ class GameHost private constructor(context: Context) {
     private val lock = Mutex()
     private val saved = File(app.filesDir, "room.json")
     @Volatile private var server: GameServer? = null
-    private var tvJob: Job? = null
+    private var serverJob: Job? = null
     /** Kept once loaded, as reading the word lists takes a moment. */
     private var games: List<GameDefinition>? = null
 
@@ -61,6 +69,15 @@ class GameHost private constructor(context: Context) {
     private val _tv = MutableStateFlow<String?>(null)
     /** The latest message for the TV. After hosting stops it's the "idle" message, so the TV goes back to its splash. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
+
+    private val _company = MutableStateFlow(false)
+    /** True while anyone but the host is connected. */
+    val company: StateFlow<Boolean> = _company.asStateFlow()
+
+    private var awayJob: Job? = null
+
+    /** Closes the app, if it's open. Set by whoever can, for when hosting is stopped from the notification. */
+    var onQuit: (() -> Unit)? = null
 
     private val _tvCode = MutableStateFlow(TvCode.LOBBY)
     /** Where the join code is on the TV, if there is one. */
@@ -103,6 +120,19 @@ class GameHost private constructor(context: Context) {
         return StoppedGame(game, saved.lastModified())
     }
 
+    /** What the page will open on after [start] with the same [pickGame]. Ask first: starting changes what's saved. */
+    fun firstScreen(pickGame: Boolean): FirstScreen {
+        val room = if (pickGame && savedAnotherDay) null else runCatching { store.load() }.getOrNull()?.let(Room::glance)
+        return when {
+            // In a new room it's only the host.
+            room == null || pickGame || room.atShelf ->
+                FirstScreen.Shelf(app.assets.list("web/games")?.size ?: 0, room?.people?.coerceAtLeast(1) ?: 1)
+            else -> FirstScreen.Game
+        }
+    }
+
+    private val savedAnotherDay get() = System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS
+
     /** True while the room being hosted has a game that isn't over. */
     val gameInProgress: Boolean get() = server?.gameInProgress == true
 
@@ -120,7 +150,7 @@ class GameHost private constructor(context: Context) {
                     publish()
                     return@withLock
                 }
-                if (pickGame && System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS) store.clear()
+                if (pickGame && savedAnotherDay) store.clear()
                 try {
                     val started = GameServer(
                         games = games ?: BundledGames.load().also { games = it },
@@ -133,9 +163,10 @@ class GameHost private constructor(context: Context) {
                     server = started
                     // In case the switch was flipped while it was starting.
                     started.sounds = _sounds.value
-                    tvJob = scope.launch {
+                    serverJob = scope.launch {
+                        launch { started.tv.collect { _tv.value = it } }
+                        launch { started.company.collect { _company.value = it } }
                         launch { started.tvCode.collect { _tvCode.value = it } }
-                        started.tv.collect { _tv.value = it }
                     }
                     app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
                     HostService.start(app)
@@ -150,21 +181,44 @@ class GameHost private constructor(context: Context) {
 
     /** Stops hosting. The room stays saved and can be carried on later. */
     fun stop() {
-        // The file's date is when hosting stopped, not when someone last made a move.
-        saved.setLastModified(System.currentTimeMillis())
         scope.launch {
             lock.withLock {
                 val running = server ?: return@withLock
                 runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
                 runCatching { running.stop() }
-                tvJob?.cancel()
+                // The file's date is when hosting stopped, not when someone last made a move.
+                saved.setLastModified(System.currentTimeMillis())
+                serverJob?.cancel()
                 _tv.value = GameServer.IDLE
+                _company.value = false
                 _tvCode.value = TvCode.LOBBY
                 server = null
                 _hosting.value = null
                 HostService.stop(app)
             }
         }
+    }
+
+    /**
+     * The app has gone to the background. Opening it is enough to start hosting, so this stops it
+     * again if nothing comes of that: nobody else here, no game on and no TV ([casting]) for a
+     * while. Not at once, as sharing the link means leaving the app too.
+     */
+    fun away(casting: () -> Boolean) {
+        awayJob?.cancel()
+        awayJob = scope.launch {
+            var idle = 0
+            while (idle < IDLE_MINUTES) {
+                delay(60_000)
+                idle = if (company.value || gameInProgress || casting()) 0 else idle + 1
+            }
+            stop()
+        }
+    }
+
+    /** The app is on screen again. */
+    fun back() {
+        awayJob?.cancel()
     }
 
     private fun refreshAddress() {
@@ -186,6 +240,8 @@ class GameHost private constructor(context: Context) {
 
         /** How long a stopped room keeps its people when the host starts something new. */
         private const val SAME_EVENING_MS = 12 * 60 * 60 * 1000L
+
+        private const val IDLE_MINUTES = 10
 
         @Volatile private var instance: GameHost? = null
 

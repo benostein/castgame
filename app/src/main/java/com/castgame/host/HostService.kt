@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import com.castgame.MainActivity
 import com.castgame.R
+import com.castgame.cast.CastController
 
 /**
  * Keeps the app alive while it's hosting. Guests' phones talk to the server in this process,
@@ -48,6 +49,13 @@ class HostService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            val host = GameHost.get(this)
+            host.onQuit?.invoke()
+            CastController.get(this).stop()
+            host.stop() // which stops this service too
+            return START_NOT_STICKY
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.hosting_channel), NotificationManager.IMPORTANCE_LOW),
@@ -55,11 +63,15 @@ class HostService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, HostService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.hosting_title))
             .setContentText(getString(R.string.hosting_text))
             .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, getString(R.string.hosting_stop), stop).build())
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -75,6 +87,7 @@ class HostService : Service() {
     }
 
     companion object {
+        private const val ACTION_STOP = "com.castgame.STOP"
         private const val CHANNEL = "hosting"
         private const val NOTIFICATION_ID = 1
         private const val MAX_HOSTING_MS = 12 * 60 * 60 * 1000L

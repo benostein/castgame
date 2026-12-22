@@ -11,6 +11,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.websocket.Frame
+import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import java.io.File
 import kotlin.random.Random
@@ -185,6 +186,18 @@ class GameServerTest {
         val after = back.socket.state { it.phase() == "game" }
         assertEquals(before.getValue("private"), after.getValue("private"))
         assertTrue(after.getValue("rev").jsonPrimitive.int > before.getValue("rev").jsonPrimitive.int)
+    }
+
+    @Test
+    fun theHostAloneIsNotCompany() = runBlocking {
+        val server = server()
+        join(server, "Ben", host = true)
+        assertFalse(server.company.value)
+        val guest = join(server, "Ann")
+        withTimeout(5_000) { server.company.first { it } }
+        guest.socket.close()
+        withTimeout(5_000) { server.company.first { !it } }
+        Unit
     }
 
     @Test

@@ -236,6 +236,17 @@ class RoomTest {
     }
 
     @Test
+    fun aSavedRoomSaysWhatItWillOpenOn() {
+        val (room, host, _) = started(guests = 2)
+        assertEquals(RoomGlance(people = 3, atShelf = false), Room.glance(room.snapshot()))
+
+        room.handle(host.id, msg("end"), 0)
+        room.backToShelf()
+        assertEquals(RoomGlance(people = 3, atShelf = true), Room.glance(room.snapshot()))
+        assertNull(Room.glance("not json"))
+    }
+
+    @Test
     fun aGameThatIsOverIsNotUnfinished() {
         val (room, host, _) = started()
         // Everyone passing over and over ends the game.
