@@ -14,12 +14,13 @@ import kotlinx.coroutines.runBlocking
  *   ./gradlew :server:run
  * then open the "All" address to see the TV and the phones side by side, or the others in tabs
  * of their own. The room is kept in build/dev-room.json, so stopping and restarting carries on
- * the same game.
+ * the same game. CASTGAME_DEV_DIR keeps it somewhere else, as the browser tests do.
  */
 fun main() {
     val webDir = File("web").canonicalFile
     require(File(webDir, "player/index.html").exists()) { "Run from the repo root: can't find $webDir/player/index.html" }
-    DevServer(webDir, saved = File("build/dev-room.json"), seats = File("build/dev-seats.json")).run {
+    val dir = File(System.getenv("CASTGAME_DEV_DIR") ?: "build")
+    DevServer(webDir, saved = File(dir, "dev-room.json"), seats = File(dir, "dev-seats.json")).run {
         start()
         printAddresses()
     }
