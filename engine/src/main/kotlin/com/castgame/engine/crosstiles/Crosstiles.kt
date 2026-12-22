@@ -265,7 +265,7 @@ class CrosstilesSession internal constructor(
             ?.map { (it as? JsonPrimitive)?.contentOrNull?.singleOrNull() ?: return ActionResult.Rejected(GARBLED) }
             ?: return ActionResult.Rejected(GARBLED)
         if (tiles.isEmpty()) return ActionResult.Rejected("Choose tiles to swap")
-        if (state.bag.size < Rack.SIZE) return ActionResult.Rejected("Not enough tiles left in the bag to swap")
+        if (state.bag.size < Rack.SIZE) return ActionResult.Rejected("Not enough tiles left to swap")
         val kept = state.racks.getValue(player).without(tiles) ?: return ActionResult.Rejected("Those aren't your tiles")
 
         val drawn = state.bag.takeLast(tiles.size)

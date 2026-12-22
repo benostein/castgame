@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
+import { tilesLeft } from '../../web/games/crosstiles/board.js';
+import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { SOUNDS } from '../../web/shared/sound.js';
@@ -18,6 +20,20 @@ test('every game has its two pages and an icon', async () => {
     assert.equal(typeof tv.sounds, 'function', id);
     assert.ok(existsSync(new URL(`${id}/icon.svg`, folder)), id);
   }
+});
+
+test('a zoomed board stays under the fingers and never leaves a gap', () => {
+  // 100 across in a space of 100, zoomed to twice that about a spot a quarter of the way along.
+  assert.equal(keepUnder(0, 25, 25, 2), -25);
+  assert.equal(keepUnder(0, 25, 35, 2), -15, 'the fingers moved 10 as well');
+  assert.equal(settle(-25, 200, 100), -25);
+  assert.equal(settle(10, 200, 100), 0);
+  assert.equal(settle(-130, 200, 100), -100);
+  assert.equal(settle(-25, 100, 160), 30, 'it fits, so it sits in the middle');
+});
+
+test('the tiles still to draw are counted in words', () => {
+  assert.deepEqual([52, 1, 0].map((n) => tilesLeft(n).join(' ')), ['52 tiles left', '1 tile left', '0 tiles left']);
 });
 
 /** The sounds between two views, checked to be ones there are. */

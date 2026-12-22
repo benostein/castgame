@@ -173,7 +173,7 @@ class CrosstilesTest {
     @Test
     fun swappingNeedsSevenTilesInTheBag() {
         val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), bag = "EEEEEE")
-        assertEquals("Not enough tiles left in the bag to swap", rejected(s.handle("a", swap("X"), 0)))
+        assertEquals("Not enough tiles left to swap", rejected(s.handle("a", swap("X"), 0)))
         assertFalse(s.privateView("a").jsonObject.getValue("canSwap").jsonPrimitive.boolean)
     }
 

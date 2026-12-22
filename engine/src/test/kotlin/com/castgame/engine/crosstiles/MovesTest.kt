@@ -146,6 +146,12 @@ class BundledWordsTest {
         for (w in listOf("COLOUR", "COLOR", "FAVOURITE", "REALISE", "REALIZE", "CENTRE", "AA")) assertTrue(w, w in words)
         for (w in listOf("", "A", "XQZ", "colour")) assertFalse(w, w in words)
     }
+
+    @Test
+    fun theBundledListHasNewerWordsAndTheShortOnesPeopleTry() {
+        val words = BundledWords.load()
+        for (w in listOf("OK", "QI", "ZA", "ZEN", "EW", "APP", "BLOG", "TEXTED", "EMOJI")) assertTrue(w, w in words)
+    }
 }
 
 class BundledDefinitionsTest {
@@ -164,7 +170,7 @@ class BundledDefinitionsTest {
 
     @Test
     fun wordsWordNetDoesNotKnowHaveNothing() {
-        assertEquals(null, definitions.define("QI"))
+        assertEquals(null, definitions.define("ZA"))
         assertEquals(null, definitions.define("ZZZZ"))
         assertEquals(null, definitions.define("A"))
     }
