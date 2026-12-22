@@ -20,17 +20,18 @@ fun main() {
     val webDir = File("web").canonicalFile
     require(File(webDir, "player/index.html").exists()) { "Run from the repo root: can't find $webDir/player/index.html" }
     val dir = File(System.getenv("CASTGAME_DEV_DIR") ?: "build")
-    DevServer(webDir, saved = File(dir, "dev-room.json"), seats = File(dir, "dev-seats.json")).run {
+    val code = listOf("engine", "server").map { File(webDir.parentFile, "$it/src/main") }
+    DevServer(webDir, saved = File(dir, "dev-room.json"), seats = File(dir, "dev-seats.json"), code = code).run {
         start()
         printAddresses()
     }
     Thread.currentThread().join()
 }
 
-internal class DevServer(webDir: File, private val saved: File, private val seats: File) {
+internal class DevServer(webDir: File, private val saved: File, private val seats: File, code: List<File> = emptyList()) {
     private val games = BundledGames.load()
     // On a thread of its own: it's asked for by a socket on the server it has to stop.
-    private val tools = DevTools(webDir, seats, onFresh = { thread { startFreshRoom() } })
+    private val tools = DevTools(webDir, seats, code, onFresh = { thread { startFreshRoom() } })
 
     @Volatile
     var server: GameServer = newServer()

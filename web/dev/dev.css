@@ -6,6 +6,7 @@ body { display: flex; flex-direction: column; overflow: hidden; background: #0c0
 header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 h1, h2 { margin: 0; font-size: 14px; font-weight: 500; }
 #status { flex: 1; color: var(--text-2); }
+#status.old { color: var(--danger); }
 label { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
 
 button, select {
