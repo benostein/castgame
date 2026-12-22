@@ -4,9 +4,8 @@
 // Build the server first (./gradlew :server:installDist), then npm ci && npm test in this folder.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { openRoom } from './room.js';
 
@@ -251,11 +250,7 @@ async function hostInTheApp(room) {
   const button = (name, inside = host) => inside.getByRole('button', { name, exact: true });
   const asked = () => host.evaluate(() => window.standIn.asked.splice(0));
   const app = (change) => host.evaluate((c) => window.standIn.set(c), change);
-  const picture = async (name) => {
-    mkdirSync(new URL('shots/', import.meta.url), { recursive: true });
-    await room.sleep(600);
-    await (await host.frameElement()).screenshot({ path: fileURLToPath(new URL(`shots/app-${name}.png`, import.meta.url)) });
-  };
+  const picture = (name) => room.shot(`app-${name}`, { host });
 
   // Straight to the games, with nothing to fill in, and the app told to lift its cover.
   await host.getByRole('heading', { name: 'Pick a game' }).waitFor();
@@ -345,7 +340,7 @@ describe('on the real pages', { concurrency: 3 }, () => {
     const games = readdirSync(new URL('../../web/games/', import.meta.url), { withFileTypes: true }).filter((f) => f.isDirectory());
     for (const { name } of games) {
       assert.ok(tests[name], name);
-      assert.ok(existsSync(new URL(`../../web/games/${name}/tv.png`, import.meta.url)), `${name} has no tv.png: see pictures.js`);
+      assert.ok(existsSync(new URL(`../../web/games/${name}/tv.png`, import.meta.url)), `${name} has no tv.png: see tv in store/config.js`);
     }
   });
 

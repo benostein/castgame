@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -20,8 +21,6 @@ import androidx.compose.ui.unit.dp
 
 private val Bone = Color(0xFF1C1C1C)
 private val Lit = Color(0xFF303030)
-private val Surface = Color(0xFF161616)
-private val StepSurface = Color(0xFF1F1F1F)
 
 private const val SWEEP_MS = 1500
 
@@ -32,54 +31,57 @@ private const val SWEEP_MS = 1500
  * is under the phone's own bar. When it isn't [loading] yet it's still.
  */
 @Composable
-fun RoomSkeleton(games: Int, people: Int, underBar: Dp, modifier: Modifier = Modifier, loading: Boolean = true) = Skeleton(modifier, loading) { bone, raised ->
-    val left = pageLeft + 20.dp.toPx()
-    val width = pageWidth - 40.dp.toPx()
-    var y = 20.dp.toPx()
-    fun down(dp: Float) { y += dp.dp.toPx() }
+fun RoomSkeleton(games: Int, people: Int, underBar: Dp, modifier: Modifier, loading: Boolean) {
+    val colours = MaterialTheme.colorScheme
+    Skeleton(modifier, loading) { bone, raised ->
+        val left = pageLeft + 20.dp.toPx()
+        val width = pageWidth - 40.dp.toPx()
+        var y = 20.dp.toPx()
+        fun down(dp: Float) { y += dp.dp.toPx() }
 
-    // The brand, then "Pick a game".
-    shape(bone, left, y, 28.dp.toPx(), 28.dp.toPx(), 8f)
-    text(bone, left + 38.dp.toPx(), y, 72f, line = 28f, size = 16f)
-    shape(bone, left + width - 23.dp.toPx(), y + 4.dp.toPx(), 22.dp.toPx(), 20.dp.toPx(), 6f)
-    down(28f + 22f)
-    text(bone, left, y, 160f, line = 33.6f, size = 28f)
-    down(33.6f + 16f)
+        // The brand, then "Pick a game".
+        shape(bone, left, y, 28.dp.toPx(), 28.dp.toPx(), 8f)
+        text(bone, left + 38.dp.toPx(), y, 72f, line = 28f, size = 16f)
+        shape(bone, left + width - 23.dp.toPx(), y + 4.dp.toPx(), 22.dp.toPx(), 20.dp.toPx(), 6f)
+        down(28f + 22f)
+        text(bone, left, y, 160f, line = 33.6f, size = 28f)
+        down(33.6f + 16f)
 
-    val gap = 14.dp.toPx()
-    val card = (width - gap) / 2
-    for (i in 0 until games) {
-        val x = left + (i % 2) * (card + gap)
-        shape(bone, x, y, card, card, 28f)
-        text(bone, x, y + card + 10.dp.toPx(), 84f, line = 21.6f, size = 18f)
-        text(bone, x, y + card + 35.6f.dp.toPx(), 56f, line = 18f, size = 14f)
-        if (i % 2 == 1 || i == games - 1) {
-            y += card
-            down(10f + 21.6f + 4f + 18f + if (i == games - 1) 0f else 20f)
+        val gap = 14.dp.toPx()
+        val card = (width - gap) / 2
+        for (i in 0 until games) {
+            val x = left + (i % 2) * (card + gap)
+            shape(bone, x, y, card, card, 28f)
+            text(bone, x, y + card + 10.dp.toPx(), 84f, line = 21.6f, size = 18f)
+            text(bone, x, y + card + 35.6f.dp.toPx(), 56f, line = 18f, size = 14f)
+            if (i % 2 == 1 || i == games - 1) {
+                y += card
+                down(10f + 21.6f + 4f + 18f + if (i == games - 1) 0f else 20f)
+            }
         }
-    }
 
-    // "Who's here", and a row for each of them.
-    down(28f)
-    text(bone, left, y, 68f, line = 15.6f, size = 13f)
-    down(15.6f + 10f)
-    drawRoundRect(Surface, Offset(left, y), Size(width, 60.dp.toPx() * people), CornerRadius(28.dp.toPx()))
-    repeat(people) {
-        shape(bone, left + 18.dp.toPx(), y + 24.dp.toPx(), 12.dp.toPx(), 12.dp.toPx(), 6f)
-        text(bone, left + 40.dp.toPx(), y, 88f, line = 60f, size = 17f)
-        down(60f)
-    }
+        // "Who's here", and a row for each of them.
+        down(28f)
+        text(bone, left, y, 68f, line = 15.6f, size = 13f)
+        down(15.6f + 10f)
+        drawRoundRect(colours.surface, Offset(left, y), Size(width, 60.dp.toPx() * people), CornerRadius(28.dp.toPx()))
+        repeat(people) {
+            shape(bone, left + 18.dp.toPx(), y + 24.dp.toPx(), 12.dp.toPx(), 12.dp.toPx(), 6f)
+            text(bone, left + 40.dp.toPx(), y, 88f, line = 60f, size = 17f)
+            down(60f)
+        }
 
-    // On their own, the host has the next step over the bottom: a TV.
-    if (people > 1) return@Skeleton
-    val step = Size(pageWidth, (197.2f.dp + underBar).toPx())
-    val top = size.height - step.height
-    // Taller than there's room for, as only the top corners are round.
-    drawRoundRect(StepSurface, Offset(pageLeft, top), Size(step.width, step.height + 28.dp.toPx()), CornerRadius(28.dp.toPx()))
-    val inside = pageLeft + 24.dp.toPx()
-    text(raised, inside, top + 20.dp.toPx(), 160f, line = 26.4f, size = 22f)
-    text(raised, inside, top + 54.4f.dp.toPx(), 300f, line = 16.8f, size = 14f)
-    shape(raised, inside, top + 91.2f.dp.toPx(), step.width - 48.dp.toPx(), 52.dp.toPx(), 16f)
+        // On their own, the host has the next step over the bottom: a TV.
+        if (people > 1) return@Skeleton
+        val step = Size(pageWidth, (197.2f.dp + underBar).toPx())
+        val top = size.height - step.height
+        // Taller than there's room for, as only the top corners are round.
+        drawRoundRect(colours.surfaceContainer, Offset(pageLeft, top), Size(step.width, step.height + 28.dp.toPx()), CornerRadius(28.dp.toPx()))
+        val inside = pageLeft + 24.dp.toPx()
+        text(raised, inside, top + 20.dp.toPx(), 160f, line = 26.4f, size = 22f)
+        text(raised, inside, top + 54.4f.dp.toPx(), 300f, line = 16.8f, size = 14f)
+        shape(raised, inside, top + 91.2f.dp.toPx(), step.width - 48.dp.toPx(), 52.dp.toPx(), 16f)
+    }
 }
 
 /** One band of light crosses every shape together, so it reads as one page on its way. */

@@ -50,10 +50,8 @@ class HostService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            val host = GameHost.get(this)
-            host.onQuit?.invoke()
             CastController.get(this).stop()
-            host.stop() // which stops this service too
+            GameHost.get(this).quit() // which stops this service too
             return START_NOT_STICKY
         }
         val manager = getSystemService(NotificationManager::class.java)

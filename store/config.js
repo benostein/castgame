@@ -181,6 +181,10 @@ window.STORE = {
     strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
+  // The picture of each game on the TV that the app shows before anyone's playing, rendered to
+  // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
+  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown' },
+
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
   sizes: {
     phone: { width: 540, height: 960, scale: 2 },
@@ -192,5 +196,6 @@ window.STORE = {
     feature: { width: 1024, height: 500, scale: 1 },
     icon: { width: 512, height: 512, scale: 1 },
     banner: { width: 1280, height: 640, scale: 1 },
+    tv: { width: 1280, height: 720, scale: 0.75 }, // laid out as on a TV, but only as big as a phone needs
   },
 };
