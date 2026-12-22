@@ -1,0 +1,111 @@
+package com.castgame.server
+
+import com.castgame.engine.PlayerId
+import io.ktor.server.routing.Route
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import java.io.File
+import java.io.InputStream
+import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+/**
+ * The laptop server's side of web/dev/, the page that shows the TV and several phones at once.
+ * It talks to that page over /ws-dev (JSON text frames):
+ *   out  {t:"hello", host, join, tv, seats}   paths for each screen, and the last seats kept
+ *        {t:"msg", at, in, who, text}         a message to or from a player or the TV (see [Trace])
+ *   in   {t:"fresh"}                          throw the room away and start another
+ *        {t:"keep", seats}                    remember who sits where, see [seats]
+ *
+ * It gives away the host key and everyone's hands, so it only answers this machine.
+ */
+internal class DevTools(
+    private val webDir: File,
+    /**
+     * The guests' seats, kept with the room and only read by the page. A browser keeps them per
+     * address, so on another port or in another browser the same guests would join all over again.
+     */
+    private val seats: File,
+    private val onFresh: () -> Unit,
+) : Trace {
+    // Unlimited, so a busy moment can't drop messages from the log.
+    private val watchers = ConcurrentHashMap.newKeySet<Channel<String>>()
+
+    fun attach(server: GameServer) {
+        server.trace = this
+        server.extraRoutes = { routes(server) }
+    }
+
+    /** web/ as it is on disk, except that the player page gets the hooks /dev/ controls it with. */
+    fun open(path: String): InputStream? {
+        val file = File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) } ?: return null
+        if (path != "player/index.html") return file.inputStream()
+        return file.readText().replace("</head>", "  <script src=\"../dev/hooks.js\"></script>\n</head>").byteInputStream()
+    }
+
+    override fun message(inbound: Boolean, who: PlayerId?, text: String) {
+        if (watchers.isEmpty()) return
+        val entry = buildJsonObject {
+            put("t", "msg")
+            put("at", System.currentTimeMillis())
+            put("in", inbound)
+            put("who", who)
+            put("text", text)
+        }.toString()
+        watchers.forEach { it.trySend(entry) }
+    }
+
+    /** Lets go of the pages watching, so the server can stop. They reconnect to the next one. */
+    fun release() = watchers.forEach { it.close() }
+
+    private fun Route.routes(server: GameServer) {
+        webSocket("/ws-dev") {
+            if (!InetAddress.getByName(call.request.local.remoteAddress).isLoopbackAddress) {
+                close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "this machine only"))
+                return@webSocket
+            }
+            val queue = Channel<String>(Channel.UNLIMITED)
+            queue.trySend(buildJsonObject {
+                put("t", "hello")
+                put("host", server.hostPath)
+                put("join", server.joinPath)
+                put("tv", server.tvPath)
+                put("seats", runCatching { Json.parseToJsonElement(seats.readText()) }.getOrDefault(JsonNull))
+            }.toString())
+            watchers += queue
+            launch {
+                for (entry in queue) outgoing.send(Frame.Text(entry))
+                close()
+            }
+            try {
+                for (frame in incoming) {
+                    val msg = (frame as? Frame.Text)?.readText()?.let { Json.parseToJsonElement(it).jsonObject } ?: continue
+                    when (msg["t"]?.jsonPrimitive?.content) {
+                        "fresh" -> onFresh()
+                        "keep" -> {
+                            seats.absoluteFile.parentFile.mkdirs()
+                            seats.writeText(msg["seats"].toString())
+                        }
+                    }
+                }
+            } finally {
+                watchers -= queue
+                queue.close()
+            }
+        }
+    }
+}
+
+/** The TV page in a desktop browser, following this server instead of a Cast session. */
+internal val GameServer.tvPath: String get() = "/tv/?debug&r=${joinPath.substringAfter("r=")}"

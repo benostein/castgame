@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CastGame dev</title>
+  <link rel="icon" href="../shared/logo.svg">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="dev.css">
+</head>
+<body>
+  <header>
+    <h1>CastGame dev</h1>
+    <span id="status" role="status">Connecting…</span>
+    <label>Phone size <select id="size"></select></label>
+    <button type="button" id="add">Add a guest</button>
+    <button type="button" id="fresh">Fresh room</button>
+  </header>
+  <main>
+    <div id="left">
+      <div id="tv"></div>
+      <section id="log" aria-label="Messages">
+        <div class="bar">
+          <h2>Messages</h2>
+          <label><input type="checkbox" id="updates" checked> Show updates</label>
+          <button type="button" id="clear">Clear</button>
+        </div>
+        <ol id="rows"></ol>
+      </section>
+    </div>
+    <div id="phones"></div>
+  </main>
+  <script type="module" src="dev.js"></script>
+</body>
+</html>

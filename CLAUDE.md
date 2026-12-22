@@ -6,13 +6,15 @@ CastGame is an Android app for playing games with family and friends on a Chrome
 
 ```
 ./gradlew test                    # engine and server tests (JVM)
-./gradlew :server:run             # whole game on a laptop; prints host, guest and TV addresses
+./gradlew :server:run             # whole game on a laptop; open the /dev/ address it prints
 ./gradlew installDebug            # build and install on a USB-connected phone
 python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 ```
 
-With the dev server, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/sounds.html` plays every sound, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
+`/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
+
+The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/sounds.html` plays every sound, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
 
 ## Architecture
 
@@ -24,7 +26,7 @@ Host WebView   --ws-->
 ```
 
 - `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game, who plays and who watches, reconnect by secret, snapshots). `crosstiles/` is the first game. No Android, no network: all of it is unit tested.
-- `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop. Wire format is documented at the top of `GameServer.kt`.
+- `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop, and `DevTools.kt` feeds `web/dev/`, for this machine only as it shows everyone's hands. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
 - `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `sound.js` (see Sounds) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 

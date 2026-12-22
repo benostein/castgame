@@ -15,6 +15,7 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
@@ -68,6 +69,18 @@ interface RoomStore {
 }
 
 /**
+ * Sees every message as it comes and goes, for the dev page. [who] is a player's id, [TV], or
+ * null for someone who hasn't joined yet.
+ */
+internal fun interface Trace {
+    fun message(inbound: Boolean, who: PlayerId?, text: String)
+
+    companion object {
+        const val TV = "tv"
+    }
+}
+
+/**
  * Hosts one [Room] on the local network: serves the player pages over HTTP and talks to each
  * player's browser over a WebSocket. The TV isn't a client; whoever owns the Cast session
  * collects [tv] and forwards it.
@@ -102,6 +115,10 @@ class GameServer(
 
     var port: Int = 0
         private set
+
+    /** Only the laptop server sets these two, before [start]. On a phone there's nothing to watch or add. */
+    internal var trace: Trace? = null
+    internal var extraRoutes: (Route.() -> Unit)? = null
 
     /** The address guests should open, shown as a QR code on the TV. Set by whoever knows the phone's IP. */
     @Volatile
@@ -149,6 +166,7 @@ class GameServer(
             routing {
                 webSocket("/ws") { serve(call.request.queryParameters["r"]) }
                 webSocket("/ws-tv") { serveTv(call.request.queryParameters["r"]) }
+                extraRoutes?.invoke(this)
                 get("/") {
                     val query = call.request.local.uri.substringAfter('?', "")
                     call.respondRedirect("/player/" + if (query.isEmpty()) "" else "?$query")
@@ -184,11 +202,11 @@ class GameServer(
             } else {
                 "The host has stopped for now. Keep this page open and you'll be back in if they start again."
             }
-            val players = connections.values.flatten()
+            val players = connections.mapValues { it.value.toList() }
             val tvs = tvSockets.toList()
             connections.clear()
             tvSockets.clear()
-            players.forEach { it.sayAndClose("stopped", reason) }
+            players.forEach { (id, sockets) -> sockets.forEach { it.sayAndClose("stopped", reason, id) } }
             tvs.forEach { it.refuse(reason) }
             timer?.cancel()
             _tv.value = IDLE
@@ -214,8 +232,10 @@ class GameServer(
         }
         try {
             for (frame in incoming) {
-                val msg = (frame as? Frame.Text)?.readText()?.let(::parse) ?: continue
+                val text = (frame as? Frame.Text)?.readText() ?: continue
+                val msg = parse(text) ?: continue
                 val id = playerId
+                trace?.message(inbound = true, who = id, text = text)
                 if (id == null) {
                     if (msg.string("t") != "join") continue
                     val result = lock.withLock {
@@ -223,7 +243,7 @@ class GameServer(
                         val joined = room.join(msg.string("name") ?: "", msg.string("secret"), msg.string("host"))
                         if (joined is JoinResult.Joined) {
                             connections.getOrPut(joined.player.id) { HashSet() } += this
-                            push(buildJsonObject {
+                            push(joined.player.id, buildJsonObject {
                                 put("t", "joined")
                                 put("id", joined.player.id)
                                 put("secret", joined.player.secret)
@@ -246,7 +266,7 @@ class GameServer(
                         if (connections[id]?.contains(this) != true) return@withLock
                         val before = room.rev
                         val error = room.handle(id, msg, clock())
-                        if (error != null) push(buildJsonObject { put("t", "error"); put("message", error) })
+                        if (error != null) push(id, buildJsonObject { put("t", "error"); put("message", error) })
                         if (room.rev != before) changed()
                     }
                 }
@@ -302,10 +322,11 @@ class GameServer(
             val (id, sockets) = each.next()
             if (id in seated) {
                 val text = complete(room.stateFor(id), now).toString()
+                trace?.message(inbound = false, who = id, text = text)
                 sockets.forEach { it.pushText(text) }
             } else {
                 each.remove()
-                sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room") } }
+                sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room", id) } }
             }
         }
     }
@@ -314,6 +335,7 @@ class GameServer(
         val state = JsonObject(complete(room.tvState(), clock()) + ("joinUrl" to JsonPrimitive(joinUrl)))
         val text = state.toString()
         _tv.value = text
+        trace?.message(inbound = false, who = Trace.TV, text = text)
         tvSockets.forEach { it.pushText(text) }
     }
 
@@ -334,18 +356,24 @@ class GameServer(
     private fun complete(state: JsonObject, now: Long) =
         JsonObject(state + mapOf("now" to JsonPrimitive(now), "sounds" to JsonPrimitive(sounds)))
 
-    private fun DefaultWebSocketServerSession.push(msg: JsonObject) = pushText(msg.toString())
+    private fun DefaultWebSocketServerSession.push(to: PlayerId, msg: JsonObject) {
+        val text = msg.toString()
+        trace?.message(inbound = false, who = to, text = text)
+        pushText(text)
+    }
 
     /** Never waits: a phone that can't keep up is dropped and will reconnect to the latest state. */
     private fun DefaultWebSocketServerSession.pushText(text: String) {
         if (outgoing.trySend(Frame.Text(text)).isFailure) scope.launch { close(CloseReason(CloseReason.Codes.TRY_AGAIN_LATER, "slow")) }
     }
 
-    private suspend fun DefaultWebSocketServerSession.refuse(reason: String) = sayAndClose("refused", reason)
+    private suspend fun DefaultWebSocketServerSession.refuse(reason: String, who: PlayerId? = null) = sayAndClose("refused", reason, who)
 
-    private suspend fun DefaultWebSocketServerSession.sayAndClose(type: String, reason: String) {
+    private suspend fun DefaultWebSocketServerSession.sayAndClose(type: String, reason: String, who: PlayerId?) {
+        val text = buildJsonObject { put("t", type); put("reason", reason) }.toString()
+        trace?.message(inbound = false, who = who, text = text)
         runCatching {
-            send(Frame.Text(buildJsonObject { put("t", type); put("reason", reason) }.toString()))
+            send(Frame.Text(text))
             close(CloseReason(CloseReason.Codes.NORMAL, type))
         }
     }
