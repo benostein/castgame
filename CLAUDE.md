@@ -31,6 +31,7 @@ Host WebView   --ws-->
 - `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game and its options, teams, who plays and who watches, reconnect by secret, snapshots). `words/` is what the word games share. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop, and `DevTools.kt` feeds `web/dev/`, for this machine only as it shows everyone's hands. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's game screen is the player page in a WebView on `127.0.0.1`.
+  Release builds are shrunk by R8 (`app/proguard-rules.pro`), and debug ones aren't. After adding a library, or anything looked up by name, try a release build on a device.
 - `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `sound.js` (see Sounds) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
@@ -39,7 +40,7 @@ The TV page updates by itself (every merge to main) and the app doesn't, so eith
 
 ## CI
 
-`.github/workflows/ci.yml` runs the engine and server tests, Android lint and a debug build, the web tests, and every game in Chrome (`tests/browser/`, which keeps screenshots of each run) on every pull request. On main, once they've passed, it publishes `web/` (without `dev/`) to GitHub Pages, which is the live TV page. The Cast console has the address of `web/tv/`, so that path can't change.
+`.github/workflows/ci.yml` runs the engine and server tests, Android lint, a debug and a release build, the web tests, and every game in Chrome (`tests/browser/`, which keeps screenshots of each run) on every pull request. On main, once they've passed, it publishes `web/` (without `dev/`) to GitHub Pages, which is the live TV page. The Cast console has the address of `web/tv/`, so that path can't change.
 
 ## Room flow
 

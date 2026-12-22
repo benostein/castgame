@@ -35,7 +35,8 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :app:lintDebug :app:assembleDebug
+      # The release is shrunk, which can break in ways a debug build doesn't. Unsigned here.
+      - run: ./gradlew :app:lintDebug :app:assembleDebug :app:assembleRelease
 
   web:
     name: Web pages
