@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-CastGame is an Android app for playing games with family and friends on a Chromecast. Only the host needs the app. Everyone else scans a QR code and plays in their phone's browser, on the same Wi-Fi. Sibling of CastPic (`../castpic`): same font, surfaces and motion, blue accent instead of red. First game: Crosstiles, an original crossword tile game.
+CastGame is an Android app for playing games with family and friends on a Chromecast. Only the host needs the app. Everyone else scans a QR code and plays in their phone's browser, on the same Wi-Fi. Sibling of [CastPic](https://github.com/benostein/castpic): same font, surfaces and motion, blue accent instead of red. The games are Crosstiles, Sketch It, Tile Heist and Countdown.
 
 ## Commands
 
@@ -50,7 +50,7 @@ The host can stop a game part-way (`end`): the scores as they stand are final an
 
 What carries over between games is a count of wins per person, kept as long as the room is. Points don't, because games score on different scales. Everyone in a tie or a winning team gets a win; nobody does if nobody scored.
 
-The join, room and setup screens live in `web/player/` and `web/tv/`, as do the bar over a game (the name, and the host's skip and end menu) and the strip under a finished one (Play again, or what everyone's waiting for). A game module only draws the game and its result, with `winsTag` by each name. Every phone gets the same layout; only what the host can tap differs. A guest never sees a control they can't use: show them the answer as text (`optionRow` does this).
+The join, room and setup screens live in `web/player/` and `web/tv/`, as do the bar over a game (the name, and the host's skip and end menu) and the strip under a finished one (Play again, or what everyone's waiting for). A game module only draws the game and its result, with `winsTag` by each name in the final scores. Leave it out where it would sit right beside the score with nothing to tell the two numbers apart. Every phone gets the same layout; only what the host can tap differs. A guest never sees a control they can't use: show them the answer as text (`optionRow` does this).
 
 When the host stops, the room is saved. The home screen only mentions the past if a game was left unfinished: "Carry on" restores it, "Play something else" drops the game but keeps the room (same code, same people) unless it's over 12 hours old. "Host a game" does the same when nothing is unfinished. Guests get `stopped`, not `refused`: their pages keep trying and rejoin if the room opens again.
 

@@ -135,7 +135,6 @@
 .th-scores .dot { flex: none; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--seat); }
 .th-scores .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .th-scores .you .name { font-weight: 600; }
-.th-scores .wins { margin-left: 8px; }
 .th-scores .points { margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- TV ---------- */
