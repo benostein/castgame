@@ -15,7 +15,7 @@ npm run render:readme  # the GitHub README images, into ../docs/images/ (committ
 npm run states       # plays the moments again, into states/ (needs the JDK, like the app)
 ```
 
-`out/` isn't committed. `states/` is, so rendering doesn't need Gradle.
+`out/` is committed, so the repo has what's on the listing: render again after a change that shows, and commit the images with it. `states/` is committed too, so rendering doesn't need Gradle.
 
 ## What to edit
 
@@ -60,7 +60,7 @@ The device is sized like a Galaxy Z Fold (`FOLD_DP` in `src/app-ui.js`), and the
 
 ## README images
 
-`npm run render:readme` writes two images to `docs/images/` for the top-level README. Unlike `out/` they're committed, so run it again after changing a slide they show.
+`npm run render:readme` writes two images to `docs/images/` for the top-level README. Run it again after changing a slide they show.
 
 - `banner.png` (1280 x 640) also suits the repo's social preview (GitHub > Settings > Social preview).
 - `screenshots.png` is the slides listed in `readme.strip`, see-through around them so it works in light and dark mode.

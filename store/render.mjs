@@ -102,7 +102,9 @@ if (args.includes('--serve')) {
     { id: S.feature.id, size: S.sizes.feature, file: `${S.feature.id}.png` },
     { id: S.icon.id, size: S.sizes.icon, file: `${S.icon.id}.png` },
   ].filter((j) => !args.length || args.some((a) => j.id.includes(a)));
-  const browser = await chromium.launch({ channel: 'chrome' });
+  // Without the graphics card, which draws gradients and edges slightly differently each time: the images are committed,
+  // so only a real change should show up in git.
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-gpu'] });
   try {
     await mkdir(join(out, 'phone'), { recursive: true });
     await mkdir(join(out, 'foldable'), { recursive: true });
