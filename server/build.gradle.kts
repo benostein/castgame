@@ -16,9 +16,10 @@ tasks.named<JavaExec>("run") {
     workingDir = rootDir
 }
 
-// GameIconsTest reads these, so a changed icon has to run the tests again.
+// Tests read these, so changing one has to run them again.
 tasks.test {
     inputs.dir(rootProject.file("web/games"))
+    inputs.file(rootProject.file("web/tv/tv.js"))
     inputs.file(rootProject.file("docs/game-icons.md"))
     systemProperty("castgame.root", rootDir.path)
 }

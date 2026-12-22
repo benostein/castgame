@@ -2,7 +2,8 @@
 // tells it to; nothing here decides anything about a game.
 //
 // Messages arrive on NS (JSON). One every time something changes:
-//   {t:"state", rev, now, joinUrl, room, public}
+//   {t:"state", v, rev, now, joinUrl, room, public}
+//     v       which messages the app sends, see VERSION
 //     room    who's here, which game if one's picked, and the phase (see Room.kt)
 //     public  the game's shared view, or null before a game
 //     joinUrl the address for the QR code, or null if the phone doesn't know its address yet
@@ -19,10 +20,19 @@ import { createSounds } from '../shared/sound.js';
 import { lastGameLine, winsTag } from '../shared/ui.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
+/**
+ * This page updates by itself and the app doesn't, so they can be from different times. Goes up with
+ * TV_VERSION in GameServer.kt, which says when. Apps from before there was one count as 1.
+ */
+const VERSION = 1;
+const APP_IS_OLD = "Update CastGame on the host's phone to keep playing";
+const TV_IS_OLD = 'The TV is behind the app. Stop casting, then connect again.';
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug') || typeof cast === 'undefined';
 
 const splash = document.getElementById('splash');
+const splashHint = splash.querySelector('.hint');
+const WELCOME = splashHint.textContent;
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
 const qr = document.getElementById('qr');
@@ -49,6 +59,14 @@ const sounds = createSounds();
 sounds.wake();
 sounds.prepare();
 
+/** Nothing can be shown, so say why and what to do about it. */
+function showProblem(text) {
+  ticks.forEach(clearTimeout);
+  unmountGame();
+  splashHint.textContent = text;
+  show('splash');
+}
+
 function show(screen) {
   splash.classList.toggle('hidden', screen !== 'splash');
   lobby.classList.toggle('hidden', screen !== 'lobby');
@@ -64,9 +82,17 @@ function handle(msg) {
     lastRev = -1;
     ticks.forEach(clearTimeout);
     unmountGame();
+    splashHint.textContent = WELCOME;
     return show('splash');
   }
   if (msg.t !== 'state') return;
+  const theirs = msg.v ?? 1;
+  if (theirs !== VERSION) {
+    state = null;
+    heard = null;
+    loading = null;
+    return showProblem(theirs < VERSION ? APP_IS_OLD : TV_IS_OLD);
+  }
   // A new room starts its revisions again, so only ignore older ones from the same room.
   if (state && msg.rev < lastRev && msg.joinUrl === state.joinUrl) return;
   lastRev = msg.rev;
@@ -196,8 +222,11 @@ function renderGame() {
     game.view.update(state);
     gameSounds();
   }).catch((e) => {
-    if (loading === key) loading = null;
     console.error(e);
+    if (loading !== key) return;
+    loading = null;
+    // Most likely a game this page doesn't have yet, from an app that's newer than it.
+    if (state?.room.phase === 'game' && gameKey() === key) showProblem(TV_IS_OLD);
   });
 }
 

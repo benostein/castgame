@@ -1,7 +1,7 @@
 // Crosstiles on the TV: the board, whose turn it is, the scores and the last move.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { winsTag } from '../../shared/ui.js';
+import { resultTitle, winsTag } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 
 /** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
@@ -84,9 +84,8 @@ export function mount(root) {
 
     const nextTurn = p.over ? `over:${p.winners}` : `turn:${p.turn}`;
     if (p.over) {
-      const names = p.winners.map((id) => player(id).name);
       turn.className = 'ct-tv-turn over';
-      turn.textContent = names.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} wins`;
+      turn.textContent = resultTitle(p.winners.map((id) => player(id).name));
     } else {
       const who = player(p.turn);
       turn.className = `ct-tv-turn seat-${who.colour}`;

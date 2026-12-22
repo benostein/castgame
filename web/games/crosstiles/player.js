@@ -13,7 +13,7 @@
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
+import { optionRow, resultTitle, watchingLine, winsTag } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 import { createDrag } from './drag.js';
 
@@ -557,11 +557,10 @@ export function mount(root, api) {
       if (!overlay.querySelector('.ct-letters')) { overlay.hidden = true; overlay.replaceChildren(); }
       return;
     }
-    const names = p.winners.map(nameOf);
-    const title = p.winners.length > 1 ? `${names.join(' and ')} tie` : `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
+    const names = [...p.winners].sort((a, b) => (b === state.you) - (a === state.you)).map(nameOf);
     const ranked = [...p.players].sort((a, b) => b.score - a.score);
     overlay.replaceChildren(h('div.ct-sheet',
-      h('h2', title),
+      h('h2', resultTitle(names)),
       h('ul.ct-results', ranked.map((entry) => h(`li.seat-${player(entry.id).colour}`,
         h('span.dot'),
         h('span.name', nameOf(entry.id)),

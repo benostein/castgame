@@ -139,7 +139,7 @@ class GameServer(
 
     private val _tv = MutableStateFlow<String?>(null)
 
-    /** The latest message for the TV, as JSON: {t:"state", rev, now, sounds, joinUrl, room, public}. */
+    /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, joinUrl, room, public}. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
     /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
@@ -332,22 +332,28 @@ class GameServer(
     }
 
     private fun publishTv() {
-        val state = JsonObject(complete(room.tvState(), clock()) + ("joinUrl" to JsonPrimitive(joinUrl)))
+        val state = JsonObject(complete(room.tvState(), clock()) + mapOf("v" to JsonPrimitive(TV_VERSION), "joinUrl" to JsonPrimitive(joinUrl)))
         val text = state.toString()
         _tv.value = text
         trace?.message(inbound = false, who = Trace.TV, text = text)
         tvSockets.forEach { it.pushText(text) }
     }
 
-    private fun scheduleTimer() {
+    private fun scheduleTimer(atLeast: Long = 0) {
         timer?.cancel()
         val deadline = room.nextDeadline() ?: return
         timer = scope.launch {
-            delay((deadline - clock()).coerceAtLeast(0))
+            delay((deadline - clock()).coerceAtLeast(atLeast))
             lock.withLock {
                 // changed() replaces this job; it must not cancel the one it's running in.
                 timer = null
-                if (room.tick(clock())) changed() else scheduleTimer()
+                try {
+                    if (room.tick(clock())) changed() else scheduleTimer()
+                } catch (e: Exception) {
+                    // Without another go the clock would stay stopped until somebody made a move.
+                    System.err.println("GameServer: the game's timer failed: $e")
+                    scheduleTimer(atLeast = TIMER_RETRY_MS)
+                }
             }
         }
     }
@@ -401,6 +407,15 @@ class GameServer(
 
     companion object {
         const val DEFAULT_PORT = 8765
+
+        /**
+         * Which TV messages this app sends. The TV page is on the web and updates by itself, while the
+         * app stays as it was installed, so each has to be able to tell the other is from another time.
+         * Goes up with VERSION in web/tv/tv.js when a change to the messages would leave an older TV
+         * page or an older app showing something wrong. Adding something new doesn't need it.
+         */
+        const val TV_VERSION = 1
+        private const val TIMER_RETRY_MS = 1_000L
 
         /** Tells the TV there's no room any more. */
         const val IDLE = """{"t":"idle"}"""

@@ -531,8 +531,26 @@ class RoomTest {
     fun snapshotsThatCannotBeReadAreDropped() {
         assertNull(Room.restore("not json", games, now = 0))
         assertNull(Room.restore("""{"token":"t","hostKey":"h","players":[],"gameId":"crosstiles","options":{},"session":null,"rev":3}""", games, now = 0))
-        val (room, _, _) = started()
-        assertNull(Room.restore(room.snapshot(), games = emptyList(), now = 0))
+    }
+
+    @Test
+    fun aGameThatCannotBeCarriedOnLeavesTheRoomAsItWas() {
+        val (room, host, guests) = started()
+        val winner = room.score()
+        room.handle(host.id, msg("end"), 0)
+        room.handle(host.id, msg("start"), 0)
+        // As if an update had renamed something the game saves.
+        val changed = room.snapshot().replace("\\\"racks\\\"", "\\\"hands\\\"")
+        assertNotEquals(room.snapshot(), changed)
+        val withoutTheGame = room.snapshot() to emptyList<GameDefinition>()
+        for ((snapshot, build) in listOf(changed to games, withoutTheGame)) {
+            val restored = Room.restore(snapshot, build, now = 0)!!
+            assertEquals("room", restored.tvState().phase())
+            assertFalse(restored.hasUnfinishedGame)
+            assertEquals("token", restored.token)
+            assertEquals(1, restored.tvState().wins(winner))
+            assertEquals(guests.single().id, (restored.join("", guests.single().secret, null) as JoinResult.Joined).player.id)
+        }
     }
 
     @Test

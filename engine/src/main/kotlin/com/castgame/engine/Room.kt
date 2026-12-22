@@ -467,14 +467,17 @@ class Room(
         }
 
         /**
-         * Null if the snapshot can't be carried on: it's from an older format, or for a game
-         * this build no longer has. Nobody is connected yet, so a restored game starts paused.
+         * Null if the snapshot can't be read at all. If it's only the game that can't be carried on
+         * (an update changed how it's saved, or this build no longer has it), the room comes back at
+         * the shelf: the people, their wins and the join code are still good. Nobody is connected
+         * yet, so a restored game starts paused.
          */
         fun restore(snapshot: String, games: List<GameDefinition>, now: Long, rng: Random = Random.Default): Room? {
             val s = runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull() ?: return null
             if (s.v != SNAPSHOT_VERSION) return null
-            val game = s.gameId?.let { id -> games.firstOrNull { it.id == id } ?: return null }
-            val restored = runCatching { s.session?.let { game?.restore(it, rng) } }.getOrElse { return null }
+            val game = games.firstOrNull { it.id == s.gameId }
+            val restored = s.session?.let { saved -> runCatching { game?.restore(saved, rng) }.getOrNull() }
+            val lost = s.gameId != null && (game == null || (s.session != null && restored == null))
             return Room(s.token, s.hostKey, games, rng).apply {
                 players = s.players
                 gameId = s.gameId
@@ -488,6 +491,7 @@ class Room(
                 remembered = s.remembered
                 // Ahead of anything a client saw before the restart.
                 rev = s.rev + 1
+                if (lost) backToShelf()
                 syncPause(now)
             }
         }
