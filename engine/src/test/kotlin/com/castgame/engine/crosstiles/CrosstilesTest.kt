@@ -1,6 +1,10 @@
 package com.castgame.engine.crosstiles
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
+import com.castgame.engine.words.Definitions
+import com.castgame.engine.words.Tiles
+import com.castgame.engine.words.WordList
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,7 +40,7 @@ class CrosstilesTest {
             racks = racks.mapValues { it.value.toList() },
             scores = racks.mapValues { 0 },
             timerSeconds = timer,
-            deadline = deadline,
+            clock = Clock(deadline),
         ),
         words, definitions, Random(1),
     )
@@ -252,7 +256,7 @@ class CrosstilesTest {
         // Paused long after the deadline (a game restored the next day): a short grace, not an instant timeout.
         s.setPaused(true, 500_000)
         s.setPaused(false, 600_000)
-        assertEquals(600_000L + Crosstiles.MIN_RESUME_MS, s.nextDeadline())
+        assertEquals(600_000L + Clock.MIN_RESUME_MS, s.nextDeadline())
         assertEquals("a", s.state.order[s.state.turn])
     }
 

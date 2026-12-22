@@ -8,25 +8,10 @@
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
+import { watchingLine, winsTag } from '../../shared/ui.js';
 import { letterCount, loadStyle, ranked, renderBlanks } from './common.js';
 
-const WORD_CHOICES = [['easy', 'Easy'], ['mixed', 'Mixed'], ['hard', 'Hard']];
-const GUESS_CHOICES = [['typed', 'Typed'], ['aloud', 'Out loud']];
-const TIME_CHOICES = [[60, '60s'], [80, '80s'], [120, '2 min']];
-const LAP_CHOICES = [[1, '1'], [2, '2'], [3, '3']];
 const LEVELS = ['Easy', 'Medium', 'Hard'];
-
-/** Game setup. Everyone sees the settings; only the host can change them. */
-export function renderOptions(el, { options, canEdit, set }) {
-  const row = (label, key, choices) => optionRow(label, choices, options[key], canEdit, (value) => set({ [key]: value }));
-  el.replaceChildren(
-    row('Words', 'words', WORD_CHOICES),
-    row('Guesses', 'guessing', GUESS_CHOICES),
-    row('Time to draw', 'time', TIME_CHOICES),
-    row('Turns each', 'laps', LAP_CHOICES),
-  );
-}
 
 export function mount(root, api) {
   let state = null;

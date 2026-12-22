@@ -8,28 +8,17 @@
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { listNames, optionRow, watchingLine, winsTag } from '../../shared/ui.js';
+import { listNames, watchingLine, winsTag } from '../../shared/ui.js';
 import { describeAway, loadStyle, msLeft, playerOf, resultTitle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, say, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
 import { createSums } from './sums.js';
 
-const TIME_CHOICES = [[30, '30s'], [45, '45s'], [60, '60s']];
-const LENGTH_CHOICES = [['short', '3'], ['normal', '7'], ['long', '10']];
 // The same as in Countdown.kt, as is the conundrum's five seconds below.
 const MIN_WORD = 2;
 const MOST_AWAY = 10;
 const RESEND_MS = 700;
 const MOST_TRIES = 3;
-
-/** Game setup. Everyone sees the settings; only the host can change them. */
-export function renderOptions(el, { options, canEdit, set }) {
-  const row = (label, key, choices) => optionRow(label, choices, options[key], canEdit, (value) => set({ [key]: value }));
-  el.replaceChildren(
-    row('Rounds', 'length', LENGTH_CHOICES),
-    row('Time to think', 'time', TIME_CHOICES),
-  );
-}
 
 export function mount(root, api) {
   let state = null;

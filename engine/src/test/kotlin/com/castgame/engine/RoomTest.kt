@@ -2,8 +2,8 @@ package com.castgame.engine
 
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
-import com.castgame.engine.crosstiles.Definitions
-import com.castgame.engine.tileheist.Lexicon
+import com.castgame.engine.words.Definitions
+import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject

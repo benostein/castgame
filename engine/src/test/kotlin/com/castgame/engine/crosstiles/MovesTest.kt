@@ -1,6 +1,9 @@
 package com.castgame.engine.crosstiles
 
 import com.castgame.engine.crosstiles.Layout.Premium
+import com.castgame.engine.words.BundledDefinitions
+import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Tiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,9 +126,9 @@ class MovesTest {
     @Test
     fun usingAllSevenTilesEarnsTheBonus() {
         val check = legal(checkMove(emptyBoard(), tiles("RETAINS", 7, 4), anyWord))
-        assertEquals(Tiles.FULL_RACK_BONUS, check.bonus)
+        assertEquals(Rack.FULL_BONUS, check.bonus)
         // R2 E1 T2 A2 I1 N2 S1, doubled on the centre. (7,5) and (7,9) are double letters under the E and N.
-        assertEquals((11 + 1 + 2) * 2 + Tiles.FULL_RACK_BONUS, check.score)
+        assertEquals((11 + 1 + 2) * 2 + Rack.FULL_BONUS, check.score)
     }
 
     @Test

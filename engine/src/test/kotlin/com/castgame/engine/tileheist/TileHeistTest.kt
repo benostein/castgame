@@ -1,7 +1,10 @@
 package com.castgame.engine.tileheist
 
 import com.castgame.engine.ActionResult
-import com.castgame.engine.crosstiles.BundledWords
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
+import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -29,7 +32,7 @@ class TileHeistTest {
     private val letters = "CATOSEXXX"
 
     private fun session(sides: List<List<String>> = listOf(listOf("ann"), listOf("bob"))) = TileHeistSession(
-        TileHeistState(sides, 3, letters, List(9) { -1 }, List(9) { 0 }, playMs = 60_000, phase = Phase.PLAY, deadline = 60_000),
+        TileHeistState(sides, 3, letters, List(9) { -1 }, List(9) { 0 }, playMs = 60_000, phase = Phase.PLAY, clock = Clock(60_000)),
         words,
     )
 
@@ -106,10 +109,10 @@ class TileHeistTest {
     @Test
     fun badPathsAreRefused() {
         val s = session()
-        assertEquals(TileHeist.GARBLED, s.no("ann", 0, 2, 1))        // C and T don't touch
-        assertEquals(TileHeist.GARBLED, s.no("ann", 0, 1, 0))        // the same tile twice
-        assertEquals(TileHeist.GARBLED, s.no("ann", 0, 1, 9))        // off the grid
-        assertEquals(TileHeist.GARBLED, s.no("ann"))
+        assertEquals(GARBLED, s.no("ann", 0, 2, 1))        // C and T don't touch
+        assertEquals(GARBLED, s.no("ann", 0, 1, 0))        // the same tile twice
+        assertEquals(GARBLED, s.no("ann", 0, 1, 9))        // off the grid
+        assertEquals(GARBLED, s.no("ann"))
         assertEquals("Words need at least 3 letters", s.no("ann", 1, 2))
         assertEquals("XXX isn't in the word list", s.no("ann", 6, 7, 8))
         assertEquals("You're not in this game", s.no("zed", 0, 1, 2))
@@ -165,35 +168,16 @@ class TileHeistTest {
     }
 
     @Test
-    fun optionsSetTheTeamsTimeAndGrid() {
-        val options = JsonObject(mapOf("teams" to JsonPrimitive("two"), "time" to JsonPrimitive(5)))
-        val s = game.create(listOf("a", "b", "c", "d", "e"), options, Random(1), 0) as TileHeistSession
-        assertEquals(listOf(listOf("a", "c", "e"), listOf("b", "d")), s.state.sides)
-        assertEquals(60_000, s.state.playMs)
+    fun optionsSetTheTimeAndPeopleSetTheGrid() {
+        val players = listOf("a", "b", "c", "d", "e")
+        val sides = listOf(listOf("a", "c", "e"), listOf("b", "d"))
+        val s = game.create(players, JsonObject(mapOf("time" to JsonPrimitive(300))), Random(1), 0, sides) as TileHeistSession
+        assertEquals(sides, s.state.sides)
+        assertEquals(300_000, s.state.playMs)
         assertEquals(7, s.state.size)
-    }
-
-    private fun sides(second: String, vararg players: String): List<List<String>> {
-        val options = JsonObject(game.defaultOptions + mapOf("teams" to JsonPrimitive("two"), "second" to JsonPrimitive(second)))
-        return (game.create(players.toList(), options, Random(1), 0) as TileHeistSession).state.sides
-    }
-
-    @Test
-    fun theHostChoosesTheTeams() {
-        assertEquals(listOf(listOf("d", "a"), listOf("c", "b")), sides("b,c", "d", "c", "a", "b"))
-        assertEquals(listOf(listOf("a", "b"), listOf("c")), sides("c,gone", "a", "b", "c"))
-    }
-
-    @Test
-    fun anEmptyTeamIsDealtAgain() {
-        // By id, whatever order the room deals people in, so it matches the setup screen.
-        for (second in listOf("", "gone", "a,b,c")) assertEquals(listOf(listOf("c", "a"), listOf("b")), sides(second, "c", "b", "a"))
-    }
-
-    @Test
-    fun twoPeopleAlwaysPlayAlone() {
-        val s = game.create(listOf("a", "b"), JsonObject(mapOf("teams" to JsonPrimitive("two"))), Random(1), 0) as TileHeistSession
-        assertEquals(listOf(listOf("a"), listOf("b")), s.state.sides)
+        val alone = game.create(players.take(2), game.defaultOptions, Random(1), 0) as TileHeistSession
+        assertEquals(listOf(listOf("a"), listOf("b")), alone.state.sides)
+        assertEquals(6, alone.state.size)
     }
 
     @Test
@@ -210,7 +194,7 @@ class TileHeistTest {
 
     @Test
     fun surveyFindsEveryWordOnce() {
-        val survey = words.survey(letters, 3)
+        val survey = Grid.survey(letters, 3, words)
         // All but TOE: the T and the O don't touch. COAT, COATS, OAT: O and A do.
         assertEquals(8, survey.words)
         assertEquals(6, survey.covered)
@@ -224,7 +208,7 @@ class TileHeistTest {
             val letters = Grid.deal(size, real, Random(seed))
             assertEquals(size * size, letters.length)
             assertFalse('Q' in letters)
-            val survey = real.survey(letters, size)
+            val survey = Grid.survey(letters, size, real)
             assertEquals("$letters has a tile in no word", size * size, survey.covered)
             assertTrue("$letters: ${survey.words} words, ${survey.long} long", survey.words >= 80 && survey.long >= 8)
         }

@@ -22,10 +22,22 @@ interface GameDefinition {
     val blurb: String
     val players: IntRange
 
-    /** Every option the host can change, with its default. Only these keys are accepted. */
-    val defaultOptions: JsonObject
+    /** What the host can choose on the setup screen, top to bottom. For teams, include [Teams.OPTION]. */
+    val options: List<GameOption<*>>
 
-    fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long): GameSession
+    val defaultOptions: JsonObject get() = JsonObject(options.associate { it.key to it.defaultJson })
+
+    /**
+     * [players] are in a random order. [sides] is who plays together, in the same order: one person
+     * each, unless this game can be played in teams and the host has turned them on.
+     */
+    fun create(
+        players: List<PlayerId>,
+        options: JsonObject,
+        rng: Random,
+        now: Long,
+        sides: List<List<PlayerId>> = players.map { listOf(it) },
+    ): GameSession
 
     fun restore(snapshot: String, rng: Random): GameSession
 }

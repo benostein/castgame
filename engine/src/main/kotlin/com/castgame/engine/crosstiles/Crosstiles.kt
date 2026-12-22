@@ -1,9 +1,21 @@
 package com.castgame.engine.crosstiles
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
 import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.boolean
+import com.castgame.engine.int
+import com.castgame.engine.putClock
+import com.castgame.engine.putStrings
+import com.castgame.engine.string
+import com.castgame.engine.withTheMost
+import com.castgame.engine.words.Definitions
+import com.castgame.engine.words.Tiles
+import com.castgame.engine.words.WordList
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -12,11 +24,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -41,14 +51,19 @@ class Crosstiles(
     override val blurb = "Build crossing words on a shared board."
     override val players = 2..4
 
-    /** timer: seconds per turn, 0 for no limit. */
-    override val defaultOptions = buildJsonObject { put(OPTION_TIMER, 0) }
+    override val options = listOf(TIMER)
 
-    override fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long): GameSession {
+    override fun create(
+        players: List<PlayerId>,
+        options: JsonObject,
+        rng: Random,
+        now: Long,
+        sides: List<List<PlayerId>>,
+    ): GameSession {
         require(players.size in this.players) { "Crosstiles needs ${this.players.first} to ${this.players.last} players" }
-        val timer = (options[OPTION_TIMER] as? JsonPrimitive)?.intOrNull?.coerceIn(0, MAX_TIMER_SECONDS) ?: 0
+        val timer = TIMER.of(options)
         val bag = Tiles.bag().shuffled(rng).toMutableList()
-        val racks = players.associateWith { List(Tiles.RACK_SIZE) { bag.removeAt(bag.lastIndex) } }
+        val racks = players.associateWith { List(Rack.SIZE) { bag.removeAt(bag.lastIndex) } }
         val state = CrosstilesState(
             order = players,
             board = emptyBoard(),
@@ -56,7 +71,7 @@ class Crosstiles(
             racks = racks,
             scores = players.associateWith { 0 },
             timerSeconds = timer,
-            deadline = if (timer > 0) now + timer * 1000L else null,
+            clock = if (timer > 0) Clock.start(now, timer * 1000L) else Clock(),
         )
         return CrosstilesSession(state, words, definitions, rng)
     }
@@ -65,14 +80,8 @@ class Crosstiles(
         CrosstilesSession(Json.decodeFromString(CrosstilesState.serializer(), snapshot), words, definitions, rng)
 
     companion object {
-        const val OPTION_TIMER = "timer"
-        const val MAX_TIMER_SECONDS = 600
-
-        /** The least time a turn has left when its clock restarts. */
-        internal const val MIN_RESUME_MS = 15_000L
-
-        /** For messages a real client never sends. */
-        internal const val GARBLED = "That didn't work. Try again."
+        /** Seconds per turn, or 0 for no limit. */
+        val TIMER = GameOption("timer", "Turn timer", 0, 0 to "Off", 60 to "1 min", 120 to "2 min", 180 to "3 min")
     }
 }
 
@@ -110,9 +119,7 @@ data class CrosstilesState(
     val pending: List<Placement> = emptyList(),
     val lastMove: LastMove? = null,
     val timerSeconds: Int = 0,
-    val deadline: Long? = null,
-    /** Time left on the turn while the clock is stopped; [deadline] is null meanwhile. */
-    val pausedRemaining: Long? = null,
+    val clock: Clock = Clock(),
     val over: Boolean = false,
     /** End-of-game changes to each score for tiles left on racks. */
     val adjustments: Map<PlayerId, Int> = emptyMap(),
@@ -140,28 +147,21 @@ class CrosstilesSession internal constructor(
     override val winners: List<PlayerId>
         get() {
             if (!state.over || !hasScores) return emptyList()
-            val best = state.scores.values.max()
-            return state.order.filter { state.scores[it] == best }
+            return state.order.withTheMost(state.scores)
         }
 
-    override fun nextDeadline(): Long? = state.deadline
+    override fun nextDeadline(): Long? = state.clock.deadline
 
     override fun onDeadline(now: Long) {
-        val deadline = state.deadline ?: return
+        val deadline = state.clock.deadline ?: return
         if (state.over || now < deadline) return
         missedTurn("timeout", now)
     }
 
+    private val turnMs: Long get() = state.timerSeconds * 1000L
+
     override fun setPaused(paused: Boolean, now: Long) {
-        if (state.over || state.timerSeconds == 0) return
-        val deadline = state.deadline
-        val remaining = state.pausedRemaining
-        if (paused && deadline != null) {
-            // A game restored long after its deadline still gets a moment to pick up the phone.
-            state = state.copy(deadline = null, pausedRemaining = (deadline - now).coerceAtLeast(Crosstiles.MIN_RESUME_MS))
-        } else if (!paused && remaining != null) {
-            state = state.copy(deadline = now + remaining, pausedRemaining = null)
-        }
+        state = state.copy(clock = state.clock.setPaused(paused, now, turnMs))
     }
 
     override fun skip(now: Long): Boolean {
@@ -203,16 +203,16 @@ class CrosstilesSession internal constructor(
                 scorelessTurn(LastMove(player, "pass"), state.racks, state.bag, now)
                 ActionResult.Ok
             }
-            else -> ActionResult.Rejected(Crosstiles.GARBLED)
+            else -> ActionResult.Rejected(GARBLED)
         }
     }
 
     /** Lays tiles out without committing them. Any arrangement is accepted so long as the tiles are the player's. */
     private fun place(player: PlayerId, action: JsonObject): ActionResult {
-        val tiles = (action["tiles"] as? JsonArray)?.map { parsePlacement(it) ?: return ActionResult.Rejected(Crosstiles.GARBLED) }
-            ?: return ActionResult.Rejected(Crosstiles.GARBLED)
-        if (tiles.size > Tiles.RACK_SIZE) return ActionResult.Rejected("Too many tiles")
-        if (tiles.any { !Layout.inBounds(it.r, it.c) || it.letter !in 'A'..'Z' }) return ActionResult.Rejected(Crosstiles.GARBLED)
+        val tiles = (action["tiles"] as? JsonArray)?.map { parsePlacement(it) ?: return ActionResult.Rejected(GARBLED) }
+            ?: return ActionResult.Rejected(GARBLED)
+        if (tiles.size > Rack.SIZE) return ActionResult.Rejected("Too many tiles")
+        if (tiles.any { !Layout.inBounds(it.r, it.c) || it.letter !in 'A'..'Z' }) return ActionResult.Rejected(GARBLED)
         state.racks.getValue(player).without(tiles.map { it.rackTile })
             ?: return ActionResult.Rejected("Those aren't your tiles")
         state = state.copy(pending = tiles)
@@ -262,10 +262,10 @@ class CrosstilesSession internal constructor(
 
     private fun swap(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         val tiles = (action["tiles"] as? JsonArray)
-            ?.map { (it as? JsonPrimitive)?.contentOrNull?.singleOrNull() ?: return ActionResult.Rejected(Crosstiles.GARBLED) }
-            ?: return ActionResult.Rejected(Crosstiles.GARBLED)
+            ?.map { (it as? JsonPrimitive)?.contentOrNull?.singleOrNull() ?: return ActionResult.Rejected(GARBLED) }
+            ?: return ActionResult.Rejected(GARBLED)
         if (tiles.isEmpty()) return ActionResult.Rejected("Choose tiles to swap")
-        if (state.bag.size < Tiles.RACK_SIZE) return ActionResult.Rejected("Not enough tiles left in the bag to swap")
+        if (state.bag.size < Rack.SIZE) return ActionResult.Rejected("Not enough tiles left in the bag to swap")
         val kept = state.racks.getValue(player).without(tiles) ?: return ActionResult.Rejected("Those aren't your tiles")
 
         val drawn = state.bag.takeLast(tiles.size)
@@ -285,8 +285,7 @@ class CrosstilesSession internal constructor(
             turn = (state.turn + 1) % state.order.size,
             moves = state.moves + 1,
             pending = emptyList(),
-            deadline = if (state.timerSeconds > 0) now + state.timerSeconds * 1000L else null,
-            pausedRemaining = null,
+            clock = if (turnMs > 0) Clock.start(now, turnMs) else Clock(),
         )
     }
 
@@ -302,15 +301,14 @@ class CrosstilesSession internal constructor(
             adjustments = adjustments,
             moves = state.moves + 1,
             pending = emptyList(),
-            deadline = null,
-            pausedRemaining = null,
+            clock = Clock(),
             over = true,
         )
     }
 
     override fun publicView(): JsonElement = buildJsonObject {
         put("size", Layout.SIZE)
-        putJsonArray("layout") { Layout.rows.forEach { add(JsonPrimitive(it)) } }
+        putStrings("layout", Layout.rows)
         putJsonObject("values") { Tiles.values.forEach { (letter, value) -> put(letter.toString(), value) } }
         // Upper case for a letter tile, lower case for a blank standing in for that letter.
         putJsonArray("board") {
@@ -338,18 +336,17 @@ class CrosstilesSession internal constructor(
         put("pending", placementsJson(state.pending))
         put("lastMove", state.lastMove?.let { Json.encodeToJsonElement(LastMove.serializer(), it) } ?: JsonNull)
         put("timer", state.timerSeconds)
-        put("deadline", state.deadline?.let(::JsonPrimitive) ?: JsonNull)
-        put("paused", state.pausedRemaining != null)
+        putClock(state.clock, turnMs)
         put("over", state.over)
         if (state.over) {
-            putJsonArray("winners") { winners.forEach { add(JsonPrimitive(it)) } }
+            putStrings("winners", winners)
         }
     }
 
     override fun privateView(player: PlayerId): JsonElement = buildJsonObject {
         val rack = state.racks[player] ?: return@buildJsonObject
         putJsonArray("rack") { rack.forEach { add(JsonPrimitive(it.toString())) } }
-        put("canSwap", state.bag.size >= Tiles.RACK_SIZE)
+        put("canSwap", state.bag.size >= Rack.SIZE)
         if (!state.over && player == current && state.pending.isNotEmpty()) put("preview", preview())
     }
 
@@ -377,15 +374,13 @@ class CrosstilesSession internal constructor(
 
     private fun parsePlacement(e: JsonElement): Placement? {
         val o = e as? JsonObject ?: return null
-        val r = (o["r"] as? JsonPrimitive)?.intOrNull ?: return null
-        val c = (o["c"] as? JsonPrimitive)?.intOrNull ?: return null
+        val r = o.int("r") ?: return null
+        val c = o.int("c") ?: return null
         val letter = o.string("letter")?.singleOrNull() ?: return null
-        val blank = (o["blank"] as? JsonPrimitive)?.booleanOrNull ?: false
+        val blank = o.boolean("blank") ?: false
         return Placement(r, c, letter, blank)
     }
 }
-
-private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 /** This rack with [tiles] taken out, or null if it doesn't hold them all. */
 internal fun List<Char>.without(tiles: List<Char>): List<Char>? {

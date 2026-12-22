@@ -53,3 +53,11 @@ object Layout {
 
     fun inBounds(r: Int, c: Int) = r in 0 until SIZE && c in 0 until SIZE
 }
+
+/** The tiles a player holds. */
+object Rack {
+    const val SIZE = 7
+
+    /** Extra points for playing a whole rack in one move. */
+    const val FULL_BONUS = 40
+}

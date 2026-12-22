@@ -5,10 +5,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -79,6 +81,15 @@ class Room(
         private set
     var session: GameSession? = null
         private set
+
+    /** Who the host has put on the second team. Kept from one game to the next, as people do. */
+    private var secondTeam: Set<PlayerId> = emptySet()
+
+    /** The two teams, in the order people joined, or null if the picked game isn't being played in teams. */
+    private val teams: List<List<PlayerId>>?
+        get() = playing.map { it.id }.let { ids ->
+            if (game?.let { Teams.areOn(it, options, ids.size) } == true) Teams.split(ids, secondTeam) else null
+        }
 
     /**
      * People who are only watching because they were away when the game was picked, or came in
@@ -200,7 +211,7 @@ class Room(
                 val picked = games[msg.string("game")] ?: return "No such game"
                 session = null
                 gameId = picked.id
-                options = remembered[picked.id]?.let { picked.defaultOptions.updatedWith(it) } ?: picked.defaultOptions
+                options = picked.defaultOptions.updatedWith(remembered[picked.id] ?: picked.defaultOptions, picked.options)
                 // Everyone who's here is in by default; if that's too many, the latest to join watch.
                 val (here, away) = players.partition { it.connected }
                 waiting = away.mapTo(HashSet()) { it.id }
@@ -215,7 +226,7 @@ class Room(
                 hostBetweenGames()?.let { return it }
                 val picked = game ?: return "Pick a game first"
                 val target = players.firstOrNull { it.id == msg.string("id") } ?: return "No such player"
-                val play = (msg["playing"] as? JsonPrimitive)?.booleanOrNull ?: return "That didn't work. Try again."
+                val play = (msg["playing"] as? JsonPrimitive)?.booleanOrNull ?: return GARBLED
                 if (play && target.id in watching && playing.size >= picked.players.last) {
                     return "${picked.name} takes up to ${picked.players.last}. Take someone out first."
                 }
@@ -226,9 +237,21 @@ class Room(
             }
             "options" -> {
                 hostBetweenGames()?.let { return it }
-                val given = msg["options"] as? JsonObject ?: return "That didn't work. Try again."
-                options = options.updatedWith(given)
-                gameId?.let { remembered = remembered + (it to options) }
+                val given = msg["options"] as? JsonObject ?: return GARBLED
+                val picked = game ?: return "Pick a game first"
+                options = options.updatedWith(given, picked.options)
+                remembered = remembered + (picked.id to options)
+                rev++
+            }
+            // Moves someone across to the other team.
+            "team" -> {
+                hostBetweenGames()?.let { return it }
+                val (first, second) = teams ?: return "This game isn't in teams"
+                val id = (first + second).firstOrNull { it == msg.string("id") } ?: return "They're not playing"
+                if ((if (id in first) first else second).size == 1) return "A team needs somebody in it"
+                val moved = if (id in second) second - id else second + id
+                // Whoever's sitting this one out keeps the team they had.
+                secondTeam = secondTeam - (first + second).toSet() + moved
                 rev++
             }
             "start" -> {
@@ -237,7 +260,9 @@ class Room(
                 val picked = game ?: return "Pick a game first"
                 if (inGame) nextIn().forEach(::dealIn)
                 startRequirement()?.let { return it }
-                session = picked.create(playing.map { it.id }.shuffled(rng), options, rng, now)
+                val order = playing.map { it.id }.shuffled(rng)
+                val sides = teams?.map { team -> order.filter { it in team } } ?: order.map { listOf(it) }
+                session = picked.create(order, options, rng, now, sides)
                 round++
                 rev++
                 syncPause(now)
@@ -270,7 +295,7 @@ class Room(
             }
             "act" -> {
                 val current = session ?: return "There's no game on"
-                val action = msg["a"] as? JsonObject ?: return "That didn't work. Try again."
+                val action = msg["a"] as? JsonObject ?: return GARBLED
                 val wasOver = current.isOver
                 when (val result = current.handle(from, action, now)) {
                     is ActionResult.Rejected -> return result.reason
@@ -278,7 +303,7 @@ class Room(
                 }
                 if (current.isOver && !wasOver) recordResult()
             }
-            else -> return "That didn't work. Try again."
+            else -> return GARBLED
         }
         return null
     }
@@ -331,6 +356,7 @@ class Room(
         })
         put("game", gameId?.let(::JsonPrimitive) ?: JsonNull)
         put("options", options)
+        if (session == null) game?.let { putSetup(it) }
         put("round", round)
         // For the host's menu: who could be skipped, and whether ending now would leave a result.
         put("waitingOn", session?.waitingOn?.let(::JsonPrimitive) ?: JsonNull)
@@ -371,6 +397,20 @@ class Room(
         if (missing != null) put("startRequirement", missing)
     }
 
+    /** What the setup screen shows under who's playing: the choices for this game, and the teams if it's in teams. */
+    private fun JsonObjectBuilder.putSetup(picked: GameDefinition) {
+        putJsonArray("setup") {
+            for (option in picked.options) if (playing.size >= option.minPlayers) add(buildJsonObject {
+                put("key", option.key)
+                put("label", option.label)
+                putJsonArray("choices") {
+                    for ((value, text) in option.choices) add(buildJsonArray { add(value); add(text) })
+                }
+            })
+        }
+        teams?.let { putJsonArray("teams") { for (team in it) add(buildJsonArray { team.forEach { id -> add(id) } }) } }
+    }
+
     /** Why the picked game can't start yet, or null if it can. */
     private fun startRequirement(): String? {
         val picked = game ?: return null
@@ -397,6 +437,7 @@ class Room(
         watching = watching - player.id
         waiting = waiting - player.id
         wins = wins - player.id
+        secondTeam = secondTeam - player.id
         rev++
     }
 
@@ -426,6 +467,7 @@ class Room(
             lastGame = lastGame,
             round = round,
             remembered = remembered,
+            secondTeam = secondTeam,
         ),
     )
 
@@ -447,6 +489,7 @@ class Room(
         val lastGame: LastGame? = null,
         val round: Int = 0,
         val remembered: Map<String, JsonObject> = emptyMap(),
+        val secondTeam: Set<PlayerId> = emptySet(),
     )
 
     companion object {
@@ -481,7 +524,8 @@ class Room(
             return Room(s.token, s.hostKey, games, rng).apply {
                 players = s.players
                 gameId = s.gameId
-                options = s.options
+                // What can be chosen may have changed since.
+                options = game?.defaultOptions?.updatedWith(s.options, game.options) ?: s.options
                 watching = s.watching
                 session = restored
                 waiting = s.waiting
@@ -489,6 +533,7 @@ class Room(
                 lastGame = s.lastGame
                 round = s.round
                 remembered = s.remembered
+                secondTeam = s.secondTeam
                 // Ahead of anything a client saw before the restart.
                 rev = s.rev + 1
                 if (lost) backToShelf()
@@ -497,11 +542,3 @@ class Room(
         }
     }
 }
-
-/** These options with [given]'s values: only for keys already here, and only values of the same kind. */
-private fun JsonObject.updatedWith(given: JsonObject) = JsonObject(mapValues { (key, old) ->
-    val new = given[key] as? JsonPrimitive
-    if (new != null && old is JsonPrimitive && new.isString == old.isString) new else old
-})
-
-private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

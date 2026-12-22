@@ -38,7 +38,7 @@ paralyzed plowshare practiced signaling skeptical sniveling spiraling sulfurous 
 
 
 def read(name):
-    with gzip.open(RESOURCES / "crosstiles" / name, "rt", encoding="utf-8") as f:
+    with gzip.open(RESOURCES / "words" / name, "rt", encoding="utf-8") as f:
         return f.read().splitlines()
 
 

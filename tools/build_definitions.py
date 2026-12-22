@@ -2,7 +2,7 @@
 """Builds the one-line meanings Crosstiles shows on the TV after a word is played.
 
 Source: WordNet 3.1 database files (https://wordnet.princeton.edu/download, licence in
-engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt). Each word in our word list gets the
+engine/src/main/resources/words/WORDNET-LICENSE.txt). Each word in our word list gets the
 commonest meaning WordNet has for it. Plurals, past tenses and so on point at their base word
 ("planes" -> "plane"). Words WordNet doesn't know simply have no meaning to show.
 
@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-RESOURCES = Path(__file__).resolve().parent.parent / "engine/src/main/resources/crosstiles"
+RESOURCES = Path(__file__).resolve().parent.parent / "engine/src/main/resources/words"
 WORDS = RESOURCES / "words.txt.gz"
 OUT = RESOURCES / "definitions.txt.gz"
 LONGEST = 110  # one or two lines on the TV

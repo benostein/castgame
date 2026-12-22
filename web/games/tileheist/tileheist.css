@@ -99,18 +99,6 @@
 
 /* ---------- Phone ---------- */
 
-/* Choosing teams, on the setup screen */
-.th-teams { margin-top: 8px; }
-.th-team-row { display: flex; }
-.th-team { flex: 1; min-width: 0; padding: 14px 8px 8px; border-radius: var(--radius-m); background: var(--surface); }
-.th-team + .th-team { margin-left: 10px; }
-.th-team h3 { margin: 0 8px 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
-/* A button if the host can move them, otherwise just their name in the same place. */
-.th-team .member { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; display: flex; align-items: center; border-radius: 10px; font-size: 15px; font-weight: 500; }
-.th-team .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
-.th-team .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.th-teams .th-note { margin-top: 10px; }
-
 .th-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .th-player > * { flex-shrink: 0; }
 .th-top { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; }

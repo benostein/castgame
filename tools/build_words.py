@@ -14,7 +14,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "engine/src/main/resources/crosstiles/words.txt.gz"
+OUT = Path(__file__).resolve().parent.parent / "engine/src/main/resources/words/words.txt.gz"
 PLAYABLE = re.compile(r"[a-z]{2,15}")  # no capitals, hyphens or apostrophes; fits the board
 LETTER_TILES = 98
 MOST_OF_ONE_LETTER = 11

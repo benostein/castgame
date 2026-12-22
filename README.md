@@ -41,4 +41,4 @@ ENABLE, plus the British spellings in 12dicts' 2of4brif list. Both are in the pu
 
 Countdown's conundrums are the nine-letter words in 2of4brif that have a meaning and no anagrams, less some that aren't for family play. `tools/build_conundrums.py` builds that list.
 
-The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 170,000 playable words have one.
+The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 170,000 playable words have one.

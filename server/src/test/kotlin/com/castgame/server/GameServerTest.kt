@@ -253,8 +253,10 @@ class GameServerTest {
         var failures = 0
         // The first time a turn runs out, it goes wrong.
         val flaky = object : GameDefinition by real {
-            override fun create(players: List<String>, options: JsonObject, rng: Random, now: Long): GameSession {
-                val session = real.create(players, options, rng, now)
+            override fun create(
+                players: List<String>, options: JsonObject, rng: Random, now: Long, sides: List<List<String>>,
+            ): GameSession {
+                val session = real.create(players, options, rng, now, sides)
                 var due: Long? = now
                 return object : GameSession by session {
                     override fun nextDeadline() = due

@@ -1,11 +1,19 @@
 package com.castgame.engine.sketchit
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
 import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.int
+import com.castgame.engine.putClock
+import com.castgame.engine.putStrings
 import com.castgame.engine.sketch.Drawing
 import com.castgame.engine.sketch.Sketch
+import com.castgame.engine.string
+import com.castgame.engine.withTheMost
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -15,8 +23,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -34,23 +40,22 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
     // Two works: you take turns drawing for each other. More is livelier.
     override val players = 2..8
 
-    override val defaultOptions = buildJsonObject {
-        put(OPTION_TIME, 80)
-        put(OPTION_LAPS, 1)
-        put(OPTION_GUESSING, "typed")
-        put(OPTION_WORDS, LEVEL_MIXED)
-    }
+    override val options = listOf(WORDS, GUESSES, TIME, LAPS)
 
-    override fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long): GameSession {
+    override fun create(
+        players: List<PlayerId>,
+        options: JsonObject,
+        rng: Random,
+        now: Long,
+        sides: List<List<PlayerId>>,
+    ): GameSession {
         require(players.size in this.players) { "Sketch It needs ${this.players.first} to ${this.players.last} players" }
-        fun int(key: String) = (options[key] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-        fun string(key: String) = (options[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
         val state = SketchState(
             order = players,
-            drawSeconds = (int(OPTION_TIME) ?: 80).coerceIn(MIN_DRAW_SECONDS, MAX_DRAW_SECONDS),
-            laps = (int(OPTION_LAPS) ?: 1).coerceIn(1, MAX_LAPS),
-            aloud = string(OPTION_GUESSING) == "aloud",
-            level = string(OPTION_WORDS)?.takeIf { it in LEVELS } ?: LEVEL_MIXED,
+            drawSeconds = TIME.of(options),
+            laps = LAPS.of(options),
+            aloud = GUESSES.of(options) == ALOUD,
+            level = WORDS.of(options),
             scores = players.associateWith { 0 },
         )
         return SketchItSession(state, words, rng).apply { startTurn(0, now) }
@@ -60,25 +65,22 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
         SketchItSession(Json.decodeFromString(SketchState.serializer(), snapshot), words, rng)
 
     companion object {
-        const val OPTION_TIME = "time"
-        const val OPTION_LAPS = "laps"
-        const val OPTION_GUESSING = "guessing"
-        const val OPTION_WORDS = "words"
-
         const val LEVEL_EASY = "easy"
         const val LEVEL_MIXED = "mixed"
         const val LEVEL_HARD = "hard"
-        val LEVELS = setOf(LEVEL_EASY, LEVEL_MIXED, LEVEL_HARD)
+        private const val ALOUD = "aloud"
 
-        const val MIN_DRAW_SECONDS = 30
-        const val MAX_DRAW_SECONDS = 180
-        const val MAX_LAPS = 3
+        val WORDS = GameOption("words", "Words", LEVEL_MIXED, LEVEL_EASY to "Easy", LEVEL_MIXED to "Mixed", LEVEL_HARD to "Hard")
+        val GUESSES = GameOption("guessing", "Guesses", "typed", "typed" to "Typed", ALOUD to "Out loud")
+
+        /** Seconds to draw. */
+        val TIME = GameOption("time", "Time to draw", 80, 60 to "60s", 80 to "80s", 120 to "2 min")
+
+        /** How many times everyone draws. */
+        val LAPS = GameOption("laps", "Turns each", 1, 1 to "1", 2 to "2", 3 to "3")
 
         internal const val CHOOSE_MS = 15_000L
         internal const val REVEAL_MS = 6_000L
-
-        /** The least time a phase has left when its clock restarts after a pause. */
-        internal const val MIN_RESUME_MS = 15_000L
 
         /** How far through the drawing time each extra letter is shown. */
         internal val HINT_AT = listOf(0.5, 0.75)
@@ -95,8 +97,6 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
 
         /** Shouted guesses: one winner, so the drawer's share is bigger. */
         internal const val ALOUD_DRAWER = 50
-
-        internal const val GARBLED = "That didn't work. Try again."
     }
 }
 
@@ -137,9 +137,7 @@ data class SketchState(
     val skipped: Boolean = false,
     /** Words already offered this game, so none comes up twice. */
     val used: Set<String> = emptySet(),
-    val deadline: Long? = null,
-    /** Time left in the phase while the clock is stopped; [deadline] is null meanwhile. */
-    val pausedRemaining: Long? = null,
+    val clock: Clock = Clock(),
 )
 
 class SketchItSession internal constructor(
@@ -163,8 +161,7 @@ class SketchItSession internal constructor(
     override val winners: List<PlayerId>
         get() {
             if (!isOver || !hasScores) return emptyList()
-            val best = state.scores.values.max()
-            return state.order.filter { state.scores[it] == best }
+            return state.order.withTheMost(state.scores)
         }
 
     /** How long the current phase lasts in all, in ms. */
@@ -181,18 +178,18 @@ class SketchItSession internal constructor(
         get() = minOf(SketchIt.HINT_AT.size, (state.word?.count { it.isLetter() } ?: 0) / 3)
 
     private fun hintDue(i: Int): Long? {
-        val deadline = state.deadline ?: return null
+        val deadline = state.clock.deadline ?: return null
         if (state.phase != Phase.DRAW || i >= maxHints) return null
         return deadline - (phaseMs * (1 - SketchIt.HINT_AT[i])).toLong()
     }
 
     override fun nextDeadline(): Long? {
-        val deadline = state.deadline ?: return null
+        val deadline = state.clock.deadline ?: return null
         return hintDue(state.hints)?.let { minOf(it, deadline) } ?: deadline
     }
 
     override fun onDeadline(now: Long) {
-        val deadline = state.deadline ?: return
+        val deadline = state.clock.deadline ?: return
         var hints = state.hints
         while (hintDue(hints)?.let { now >= it } == true) hints++
         state = state.copy(hints = hints)
@@ -206,15 +203,7 @@ class SketchItSession internal constructor(
     }
 
     override fun setPaused(paused: Boolean, now: Long) {
-        val deadline = state.deadline
-        val remaining = state.pausedRemaining
-        if (paused && deadline != null) {
-            // A game restored long after its deadline still gets a moment to pick up the phone.
-            val least = minOf(SketchIt.MIN_RESUME_MS, phaseMs)
-            state = state.copy(deadline = null, pausedRemaining = (deadline - now).coerceAtLeast(least))
-        } else if (!paused && remaining != null) {
-            state = state.copy(deadline = now + remaining, pausedRemaining = null)
-        }
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
     }
 
     /** The drawer has gone quiet: show what there is and move on. */
@@ -225,7 +214,7 @@ class SketchItSession internal constructor(
     }
 
     override fun finish(now: Long) {
-        state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
+        state = state.copy(phase = Phase.OVER, clock = Clock())
     }
 
     override fun snapshot(): String = Json.encodeToString(SketchState.serializer(), state)
@@ -245,11 +234,11 @@ class SketchItSession internal constructor(
                 if (!drawing) return ActionResult.Rejected("Not now")
                 if (player == drawer) return ActionResult.Rejected("You're the one drawing")
             }
-            else -> return ActionResult.Rejected(SketchIt.GARBLED)
+            else -> return ActionResult.Rejected(GARBLED)
         }
         return when (type) {
             "stroke" -> {
-                val stroke = Sketch.parseStroke(action["s"]) ?: return ActionResult.Rejected(SketchIt.GARBLED)
+                val stroke = Sketch.parseStroke(action["s"]) ?: return ActionResult.Rejected(GARBLED)
                 val added = state.drawing.add(stroke) ?: return ActionResult.Rejected("The page is full. Undo or clear to draw more.")
                 state = state.copy(drawing = added)
                 ActionResult.Ok
@@ -274,8 +263,8 @@ class SketchItSession internal constructor(
 
     private fun choose(action: JsonObject, now: Long): ActionResult {
         if (state.phase != Phase.CHOOSE) return ActionResult.Rejected("Not now")
-        val i = (action["i"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-        val word = i?.let { state.offered.getOrNull(it) } ?: return ActionResult.Rejected(SketchIt.GARBLED)
+        val i = action.int("i")
+        val word = i?.let { state.offered.getOrNull(it) } ?: return ActionResult.Rejected(GARBLED)
         startDrawing(word, now)
         return ActionResult.Ok
     }
@@ -286,8 +275,7 @@ class SketchItSession internal constructor(
         val text = cleanGuess(action.string("text") ?: "") ?: return ActionResult.Rejected("Type a guess")
         return when (Guesses.match(text, state.word!!)) {
             Match.RIGHT -> {
-                val left = state.deadline?.let { it - now } ?: state.pausedRemaining ?: 0L
-                val share = (left.toDouble() / phaseMs).coerceIn(0.0, 1.0)
+                val share = (state.clock.left(now).toDouble() / phaseMs).coerceIn(0.0, 1.0)
                 // In steps of 5, so the scores stay easy to read.
                 val points = SketchIt.GUESS_MIN + ((SketchIt.GUESS_MAX - SketchIt.GUESS_MIN) / 5.0 * share).roundToInt() * 5
                 state = state.copy(
@@ -312,7 +300,7 @@ class SketchItSession internal constructor(
     private fun award(action: JsonObject, now: Long): ActionResult {
         if (!state.aloud) return ActionResult.Rejected("Guesses are typed in this game")
         val winner = action.string("player")?.takeIf { it in state.scores && it != drawer }
-            ?: return ActionResult.Rejected(SketchIt.GARBLED)
+            ?: return ActionResult.Rejected(GARBLED)
         state = state.copy(
             correct = listOf(Correct(winner, SketchIt.GUESS_MAX)),
             drawerPoints = SketchIt.ALOUD_DRAWER,
@@ -339,8 +327,7 @@ class SketchItSession internal constructor(
             wrong = emptyList(),
             drawerPoints = 0,
             skipped = false,
-            deadline = now + SketchIt.CHOOSE_MS,
-            pausedRemaining = null,
+            clock = Clock.start(now, SketchIt.CHOOSE_MS),
         )
     }
 
@@ -350,13 +337,12 @@ class SketchItSession internal constructor(
             word = word,
             hintOrder = word.indices.filter { word[it].isLetter() }.shuffled(rng),
             hints = 0,
-            deadline = now + state.drawSeconds * 1000L,
-            pausedRemaining = null,
+            clock = Clock.start(now, state.drawSeconds * 1000L),
         )
     }
 
     private fun reveal(now: Long, skipped: Boolean = false) {
-        state = state.copy(phase = Phase.REVEAL, skipped = skipped, deadline = now + SketchIt.REVEAL_MS, pausedRemaining = null)
+        state = state.copy(phase = Phase.REVEAL, skipped = skipped, clock = Clock.start(now, SketchIt.REVEAL_MS))
     }
 
     /** Three words for the drawer to choose from: easy ones, harder ones, or one of each. */
@@ -389,9 +375,7 @@ class SketchItSession internal constructor(
         put("turns", turns)
         put("drawer", if (isOver) JsonNull else JsonPrimitive(drawer))
         put("aloud", s.aloud)
-        put("time", phaseMs)
-        put("deadline", s.deadline?.let(::JsonPrimitive) ?: JsonNull)
-        put("paused", s.pausedRemaining != null)
+        putClock(s.clock, phaseMs)
         when (s.phase) {
             Phase.DRAW -> put("blanks", blanks(s.word!!))
             // The word itself only goes out once the drawing is over.
@@ -414,7 +398,7 @@ class SketchItSession internal constructor(
         }
         put("over", isOver)
         if (isOver) {
-            putJsonArray("winners") { winners.forEach { add(JsonPrimitive(it)) } }
+            putStrings("winners", winners)
         }
     }
 
@@ -422,7 +406,7 @@ class SketchItSession internal constructor(
         val s = state
         if (player !in s.scores || isOver) return@buildJsonObject
         if (player == drawer) {
-            if (s.phase == Phase.CHOOSE) putJsonArray("offered") { s.offered.forEach { add(JsonPrimitive(it)) } }
+            if (s.phase == Phase.CHOOSE) putStrings("offered", s.offered)
             if (s.phase == Phase.DRAW) put("word", s.word)
         } else {
             put("got", s.correct.any { it.player == player })
@@ -470,5 +454,3 @@ object BundledSketchWords {
         return SketchWords.parse(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
     }
 }
-
-private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

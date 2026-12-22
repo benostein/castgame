@@ -1,9 +1,19 @@
 package com.castgame.engine.tileheist
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
 import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Teams
+import com.castgame.engine.int
+import com.castgame.engine.putClock
+import com.castgame.engine.putStrings
+import com.castgame.engine.string
+import com.castgame.engine.words.Lexicon
+import com.castgame.engine.words.Tiles
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,8 +23,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -31,22 +39,16 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
     override val blurb = "Trace words to claim tiles. Longer words steal them."
     override val players = 2..8
 
-    override val defaultOptions = buildJsonObject {
-        put(OPTION_TIME, 180)
-        put(OPTION_TEAMS, SOLO)
-        put(OPTION_SECOND, "")
-    }
+    override val options = listOf(TIME, Teams.OPTION)
 
-    override fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long): GameSession {
+    override fun create(
+        players: List<PlayerId>,
+        options: JsonObject,
+        rng: Random,
+        now: Long,
+        sides: List<List<PlayerId>>,
+    ): GameSession {
         require(players.size in this.players) { "Tile Heist needs ${this.players.first} to ${this.players.last} players" }
-        val seconds = (options[OPTION_TIME] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: 180
-        val teams = (options[OPTION_TEAMS] as? JsonPrimitive)?.contentOrNull == TWO_TEAMS
-        // Two people in teams are just two people.
-        val sides = if (teams && players.size >= MIN_FOR_TEAMS) {
-            split(players, (options[OPTION_SECOND] as? JsonPrimitive)?.contentOrNull.orEmpty())
-        } else {
-            players.map { listOf(it) }
-        }
         // More people need more room.
         val size = if (players.size > 4) 7 else 6
         val cells = size * size
@@ -56,8 +58,8 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
             letters = Grid.deal(size, words, rng),
             owner = List(cells) { NOBODY },
             strength = List(cells) { 0 },
-            playMs = seconds.coerceIn(MIN_SECONDS, MAX_SECONDS) * 1000L,
-            deadline = now + READY_MS,
+            playMs = TIME.of(options) * 1000L,
+            clock = Clock.start(now, READY_MS),
         )
         return TileHeistSession(state, words)
     }
@@ -65,43 +67,17 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
     override fun restore(snapshot: String, rng: Random): GameSession =
         TileHeistSession(Json.decodeFromString(TileHeistState.serializer(), snapshot), words)
 
-    /**
-     * The host's two teams. Until they've chosen, or if everyone left on one side has gone, people
-     * are dealt out in turn by id. The setup screen (teamsOf in player.js) shows the same split, so
-     * change both together.
-     */
-    private fun split(players: List<PlayerId>, second: String): List<List<PlayerId>> {
-        val chosen = players.filter { it in second.split(',') }
-        val ids = if (chosen.isEmpty() || chosen.size == players.size) {
-            players.sorted().filterIndexed { i, _ -> i % 2 == 1 }
-        } else {
-            chosen
-        }
-        return listOf(players - ids.toSet(), ids)
-    }
-
     companion object {
-        const val OPTION_TIME = "time"
-        const val OPTION_TEAMS = "teams"
+        /** Seconds to play for. */
+        val TIME = GameOption("time", "Time", 180, 120 to "2 min", 180 to "3 min", 300 to "5 min")
 
-        /** Who's on the second team: ids with commas between. Everyone else is on the first. */
-        const val OPTION_SECOND = "second"
-        const val SOLO = "solo"
-        const val TWO_TEAMS = "two"
-
-        const val MIN_SECONDS = 60
-        const val MAX_SECONDS = 600
-        const val MIN_FOR_TEAMS = 3
         const val MIN_WORD = 3
 
         /** Time to look up and read the rules before the letters appear. */
         internal const val READY_MS = 6_000L
 
-        /** The least time left when the clock restarts after a pause. */
-        internal const val MIN_RESUME_MS = 15_000L
         internal const val NOBODY = -1
         internal const val FEED_SIZE = 6
-        internal const val GARBLED = "That didn't work. Try again."
     }
 }
 
@@ -134,9 +110,7 @@ data class TileHeistState(
     val phase: Phase = Phase.READY,
     /** Every word so far, oldest first. */
     val plays: List<Play> = emptyList(),
-    val deadline: Long? = null,
-    /** Time left in the phase while the clock is stopped; [deadline] is null meanwhile. */
-    val pausedRemaining: Long? = null,
+    val clock: Clock = Clock(),
 )
 
 class TileHeistSession internal constructor(state: TileHeistState, private val words: Lexicon) : GameSession {
@@ -152,27 +126,19 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
             Phase.OVER -> 0L
         }
 
-    override fun nextDeadline(): Long? = state.deadline
+    override fun nextDeadline(): Long? = state.clock.deadline
 
     override fun onDeadline(now: Long) {
-        val deadline = state.deadline ?: return
+        val deadline = state.clock.deadline ?: return
         if (now < deadline) return
         state = when (state.phase) {
-            Phase.READY -> state.copy(phase = Phase.PLAY, deadline = now + state.playMs)
+            Phase.READY -> state.copy(phase = Phase.PLAY, clock = Clock.start(now, state.playMs))
             else -> return finish(now)
         }
     }
 
     override fun setPaused(paused: Boolean, now: Long) {
-        val deadline = state.deadline
-        val remaining = state.pausedRemaining
-        if (paused && deadline != null) {
-            // A game restored long after its deadline still gets a moment to pick up the phone.
-            val least = minOf(TileHeist.MIN_RESUME_MS, phaseMs)
-            state = state.copy(deadline = null, pausedRemaining = (deadline - now).coerceAtLeast(least))
-        } else if (!paused && remaining != null) {
-            state = state.copy(deadline = now + remaining, pausedRemaining = null)
-        }
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
     }
 
     /** Everyone plays at once, so nobody is ever holding the game up. */
@@ -183,7 +149,7 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
     override val hasScores: Boolean get() = state.owner.any { it != TileHeist.NOBODY }
 
     override fun finish(now: Long) {
-        state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
+        state = state.copy(phase = Phase.OVER, clock = Clock())
     }
 
     override val winners: List<PlayerId> get() = winningSides().flatMap { state.sides[it] }
@@ -200,8 +166,8 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         val side = sideOf(player) ?: return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("Time's up")
         if (state.phase != Phase.PLAY) return ActionResult.Rejected("Not yet")
-        if ((action["type"] as? JsonPrimitive)?.contentOrNull != "word") return ActionResult.Rejected(TileHeist.GARBLED)
-        val path = parsePath(action["path"]) ?: return ActionResult.Rejected(TileHeist.GARBLED)
+        if (action.string("type") != "word") return ActionResult.Rejected(GARBLED)
+        val path = parsePath(action["path"]) ?: return ActionResult.Rejected(GARBLED)
         if (path.size < TileHeist.MIN_WORD) return ActionResult.Rejected("Words need at least ${TileHeist.MIN_WORD} letters")
 
         val word = path.map { state.letters[it] }.joinToString("")
@@ -232,7 +198,7 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         val array = json as? JsonArray ?: return null
         if (array.isEmpty() || array.size > state.letters.length) return null
         val path = array.map { cell ->
-            (cell as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull?.takeIf { it in state.letters.indices } ?: return null
+            cell.int()?.takeIf { it in state.letters.indices } ?: return null
         }
         if (path.toSet().size != path.size) return null
         return path.takeIf { it.zipWithNext().all { (a, b) -> Grid.touching(a, b, state.size) } }
@@ -250,13 +216,11 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         put("letters", if (s.phase == Phase.READY) JsonNull else JsonPrimitive(s.letters))
         putJsonArray("owner") { s.owner.forEach { add(JsonPrimitive(it)) } }
         putJsonArray("strength") { s.strength.forEach { add(JsonPrimitive(it)) } }
-        put("time", phaseMs)
-        put("deadline", s.deadline?.let(::JsonPrimitive) ?: JsonNull)
-        put("paused", s.pausedRemaining != null)
+        putClock(s.clock, phaseMs)
         putJsonArray("sides") {
             s.sides.forEachIndexed { i, members ->
                 add(buildJsonObject {
-                    putJsonArray("players") { members.forEach { add(JsonPrimitive(it)) } }
+                    putStrings("players", members)
                     put("tiles", tiles(i))
                 })
             }
