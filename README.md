@@ -1,3 +1,5 @@
+<img src="docs/images/banner.png" alt="CastGame: games night, on your TV" width="100%">
+
 # CastGame
 
 Games night on your TV. One person hosts from the Android app and casts to a Chromecast. Everyone else scans the code on the TV and plays in their phone's browser. Guests don't need the app or an account, and nothing leaves your Wi-Fi.
@@ -5,6 +7,8 @@ Games night on your TV. One person hosts from the Android app and casts to a Chr
 From the same family as [CastPic](https://github.com/benostein/castpic).
 
 ## Games
+
+<img src="docs/images/screenshots.png" alt="Screenshots of the four games: Crosstiles, Sketch It, Tile Heist and Countdown" width="100%">
 
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
@@ -17,6 +21,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - `server/` - the server that runs on the host's phone, and a laptop runner for development
 - `app/` - the Android app (Kotlin, Jetpack Compose)
 - `web/` - what players' phones and the TV show (plain HTML/JS, no build step)
+- `store/` - builds the Play Store images and the images in this README (see [store/README.md](store/README.md))
 
 ## Try it on a laptop
 

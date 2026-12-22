@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title>CastGame store images</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script src="config.js"></script>
+  <script src="src/app-ui.js"></script>
+  <script src="src/scenes.js"></script>
+</head>
+<body>
+<script>
+  // index.html            all slides side by side, for review
+  // index.html?slide=ID   one slide at its real size (what render.mjs screenshots)
+  const S = window.STORE;
+  const phones = S.slides.map((s) => ({ ...s, size: 'phone' }));
+  const folds = S.foldables.map(({ from, ...s }) => {
+    const base = S.slides.find((x) => x.id === from);
+    if (!base) throw new Error(`${s.id}: no slide "${from}" to copy`);
+    return { ...base, ...s };
+  });
+  const feature = { ...S.feature, size: 'feature' };
+  const banner = { ...S.readme.banner, size: 'banner' };
+
+  // "Games night,\n*on your TV*" -> HTML. Copy is ours, so no escaping beyond & and <.
+  const rich = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+
+  function canvas(s, id = '') {
+    const look = S.looks[s.look];
+    const { width, height } = S.sizes[s.size];
+    const scene = window.SCENES[s.scene];
+    if (!look) throw new Error(`${s.id}: no look "${s.look}" in config.looks`);
+    if (!scene) throw new Error(`${s.id}: no scene "${s.scene}" in scenes.js`);
+    const brand = ['feature', 'banner'].includes(s.size) ? `<div class="brand"><img src="src/logo.svg">CastGame</div>` : '';
+    return `
+      <div class="canvas for-${s.size}" ${id} style="width:${width}px;height:${height}px;background:${look.bg};color:${look.text};--em:${look.em}">
+        ${scene(s)}
+        <div class="copy">${brand}<h1>${rich(s.title)}</h1>${s.sub ? `<p style="color:${look.sub}">${rich(s.sub)}</p>` : ''}</div>
+      </div>`;
+  }
+
+  // The Play icon is just the store logo, full-bleed: Play rounds the corners itself.
+  const icon = (px, id = '') => `<div ${id} style="width:${px}px;height:${px}px"><img src="src/logo.svg" style="width:100%;height:100%;display:block"></div>`;
+
+  /** The README's row of slides. */
+  function strip(id = '') {
+    const { slides, shrink, gap } = S.readme.strip;
+    const { width, height } = S.sizes.phone;
+    return `<div class="readme-strip" ${id} style="width:${slides.length * width * shrink + (slides.length - 1) * gap}px;gap:${gap}px">${slides.map((name) => {
+      const s = phones.find((x) => x.id === name);
+      if (!s) throw new Error(`readme.strip: no slide "${name}"`);
+      return `<div style="width:${width * shrink}px;height:${height * shrink}px"><div style="transform:scale(${shrink});transform-origin:0 0">${canvas(s)}</div></div>`;
+    }).join('')}</div>`;
+  }
+
+  /** Crops each piece to the element it's for, once its page is showing. */
+  async function crop(el) {
+    const frame = el.firstElementChild;
+    if (!frame.contentWindow.storeReady) await new Promise((ok) => frame.addEventListener('load', ok, { once: true }));
+    await frame.contentWindow.storeReady;
+    const target = frame.contentDocument.querySelector(el.dataset.pick);
+    if (!target) throw new Error(`Nothing on the page matches ${el.dataset.pick}`);
+    const box = target.getBoundingClientRect();
+    const k = el.dataset.width / box.width;
+    el.style.width = `${box.width * k}px`;
+    el.style.height = `${box.height * k}px`;
+    frame.style.transform = `scale(${k}) translate(${-box.left}px, ${-box.top}px)`;
+  }
+
+  const id = new URLSearchParams(location.search).get('slide');
+  if (id === S.icon.id) {
+    document.body.innerHTML = icon(S.sizes.icon.width, 'id="canvas"');
+  } else if (id === S.readme.strip.id) {
+    document.body.innerHTML = strip('id="canvas"');
+  } else if (id) {
+    const s = [...phones, ...folds, feature, banner].find((x) => x.id === id);
+    document.body.innerHTML = s ? canvas(s, 'id="canvas"') : `No slide "${id}"`;
+  } else {
+    document.body.className = 'overview';
+    const shrink = 0.5;
+    const fig = (s) => {
+      const { width, height } = S.sizes[s.size];
+      return `<figure>
+        <div class="frame" style="width:${width * shrink}px;height:${height * shrink}px">
+          <div style="transform:scale(${shrink});transform-origin:0 0">${canvas(s)}</div>
+        </div>
+        <figcaption><a href="?slide=${s.id}">${s.id}</a></figcaption></figure>`;
+    };
+    document.body.innerHTML = `
+      <h2>Phone screenshots</h2><p class="hint">Edit config.js and reload. Click a name to see it full size.</p>
+      <div class="strip">${phones.map(fig).join('')}</div>
+      <h2>Foldable screenshots</h2><p class="hint">Unfolded 1:1 and 4:3, folded outer screen 10:16, as Play asks.</p>
+      <div class="strip">${folds.map(fig).join('')}</div>
+      <h2>Feature graphic</h2><p class="hint">1024 x 500. Keep the important bits away from the edges.</p>
+      <div class="strip">${fig(feature)}</div>
+      <h2>Play icon</h2><p class="hint">512 x 512, shown here with the rounded mask Play applies.</p>
+      <div class="strip"><figure><div class="frame" style="width:128px;height:128px;border-radius:20%">${icon(128)}</div>
+        <figcaption><a href="?slide=${S.icon.id}">${S.icon.id}</a></figcaption></figure></div>
+      <h2>README</h2><p class="hint">The banner and the row of slides. <code>npm run render:readme</code> writes them to docs/images/.</p>
+      <div class="strip">${fig(banner)}</div>
+      <div class="strip"><figure><div style="zoom:0.5">${strip()}</div><figcaption><a href="?slide=${S.readme.strip.id}">${S.readme.strip.id}</a></figcaption></figure></div>`;
+  }
+  // render.mjs waits for this.
+  window.cropped = Promise.all([...document.querySelectorAll('.piece')].map(crop));
+</script>
+</body>
+</html>

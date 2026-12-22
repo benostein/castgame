@@ -16,6 +16,13 @@ tasks.named<JavaExec>("run") {
     workingDir = rootDir
 }
 
+// The moments in the Play Store images. See store/README.md.
+tasks.register<JavaExec>("storeStates") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.castgame.server.StoreStatesKt")
+    workingDir = rootDir
+}
+
 // Tests read these, so changing one has to run them again.
 tasks.test {
     inputs.dir(rootProject.file("web/games"))

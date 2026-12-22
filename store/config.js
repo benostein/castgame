@@ -1,0 +1,196 @@
+// CastGame Play Store images. Copy, colours and slide order all live here.
+// Edit, then `npm run preview` to look, `npm run render` to export. See README.md.
+
+// Parts of a page to leave out.
+const JUST_THE_CLOCK = `.si-tv-progress, .si-tv-word, .si-tv-guesses, .si-tv-scores { display: none !important; }
+  .si-tv-who { font-size: 7.4vh !important; } .si-tv-clock .time { font-size: 15vh !important; line-height: 1.1; } .si-tv-clock .bar { height: 1.6vh !important; }`;
+const JUST_THE_PAD = '.chrome, .si-give-up, .si-drawer-info { display: none !important; }';
+const JUST_THE_CODE = '#lobby-hint, #lobby-players, #lobby-next, #lobby-last { display: none !important; }';
+
+window.STORE = {
+  // Slide backgrounds. `bg` is any CSS background; `text`, `sub` and `em` colour the headline, subline and
+  // *emphasised* words. `glow` is the light the TV throws. The games' colours are from docs/game-icons.md.
+  looks: {
+    night: {
+      bg: 'radial-gradient(120% 70% at 50% 62%, #10296B 0%, #0A1738 60%, #070F26 100%)',
+      text: '#FFFFFF', sub: 'rgba(255,255,255,0.74)', em: '#8FB1FF', glow: '#2D6BFF',
+    },
+    sky: { bg: 'linear-gradient(180deg, #EAF0FF 0%, #D9E4FF 100%)', text: '#0A1330', sub: 'rgba(10,19,48,0.68)', em: '#2D6BFF' },
+    blue: {
+      bg: 'radial-gradient(110% 60% at 50% 75%, #437BFF 0%, #2D6BFF 50%, #1F5AEA 100%)',
+      text: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', em: '#FFDD6B',
+    },
+    crosstiles: { bg: '#048B56', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
+    sketchit: { bg: '#7C60BD', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
+    tileheist: { bg: '#00848F', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
+    countdown: { bg: '#B84E44', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
+  },
+
+  // Phone screenshots, in store order. `look` picks a background above.
+  // Wrap words in *asterisks* to colour them; \n forces a line break.
+  // `scene` picks a layout from scenes.js; everything else is passed to it.
+  // `state` is a moment from states/ (made by StoreStates.kt). Then what's shown of it, depending on the scene:
+  //   phone            somebody's phone. Without a `name`, it's someone who hasn't joined yet.
+  //   tv               the TV
+  //   anything else    a piece of a page with no device: `pick` is which element, from the TV unless there's a `name`.
+  // `act` is what they're doing on their phone (see src/feed.js), and `css` is extra style for the page: hide what's
+  // too small to read on a slide, but don't make up anything the app doesn't have.
+  slides: [
+    {
+      id: '01-games-night',
+      look: 'night',
+      title: 'Games night,\n*on your TV*',
+      sub: 'Cast a game to your TV and play along on your phones.',
+      scene: 'together',
+      state: 'sketchit-balloon',
+      tv: { css: JUST_THE_CLOCK },
+      phone: { name: 'Maya', css: JUST_THE_PAD },
+    },
+    {
+      id: '02-scan-to-join',
+      look: 'sky',
+      title: 'Guests scan\n*and play*',
+      sub: 'Your guests join in their browser, without the app.',
+      scene: 'scan',
+      state: 'lobby',
+      tv: { css: JUST_THE_CODE },
+      phone: { act: [{ type: ['.join input', 'Gran'] }] },
+    },
+    {
+      id: '03-four-games',
+      look: 'night',
+      title: 'Four games\n*to choose from*',
+      sub: 'Switch between them and keep count of who\'s won.',
+      scene: 'games',
+      state: 'lobby',
+      games: { name: 'Maya', pick: '.shelf', css: '.count { display: none !important; }' },
+    },
+    {
+      id: '04-tile-heist',
+      look: 'tileheist',
+      title: 'Longer words\n*steal tiles*',
+      sub: 'Find words in the grid and take each other\'s tiles.',
+      scene: 'phone',
+      state: 'tileheist',
+      phone: { name: 'Maya', css: '.chrome, .th-under { display: none !important; } .th-scores { margin-top: 18px !important; }', act: [{ trace: [15, 10, 17, 23, 22, 16, 21, 14] }] }, // TREASURE
+    },
+    {
+      id: '05-countdown',
+      look: 'countdown',
+      title: 'Make the\n*longest word*',
+      sub: 'You get nine letters and 45 seconds to find it.',
+      scene: 'clock',
+      state: 'countdown',
+      // White on the slide's red, where the app has blue on black.
+      clock: { pick: '.cd-tv-clock', css: '.cd-tv-clock .track { stroke: rgba(255,255,255,.25) !important; } .cd-tv-clock .hand { stroke: #fff !important; }' },
+      letters: { name: 'Maya', pick: '.cd-rack', css: '.cd-rack > * { height: 112px !important; font-size: 60px !important; }' },
+    },
+    {
+      id: '06-sketch-it',
+      look: 'sketchit',
+      title: 'Is it a slug?\n*A cinnamon roll?*',
+      sub: 'One of you draws and everyone else tries to guess.',
+      scene: 'telly',
+      state: 'sketchit-snail',
+      tv: { css: '.si-tv-side { display: none !important; }' },
+      piece: {
+        pick: '.si-tv-guesses',
+        // Each guess gets the pill that a right one has, so they can be read off the TV.
+        css: `
+          .si-tv-side > :not(.si-tv-guesses), .si-tv-left { display: none !important; }
+          .si-tv-side { flex: none !important; width: 450px !important; }
+          .si-tv-guesses { flex: none !important; padding: 0 !important; flex-flow: row wrap !important; justify-content: flex-start !important; }
+          .si-guess-line, .si-chip { background: #161616 !important; border-radius: 99px; padding: 9px 20px !important; margin: 0 10px 10px 0 !important; font-size: 25px !important; line-height: 1.3 !important; color: #f2f2f2 !important; }
+          .si-chips { order: 1; margin: 0 !important; }`,
+      },
+    },
+    {
+      id: '07-crosstiles',
+      look: 'crosstiles',
+      title: 'Build words\n*on the big board*',
+      sub: 'The board\'s on the TV and your tiles are on your phone.',
+      scene: 'board',
+      state: 'crosstiles',
+      board: { pick: '.board' },
+      rack: { name: 'Maya', pick: '.ct-rack' },
+    },
+    {
+      id: '08-no-ads',
+      look: 'blue',
+      title: 'No ads\n*or sign-ups*',
+      sub: 'Guests only need to type in their name.',
+      scene: 'names',
+      state: 'lobby',
+      names: {
+        pick: '#lobby-players',
+        css: `
+          #lobby { display: block !important; padding: 0 !important; }
+          .qr-card, .brand, #lobby-title, #lobby-hint, #lobby-last, #lobby-next { display: none !important; }
+          #lobby-players { width: 460px !important; margin: 0 !important; flex-flow: column nowrap !important; align-items: flex-start; }
+          #lobby-players .chip { flex: none; margin: 0 0 18px !important; padding: 22px 44px 22px 34px !important; font-size: 54px !important; background: #0b0b0c !important; }
+          #lobby-players .chip:nth-child(even) { align-self: flex-end; }
+          #lobby-players .dot { width: 28px !important; height: 28px !important; margin-right: 20px !important; }`,
+      },
+    },
+  ],
+
+  // Foldable screenshots, rendered to out/foldable/. Same looks and moments as the phone slides.
+  // `size` picks an entry in `sizes`; Play needs one 1:1 and one 4:3 of the unfolded screen, and one 10:16
+  // of the outer (folded) screen. Others can be 4:3, 3:4, 16:10, 10:16, 1:1, 16:9 or 9:16.
+  // `from` is the phone slide it copies; anything else given here replaces what that has.
+  foldables: [
+    { id: 'fold-01-games-night', from: '01-games-night', size: 'foldSquare', scene: 'foldTogether' },
+    { id: 'fold-02-scan-to-join', from: '02-scan-to-join', size: 'foldWide', scene: 'foldTogether' },
+    {
+      id: 'fold-03-four-games', from: '03-four-games', size: 'foldPortrait', scene: 'foldOpen',
+      state: 'lobby', phone: { name: 'Maya', css: '.shelf ~ *, .count { display: none !important; }' },
+    },
+    { id: 'fold-04-tile-heist', from: '04-tile-heist', size: 'foldTall', scene: 'foldShut' },
+    { id: 'fold-05-sketch-it', from: '06-sketch-it', size: 'foldLandscape', scene: 'foldBeside', phone: { name: 'Dad', css: JUST_THE_PAD } },
+  ],
+
+  // Feature graphic (1024 x 500), shown at the top of the listing.
+  feature: {
+    id: 'feature-graphic',
+    look: 'night',
+    title: 'Games night,\n*on your TV*',
+    scene: 'feature',
+    state: 'sketchit-balloon',
+    tv: { css: JUST_THE_CLOCK },
+    phone: { name: 'Maya', css: JUST_THE_PAD },
+  },
+
+  // Play icon (512 x 512): src/logo.svg, full-bleed. Play applies the rounded mask.
+  icon: { id: 'play-icon' },
+
+  // GitHub README images, rendered to ../docs/images/ by `npm run render:readme`.
+  readme: {
+    // Top of the README. Also right for the repo's social preview (Settings > Social preview).
+    banner: {
+      id: 'readme-banner',
+      look: 'night',
+      title: 'Games night,\n*on your TV*',
+      sub: 'Cast a game to your TV and play along on your phones. Only the host needs the app.',
+      scene: 'banner',
+      state: 'sketchit-balloon',
+      tv: { css: JUST_THE_CLOCK },
+      phone: { name: 'Maya', css: JUST_THE_PAD },
+    },
+    // Slides side by side, one for each game in the order the README lists them. Transparent around them, to suit
+    // light and dark mode.
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown'], shrink: 0.6, gap: 24, scale: 1.25 },
+  },
+
+  // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
+  sizes: {
+    phone: { width: 540, height: 960, scale: 2 },
+    foldSquare: { width: 1024, height: 1024, scale: 2 }, // 1:1 unfolded, 2048 x 2048
+    foldWide: { width: 1024, height: 768, scale: 2 }, // 4:3 unfolded, 2048 x 1536
+    foldTall: { width: 600, height: 960, scale: 2 }, // 10:16 folded, 1200 x 1920
+    foldPortrait: { width: 768, height: 1024, scale: 2 }, // 3:4, 1536 x 2048
+    foldLandscape: { width: 1024, height: 640, scale: 2 }, // 16:10, 2048 x 1280
+    feature: { width: 1024, height: 500, scale: 1 },
+    icon: { width: 512, height: 512, scale: 1 },
+    banner: { width: 1280, height: 640, scale: 1 },
+  },
+};
