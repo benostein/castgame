@@ -2,8 +2,8 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, nameFor, playerOf, watchingLine, winsTag } from '../../shared/ui.js';
-import { createBoard, createDemo, describePlay, joinNames, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
+import { createStatusBar, joinNames, nameFor, playerOf, watchingLine, winsTag } from '../../shared/ui.js';
+import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
 const MIN_WORD = 3;

@@ -1,7 +1,7 @@
 // Bits of Sketch It that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
-import { addStyle } from '../../shared/ui.js';
+import { addStyle, ranked } from '../../shared/ui.js';
 
 /** Adds the Sketch It and drawing kit stylesheets to the page, once each. */
 export function loadStyle() {
@@ -32,3 +32,12 @@ export function renderBlanks(el, blanks) {
 export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;
 }
+
+/** Who can guess: everyone but the drawer or, in teams, the rest of the drawer's team. */
+export function guessers(pub) {
+  const team = pub.sides?.find((side) => side.players.includes(pub.drawer));
+  return (team ? team.players : pub.players.map((p) => p.id)).filter((id) => id !== pub.drawer);
+}
+
+/** Everyone's scores, or the two teams', best first. */
+export const standings = (pub) => ranked(pub.sides || pub.players);

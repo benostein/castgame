@@ -1,7 +1,7 @@
 // The Tile Heist grid, drawn the same way on phones and on the TV, and a few bits both screens share.
 
 import { h } from '../../shared/client.js';
-import { addStyle, namesFor, playerOf, ranked, resultTitle } from '../../shared/ui.js';
+import { addStyle, ranked, teamColour, teamName, winnersTitle } from '../../shared/ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -9,16 +9,11 @@ export const loadStyle = (onLoad) => addStyle(new URL('./tileheist.css', import.
 
 /** The person whose colour a side plays in: the first one in it. */
 export function sideColour(state, side) {
-  return playerOf(state, state.public.sides[side]?.players[0]).colour;
+  return teamColour(state, state.public.sides[side]?.players || []);
 }
 
 /** "Ann", or "Ann, Bob & Cy" for a team, with "You" first for whoever's reading. */
-export const sideName = (state, side) => joinNames(namesFor(state, state.public.sides[side].players));
-
-/** "Ann, Bob & Cy". Not "and", so a tie between teams still makes sense: "Ann & Bob and Cy tie". */
-export function joinNames(names) {
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0];
-}
+export const sideName = (state, side) => teamName(state, state.public.sides[side].players);
 
 export const sideOf = (pub, id) => pub.sides.findIndex((s) => s.players.includes(id));
 
@@ -32,12 +27,7 @@ export function describePlay(play) {
 }
 
 /** Who won, as a heading. */
-export function sidesTitle(state) {
-  const { sides, winners } = state.public;
-  const mine = sideOf(state.public, state.you);
-  const names = [...winners].sort((a, b) => (b === mine) - (a === mine)).map((side) => sideName(state, side));
-  return resultTitle(names, names[0] === 'You' || sides[winners[0]]?.players.length > 1);
-}
+export const sidesTitle = (state) => winnersTitle(state, state.public.winners.map((side) => state.public.sides[side].players));
 
 /**
  * createBoard() -> { el, update(state), trace(path, side), cellAt(x, y, slack), resize(px) }

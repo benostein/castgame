@@ -22,7 +22,7 @@ interface GameDefinition {
     val blurb: String
     val players: IntRange
 
-    /** What the host can choose on the setup screen, top to bottom. For teams, include [Teams.OPTION]. */
+    /** What the host can choose on the setup screen, top to bottom. For teams, include a [TeamOption]. */
     val options: List<GameOption<*>>
 
     val defaultOptions: JsonObject get() = JsonObject(options.associate { it.key to it.defaultJson })

@@ -3,8 +3,8 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { createClockBar, playerOf, podium, ranked } from '../../shared/ui.js';
-import { letterCount, loadStyle, renderBlanks } from './common.js';
+import { createClockBar, playerOf, podium, teamColour, teamName } from '../../shared/ui.js';
+import { guessers, letterCount, loadStyle, renderBlanks, standings } from './common.js';
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -55,27 +55,28 @@ export function mount(root) {
   /** Score rows are built once per line-up and then updated, so they can slide into rank order. */
   function renderScores() {
     const p = state.public;
-    const key = p.players.map((e) => e.id).join(',');
+    // One row each, or one for each team.
+    const rows = (p.sides || p.players).map((e) => ({ ids: e.players || [e.id], score: e.score }));
+    const key = rows.map((e) => e.ids.join('+')).join(',');
     if (key !== lineUp) {
       lineUp = key;
-      scores.replaceChildren(...p.players.map((e) =>
-        h('div.si-tv-score', { 'data-id': e.id }, h('span.dot'), h('span.name'), h('span.gain'), h('span.points'))));
+      fill(scores, rows.map(() => h('div.si-tv-score', h('span.dot'), h('span.name'), h('span.gain'), h('span.points'))));
     }
-    const order = ranked(p.players).map((e) => e.id);
+    const place = standings(p).map((e) => e.i);
     const gains = new Map((p.correct || []).map((c) => [c.id, c.points]));
     if (p.drawer && p.drawerPoints) gains.set(p.drawer, p.drawerPoints);
-    for (const e of p.players) {
-      const pl = player(e.id);
-      const row = scores.querySelector(`[data-id="${e.id}"]`);
-      const drawing = !p.over && p.drawer === e.id;
-      row.className = `si-tv-score seat-${pl.colour}${drawing ? ' drawing' : ''}${pl.connected === false ? ' away' : ''}`;
-      row.style.order = String(order.indexOf(e.id));
-      row.children[1].textContent = pl.name;
-      // What each person just got, shown while the drawing is on and through the reveal.
-      const gain = gains.get(e.id);
+    rows.forEach(({ ids, score }, i) => {
+      const row = scores.children[i];
+      const drawing = !p.over && ids.includes(p.drawer);
+      const away = ids.every((id) => player(id).connected === false);
+      row.className = `si-tv-score seat-${teamColour(state, ids)}${drawing ? ' drawing' : ''}${away ? ' away' : ''}`;
+      row.style.order = String(place.indexOf(i));
+      row.children[1].textContent = teamName(state, ids);
+      // What they just got, shown while the drawing is on and through the reveal.
+      const gain = ids.reduce((sum, id) => sum + (gains.get(id) || 0), 0);
       row.children[2].textContent = gain ? `+${gain}` : '';
-      row.children[3].textContent = String(e.score);
-    }
+      row.children[3].textContent = String(score);
+    });
   }
 
   function renderSide() {
@@ -84,7 +85,9 @@ export function mount(root) {
     who.className = `si-tv-who seat-${drawer.colour}`;
     who.replaceChildren(h('span.name', drawer.name),
       p.phase === 'choose' ? ' is choosing a word' : p.phase === 'draw' ? ' is drawing' : ' drew');
-    progress.textContent = `Drawing ${p.turn + 1} of ${p.turns}`;
+    // Only one team can guess, so say which.
+    const guessing = p.sides && p.phase !== 'reveal' ? ` \u00b7 ${teamName(state, guessers(p))} guessing` : '';
+    progress.textContent = `Drawing ${p.turn + 1} of ${p.turns}${guessing}`;
 
     if (p.phase === 'reveal') {
       word.className = 'si-tv-word reveal';
@@ -122,7 +125,7 @@ export function mount(root) {
     layout.hidden = p.over;
     final.hidden = !p.over;
     clearInterval(ticker);
-    if (p.over) return fill(final, podium(state, ranked(p.players)));
+    if (p.over) return fill(final, podium(state, standings(p)));
 
     view.show(p.strokes || [], { animate: p.phase === 'draw' });
     note.hidden = p.phase !== 'choose';
