@@ -6,6 +6,7 @@
 
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
+import { createSounds } from '../shared/sound.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -20,9 +21,12 @@ let screen = '';         // the screen showing now, so only a change of screen a
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
+const sounds = createSounds({ ambient: true });
+
 const client = connect({
   onState(next) {
     state = next;
+    sounds.enable(next.sounds !== false);
     render();
   },
   onStatus(status) {
@@ -351,6 +355,11 @@ function renderGame() {
       /** Something the room handles for the host: {t:"end"} or {t:"skip"}. */
       room: (msg) => client.send(msg),
       toast,
+      /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound. */
+      nudge() {
+        navigator.vibrate?.(60);
+        sounds.play('nudge');
+      },
     });
     game = { id, view };
     updateGameChrome();

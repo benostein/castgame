@@ -67,6 +67,17 @@ class GameHost private constructor(context: Context) {
     /** The latest message for the TV. After hosting stops it's the "idle" message, so the TV goes back to its splash. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
+    private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _sounds = MutableStateFlow(prefs.getBoolean(PREF_SOUNDS, true))
+    /** Whether the TV and phones make sounds during a game. Remembered on this phone. */
+    val sounds: StateFlow<Boolean> = _sounds.asStateFlow()
+
+    fun setSounds(on: Boolean) {
+        _sounds.value = on
+        prefs.edit().putBoolean(PREF_SOUNDS, on).apply()
+        server?.sounds = on
+    }
+
     private val store = object : RoomStore {
         override fun load(): String? = saved.takeIf { it.exists() }?.readText()
         override fun save(snapshot: String) {
@@ -119,9 +130,12 @@ class GameHost private constructor(context: Context) {
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )
+                    started.sounds = _sounds.value
                     if (pickGame) started.backToShelf()
                     started.start()
                     server = started
+                    // In case the switch was flipped while it was starting.
+                    started.sounds = _sounds.value
                     tvJob = scope.launch { started.tv.collect { _tv.value = it } }
                     app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
                     HostService.start(app)
@@ -167,6 +181,7 @@ class GameHost private constructor(context: Context) {
 
     companion object {
         private const val TAG = "GameHost"
+        private const val PREF_SOUNDS = "sounds"
 
         /** How long a stopped room keeps its people when the host starts something new. */
         private const val SAME_EVENING_MS = 12 * 60 * 60 * 1000L

@@ -120,6 +120,17 @@ class GameServerTest {
     }
 
     @Test
+    fun turningSoundsOffTellsThePhonesAndTheTv() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        fun JsonObject.sounds() = getValue("sounds").jsonPrimitive.content
+        assertEquals("true", host.socket.next("state").sounds())
+        server.sounds = false
+        host.socket.state { it.sounds() == "false" }
+        assertTrue(server.tv.value!!.contains("\"sounds\":false"))
+    }
+
+    @Test
     fun aWrongRoomTokenIsRefused() = runBlocking {
         val server = server()
         val socket = open(server, "/?r=nope")

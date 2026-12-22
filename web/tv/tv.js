@@ -7,6 +7,7 @@
 //     public  the game's shared view, or null before a game
 //     joinUrl the address for the QR code, or null if the phone doesn't know its address yet
 //     now     the host's clock in ms, so countdowns agree with the phones
+//     sounds  false if the host has turned game sounds off
 // and {t:"idle"} when the host stops hosting.
 //
 // To try it without a Chromecast, run ./gradlew :server:run and open the TV address it prints
@@ -14,6 +15,7 @@
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
 import { h } from '../shared/client.js';
+import { createSounds } from '../shared/sound.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
 const params = new URLSearchParams(location.search);
@@ -32,9 +34,18 @@ const chips = new Map();   // player id -> chip element
 
 let state = null;
 let lastRev = -1;
-let game = null;      // { id, view } for the mounted game module
+let game = null;      // { id, view, module } for the mounted game module
 let loading = null;
 let shownUrl = null;
+let heard = null;     // the state the last sounds were about
+let ticks = [];       // timers for the last few seconds of a countdown
+let ticked = '';      // the tick last played, so an update arriving just after it can't repeat it
+
+const TICKS = 5;
+const LATE_MS = 150;
+const sounds = createSounds();
+sounds.wake();
+sounds.prepare();
 
 function show(screen) {
   splash.classList.toggle('hidden', screen !== 'splash');
@@ -47,7 +58,9 @@ function handle(msg) {
   if (msg.t === 'idle') {
     // The host stopped hosting: back to the splash, ready for the next room.
     state = null;
+    heard = null;
     lastRev = -1;
+    ticks.forEach(clearTimeout);
     unmountGame();
     return show('splash');
   }
@@ -57,7 +70,40 @@ function handle(msg) {
   lastRev = msg.rev;
   msg.clockOffset = msg.now - Date.now();
   state = msg;
-  if (state.room.phase === 'game') renderGame(); else renderRoom();
+  sounds.enable(msg.sounds !== false);
+  if (state.room.phase === 'game') {
+    renderGame();
+  } else {
+    // Someone new, unless this page has only just opened and everyone is.
+    if (heard && state.room.players.some((p) => !heard.room.players.some((q) => q.id === p.id))) sounds.play('join');
+    heard = state;
+    ticks.forEach(clearTimeout);
+    renderRoom();
+  }
+}
+
+/** Plays whatever the game says the latest change deserves, and lines up the ticks. */
+function gameSounds() {
+  const { public: now } = state;
+  const { module } = game;
+  // The first look at a game that was already going isn't news.
+  if (heard && now) {
+    const was = heard.room.phase === 'game' ? heard.public : null;
+    for (const [name, after] of module.sounds?.(was, now) || []) sounds.play(name, after);
+  }
+  heard = state;
+
+  ticks.forEach(clearTimeout);
+  ticks = [];
+  const deadline = now && module.tickTo?.(now);
+  if (!deadline) return;
+  for (let left = TICKS; left > 0; left--) {
+    const wait = deadline - left * 1000 - (Date.now() + state.clockOffset);
+    const key = `${deadline}:${left}`;
+    // One that's only just due may have been cleared by this very update, so it still gets to play.
+    if (wait < -LATE_MS || ticked === key) continue;
+    ticks.push(setTimeout(() => { ticked = key; sounds.play('tick'); }, wait));
+  }
 }
 
 function unmountGame() {
@@ -123,7 +169,8 @@ function renderGame() {
   const id = state.room.game;
   if (game && game.id === id) {
     show('game');
-    return game.view.update(state);
+    game.view.update(state);
+    return gameSounds();
   }
   if (loading === id) return;
   unmountGame();
@@ -131,9 +178,10 @@ function renderGame() {
   import(`../games/${id}/tv.js`).then((module) => {
     loading = null;
     if (!state || state.room.phase !== 'game' || state.room.game !== id) return;
-    game = { id, view: module.mount(stage) };
+    game = { id, view: module.mount(stage), module };
     show('game');
     game.view.update(state);
+    gameSounds();
   }).catch((e) => {
     loading = null;
     console.error(e);

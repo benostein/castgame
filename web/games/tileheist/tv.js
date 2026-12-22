@@ -4,6 +4,18 @@
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createBoard, createDemo, describePlay, loadStyle, playerName, ranked, resultTitle, sideColour, sideName, sideOf } from './board.js';
 
+/** See "Sounds" in CLAUDE.md. */
+export function sounds(was, now) {
+  // Nothing while the rules are up: it starts when the letters appear.
+  if (!was || was.phase === 'ready') return now.phase === 'play' ? [['start']] : [];
+  if (now.over) return was.over ? [] : [['end'], ['win', 1.6]];
+  const played = now.count - was.count;
+  if (played <= 0) return [];
+  return [[now.feed.slice(-played).some((play) => play.stolen) ? 'good' : 'play']];
+}
+
+export const tickTo = (p) => (p.phase === 'play' ? p.deadline : null);
+
 export function mount(root) {
   let state = null;
   let ticker = 0;
