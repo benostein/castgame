@@ -257,11 +257,16 @@ class Room(
             "skip" -> {
                 if (!player.isHost) return "Only the host can do that"
                 val current = session ?: return "There's no game on"
-                // Says who, in case they finish their turn just before the host taps.
+                // Says who, in case they finish their turn just before the host taps. Without anyone, it's
+                // for the game to say whether there's something to move on from, like everyone reading a result.
                 val target = msg.string("id")
-                if (current.waitingOn == null || (target != null && target != current.waitingOn)) return "They've already gone"
+                if (target != null && target != current.waitingOn) return "They've already gone"
+                val wasOver = current.isOver
                 if (!current.skip(now)) return "There's nobody to skip"
+                if (current.isOver && !wasOver) recordResult()
                 rev++
+                // Moving on starts a fresh clock, which mustn't run while everyone's away.
+                syncPause(now)
             }
             "act" -> {
                 val current = session ?: return "There's no game on"

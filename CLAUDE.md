@@ -10,6 +10,7 @@ CastGame is an Android app for playing games with family and friends on a Chrome
 ./gradlew installDebug            # build and install on a USB-connected phone
 python3 tools/build_words.py <enable1.txt> <2of4brif.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
+python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
 ```
 
 `/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
@@ -49,7 +50,7 @@ When the host stops, the room is saved. The home screen only mentions the past i
 ## Adding a game
 
 1. A `GameDefinition` and `GameSession` in `engine/`, with tests. There's no built-in turn order: any player can act at any time and the game accepts or rejects it, so turn-based, hidden-hand and everyone-at-once games all fit. `privateView` is the only place private data may appear. `waitingOn`, `hasScores`, `finish` and `winners` are what the room uses to skip, stop early and count wins.
-2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`, `sounds(was, now)` and, if it counts down, `tickTo(public)` (see Sounds). `api.send(action)` is a move; `api.nudge()` buzzes and sounds the phone when the game needs that player to look down; `api.room({t:"skip", id})` is the host skipping someone. The player module must cope with someone who isn't in the game (a watcher).
+2. `web/games/<id>/player.js` exporting `mount(el, api)` (returns `{update(state), unmount()}`, and optionally `showError(message)`, true if it showed the message itself rather than leaving it to the toast) and optionally `renderOptions` (which also gets `players`, whoever's playing), and `tv.js` exporting `mount(el)`, `sounds(was, now)` and, if it counts down, `tickTo(public)` (see Sounds). `api.send(action)` is a move; `api.nudge()` buzzes and sounds the phone when the game needs that player to look down; `api.room({t:"skip", id})` is the host skipping someone, and without an `id` moving everyone on from something nobody in particular is holding up. The player module must cope with someone who isn't in the game (a watcher).
 3. `web/games/<id>/icon.svg`, following `docs/game-icons.md` (colours, shapes, shadows). Copy an existing one to start; `GameIconsTest` checks it.
 4. Add it to the games list in `host/GameHost.kt` and `server/DevServer.kt`.
 
@@ -64,6 +65,10 @@ Draw-and-guess, our own version: none of Pictionary's name, board, cards or rule
 ## Tile Heist
 
 Everyone plays at once on one grid. A tile's strength is the length of the word holding it, and only a longer word takes it. A word can be played once per game, by anyone. `Lexicon` (`tileheist/Grid.kt`) is the word list in searchable order: Crosstiles uses it to look words up, and Tile Heist to deal grids where every tile is in some word. There's no Q, as one without a U beside it could never be taken. Players belong to sides (`sides` in the public view), which are one person each unless there are three or more and the host turns teams on and picks them; a side plays in its first member's colour.
+
+## Countdown
+
+Rounds are letters, numbers or the conundrum, each going `PICK` -> `THINK` -> `REVEAL`. In a letters round people keep as many words as they like, and anyone with more than one gets a moment to say which they're playing (`CHOOSE`, between `THINK` and `REVEAL`). Numbers rounds have `DEAL` before `THINK`, while the TV turns the numbers over and spins up the target. Only the best answer scores, and a tie scores for everyone in it. A kept word isn't checked until the reveal, on purpose: risking one is part of the game. Answers count for a second after the clock hits zero (`GRACE_MS`), as phones then send whatever's in the tray if it could beat what was kept. `scores` already include the round at the start of the reveal, so screens hold them back until the TV has been through the answers (`revealed` in `common.js`). A sum is steps pointing into a row of the six numbers plus each result; `Numbers.kt` and `sums.js` keep the same row, so change both together. Every numbers deal can be made exactly. The conundrums (`resources/countdown/conundrums.txt`) are generated; to drop a word, add it to the list in `tools/build_conundrums.py`.
 
 ## Sounds
 

@@ -1,0 +1,203 @@
+/* Countdown: the tiles, then the phone, then the TV. The TV part sticks to margins rather than flex
+   gap, because old Chromecasts run old browsers. */
+
+.cd { --tile: #f1ede4; --tile-ink: #17181c; }
+
+.cd-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-s);
+  background: var(--tile);
+  color: var(--tile-ink);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cd-tile.empty, .cd-slot { border-radius: var(--radius-s); background: var(--surface-2); }
+.cd-tile.fresh { animation: cd-drop 260ms var(--ease-out) backwards; }
+
+@keyframes cd-drop {
+  from { opacity: 0; transform: translateY(-16%) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Phone ---------- */
+
+/* For screen readers only */
+.cd-unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* One for every letter tapped, so it's quick and barely moves. */
+.cd-player .cd-tile.fresh { animation: cd-press 140ms var(--ease-out); }
+@keyframes cd-press { from { opacity: 0.6; transform: scale(0.95); } }
+
+.cd-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cd-top { flex: none; display: flex; align-items: center; height: 44px; padding: 0 16px; }
+.cd-status, .cd-timer { flex: none; white-space: nowrap; }
+.cd-status { font-size: 16px; font-weight: 500; }
+.cd-timer { margin-left: auto; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cd-timer.low { color: var(--danger); }
+.cd-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
+.cd-main > * { flex-shrink: 0; }
+
+/* Every screen: one thing in the middle of the free space, then the controls or scores at the bottom,
+   the full width of the page. */
+.cd-screen { flex: 1 0 auto; display: flex; flex-direction: column; }
+.cd-hero { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 0; text-align: center; }
+.cd-big { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
+.cd-won { font-size: 40px; }
+.cd-hint { margin: 8px 0 0; font-size: 16px; color: var(--text-2); text-wrap: balance; }
+
+/* Letters or numbers to look at, not tap */
+.cd-row { width: 100%; margin-top: 20px; }
+.cd-dealt { display: flex; justify-content: center; width: 100%; margin-top: 20px; }
+.cd-dealt:first-child { margin-top: 0; }
+.cd-dealt .cd-tile { flex: 1; max-width: 56px; height: 52px; font-size: 24px; }
+.cd-dealt .cd-tile + .cd-tile { margin-left: 4px; }
+.cd-dealt + .cd-hint { margin-top: 16px; }
+
+/* Picking */
+.cd-pair, .cd-large { display: flex; }
+.cd-pair button, .cd-large button { flex: 1; min-height: 96px; padding: 0; font-size: 20px; }
+.cd-pair button + button, .cd-large button + button { margin-left: 8px; }
+.cd-large button { background: var(--accent); color: var(--on-accent); font-size: 28px; }
+
+.cd-kept { flex: none; margin: 0; font-size: 16px; color: var(--text-2); text-align: center; text-wrap: balance; }
+.cd-kept b { font-weight: 600; color: var(--text); }
+.cd-kept.bad { color: var(--danger); }
+.cd-kept.good, .cd-kept.good b { color: var(--good); }
+/* The words you've kept, newest first. On a small phone the oldest are out of sight until you choose. */
+.cd-found { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; max-height: 102px; overflow: hidden; }
+.cd-found span { margin: 0 9px; font-size: 24px; font-weight: 600; line-height: 34px; }
+@media (max-height: 540px) { .cd-found { max-height: 68px; } }
+
+/* How long each word is, when choosing between them */
+.cd-length { margin-right: 6px; font-size: 16px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* Spelling. Three by three, the same grid as the numbers. */
+.cd-tray { display: flex; margin-bottom: 12px; }
+.cd-tray > * { flex: 1; min-width: 0; min-height: 0; height: 56px; padding: 0; font-size: 24px; }
+.cd-tray > * + * { margin-left: 4px; }
+.cd-rack, .cd-numbers { display: flex; flex-wrap: wrap; margin: 0 -4px; }
+.cd-rack > *, .cd-numbers > * { width: calc(33.333% - 8px); height: 64px; min-height: 0; margin: 4px; padding: 0; font-size: 30px; border-radius: 12px; touch-action: manipulation; }
+.cd-rack .cd-tile[aria-disabled="true"] { background: var(--surface-2); color: var(--text-3); cursor: default; transform: none; }
+
+.cd-actions { flex: none; display: flex; margin-top: 8px; }
+.cd-actions button { flex: 1; min-height: 56px; }
+.cd-actions .cd-icon { flex: none; width: 56px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.cd-actions button + button { margin-left: 8px; }
+/* The same as a disabled button */
+.cd-actions button[aria-disabled="true"] { background: var(--surface-2); color: var(--text-3); cursor: default; transform: none; }
+
+/* Sums */
+.cd-target { font-size: 96px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Just above the numbers, where you're looking when a sum won't work. */
+.cd-hero + .cd-kept { display: flex; align-items: center; justify-content: center; min-height: 40px; white-space: pre-wrap; }
+.cd-numbers .long { font-size: 20px; }
+/* A number you made, rather than one you were dealt. */
+.cd-numbers .made { background: #cfe0ff; }
+.cd-numbers .on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
+.cd-signs { display: flex; margin-top: 4px; }
+.cd-sign { flex: 1; min-height: 60px; padding: 0; font-size: 28px; }
+.cd-sign + .cd-sign { margin-left: 8px; }
+.cd-sign.on { background: var(--accent); color: var(--on-accent); }
+
+/* Scores, and what everyone came up with */
+.cd-scores { flex: none; list-style: none; margin: 0; padding: 6px 16px; border-radius: var(--radius-m); background: var(--surface); }
+.cd-scores li { display: flex; align-items: center; min-height: 38px; font-size: 16px; }
+.cd-scores .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
+.cd-scores .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-scores .you .name { font-weight: 600; }
+.cd-scores .wins { margin-left: 10px; }
+.cd-scores .said { flex: none; margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cd-scores .said.won { font-weight: 600; color: var(--text); }
+.cd-scores .gain { flex: none; min-width: 32px; text-align: right; font-size: 14px; font-weight: 600; color: var(--good); }
+.cd-scores .name + .points, .cd-scores .wins + .points { margin-left: auto; }
+.cd-scores .points { flex: none; min-width: 34px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* In a full room the scores run off a small phone; the host can still reach this. */
+.cd-next { position: sticky; bottom: -16px; flex-shrink: 0; margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--bg); }
+.cd-next button { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- TV ---------- */
+
+.cd-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 6vh; }
+.cd-tv-layout { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; }
+
+.cd-tv-status { position: absolute; top: 0; left: 0; font-size: 3.4vh; line-height: 1.2; color: var(--text-2); }
+
+.cd-tv-clock { position: relative; flex: none; width: 22vh; height: 22vh; }
+.cd-tv-clock svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.cd-tv-clock circle { fill: none; stroke-width: 7; }
+.cd-tv-clock .track { stroke: var(--surface-2); }
+.cd-tv-clock .hand { stroke: var(--accent); transition: stroke-dashoffset 200ms linear; }
+.cd-tv-clock span { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 8.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cd-tv-clock.paused span { font-size: 3.8vh; }
+.cd-tv-clock.low .hand { stroke: var(--danger); }
+.cd-tv-clock.low span { color: var(--danger); }
+
+.cd-tv-middle { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.cd-tv-stage { flex: none; }
+.cd-tv-tiles { display: flex; justify-content: center; }
+.cd-tv .cd-tile { width: 16vh; height: 18vh; font-size: 11.6vh; border-radius: 1.8vh; }
+.cd-tv .cd-tile + .cd-tile { margin-left: 1.6vh; }
+.cd-tv .few .cd-tile { width: 21vh; height: 15vh; font-size: 8.4vh; }
+.cd-tv .few .cd-tile + .cd-tile { margin-left: 2vh; }
+.cd-tv-target { height: 14vh; margin-bottom: 6vh; font-size: 18vh; font-weight: 600; line-height: 14vh; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Not the real one yet */
+.cd-tv-target.spinning { color: var(--text-3); }
+.cd-tv .cd-tile.fresh { animation-duration: 420ms; }
+/* Takes no room until the reveal, so the tiles sit dead centre whether or not there's a note. */
+.cd-tv-below { flex: none; width: 100%; height: 0; }
+.cd-tv-note { margin: 0; padding-top: 3vh; font-size: 3.8vh; line-height: 1.2; color: var(--text-2); }
+
+/* Time's up: the tiles go to the top, and the answers get everything under them. */
+.reveal .cd-tv-middle { padding-top: 8vh; }
+.reveal .cd-tv-target { height: 12vh; margin-bottom: 4vh; font-size: 15vh; line-height: 12vh; }
+.reveal .cd-tv-below { flex: 1; min-height: 0; height: auto; display: flex; align-items: center; justify-content: center; }
+.cd-tv-answer, .cd-tv-outcome { animation: cd-rise 900ms var(--ease-out) backwards; }
+.cd-tv-answer > * { display: block; }
+.cd-tv-answer .name { font-size: 5vh; font-weight: 500; color: var(--seat); }
+.cd-tv-answer b { font-size: 12vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cd-tv-answer .how { font-size: 3.8vh; color: var(--text-2); }
+.cd-tv .wrong { color: var(--text-2); text-decoration: line-through; }
+
+.cd-tv-result { font-size: 6.4vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+/* A beat behind who won, so that gets its moment first. */
+.cd-tv-lesson { margin-top: 5vh; animation: cd-rise 900ms 1800ms var(--ease-out) backwards; }
+.cd-tv-lesson h3 { margin: 0 0 1vh; font-size: 3.2vh; font-weight: 500; color: var(--text-2); }
+.cd-tv-lesson b { font-size: 7vh; font-weight: 600; line-height: 1.2; }
+.cd-tv-lesson p { max-width: 130vh; margin: 1vh auto 0; font-size: 3.4vh; color: var(--text-2); text-wrap: balance; }
+.cd-tv-lesson .steps span { display: inline-block; margin: 0.6vh 1.6vh 0; font-size: 3.6vh; font-variant-numeric: tabular-nums; }
+
+/* A card each. JS sets the widths, so two people or eight fill the row evenly. */
+.cd-tv-scores { position: relative; flex: none; height: 15vh; }
+.cd-tv-score { position: absolute; top: 0; left: 0; height: 15vh; padding: 0 1vh; display: flex; flex-direction: column; justify-content: center; border-radius: 2vh; background: var(--surface); text-align: center; transition: transform 500ms var(--ease-in-out); }
+.cd-tv .dot { flex: none; width: 1.8vh; height: 1.8vh; margin-right: 1vh; border-radius: 50%; background: var(--seat); }
+.cd-tv .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-tv-score .who { display: flex; align-items: center; justify-content: center; font-size: 2.9vh; }
+.cd-tv-score .points { font-size: 6.4vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+/* Got an answer: a tick where the dot was. */
+.cd-tv-score .icon { display: none; width: 3.4vh; height: 3.4vh; margin-right: 0.6vh; color: var(--good); stroke-width: 3.5; }
+.cd-tv-score.kept .icon { display: block; }
+.cd-tv-score.kept .dot { display: none; }
+.cd-tv-score.away .name { color: var(--text-3); }
+
+.cd-tv-final { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cd-tv-title { font-size: 11vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
+.cd-tv-podium { width: 90vh; margin-top: 4vh; }
+.cd-tv-podium > div { display: flex; align-items: center; height: 7.6vh; font-size: 4.8vh; animation: cd-rise 400ms var(--ease-out) backwards; }
+.cd-tv-podium .dot { width: 2.6vh; height: 2.6vh; margin-right: 2vh; }
+.cd-tv-podium .wins { margin-left: 2vh; }
+.cd-tv-podium .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@keyframes cd-rise {
+  from { opacity: 0; transform: translateY(1.6vh); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cd-tile.fresh, .cd-tv-answer, .cd-tv-outcome, .cd-tv-lesson, .cd-tv-podium > div { animation: none; }
+}

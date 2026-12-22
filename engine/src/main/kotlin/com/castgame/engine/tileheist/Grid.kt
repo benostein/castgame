@@ -7,12 +7,29 @@ import kotlin.random.Random
 
 /**
  * The word list in order, so a grid can be searched for every word in it: each letter added to
- * a prefix narrows the run of words that could still follow.
+ * a prefix narrows the run of words that could still follow. Countdown uses it too, to find the
+ * longest word in nine letters.
  */
 class Lexicon(words: Collection<String>) : WordList {
     private val sorted: Array<String> = words.toTypedArray().apply { sort() }
 
     override fun contains(word: String): Boolean = sorted.binarySearch(word) >= 0
+
+    /** The longest words that can be made from [letters] (A-Z), using each only once. Empty if there are none. */
+    internal fun longestFrom(letters: String): List<String> {
+        val have = IntArray(26)
+        for (ch in letters) have[ch - 'A']++
+        val left = IntArray(26)
+        val best = mutableListOf<String>()
+        for (word in sorted) {
+            if (word.length > letters.length || word.length < (best.firstOrNull()?.length ?: 1)) continue
+            have.copyInto(left)
+            if (!word.all { --left[it - 'A'] >= 0 }) continue
+            if (word.length > (best.firstOrNull()?.length ?: 0)) best.clear()
+            best += word
+        }
+        return best
+    }
 
     /** What a grid has to offer. */
     internal class Survey(val covered: Int, val words: Int, val long: Int)
