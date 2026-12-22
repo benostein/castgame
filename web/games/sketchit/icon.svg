@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Sketch It: a pencil part-way through a loopy line on a sheet of paper. -->
-<rect width="120" height="120" fill="#7C60BD"/>
+<rect width="120" height="120" fill="#8A65DC"/>
 <g transform="rotate(-8 60 60)">
-<rect x="19" y="27" width="76" height="76" rx="6" fill="#44346A"/>
+<rect x="19" y="27" width="76" height="76" rx="6" fill="#483376"/>
 <rect x="19" y="23" width="76" height="76" rx="6" fill="#F1EDE4"/>
 <path d="M28 68C33 47 45 42 47 51C49 61 32 74 36 81C41 88 49 65 54 70C58 75 47 92 67.500 81.200" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M0 0L-9 -17V-66a5 5 0 015 -5h8a5 5 0 015 5v49z" transform="translate(65.4 84.2) rotate(39)" fill="#44346A"/>
+<path d="M0 0L-9 -17V-66a5 5 0 015 -5h8a5 5 0 015 5v49z" transform="translate(65.4 84.2) rotate(39)" fill="#483376"/>
 <g transform="translate(65.4 84.2) rotate(36)"><path d="M-3.700 -7L-9 -17V-66a5 5 0 015 -5h8a5 5 0 015 5v49L3.700 -7z" fill="#F2C744"/><path d="M0 0L-4.500 -8.500H4.500zM-9 -58h18v-8a5 5 0 00-5 -5h-8a5 5 0 00-5 5z" fill="#17181C"/></g>
 </g></svg>
