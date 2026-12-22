@@ -7,7 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
-import com.castgame.engine.Teams
+import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
@@ -39,7 +39,7 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
     override val blurb = "Trace words to claim tiles. Longer words steal them."
     override val players = 2..8
 
-    override val options = listOf(TIME, Teams.OPTION)
+    override val options = listOf(TIME, TeamOption())
 
     override fun create(
         players: List<PlayerId>,

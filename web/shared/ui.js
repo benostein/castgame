@@ -33,6 +33,14 @@ export const nameFor = (state, id) => (id === state.you ? 'You' : playerOf(state
 export const namesFor = (state, ids) =>
   [...ids].sort((a, b) => (b === state.you) - (a === state.you)).map((id) => nameFor(state, id));
 
+/** "Ann, Bob & Cy". Not "and", so a tie between teams still makes sense: "Ann & Bob and Cy tie". */
+export const joinNames = (names) =>
+  (names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : names[0]);
+
+/** A team by its people, "You & Bob", and the colour it plays in: the first person's. One person works too. */
+export const teamName = (state, ids) => joinNames(namesFor(state, ids));
+export const teamColour = (state, ids) => playerOf(state, ids[0]).colour;
+
 /** Best first, each with `i`, its place in the list it came from. Ties stay in that order. */
 export const ranked = (list, score = (it) => it.score) =>
   list.map((it, i) => ({ ...it, i })).sort((a, b) => score(b) - score(a) || a.i - b.i);
@@ -62,6 +70,13 @@ export function resultTitle(names, several = names[0] === 'You') {
   return `${names[0]} ${several ? 'win' : 'wins'}`;
 }
 
+/** The same for teams, or a mix of teams and people: `winners` has a list of ids for each. */
+export function winnersTitle(state, winners) {
+  const sorted = [...winners].sort((a, b) => b.includes(state.you) - a.includes(state.you));
+  const names = sorted.map((ids) => teamName(state, ids));
+  return resultTitle(names, names[0] === 'You' || sorted[0]?.length > 1);
+}
+
 /** "Last game: Ann won Crosstiles", or '' if there hasn't been one. `you` is who's reading. */
 export function lastGameLine(room, you) {
   if (!room.last) return '';
@@ -71,16 +86,21 @@ export function lastGameLine(room, you) {
   return `Last game: ${listNames(names)} won ${room.last.game}`;
 }
 
+/** Who an entry in a list of scores is for: one person, or a team. */
+const peopleIn = (entry) => entry.players || [entry.id];
+
 /**
- * Everyone's scores on a phone, one to a row. `entries` are {id, score}, in the order to show them.
- * `extra(entry)` can add something between the name and the score, and `text(score)` say it differently.
+ * Everyone's scores on a phone, one to a row. `entries` are {id, score}, or {players: [ids], score} for
+ * a team, in the order to show them. `extra(entry)` can add something between the name and the score,
+ * and `text(score)` say it differently.
  */
 export function scoreList(state, entries, { extra, text = points } = {}) {
   return h('ul.scores', entries.map((entry) => {
-    const who = playerOf(state, entry.id);
-    return h(`li.seat-${who.colour}${entry.id === state.you ? '.you' : ''}`,
-      h('span.dot'), h('span.name', nameFor(state, entry.id)),
-      state.public.over && winsTag(who),
+    const ids = peopleIn(entry);
+    return h(`li.seat-${teamColour(state, ids)}${ids.includes(state.you) ? '.you' : ''}`,
+      h('span.dot'), h('span.name', teamName(state, ids)),
+      // A team is one row for several people, so there's no one count to show.
+      state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])),
       extra?.(entry),
       h('span.points', text(entry.score)));
   }));
@@ -88,13 +108,15 @@ export function scoreList(state, entries, { extra, text = points } = {}) {
 
 /** Who won and everyone's scores, filling the TV. `entries` as in scoreList. */
 export function podium(state, entries) {
-  const { winners } = state.public;
+  const won = (entry) => peopleIn(entry).some((id) => state.public.winners.includes(id));
   return [
-    h('div.title', resultTitle(namesFor(state, winners))),
+    h('div.title', winnersTitle(state, entries.filter(won).map(peopleIn))),
     h('div.podium', entries.map((entry, i) => {
-      const who = playerOf(state, entry.id);
-      return h(`div.seat-${who.colour}${winners.includes(entry.id) ? '.won' : ''}`, { style: `animation-delay: ${i * 120}ms` },
-        h('span.dot'), h('span.name', who.name), winsTag(who), h('span.points', points(entry.score)));
+      const ids = peopleIn(entry);
+      return h(`div.seat-${teamColour(state, ids)}${won(entry) ? '.won' : ''}`, { style: `animation-delay: ${i * 120}ms` },
+        h('span.dot'), h('span.name', teamName(state, ids)),
+        ids.length === 1 && winsTag(playerOf(state, ids[0])),
+        h('span.points', points(entry.score)));
     })),
   ];
 }
@@ -105,17 +127,22 @@ export function watchingLine(state) {
   return self?.next ? "You're watching this one. You'll be in the next." : "You're watching this one.";
 }
 
+/** Buttons for picking one of `list`, each [value, text] and a name for a screen reader if the text won't do. */
+export function choices(list, value, onPick, attrs) {
+  return h('div.choices', attrs, list.map(([choice, text, name]) =>
+    h(`button${choice === value ? '.on' : ''}`, { 'aria-pressed': String(choice === value), 'aria-label': name, onclick: () => onPick(choice) }, text)));
+}
+
 /**
  * One setting on the setup screen. The host gets the choices as buttons. Everyone else gets the
  * answer as plain text, so nothing looks like it could be tapped.
  */
-export function optionRow(label, choices, value, canEdit, onPick) {
+export function optionRow(label, list, value, canEdit, onPick) {
   return h('div.row',
     h('span', label),
     canEdit
-      ? h('div.choices', choices.map(([choice, text]) =>
-        h(`button${choice === value ? '.on' : ''}`, { 'aria-pressed': String(choice === value), onclick: () => onPick(choice) }, text)))
-      : h('span.value', choices.find(([choice]) => choice === value)?.[1] ?? ''));
+      ? choices(list, value, onPick)
+      : h('span.value', list.find(([choice]) => choice === value)?.[1] ?? ''));
 }
 
 // ---------- Time ----------

@@ -48,8 +48,14 @@ class GameRulesTest {
 
     @Test
     fun everyGameKeepsTheRulesFromStartToFinish() {
-        for (game in games) for (count in setOf(game.players.first, game.players.last)) {
-            val room = started(game, count)
+        // Smallest and largest, then the same in teams if it has them.
+        val sizes = games.flatMap { game ->
+            val teams = game.options.firstNotNullOfOrNull { it as? TeamOption }
+            setOf(game.players.first, game.players.last).map { Triple(game, it, false) } +
+                teams?.let { setOf(it.minPlayers, it.minPlayers + 1, game.players.last).map { count -> Triple(game, count, true) } }.orEmpty()
+        }
+        for ((game, count, inTeams) in sizes) {
+            val room = started(game, count, inTeams)
             val sent = mutableSetOf<JsonObject>()
             var now = 0L
             var steps = 0
@@ -160,7 +166,7 @@ class GameRulesTest {
         }
     }
 
-    private fun started(game: GameDefinition, count: Int): Room {
+    private fun started(game: GameDefinition, count: Int, inTeams: Boolean): Room {
         val room = Room("token", "hostkey", games, Random(count))
         val host = List(count) { i ->
             val joined = room.join("M".repeat(Room.MAX_NAME_LENGTH - 1) + i, null, if (i == 0) "hostkey" else null) as JoinResult.Joined
@@ -168,6 +174,7 @@ class GameRulesTest {
             joined.player
         }.first()
         assertNull(room.handle(host.id, buildJsonObject { put("t", "pick"); put("game", game.id) }, 0))
+        if (inTeams) assertNull(room.handle(host.id, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "two") }) }, 0))
         assertNull(room.handle(host.id, buildJsonObject { put("t", "start") }, 0))
         return room
     }
@@ -192,13 +199,15 @@ class GameRulesTest {
 
     /** Draws a line. Everyone guesses wrong once, then right. */
     private fun sketchIt(me: String, public: JsonObject, private: JsonObject): JsonObject? {
-        val drawing = public.text("drawer") == me
+        val drawer = public.text("drawer")
+        val drawing = drawer == me
+        val myTeam = public["sides"]?.jsonArray?.map { side -> side.jsonObject.getValue("players").jsonArray.map { it.jsonPrimitive.content } }?.first { me in it }
         return when (public.text("phase")) {
             "choose" -> if (drawing) move("choose") { put("i", 0) }.also { answer = private.getValue("offered").jsonArray[0].jsonPrimitive.content } else null
             "draw" -> when {
                 drawing && public.getValue("strokes").jsonArray.isEmpty() ->
                     move("stroke") { put("s", buildJsonArray { listOf(0, 1, 200, 100, 100, 50, 50).forEach { add(it) } }) }
-                drawing || private.getValue("got").jsonPrimitive.boolean -> null
+                drawing || myTeam?.contains(drawer) == false || private.getValue("got").jsonPrimitive.boolean -> null
                 public.getValue("feed").jsonArray.none { it.jsonObject.text("id") == me } -> move("guess") { put("text", "zzzz") }
                 else -> move("guess") { put("text", answer) }
             }

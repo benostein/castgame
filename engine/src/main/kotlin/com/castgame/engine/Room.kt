@@ -87,9 +87,9 @@ class Room(
 
     /** The two teams, in the order people joined, or null if the picked game isn't being played in teams. */
     private val teams: List<List<PlayerId>>?
-        get() = playing.map { it.id }.let { ids ->
-            if (game?.let { Teams.areOn(it, options, ids.size) } == true) Teams.split(ids, secondTeam) else null
-        }
+        get() = if (teamOption?.areOn(options, playing.size) == true) TeamOption.split(playing.map { it.id }, secondTeam) else null
+
+    private val teamOption: TeamOption? get() = game?.options?.firstNotNullOfOrNull { it as? TeamOption }
 
     /**
      * People who are only watching because they were away when the game was picked, or came in
@@ -243,13 +243,14 @@ class Room(
                 remembered = remembered + (picked.id to options)
                 rev++
             }
-            // Moves someone across to the other team.
+            // Puts someone on a team, 0 or 1.
             "team" -> {
                 hostBetweenGames()?.let { return it }
                 val (first, second) = teams ?: return "This game isn't in teams"
                 val id = (first + second).firstOrNull { it == msg.string("id") } ?: return "They're not playing"
-                if ((if (id in first) first else second).size == 1) return "A team needs somebody in it"
-                val moved = if (id in second) second - id else second + id
+                val team = msg.int("team")?.takeIf { it in 0..1 } ?: return GARBLED
+                val moved = if (team == 1) (second - id) + id else second - id
+                if (moved.isEmpty() || moved.size == playing.size) return "A team needs somebody in it"
                 // Whoever's sitting this one out keeps the team they had.
                 secondTeam = secondTeam - (first + second).toSet() + moved
                 rev++
@@ -415,9 +416,11 @@ class Room(
     private fun startRequirement(): String? {
         val picked = game ?: return null
         val range = picked.players
+        val each = teamOption?.leastEach ?: 0
         return when {
             playing.size < range.first -> "${picked.name} needs at least ${range.first} players"
             playing.size > range.last -> "${picked.name} takes up to ${range.last}. Take someone out to start."
+            teams?.any { it.size < each } == true -> "Put at least $each people on each team"
             else -> null
         }
     }

@@ -10,7 +10,7 @@
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
-import { lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
+import { choices, lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -222,16 +222,20 @@ function renderSetup() {
   // The game says what can be chosen, so there's nothing about any one game here.
   const options = h('div.options',
     room.setup.map(({ key, label, choices }) => optionRow(label, choices, room.options[key], self.host,
-      (value) => client.send({ t: 'options', options: { [key]: value } }))),
-    room.teams && teamPicker(room, self.host));
+      (value) => client.send({ t: 'options', options: { [key]: value } }))));
 
   // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
-  // needs to know who's sitting out.
+  // needs to know who's sitting out. In teams there's a switch for which one, inside the row.
   const toggle = (p) => client.send({ t: 'seat', id: p.id, playing: !p.playing });
+  const teamOf = (p) => (room.teams && p.playing ? room.teams.findIndex((team) => team.includes(p.id)) : -1);
+  const teamSwitch = (p) => h('span.team', { onclick: (e) => e.stopPropagation() },
+    choices([0, 1].map((i) => [i, String(i + 1), `${p.name} on team ${i + 1}`]), teamOf(p),
+      (team) => client.send({ t: 'team', id: p.id, team }), { 'data-slide': p.id }));
   const players = playerList(
     (p) => (self.host
-      ? h('button.check', { 'aria-pressed': String(p.playing), 'aria-label': `${p.name} is playing` }, icon('check'))
-      : !p.playing && h('span.tag', 'Watching')),
+      ? [teamOf(p) >= 0 && teamSwitch(p),
+        h('button.check', { 'aria-pressed': String(p.playing), 'aria-label': `${p.name} is playing` }, icon('check'))]
+      : teamOf(p) >= 0 ? h('span.tag', `Team ${teamOf(p) + 1}`) : !p.playing && h('span.tag', 'Watching')),
     (p) => ({
       cls: `${p.playing ? '' : '.out'}${self.host ? '.pick' : ''}`,
       attrs: self.host ? { onclick: () => toggle(p) } : null,
@@ -254,35 +258,20 @@ function renderSetup() {
     footer,
   );
   slidePills(options, g.id);
+  slidePills(players, 'team');
   // Fetched now so the game's there the moment it starts. If it can't be, starting it will say so.
   loadGame(g.id).catch(() => {});
-}
-
-/** Both teams side by side. The host taps someone to move them across. */
-function teamPicker(room, canEdit) {
-  return h('div.teams',
-    h('div.sides', room.teams.map((team, i) => h('div.team',
-      h('h3', `Team ${i + 1}`),
-      team.map((id) => {
-        const p = room.players.find((q) => q.id === id);
-        const who = [h('span.dot'), h('span.name', p.name)];
-        // A team can't be left empty, so its last member stays put.
-        return canEdit && team.length > 1
-          ? h(`button.member.seat-${p.colour}`, { onclick: () => client.send({ t: 'team', id }) }, who)
-          : h(`div.member.seat-${p.colour}`, who);
-      })))),
-    canEdit && h('p.hint', 'Tap someone to switch their team.'));
 }
 
 // The picked option in a .choices row sits on a pill that slides over when the pick changes.
 // The setup screen is rebuilt on every update, so each row's last slide is kept here and
 // picked up again in the new screen, mid-slide if it hasn't finished.
-const pills = new Map(); // `${game}/${row}` -> { from, to, started }, from and to being { x, w }
+const pills = new Map(); // `${game}/${row}`, or `team/${player id}` -> { from, to, started }, from and to being { x, w }
 const PILL_MS = 260;
 
 function slidePills(root, scope) {
   root.querySelectorAll('.choices').forEach((row, i) => {
-    const key = `${scope}/${i}`;
+    const key = `${scope}/${row.dataset.slide ?? i}`;
     const on = row.querySelector('button.on');
     if (!on) return void pills.delete(key);
     const pill = h('span.pill');

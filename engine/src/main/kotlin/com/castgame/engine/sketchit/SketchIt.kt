@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
@@ -30,6 +31,9 @@ import kotlinx.serialization.json.putJsonArray
  * Sketch It: one player draws a word on their phone, it appears on the TV, and everyone else
  * guesses. Our own take on draw-and-guess. Everyone draws once per lap.
  *
+ * In teams, the two take turns and only the drawer's own team guesses. The first right guess ends the
+ * drawing and scores for the team, however many are in it.
+ *
  * Guesses are typed on phones and checked here, or, with the "aloud" option, shouted in the room
  * and the drawer taps whoever got it first.
  */
@@ -40,7 +44,7 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
     // Two works: you take turns drawing for each other. More is livelier.
     override val players = 2..8
 
-    override val options = listOf(WORDS, GUESSES, TIME, LAPS)
+    override val options = listOf(WORDS, GUESSES, TIME, LAPS, TEAMS)
 
     override fun create(
         players: List<PlayerId>,
@@ -57,6 +61,7 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
             aloud = GUESSES.of(options) == ALOUD,
             level = WORDS.of(options),
             scores = players.associateWith { 0 },
+            teams = if (sides.any { it.size > 1 }) sides.shuffled(rng) else emptyList(),
         )
         return SketchItSession(state, words, rng).apply { startTurn(0, now) }
     }
@@ -78,6 +83,9 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
 
         /** How many times everyone draws. */
         val LAPS = GameOption("laps", "Turns each", 1, 1 to "1", 2 to "2", 3 to "3")
+
+        /** Someone has to be left to guess. */
+        val TEAMS = TeamOption(leastEach = 2)
 
         internal const val CHOOSE_MS = 15_000L
         internal const val REVEAL_MS = 6_000L
@@ -117,8 +125,11 @@ data class SketchState(
     val laps: Int,
     val aloud: Boolean,
     val level: String,
+    /** What each person has scored. A team has what its people have between them. */
     val scores: Map<PlayerId, Int>,
-    /** Drawings so far, counting from 0. The drawer is order[turn % order.size]. */
+    /** The two teams, the one that draws first coming first. Empty if it's everyone for themselves. */
+    val teams: List<List<PlayerId>> = emptyList(),
+    /** Drawings so far, counting from 0. */
     val turn: Int = 0,
     val phase: Phase = Phase.CHOOSE,
     /** The words the drawer is choosing between. */
@@ -149,8 +160,15 @@ class SketchItSession internal constructor(
     var state: SketchState = state
         private set
 
-    private val drawer: PlayerId get() = state.order[state.turn % state.order.size]
-    private val turns: Int get() = state.order.size * state.laps
+    /** Whoever's turn it is, with those they're drawing with: in teams, the two take turns. */
+    private val drawing: List<PlayerId> get() = if (state.teams.isEmpty()) state.order else state.teams[state.turn % state.teams.size]
+    private val drawer: PlayerId
+        get() = drawing[(if (state.teams.isEmpty()) state.turn else state.turn / state.teams.size) % drawing.size]
+    private val guessers: List<PlayerId> get() = drawing - drawer
+
+    /** Teams get the same number of drawings, so in a smaller one people come round again sooner. */
+    private val turns: Int
+        get() = state.laps * if (state.teams.isEmpty()) state.order.size else state.teams.size * state.teams.maxOf { it.size }
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
@@ -161,8 +179,12 @@ class SketchItSession internal constructor(
     override val winners: List<PlayerId>
         get() {
             if (!isOver || !hasScores) return emptyList()
-            return state.order.withTheMost(state.scores)
+            if (state.teams.isEmpty()) return state.order.withTheMost(state.scores)
+            val most = state.teams.maxOf(::teamScore)
+            return state.teams.filter { teamScore(it) == most }.flatten()
         }
+
+    private fun teamScore(team: List<PlayerId>): Int = team.sumOf(state.scores::getValue)
 
     /** How long the current phase lasts in all, in ms. */
     private val phaseMs: Long
@@ -223,16 +245,17 @@ class SketchItSession internal constructor(
         if (player !in state.scores) return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("The game is over")
         val type = action.string("type")
-        val drawing = state.phase == Phase.DRAW
+        val open = state.phase == Phase.DRAW
         when (type) {
             "choose", "stroke", "undo", "clear", "award", "giveUp" -> {
                 if (player != drawer) return ActionResult.Rejected("It's not your turn to draw")
                 if (type == "choose") return choose(action, now)
-                if (!drawing) return ActionResult.Rejected("Not now")
+                if (!open) return ActionResult.Rejected("Not now")
             }
             "guess" -> {
-                if (!drawing) return ActionResult.Rejected("Not now")
+                if (!open) return ActionResult.Rejected("Not now")
                 if (player == drawer) return ActionResult.Rejected("You're the one drawing")
+                if (player !in guessers) return ActionResult.Rejected("It's the other team's turn to guess")
             }
             else -> return ActionResult.Rejected(GARBLED)
         }
@@ -278,14 +301,9 @@ class SketchItSession internal constructor(
                 val share = (state.clock.left(now).toDouble() / phaseMs).coerceIn(0.0, 1.0)
                 // In steps of 5, so the scores stay easy to read.
                 val points = SketchIt.GUESS_MIN + ((SketchIt.GUESS_MAX - SketchIt.GUESS_MIN) / 5.0 * share).roundToInt() * 5
-                state = state.copy(
-                    correct = state.correct + Correct(player, points),
-                    drawerPoints = state.drawerPoints + SketchIt.DRAWER_PER_GUESS,
-                    scores = state.scores + (player to state.scores.getValue(player) + points) +
-                        (drawer to state.scores.getValue(drawer) + SketchIt.DRAWER_PER_GUESS),
-                )
-                // Everyone has it: no point waiting for the clock.
-                if (state.correct.size == state.order.size - 1) reveal(now)
+                score(player, points, SketchIt.DRAWER_PER_GUESS)
+                // Everyone has it, or a team does: no point waiting for the clock.
+                if (state.teams.isNotEmpty() || state.correct.size == guessers.size) reveal(now)
                 ActionResult.Ok
             }
             // Told only to the guesser, and kept off the TV, where it would give the word away.
@@ -299,16 +317,21 @@ class SketchItSession internal constructor(
 
     private fun award(action: JsonObject, now: Long): ActionResult {
         if (!state.aloud) return ActionResult.Rejected("Guesses are typed in this game")
-        val winner = action.string("player")?.takeIf { it in state.scores && it != drawer }
-            ?: return ActionResult.Rejected(GARBLED)
-        state = state.copy(
-            correct = listOf(Correct(winner, SketchIt.GUESS_MAX)),
-            drawerPoints = SketchIt.ALOUD_DRAWER,
-            scores = state.scores + (winner to state.scores.getValue(winner) + SketchIt.GUESS_MAX) +
-                (drawer to state.scores.getValue(drawer) + SketchIt.ALOUD_DRAWER),
-        )
+        val winner = action.string("player")?.takeIf { it in guessers } ?: return ActionResult.Rejected(GARBLED)
+        score(winner, SketchIt.GUESS_MAX, SketchIt.ALOUD_DRAWER)
         reveal(now)
         return ActionResult.Ok
+    }
+
+    /** [player] got it. The drawer gets [share] for that, except in teams, where the points are theirs as well. */
+    private fun score(player: PlayerId, points: Int, share: Int) {
+        val forDrawer = if (state.teams.isEmpty()) share else 0
+        state = state.copy(
+            correct = state.correct + Correct(player, points),
+            drawerPoints = state.drawerPoints + forDrawer,
+            scores = state.scores + (player to state.scores.getValue(player) + points) +
+                (drawer to state.scores.getValue(drawer) + forDrawer),
+        )
     }
 
     internal fun startTurn(turn: Int, now: Long) {
@@ -395,6 +418,10 @@ class SketchItSession internal constructor(
         }
         putJsonArray("players") {
             for (id in s.order) add(buildJsonObject { put("id", id); put("score", s.scores.getValue(id)) })
+        }
+        // Shaped as Tile Heist's are. Left out if there aren't any.
+        if (s.teams.isNotEmpty()) putJsonArray("sides") {
+            for (team in s.teams) add(buildJsonObject { putStrings("players", team); put("score", teamScore(team)) })
         }
         put("over", isOver)
         if (isOver) {

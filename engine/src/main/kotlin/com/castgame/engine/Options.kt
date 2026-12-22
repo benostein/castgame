@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * String. The setup screen draws these as they are, so a game only has to list them, and nothing but
  * one of the choices is ever accepted.
  */
-class GameOption<T : Any>(
+open class GameOption<T : Any>(
     val key: String,
     val label: String,
     private val default: T,

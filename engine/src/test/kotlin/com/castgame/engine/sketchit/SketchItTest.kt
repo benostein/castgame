@@ -396,4 +396,58 @@ class SketchItTest {
         assertEquals("No word in two levels", all.size, all.toSet().size)
         for (w in all) assertTrue(w, w.all { it in 'a'..'z' || it in " -'" } && w.any { it.isLetter() })
     }
+
+    // ---------- Teams ----------
+
+    private fun teams(vararg sides: List<String>, options: Map<String, Any> = emptyMap()): SketchItSession {
+        val opts = JsonObject(game.defaultOptions + options.mapValues { (_, v) -> if (v is Int) JsonPrimitive(v) else JsonPrimitive(v.toString()) })
+        return game.create(sides.toList().flatten(), opts, Random(7), 0, sides.toList()) as SketchItSession
+    }
+
+    private fun SketchItSession.sides() = pub()["sides"]!!.jsonArray.map { side ->
+        side.jsonObject["players"]!!.jsonArray.map { it.jsonPrimitive.content } to side.jsonObject["score"]!!.jsonPrimitive.int
+    }
+
+    @Test
+    fun onlyTheDrawersTeamGuessesAndTheFirstRightOneEndsIt() {
+        val s = teams(listOf("a1", "a2", "a3"), listOf("b1", "b2", "b3"))
+        val drawer = s.drawerId()
+        val (own, other) = s.sides().map { it.first }.partition { drawer in it }.let { (a, b) -> a.single() to b.single() }
+        val word = s.chooseFirst()
+        assertEquals("It's the other team's turn to guess", s.rejected(other.first(), "guess", mapOf("text" to word)))
+        s.ok((own - drawer).first(), "guess", mapOf("text" to word))
+        assertEquals("reveal", s.pub()["phase"]!!.jsonPrimitive.content)
+        // The drawer's share would only be the team paying itself twice.
+        assertEquals(0, s.pub()["drawerPoints"]!!.jsonPrimitive.int)
+        assertEquals(mapOf(own to 100, other to 0), s.sides().toMap())
+        s.finish(0)
+        assertEquals(own.toSet(), s.winners.toSet())
+    }
+
+    @Test
+    fun teamsTakeTurnsAndGetTheSameNumberOfDrawings() {
+        val a = listOf("a1", "a2", "a3")
+        val b = listOf("b1", "b2")
+        val s = teams(a, b)
+        val drawers = mutableListOf<String>()
+        while (!s.isOver) {
+            if (s.pub()["phase"]!!.jsonPrimitive.content == "choose") drawers += s.drawerId()
+            s.onDeadline(s.nextDeadline()!!)
+        }
+        assertEquals(6, drawers.size)
+        assertEquals("they alternate", true, drawers.zipWithNext().all { (x, y) -> (x in a) != (y in a) })
+        assertEquals(a.toSet(), drawers.filter { it in a }.toSet())
+        assertEquals(b.toSet(), drawers.filter { it in b }.toSet())
+    }
+
+    @Test
+    fun aShoutedGuessCanOnlyGoToTheDrawersTeam() {
+        val s = teams(listOf("a1", "a2"), listOf("b1", "b2"), options = mapOf("guessing" to "aloud"))
+        val drawer = s.drawerId()
+        val own = s.sides().first { drawer in it.first }.first
+        s.chooseFirst()
+        s.rejected(drawer, "award", mapOf("player" to (listOf("a1", "a2", "b1", "b2") - own.toSet()).first()))
+        s.ok(drawer, "award", mapOf("player" to (own - drawer).single()))
+        assertEquals(100, s.sides().toMap()[own])
+    }
 }

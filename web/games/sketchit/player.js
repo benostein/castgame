@@ -1,6 +1,7 @@
 // Sketch It on a phone. The drawer gets the word and a drawing pad. Everyone else gets the
 // blanks, the drawing as it goes, and a box for guesses (or, with guesses out loud, a nudge to
-// shout). People not in this game see what guessers see, without the box.
+// shout). People not in this game see what guessers see, without the box, and so does the team that
+// isn't drawing.
 //
 // Each screen is built once per drawing and then updated in place: rebuilding would wipe the pad
 // mid-stroke and close the keyboard on every new stroke.
@@ -8,8 +9,8 @@
 import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { createStatusBar, createWarning, nameFor, namesFor, playerOf, ranked, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
-import { letterCount, loadStyle, renderBlanks } from './common.js';
+import { createStatusBar, createWarning, nameFor, playerOf, scoreList, teamName, twoTap, watchingLine, winnersTitle } from '../../shared/ui.js';
+import { guessers, letterCount, loadStyle, renderBlanks, standings } from './common.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 
@@ -37,7 +38,7 @@ export function mount(root, api) {
     if (p.phase === 'reveal') return 'reveal';
     if (p.phase === 'choose') return drawing() ? 'choose' : 'waiting';
     if (drawing()) return 'draw';
-    if (!inGame()) return 'watch';
+    if (!guessers(p).includes(state.you)) return 'watch';
     return p.aloud ? 'shout' : 'guess';
   }
 
@@ -75,7 +76,10 @@ export function mount(root, api) {
     bar.time(state, { timed: p.phase !== 'reveal', matters: p.phase === 'draw' });
   }
 
-  const scoreboard = () => scoreList(state, ranked(pub().players));
+  const scoreboard = () => scoreList(state, standings(pub()));
+
+  /** For anyone who isn't guessing this time. */
+  const sittingOut = () => (inGame() ? `Only ${teamName(state, guessers(pub()))} can guess this one` : watchingLine(state));
 
   const BUILDERS = {
     /** The drawer picks one of three words. */
@@ -106,7 +110,7 @@ export function mount(root, api) {
         update() {
           box.replaceChildren(
             h('p.si-big', `${player(pub().drawer).name} is picking a word`),
-            inGame() ? h('p.si-hint', 'Get ready to guess.') : h('p.si-hint', watchingLine(state)),
+            h('p.si-hint', guessers(pub()).includes(state.you) ? 'Get ready to guess.' : sittingOut()),
             scoreboard(),
           );
         },
@@ -137,18 +141,18 @@ export function mount(root, api) {
       function openAward() {
         api.sheet('Who said it first?',
           h('h2', 'Who said it first?'),
-          pub().players.filter((p) => p.id !== state.you).map((p) =>
-            h(`button.person.seat-${player(p.id).colour}`, { onclick: () => { api.closeSheet(); api.send({ type: 'award', player: p.id }); } },
-              h('span.dot'), h('span', player(p.id).name))),
+          guessers(pub()).map((id) =>
+            h(`button.person.seat-${player(id).colour}`, { onclick: () => { api.closeSheet(); api.send({ type: 'award', player: id }); } },
+              h('span.dot'), h('span', player(id).name))),
           h('button.quiet', { onclick: api.closeSheet }, 'Not yet'));
       }
 
       function awardButton() {
-        const others = pub().players.filter((p) => p.id !== state.you);
+        const others = guessers(pub());
         const spec = 'button.primary.si-award';
         if (others.length > 1) return h(spec, { onclick: openAward }, 'Someone got it');
-        // Two of you: nobody to choose between, but a stray tap shouldn't end the drawing.
-        const [{ id }] = others;
+        // Only one: nobody to choose between, but a stray tap shouldn't end the drawing.
+        const [id] = others;
         return twoTap(`award:${pub().turn}`, { label: `${player(id).name} got it`, armed: 'Tap again to confirm', spec, act: () => api.send({ type: 'award', player: id }) });
       }
 
@@ -160,7 +164,7 @@ export function mount(root, api) {
             if (!info.firstChild) info.append(awardButton());
           } else {
             const got = p.correct.map((c) => player(c.id).name);
-            const others = p.players.length - 1;
+            const others = guessers(p).length;
             const last = p.feed[p.feed.length - 1];
             fill(info,
               h('span', got.length ? `${got.length} of ${others} got it: ${got.join(', ')}` : 'Nobody has it yet'),
@@ -213,7 +217,9 @@ export function mount(root, api) {
       main.append(box);
       return {
         update() {
-          box.replaceChildren(h('h2', resultTitle(namesFor(state, pub().winners))), scoreboard());
+          const { sides, winners: ids } = pub();
+          const winners = sides ? sides.map((side) => side.players).filter((team) => ids.includes(team[0])) : ids.map((id) => [id]);
+          box.replaceChildren(h('h2', winnersTitle(state, winners)), scoreboard());
         },
         destroy() {},
       };
@@ -251,7 +257,7 @@ export function mount(root, api) {
     } else if (kind === 'shout') {
       bottom.append(h('p.si-shout', 'Shout out your guesses!'));
     } else {
-      bottom.append(h('p.si-hint', watchingLine(state)));
+      bottom.append(h('p.si-hint', sittingOut()));
     }
 
     return {
