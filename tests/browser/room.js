@@ -1,0 +1,136 @@
+// A room to test in: a dev server of its own, and its page with the TV and every phone on it, in Chrome.
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const shots = fileURLToPath(new URL('./shots/', import.meta.url));
+const SERVER = join(root, 'server/build/install/server/bin/server');
+
+// One at a time: two looking for a free port at once would both find the same one.
+let starting = Promise.resolve();
+const serve = () => {
+  const mine = starting.then(startServer);
+  starting = mine.catch(() => {});
+  return mine;
+};
+
+/** Starts a server with an empty room and gives back the address of its dev page. */
+async function startServer() {
+  const dir = mkdtempSync(join(tmpdir(), 'castgame-'));
+  const server = spawn(SERVER, { cwd: root, env: { ...process.env, CASTGAME_DEV_DIR: dir } });
+  const stop = () => { server.kill(); rmSync(dir, { recursive: true, force: true }); };
+  const url = await new Promise((done, fail) => {
+    let out = '';
+    const read = (chunk) => {
+      out += chunk;
+      const address = out.match(/All:\s+(\S+)/)?.[1];
+      if (address) done(address);
+    };
+    server.stdout.on('data', read);
+    server.stderr.on('data', read);
+    server.on('error', fail);
+    server.on('exit', () => fail(new Error(`The dev server stopped. Has it been built?\n${out}`)));
+  });
+  return { url, stop };
+}
+
+/**
+ * Opens a room with the host and `guests` others. Everyone is known by their name: Host, Gus, Gwen...
+ * Closes itself when the test ends, which fails if any page had an error.
+ */
+export async function openRoom(t, guests = 2) {
+  const { url, stop } = await serve();
+  t.after(stop);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1700, height: 1250 } });
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    // The second is about Google's own Cast script, which the TV page loads.
+    if (m.type() === 'error' && !/favicon/.test(m.location().url) && !/unload is not allowed/.test(m.text())) errors.push(m.text());
+  });
+
+  // Everything the server sends out, as the dev page's own log hears it.
+  const latest = new Map();
+  page.on('websocket', (ws) => {
+    if (!ws.url().endsWith('/ws-dev')) return;
+    ws.on('framereceived', ({ payload }) => {
+      const msg = JSON.parse(payload);
+      if (msg.t !== 'msg' || msg.in) return;
+      const body = JSON.parse(msg.text);
+      if (body.t === 'state') latest.set(msg.who, body);
+    });
+  });
+
+  const seats = Array.from({ length: guests }, (_, i) => i + 2);
+  await page.goto(`${url}?seats=${seats.join()}`);
+  const frames = {};
+  for (const title of ['TV', 'Host', ...seats.map((p) => `Guest ${p}`)]) {
+    const el = await page.waitForSelector(`iframe[title="${title}"]`);
+    frames[title] = await el.contentFrame();
+    if (title !== 'TV') await frames[title].waitForFunction(() => window.castgameDev?.id);
+  }
+
+  const names = {};    // id -> name
+  const phones = {};   // name -> their page
+  await until(() => latest.get('tv')?.room.players.length === guests + 1, 'everyone to join');
+  for (const [title, frame] of Object.entries(frames)) {
+    if (title === 'TV') continue;
+    const id = await frame.evaluate(() => window.castgameDev.id);
+    names[id] = latest.get('tv').room.players.find((p) => p.id === id).name;
+    phones[names[id]] = frame;
+  }
+  const idOf = (name) => Object.keys(names).find((id) => names[id] === name);
+
+  /** Waits for something the host's phone or a page is about to do. */
+  async function until(ready, what, ms = 10_000) {
+    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(50)) if (await ready()) return;
+    throw new Error(`Waited ${ms / 1000}s for ${what}`);
+  }
+
+  return {
+    page, phones, names, idOf, until,
+    tv: frames.TV,
+    sleep: (ms) => page.waitForTimeout(ms),
+    /** What the TV was last told: { room, public }. */
+    now: () => latest.get('tv'),
+    /** What only this person was last told. */
+    secret: (name) => latest.get(idOf(name)).private,
+    /** Sends a message to the room as someone, then waits for word of what it changed. */
+    async send(name, msg) {
+      const { rev } = latest.get('tv');
+      await phones[name].evaluate((m) => window.castgameDev.send(m), msg);
+      await until(() => latest.get('tv').rev > rev, `an answer to ${JSON.stringify(msg)}`);
+    },
+    act(name, a) { return this.send(name, { t: 'act', a }); },
+    async pick(game, options) {
+      await this.send('Host', { t: 'pick', game });
+      if (options) await this.send('Host', { t: 'options', options });
+    },
+    async start() {
+      await phones.Host.getByRole('button', { name: /^Start / }).click();
+      await until(() => latest.get('tv').room.phase === 'game', 'the game to start');
+    },
+    async goOffline(name, yes = true) {
+      const [title] = Object.entries(frames).find(([, frame]) => frame === phones[name]);
+      await page.getByRole('region', { name: title }).getByRole('button', { name: yes ? 'Go offline' : 'Go online' }).click();
+      await until(() => latest.get('tv').room.players.find((p) => names[p.id] === name).connected === !yes, `${name} to drop`);
+    },
+    /** Pictures of the TV and two phones, to look at if something fails. */
+    async shot(name) {
+      await page.waitForTimeout(600);   // for whatever's sliding in
+      mkdirSync(shots, { recursive: true });
+      for (const [who, frame] of [['tv', frames.TV], ['host', phones.Host], ['guest', phones.Gus]]) {
+        await (await frame.frameElement()).screenshot({ path: join(shots, `${name}-${who}.png`) });
+      }
+    },
+    errors,
+  };
+}

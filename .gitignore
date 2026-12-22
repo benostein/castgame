@@ -11,3 +11,7 @@ captures/
 *.jks
 *.keystore
 .gstack/
+
+# Browser tests
+node_modules/
+tests/browser/shots/

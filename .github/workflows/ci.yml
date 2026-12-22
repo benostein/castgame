@@ -49,9 +49,28 @@ jobs:
         run: git ls-files 'web/*.js' | grep -v '/vendor/' | xargs -n1 -P4 node --check
       - run: node --test "tests/web/*.test.js"
 
+  browser:
+    name: Games in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: ./gradlew :server:installDist
+      # Uses the Chrome that's already on the machine.
+      - run: npm ci && npm test
+        working-directory: tests/browser
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: screenshots, path: tests/browser/shots, retention-days: 7, if-no-files-found: ignore }
+
   tv-page:
     name: Publish the TV page
-    needs: [engine, app, web]
+    needs: [engine, app, web, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
