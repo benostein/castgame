@@ -619,9 +619,6 @@ function renderMenu() {
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
-    h('p.hint', room.hasScores
-      ? 'Ending now makes the scores so far final.'
-      : 'Nobody has scored yet, so ending now goes back to the games.'),
     h('button.quiet', { onclick: closeSheet }, 'Keep playing'));
 }
 
