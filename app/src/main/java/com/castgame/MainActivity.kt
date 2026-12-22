@@ -76,6 +76,7 @@ import com.castgame.cast.CastController
 import com.castgame.host.GameHost
 import com.castgame.host.Hosting
 import com.castgame.host.StoppedGame
+import com.castgame.server.TvCode
 import com.castgame.ui.Accent
 import com.castgame.ui.CastGameTheme
 import com.castgame.ui.CastSheetFrame
@@ -122,6 +123,7 @@ private fun CastGameApp(host: GameHost, cast: CastController) {
     // again from the saved room. Starting twice is harmless.
     LaunchedEffect(playing) { if (playing) host.start() }
     val failed by host.failed.collectAsStateWithLifecycle()
+    val tvCode by host.tvCode.collectAsStateWithLifecycle()
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val begin = { pickGame: Boolean ->
@@ -132,7 +134,7 @@ private fun CastGameApp(host: GameHost, cast: CastController) {
     }
 
     if (playing) {
-        PlayScreen(hosting, failed, cast, gameInProgress = { host.gameInProgress }, onRetry = { host.start() }, onLeave = {
+        PlayScreen(hosting, failed, cast, tvCode, onShowCode = host::showCode, gameInProgress = { host.gameInProgress }, onRetry = { host.start() }, onLeave = {
             playing = false
             host.stop()
         })
@@ -257,11 +259,14 @@ private fun PlayScreen(
     hosting: Hosting?,
     failed: Boolean,
     cast: CastController,
+    tvCode: TvCode,
+    onShowCode: (Boolean) -> Unit,
     gameInProgress: () -> Boolean,
     onRetry: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val castState by cast.castState.collectAsStateWithLifecycle()
+    val casting = castState == CastState.CONNECTED
     var castHintDismissed by rememberSaveable { mutableStateOf(false) }
     val openCast = rememberCastDialog()
     var inviting by remember { mutableStateOf(false) }
@@ -275,19 +280,24 @@ private fun PlayScreen(
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { inviting = true }) {
-                Icon(painterResource(R.drawable.ic_qr), contentDescription = "Invite players", tint = Color.White)
+                // Lit up while the code is over the game, as that's where to take it down.
+                val onTv = casting && tvCode == TvCode.SHOWN
+                Icon(
+                    painterResource(R.drawable.ic_qr),
+                    contentDescription = if (onTv) "Invite players. The code is on the TV" else "Invite players",
+                    tint = if (onTv) Accent else Color.White,
+                )
             }
             IconButton(onClick = openCast) {
-                val connected = castState == CastState.CONNECTED
                 val connecting = castState == CastState.CONNECTING
                 Icon(
-                    painterResource(if (connected) R.drawable.ic_cast_connected else R.drawable.ic_cast),
+                    painterResource(if (casting) R.drawable.ic_cast_connected else R.drawable.ic_cast),
                     contentDescription = when {
-                        connected -> "Casting"
+                        casting -> "Casting"
                         connecting -> "Connecting to the TV"
                         else -> "Cast to a TV"
                     },
-                    tint = if (connected || connecting) Accent else Color.White,
+                    tint = if (casting || connecting) Accent else Color.White,
                     modifier = if (connecting) Modifier.alpha(pulse()) else Modifier,
                 )
             }
@@ -337,7 +347,7 @@ private fun PlayScreen(
         }
     }
 
-    if (inviting) InviteSheet(hosting?.joinUrl, onDismiss = { inviting = false })
+    if (inviting) InviteSheet(hosting?.joinUrl, tvCode, casting, onShowCode, onDismiss = { inviting = false })
     if (leaving) {
         // Decided once, so the words don't change while the sheet is up.
         val midGame = remember { gameInProgress() }
@@ -393,7 +403,13 @@ private fun GamePage(url: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun InviteSheet(joinUrl: String?, onDismiss: () -> Unit) {
+private fun InviteSheet(
+    joinUrl: String?,
+    tvCode: TvCode,
+    casting: Boolean,
+    onShowCode: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     CastSheetFrame(onDismiss) { close ->
         Text("Invite players", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -407,7 +423,11 @@ private fun InviteSheet(joinUrl: String?, onDismiss: () -> Unit) {
             return@CastSheetFrame
         }
         Text(
-            "They scan this with their phone's camera, on the same Wi-Fi as you. The same code is on the TV until a game starts.",
+            "They scan this with their phone's camera, on the same Wi-Fi as you." + when {
+                tvCode != TvCode.LOBBY -> " They can watch this game and play in the next."
+                casting -> " The same code is on the TV."
+                else -> ""
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
@@ -417,6 +437,15 @@ private fun InviteSheet(joinUrl: String?, onDismiss: () -> Unit) {
                 .clip(RoundedCornerShape(20.dp)).background(Color.White).padding(18.dp),
         ) {
             QrCode(joinUrl, Modifier.fillMaxSize().aspectRatio(1f))
+        }
+        // Without a game on, it's on the TV already.
+        if (casting && tvCode != TvCode.LOBBY) {
+            val shown = tvCode == TvCode.SHOWN
+            BigButton(
+                if (shown) "Take it off the TV" else "Show it on the TV",
+                onClick = { close { onShowCode(!shown) } },
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
         }
         Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = {

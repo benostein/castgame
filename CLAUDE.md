@@ -16,7 +16,7 @@ python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown'
 (cd store && npm run render)       # the Play Store images, into store/out/
 ```
 
-`/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
+`/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline, show the join code over a game and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
 
 The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/sounds.html` plays every sound, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
 
@@ -36,7 +36,7 @@ Host WebView   --ws-->
 - `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `sound.js` (see Sounds) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js` and `tv.js`.
 - `store/` - builds the Play Store images. They show the real pages from `web/`, fed moments the engine made (`StoreStates.kt` in the server's tests), so re-render after a visible change, and run `npm run states` first if rules or views changed. `store/config.js` hides and picks out parts of pages by class name. See `store/README.md`.
 
-State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
+State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now` and `sounds` to both, and `joinUrl` and `showCode` to the TV's. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
 The TV page updates by itself (every merge to main) and the app doesn't, so either can be older than the other. Each TV message carries `v` (`TV_VERSION` in `GameServer.kt`, `VERSION` in `web/tv/tv.js`), and on a mismatch the TV says what to update. Bump both when a change to the public view would make an older TV page or app show something wrong; adding a field doesn't need it.
 
@@ -51,6 +51,8 @@ A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host pick
 People who are away when a game is picked, or who join mid-game, only watch because of timing (`waiting` in `Room.kt`), so they're dealt in as soon as there's room: when they're back, or when the host goes again. Someone the host sat out stays out.
 
 The host can stop a game part-way (`end`): the scores as they stand are final and whoever's ahead wins, or it's straight back to the shelf if nobody has scored. They can also skip whoever the game is waiting for (`skip`), away or not.
+
+The host can put the join code back on the TV during a game, from the app's invite sheet (`showCode` in `GameServer.kt`, `#invite` in `web/tv/`). It sits over the right-hand side, so a game's board is best on the left. It goes after a minute, 15 seconds after someone new joins, or when the game does.
 
 What carries over between games is a count of wins per person, kept as long as the room is. Points don't, because games score on different scales. Everyone in a tie or a winning team gets a win; nobody does if nobody scored.
 

@@ -11,6 +11,7 @@ import com.castgame.engine.Room
 import com.castgame.engine.UnfinishedGame
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
+import com.castgame.server.TvCode
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,13 @@ class GameHost private constructor(context: Context) {
     private val _tv = MutableStateFlow<String?>(null)
     /** The latest message for the TV. After hosting stops it's the "idle" message, so the TV goes back to its splash. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
+
+    private val _tvCode = MutableStateFlow(TvCode.LOBBY)
+    /** Where the join code is on the TV, if there is one. */
+    val tvCode: StateFlow<TvCode> = _tvCode.asStateFlow()
+
+    /** Puts the join code beside the game on the TV for a while, or takes it down. */
+    fun showCode(on: Boolean) { server?.showCode(on) }
 
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _sounds = MutableStateFlow(prefs.getBoolean(PREF_SOUNDS, true))
@@ -125,7 +133,10 @@ class GameHost private constructor(context: Context) {
                     server = started
                     // In case the switch was flipped while it was starting.
                     started.sounds = _sounds.value
-                    tvJob = scope.launch { started.tv.collect { _tv.value = it } }
+                    tvJob = scope.launch {
+                        launch { started.tvCode.collect { _tvCode.value = it } }
+                        started.tv.collect { _tv.value = it }
+                    }
                     app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
                     HostService.start(app)
                     publish()
@@ -148,6 +159,7 @@ class GameHost private constructor(context: Context) {
                 runCatching { running.stop() }
                 tvJob?.cancel()
                 _tv.value = GameServer.IDLE
+                _tvCode.value = TvCode.LOBBY
                 server = null
                 _hosting.value = null
                 HostService.stop(app)

@@ -1,6 +1,7 @@
 package com.castgame.server
 
 import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameSession
 import com.castgame.engine.JoinResult
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Room
@@ -33,6 +34,7 @@ import java.net.ServerSocket
 import java.security.SecureRandom
 import kotlin.random.Random
 import kotlin.random.asKotlinRandom
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +68,16 @@ interface RoomStore {
     fun load(): String?
     fun save(snapshot: String)
     fun clear()
+}
+
+/** Where the TV has the join code. */
+enum class TvCode {
+    /** On the join screen, as there's no game on. It's always there. */
+    LOBBY,
+    /** Nowhere: there's a game on, or its result. */
+    HIDDEN,
+    /** Beside the game, because the host asked for it. */
+    SHOWN,
 }
 
 /**
@@ -137,9 +149,22 @@ class GameServer(
             scope.launch { lock.withLock { publishPlayers(); publishTv() } }
         }
 
+    private val _tvCode = MutableStateFlow(TvCode.LOBBY)
+
+    /** Where the join code is on the TV. The host can bring it back during a game with [showCode]. */
+    val tvCode: StateFlow<TvCode> = _tvCode.asStateFlow()
+
+    /** The game [tvCode] is about, so the code doesn't stay up into the next one. */
+    private var codeGame: GameSession? = null
+    private var codeTimer: Job? = null
+
+    /** How long the code stays up by itself, and how long after somebody has used it. Tests are in more of a hurry. */
+    internal var codeFor = 60.seconds
+    internal var codeAfterJoin = 15.seconds
+
     private val _tv = MutableStateFlow<String?>(null)
 
-    /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, joinUrl, room, public}. */
+    /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, joinUrl, showCode, room, public}. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
     /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
@@ -221,6 +246,41 @@ class GameServer(
         if (room.backToShelf()) changed()
     }
 
+    /**
+     * Puts the join code up on the TV beside the game, or takes it down. It goes by itself after a
+     * while, so a host who's busy playing doesn't have to come back for it. Without a game there's
+     * nothing to do, as the code is there anyway.
+     */
+    fun showCode(on: Boolean) {
+        scope.launch {
+            lock.withLock {
+                if (room.session == null) return@withLock
+                if (on) keepCodeUp(codeFor) else takeCodeDown()
+                publishTv()
+            }
+        }
+    }
+
+    private fun keepCodeUp(time: Duration) {
+        _tvCode.value = TvCode.SHOWN
+        codeTimer?.cancel()
+        codeTimer = scope.launch {
+            delay(time)
+            lock.withLock {
+                // takeCodeDown() mustn't cancel the job it's running in.
+                codeTimer = null
+                takeCodeDown()
+                publishTv()
+            }
+        }
+    }
+
+    private fun takeCodeDown() {
+        codeTimer?.cancel()
+        codeTimer = null
+        _tvCode.value = if (room.session == null) TvCode.LOBBY else TvCode.HIDDEN
+    }
+
     private fun newRoom() = Room(token = randomId(10), hostKey = randomId(24), games = games, rng = rng)
 
     private suspend fun DefaultWebSocketServerSession.serve(token: String?) {
@@ -240,6 +300,7 @@ class GameServer(
                     if (msg.string("t") != "join") continue
                     val result = lock.withLock {
                         if (token != room.token) return@withLock JoinResult.Refused("That game has ended. Scan the code on the TV to join the new one.")
+                        val before = room.players.size
                         val joined = room.join(msg.string("name") ?: "", msg.string("secret"), msg.string("host"))
                         if (joined is JoinResult.Joined) {
                             connections.getOrPut(joined.player.id) { HashSet() } += this
@@ -249,6 +310,8 @@ class GameServer(
                                 put("secret", joined.player.secret)
                             })
                             room.setConnected(joined.player.id, true, clock())
+                            // They may not be the only one with their camera out, so it doesn't go at once.
+                            if (room.players.size > before && _tvCode.value == TvCode.SHOWN) keepCodeUp(codeAfterJoin)
                             changed()
                         }
                         joined
@@ -332,7 +395,15 @@ class GameServer(
     }
 
     private fun publishTv() {
-        val state = JsonObject(complete(room.tvState(), clock()) + mapOf("v" to JsonPrimitive(TV_VERSION), "joinUrl" to JsonPrimitive(joinUrl)))
+        if (room.session !== codeGame) {
+            codeGame = room.session
+            takeCodeDown()
+        }
+        val state = JsonObject(complete(room.tvState(), clock()) + mapOf(
+            "v" to JsonPrimitive(TV_VERSION),
+            "joinUrl" to JsonPrimitive(joinUrl),
+            "showCode" to JsonPrimitive(_tvCode.value == TvCode.SHOWN),
+        ))
         val text = state.toString()
         _tv.value = text
         trace?.message(inbound = false, who = Trace.TV, text = text)

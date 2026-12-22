@@ -181,6 +181,31 @@ const tests = {
     await endGame(room, 'countdown', / tie$/);
   },
 
+  async 'joining late'(room) {
+    const { page, phones, now, tv } = room;
+    const code = tv.locator('#invite');
+    await room.pick('crosstiles');
+    await room.start();
+    await tv.locator('#game > *').first().waitFor();
+    assert.equal(await code.isVisible(), false);
+
+    await page.getByRole('button', { name: 'Show the code' }).click();
+    await code.locator('svg').waitFor();
+    await code.getByText('Watch this game, then play in the next').waitFor();
+    await page.getByRole('button', { name: 'Add a guest' }).click();
+    await code.getByText('Gil is in').waitFor();
+    // That was the last place, for the next person to scan it.
+    await code.getByText('Crosstiles is full, but you can watch').waitFor();
+    await room.shot('joining-late');
+
+    await page.getByRole('button', { name: 'Hide the code' }).click();
+    await code.waitFor({ state: 'hidden' });
+    await room.send('Host', { t: 'end' });
+    await tv.locator('#lobby .qr-card svg').waitFor();
+    assert.equal(now().room.phase, 'room');
+    await phones.Host.getByRole('button', { name: /Crosstiles/ }).waitFor();
+  },
+
   async 'removing someone'(room) {
     const { phones, now } = room;
     await phones.Host.getByRole('button', { name: 'Remove Gus' }).click();

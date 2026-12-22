@@ -37,6 +37,7 @@ let tv = null;
 let phones = [];       // { p, el, frame, view, offline }, the host first with p 1
 let queue = [];        // guests to open once whoever's before them is in
 let players = [];      // as the TV last heard
+let codeUp = false;    // whether the join code is over the game
 let kept = {};         // { room, seats: { p: secret } }, which the server holds on to
 
 // --- Screens ---
@@ -223,6 +224,9 @@ function describe(t, msg, rest) {
 function onState(at, who, msg, text) {
   if (who === 'tv') {
     players = msg.room.players;
+    codeUp = msg.showCode;
+    $('code').textContent = codeUp ? 'Hide the code' : 'Show the code';
+    $('code').disabled = msg.room.phase !== 'game';
     label();
   }
   const changes = changed(last.get(who), msg, who);
@@ -249,7 +253,7 @@ function onState(at, who, msg, text) {
 function changed(before, after, who) {
   if (!before) return ['first state'];
   const found = [];
-  for (const part of ['room', 'public', 'private']) {
+  for (const part of ['room', 'public', 'private', 'showCode']) {
     const a = before[part];
     const b = after[part];
     if (JSON.stringify(a) === JSON.stringify(b)) continue;
@@ -348,6 +352,10 @@ $('fresh').onclick = () => {
   if (socket?.readyState !== WebSocket.OPEN) return;
   $('fresh').disabled = true;
   socket.send('{"t":"fresh"}');
+};
+// The app's invite sheet does this on a real host's phone.
+$('code').onclick = () => {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'code', on: !codeUp }));
 };
 $('updates').onchange = (e) => {
   rowsEl.classList.toggle('no-updates', !e.target.checked);

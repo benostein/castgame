@@ -2,12 +2,13 @@
 // tells it to; nothing here decides anything about a game.
 //
 // Messages arrive on NS (JSON). One every time something changes:
-//   {t:"state", v, rev, now, joinUrl, room, public}
+//   {t:"state", v, rev, now, sounds, joinUrl, showCode, room, public}
 //     v       which messages the app sends, see VERSION
 //     room    who's here, which game if one's picked, and the phase (see Room.kt)
 //     public  the game's shared view, or null before a game
 //     joinUrl the address for the QR code, or null if the phone doesn't know its address yet
 //     now     the host's clock in ms, so countdowns agree with the phones
+//     showCode  true while the host wants the code beside the game, for people who turn up late
 //     sounds  false if the host has turned game sounds off
 // and {t:"idle"} when the host stops hosting.
 //
@@ -36,7 +37,9 @@ const WELCOME = splashHint.textContent;
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
 const qr = document.getElementById('qr');
-const qrCard = document.querySelector('.qr-card');
+const qrCard = lobby.querySelector('.qr-card');
+const invite = document.getElementById('invite');
+const [inviteCode, , inviteNote, inviteArrived] = invite.children;
 const lobbyTitle = document.getElementById('lobby-title');
 const lobbyHint = document.getElementById('lobby-hint');
 const lobbyPlayers = document.getElementById('lobby-players');
@@ -48,7 +51,7 @@ let state = null;
 let lastRev = -1;
 let game = null;      // { key, view, module } for the mounted game module
 let loading = null;
-let shownUrl = null;
+let invited = null;   // who was already here when the code went up beside the game. Null while it's down
 let heard = null;     // the state the last sounds were about
 let ticks = [];       // timers for the last few seconds of a countdown
 let ticked = '';      // the tick last played, so an update arriving just after it can't repeat it
@@ -71,6 +74,7 @@ function show(screen) {
   splash.classList.toggle('hidden', screen !== 'splash');
   lobby.classList.toggle('hidden', screen !== 'lobby');
   stage.classList.toggle('hidden', screen !== 'game');
+  renderInvite(screen === 'game' && state.showCode && state.joinUrl);
 }
 
 function handle(msg) {
@@ -103,12 +107,15 @@ function handle(msg) {
     renderGame();
   } else {
     // Someone new, unless this page has only just opened and everyone is.
-    if (heard && state.room.players.some((p) => !heard.room.players.some((q) => q.id === p.id))) sounds.play('join');
+    if (heard && someoneNew()) sounds.play('join');
     heard = state;
     ticks.forEach(clearTimeout);
     renderRoom();
   }
 }
+
+/** True if somebody has joined since the last sounds. */
+const someoneNew = () => state.room.players.some((p) => !heard.room.players.some((q) => q.id === p.id));
 
 /** Plays whatever the game says the latest change deserves, and lines up the ticks. */
 function gameSounds() {
@@ -120,6 +127,8 @@ function gameSounds() {
     const same = heard.room.phase === 'game' && heard.room.round === state.room.round;
     const was = same ? heard.public : null;
     for (const [name, after] of module.sounds?.(was, now) || []) sounds.play(name, after);
+    // Joining only shows during a game while the code is up.
+    if (invited && someoneNew()) sounds.play('join');
   }
   heard = state;
 
@@ -140,6 +149,49 @@ function unmountGame() {
   game?.view.unmount?.();
   game = null;
   stage.replaceChildren();
+}
+
+/** Only redrawn when the address changes. */
+function drawCode(el, url) {
+  if ((el.dataset.url || '') === (url || '')) return;
+  el.dataset.url = url || '';
+  if (!url) return el.replaceChildren();
+  const code = qrcode(0, 'M');
+  code.addData(url);
+  code.make();
+  el.innerHTML = code.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+}
+
+/**
+ * The join code beside a game, for people who turn up late, and who has used it. On its way out
+ * it keeps what it said.
+ */
+function renderInvite(up) {
+  invite.classList.toggle('up', Boolean(up));
+  if (!up) {
+    invited = null;
+    return;
+  }
+  const { room } = state;
+  if (!invited) {
+    invited = new Set(room.players.map((p) => p.id));
+    inviteArrived.replaceChildren();
+  }
+  drawCode(inviteCode, state.joinUrl);
+  inviteNote.textContent = `${lateNote()}\nMake sure you're on the same Wi-Fi`;
+  for (const p of room.players) {
+    if (invited.has(p.id)) continue;
+    invited.add(p.id);
+    inviteArrived.prepend(h(`div.chip.seat-${p.colour}`, h('span.dot'), h('span', `${p.name} is in`)));
+  }
+}
+
+/** What someone gets for joining now. */
+function lateNote() {
+  const { room } = state;
+  const { name, max } = room.games.find((g) => g.id === room.game);
+  if (room.players.filter((p) => p.playing || p.next).length >= max) return `${name} is full, but you can watch`;
+  return state.public?.over ? 'You can play in the next game' : 'Watch this game, then play in the next';
 }
 
 /**
@@ -167,17 +219,7 @@ function renderChips(players, choosing) {
 function renderRoom() {
   unmountGame();
   const { room, joinUrl } = state;
-  if (joinUrl !== shownUrl) {
-    shownUrl = joinUrl;
-    if (joinUrl) {
-      const code = qrcode(0, 'M');
-      code.addData(joinUrl);
-      code.make();
-      qr.innerHTML = code.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
-    } else {
-      qr.replaceChildren();
-    }
-  }
+  drawCode(qr, joinUrl);
   qrCard.classList.toggle('empty', !joinUrl);
   const picked = room.games.find((g) => g.id === room.game);
   const host = room.players.find((p) => p.host);
