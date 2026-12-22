@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CastGame: a screen with two playing pieces on it. Same as web/shared/logo.svg (the TV splash). -->
+<!-- CastGame: a die thrown onto a screen; only the part inside is lit. Same as web/shared/logo.svg (the TV splash). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF2D6BFF" android:pathData="M24,0 H84 a24,24 0 0 1 24,24 V84 a24,24 0 0 1 -24,24 H24 a24,24 0 0 1 -24,-24 V24 a24,24 0 0 1 24,-24 Z" />
-    <group android:translateX="30.40" android:translateY="35.12" android:scaleX="1.18" android:scaleY="1.18">
-        <path android:fillColor="#FF8FB1FF" android:pathData="M8.9,11.5 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0 Z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M21.9,20.5 a4.6,4.6 0 1 0 9.2,0 a4.6,4.6 0 1 0 -9.2,0 Z" />
+    <group android:translateX="34.12" android:translateY="31.50" android:scaleX="1.18" android:scaleY="1.18">
+        <path android:fillColor="#FF8FB1FF" android:pathData="M-9.59,15.20 L9.04,10.55 A6.4,6.4 0 0 1 16.80,15.21 L21.45,33.84 A6.4,6.4 0 0 1 16.79,41.60 L-1.84,46.25 A6.4,6.4 0 0 1 -9.60,41.59 L-14.25,22.96 A6.4,6.4 0 0 1 -9.59,15.20 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M0.00,12.81 L9.04,10.55 A6.4,6.4 0 0 1 16.80,15.21 L20.99,32.00 L0,32 Z" />
         <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:pathData="M5.40,0 H34.60 A5.40,5.40 0 0 1 40,5.40 V26.60 A5.40,5.40 0 0 1 34.60,32 H5.40 A5.40,5.40 0 0 1 0,26.60 V5.40 A5.40,5.40 0 0 1 5.40,0 Z" />
+        <path android:fillColor="#FF2D6BFF" android:pathData="M4.73,18.70 a4.7,4.7 0 1 0 9.4,0 a4.7,4.7 0 1 0 -9.4,0 Z M-6.93,38.10 a4.7,4.7 0 1 0 9.4,0 a4.7,4.7 0 1 0 -9.4,0 Z" />
     </group>
 </vector>
