@@ -5,6 +5,7 @@ import com.castgame.engine.GameSession
 import com.castgame.engine.JoinResult
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Room
+import com.castgame.engine.boolean
 import com.castgame.engine.string
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -80,6 +81,9 @@ enum class TvCode {
     SHOWN,
 }
 
+/** What the TV and phones may play. The host's choice, from the app or from the menu over a game. */
+data class Audio(val music: Boolean = true, val sounds: Boolean = true)
+
 /**
  * Sees every message as it comes and goes, for the dev page. [who] is a player's id, [TV], or
  * null for someone who hasn't joined yet.
@@ -99,11 +103,12 @@ internal fun interface Trace {
  *
  * Wire format (JSON text frames on /ws?r=<room token>):
  *   in   {t:"join", name, secret?, host?}      first message; secret reclaims a seat, host is the host key
+ *        {t:"audio", music?, sounds?}         the host turning either on or off
  *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, ...
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
  *        {t:"stopped", reason}                 the host has stopped for now; keep trying, the room may come back
- *        {t:"state", rev, now, sounds, you, room, public, private}
+ *        {t:"state", rev, now, sounds, music, you, room, public, private}
  *        {t:"error", message}                  the last message was rejected
  */
 class GameServer(
@@ -140,14 +145,16 @@ class GameServer(
             scope.launch { lock.withLock { publishTv() } }
         }
 
-    /** Whether the TV and phones make sounds. The host's choice, so it goes out with every state. */
-    @Volatile
-    var sounds: Boolean = true
-        set(value) {
-            if (field == value) return
-            field = value
-            scope.launch { lock.withLock { publishPlayers(); publishTv() } }
-        }
+    private val _audio = MutableStateFlow(Audio())
+
+    /** What the TV and phones may play. It goes out with every state. Whoever owns this server remembers it. */
+    val audio: StateFlow<Audio> = _audio.asStateFlow()
+
+    fun setAudio(audio: Audio) {
+        if (_audio.value == audio) return
+        _audio.value = audio
+        scope.launch { lock.withLock { publishPlayers(); publishTv() } }
+    }
 
     private val _tvCode = MutableStateFlow(TvCode.LOBBY)
 
@@ -164,7 +171,7 @@ class GameServer(
 
     private val _tv = MutableStateFlow<String?>(null)
 
-    /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, joinUrl, showCode, room, public}. */
+    /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, music, joinUrl, showCode, room, public}. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
     /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
@@ -333,7 +340,7 @@ class GameServer(
                         // A kicked player's socket may still be draining.
                         if (connections[id]?.contains(this) != true) return@withLock
                         val before = room.rev
-                        val error = room.handle(id, msg, clock())
+                        val error = if (msg.string("t") == "audio") handleAudio(id, msg) else room.handle(id, msg, clock())
                         if (error != null) push(id, buildJsonObject { put("t", "error"); put("message", error) })
                         if (room.rev != before) changed()
                     }
@@ -354,6 +361,14 @@ class GameServer(
                 }
             }
         }
+    }
+
+    /** It isn't the room's business: it's kept for the next one too. */
+    private fun handleAudio(id: PlayerId, msg: JsonObject): String? {
+        if (room.players.none { it.id == id && it.isHost }) return "Only the host can do that"
+        val now = _audio.value
+        setAudio(Audio(music = msg.boolean("music") ?: now.music, sounds = msg.boolean("sounds") ?: now.sounds))
+        return null
     }
 
     /** The TV's view over a socket, for trying the TV page in a desktop browser. A real TV gets it over Cast. */
@@ -437,7 +452,11 @@ class GameServer(
 
     /** The room's state plus what only the server knows. */
     private fun complete(state: JsonObject, now: Long) =
-        JsonObject(state + mapOf("now" to JsonPrimitive(now), "sounds" to JsonPrimitive(sounds)))
+        JsonObject(state + mapOf(
+            "now" to JsonPrimitive(now),
+            "sounds" to JsonPrimitive(_audio.value.sounds),
+            "music" to JsonPrimitive(_audio.value.music),
+        ))
 
     private fun DefaultWebSocketServerSession.push(to: PlayerId, msg: JsonObject) {
         val text = msg.toString()

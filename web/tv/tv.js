@@ -2,14 +2,15 @@
 // tells it to; nothing here decides anything about a game.
 //
 // Messages arrive on NS (JSON). One every time something changes:
-//   {t:"state", v, rev, now, sounds, joinUrl, showCode, room, public}
+//   {t:"state", v, rev, now, sounds, music, joinUrl, showCode, room, public}
 //     v       which messages the app sends, see VERSION
 //     room    who's here, which game if one's picked, and the phase (see Room.kt)
 //     public  the game's shared view, or null before a game
 //     joinUrl the address for the QR code, or null if the phone doesn't know its address yet
 //     now     the host's clock in ms, so countdowns agree with the phones
 //     showCode  true while the host wants the code beside the game, for people who turn up late
-//     sounds  false if the host has turned game sounds off
+//     sounds  false if the host has turned the sound effects off
+//     music   the same for the music. Apps from before there was any don't say, and have one switch for both
 // and {t:"idle"} when the host stops hosting.
 //
 // To try it without a Chromecast, run ./gradlew :server:run and open the TV address it prints
@@ -17,8 +18,10 @@
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
 import { fill, h } from '../shared/client.js';
+import { createMusic } from '../shared/music.js';
 import { createSounds } from '../shared/sound.js';
 import { lastGameLine, winsTag } from '../shared/ui.js';
+import lobbyTune from './tune.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
 /**
@@ -58,13 +61,18 @@ let ticked = '';      // the tick last played, so an update arriving just after 
 
 const TICKS = 5;
 const LATE_MS = 150;
+/** The join screen goes quiet once nothing has happened there for this long. Someone may have just left it on. */
+const LOBBY_MUSIC_MS = 5 * 60_000;
 const sounds = createSounds();
 sounds.wake();
 sounds.prepare();
+const music = createMusic(sounds);
+let lobbyWas = '';      // who was on the join screen, and what was picked
+let lobbyQuiet = 0;     // timer
 
 /** Nothing can be shown, so say why and what to do about it. */
 function showProblem(text) {
-  ticks.forEach(clearTimeout);
+  hush();
   unmountGame();
   splashHint.textContent = text;
   show('splash');
@@ -84,7 +92,7 @@ function handle(msg) {
     state = null;
     heard = null;
     lastRev = -1;
-    ticks.forEach(clearTimeout);
+    hush();
     unmountGame();
     splashHint.textContent = WELCOME;
     return show('splash');
@@ -103,6 +111,7 @@ function handle(msg) {
   msg.clockOffset = msg.now - Date.now();
   state = msg;
   sounds.enable(msg.sounds !== false);
+  music.enable((msg.music ?? msg.sounds) !== false);
   if (state.room.phase === 'game') {
     renderGame();
   } else {
@@ -110,8 +119,41 @@ function handle(msg) {
     if (heard && someoneNew()) sounds.play('join');
     heard = state;
     ticks.forEach(clearTimeout);
+    lobbyMusic();
     renderRoom();
   }
+}
+
+/** Nothing more to hear until there's something to show. */
+function hush() {
+  ticks.forEach(clearTimeout);
+  clearTimeout(lobbyQuiet);
+  lobbyWas = '';
+  music.play(null);
+}
+
+/** Plays while people are turning up. Anything they do there keeps it going. */
+function lobbyMusic() {
+  const { room } = state;
+  const is = JSON.stringify([state.music, room.phase, room.game, room.round, room.players.map((p) => [p.id, p.connected, p.playing])]);
+  if (is === lobbyWas) return;
+  lobbyWas = is;
+  clearTimeout(lobbyQuiet);
+  lobbyQuiet = setTimeout(() => music.play(null), LOBBY_MUSIC_MS);
+  music.play({ tune: lobbyTune });
+}
+
+/** What the game wants playing. Returns the sounds it makes a second time over: it starts and ends with the clock. */
+function gameMusic(now) {
+  const { module } = game;
+  const wants = now && !now.over ? module.music?.(now) : null;
+  const finished = music.finished();
+  clearTimeout(lobbyQuiet);
+  lobbyWas = '';
+  if (wants && !wants.on) music.prepare(wants);
+  // Times come from the host's clock, and it plays by this one.
+  music.play(wants?.on ? { ...wants, until: wants.until && wants.until - state.clockOffset } : null);
+  return [music.counting() && 'start', finished && 'end'];
 }
 
 /** True if somebody has joined since the last sounds. */
@@ -121,12 +163,13 @@ const someoneNew = () => state.room.players.some((p) => !heard.room.players.some
 function gameSounds() {
   const { public: now } = state;
   const { module } = game;
+  const covered = gameMusic(now);
   // The first look at a game that was already going isn't news.
   if (heard && now) {
     // Going again straight from the result is a new game, not the next move in the old one.
     const same = heard.room.phase === 'game' && heard.room.round === state.room.round;
     const was = same ? heard.public : null;
-    for (const [name, after] of module.sounds?.(was, now) || []) sounds.play(name, after);
+    for (const [name, after] of module.sounds?.(was, now) || []) if (!covered.includes(name)) sounds.play(name, after);
     // Joining only shows during a game while the code is up.
     if (invited && someoneNew()) sounds.play('join');
   }
@@ -141,7 +184,11 @@ function gameSounds() {
     const key = `${deadline}:${left}`;
     // One that's only just due may have been cleared by this very update, so it still gets to play.
     if (wait < -LATE_MS || ticked === key) continue;
-    ticks.push(setTimeout(() => { ticked = key; sounds.play('tick'); }, wait));
+    ticks.push(setTimeout(() => {
+      ticked = key;
+      // Music that ends with the clock ticks already, in its own time.
+      if (!music.counting()) sounds.play('tick');
+    }, wait));
   }
 }
 

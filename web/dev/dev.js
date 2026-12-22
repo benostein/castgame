@@ -253,7 +253,7 @@ function onState(at, who, msg, text) {
 function changed(before, after, who) {
   if (!before) return ['first state'];
   const found = [];
-  for (const part of ['room', 'public', 'private', 'showCode']) {
+  for (const part of ['room', 'public', 'private', 'showCode', 'music', 'sounds']) {
     const a = before[part];
     const b = after[part];
     if (JSON.stringify(a) === JSON.stringify(b)) continue;

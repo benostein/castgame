@@ -5,6 +5,7 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { createClockBar, playerOf, podium, teamColour, teamName } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks, standings } from './common.js';
+import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -19,6 +20,8 @@ export function sounds(was, now) {
 }
 
 export const tickTo = (p) => (p.phase === 'draw' ? p.deadline : null);
+
+export const music = (p) => ({ tune, on: p.phase === 'draw' && !p.paused });
 
 export function mount(root) {
   let state = null;

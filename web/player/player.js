@@ -499,7 +499,7 @@ function renderAroundGame() {
     chrome.append(h('span.title', picked().name),
       h('button.skip', { hidden: true, onclick: () => client.send({ t: 'skip', id: state.room.waitingOn }) }),
       h('span.corner'),
-      h('button.more', { 'aria-label': 'Skip or end', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
+      h('button.more', { 'aria-label': 'Game menu', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
   }
   const [, skip, corner, more] = chrome.children;
   // Only when they'd be different: a game can update many times a second, and a button that's
@@ -599,7 +599,7 @@ for (const type of ['touchend', 'touchcancel']) {
   });
 }
 
-/** The host's menu: move on without whoever it's waiting for, or stop here. */
+/** The host's menu: move on without whoever it's waiting for, what the TV plays, or stop here. */
 function openMenu(e) {
   menuShows = '';
   openSheet(renderMenu, e.currentTarget);
@@ -609,12 +609,20 @@ function renderMenu() {
   const { room } = state;
   const stuck = heldUpBy();
   const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}`;
+  // These slide over where they are, and keep the focus.
+  for (const el of sheet.querySelectorAll('.switch')) el.setAttribute('aria-checked', String(state[el.dataset.plays] !== false));
   if (key === menuShows) return;
   menuShows = key;
   const act = (msg) => () => { closeSheet(); client.send(msg); };
+  // On the TV, so the menu stays up: they'll hear whether it's what they wanted.
+  const toggle = (plays, label) => h('button.switch', {
+    role: 'switch', 'aria-checked': String(state[plays] !== false), 'data-plays': plays,
+    onclick: () => client.send({ t: 'audio', [plays]: state[plays] === false }),
+  }, label, h('span.track'));
   fillSheet(picked().name,
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: () => { closeSheet(); host.invite(); } }, 'Invite players'),
+    h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
     h('p.hint', room.hasScores
       ? 'Ending now makes the scores so far final.'

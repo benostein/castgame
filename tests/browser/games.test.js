@@ -197,6 +197,7 @@ const tests = {
     const found = pairs([...now().public.letters]);
     for (const [i, name] of Object.keys(phones).entries()) if (found[i]) await room.act(name, { type: 'word', tiles: found[i] });
     await room.shot('countdown-think');
+    await turnsTheMusicOff(room);
     await phones.Host.getByRole('button', { name: /^Next round/ }).waitFor({ timeout: 60_000 });
     await room.shot('countdown-result');
     await endGame(room, 'countdown', / tie$/);
@@ -316,10 +317,34 @@ async function skipWhoeverDrops(room, waitingOn, progress) {
   await room.goOffline(gone, false);
 }
 
+/** The host turns the music off and on again part-way through a round. It comes back in where it would have been. */
+async function turnsTheMusicOff({ phones, tv, now, until, shot }) {
+  const heard = () => tv.evaluate(() => window.heard);
+  await tv.evaluate(() => { window.heard = window.heard.slice(window.heard.map((h) => Boolean(h.cut)).lastIndexOf(true) + 1); });
+  await until(async () => (await heard()).length, 'the music');
+  const [first, ...rest] = await heard();
+  assert.ok(rest.every((h) => !h.cut && h.from > first.from), 'answers coming in leave it be');
+
+  await phones.Host.getByRole('button', { name: 'Game menu' }).click();
+  const music = phones.Host.getByRole('switch', { name: 'Music' });
+  assert.equal(await music.getAttribute('aria-checked'), 'true');
+  await music.click();
+  await until(async () => (await heard()).some((h) => h.cut), 'the music to stop');
+  await until(async () => await music.getAttribute('aria-checked') === 'false', 'the switch');
+  assert.equal(now().sounds, true, 'the sound effects have their own');
+  await shot('music-off');
+
+  await tv.evaluate(() => { window.heard = []; });
+  await music.click();
+  await until(async () => (await heard()).length, 'the music to come back');
+  assert.equal((await heard())[0].joined, true, 'part-way in, not from the top');
+  await phones.Host.getByRole('button', { name: 'Keep playing' }).click();
+}
+
 /** The host stops the game from the menu, and everyone sees who won. */
 async function endGame(room, name, title) {
   const { phones, tv } = room;
-  await phones.Host.getByRole('button', { name: 'Skip or end' }).click();
+  await phones.Host.getByRole('button', { name: 'Game menu' }).click();
   await phones.Host.getByRole('button', { name: 'End and show scores' }).click();
   await phones.Host.getByRole('button', { name: 'Play again' }).waitFor();
   await tv.getByText(title).first().waitFor();
@@ -411,7 +436,7 @@ async function hostInTheApp(room) {
   await app({ tv: 'on' });
   await button('Casting').waitFor();
   await asked();
-  await button('Skip or end').click();
+  await button('Game menu').click();
   await button('Invite players', sheet).click();
   await sheet.waitFor({ state: 'hidden' });
   const onTv = button('Invite players. The code is on the TV');

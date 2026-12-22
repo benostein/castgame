@@ -4,6 +4,7 @@
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createClockBar, playerOf, winsTag } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
+import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -16,6 +17,8 @@ export function sounds(was, now) {
 }
 
 export const tickTo = (p) => (p.phase === 'play' ? p.deadline : null);
+
+export const music = (p) => (p.phase === 'play' && !p.paused ? { tune, on: true, time: p.time, until: p.deadline } : { tune, on: false });
 
 export function mount(root) {
   let state = null;
