@@ -19,8 +19,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -77,8 +80,9 @@ class GameHost private constructor(context: Context) {
 
     private var awayJob: Job? = null
 
-    /** Closes the app, if it's open. Set by whoever can, for when hosting is stopped from the notification. */
-    var onQuit: (() -> Unit)? = null
+    private val _quit = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Tells the app to close, if it's open. */
+    val quit: SharedFlow<Unit> = _quit.asSharedFlow()
 
     private val _tvCode = MutableStateFlow(TvCode.LOBBY)
     /** Where the join code is on the TV, if there is one. */
@@ -210,10 +214,19 @@ class GameHost private constructor(context: Context) {
         }
     }
 
+    /** Stops hosting and closes the app. */
+    fun quit() {
+        _quit.tryEmit(Unit)
+        stop()
+    }
+
+    /** True if stopping now would interrupt something: somebody else here, a game on, or a TV ([casting]). */
+    fun inUse(casting: Boolean): Boolean = company.value || gameInProgress || casting
+
     /**
      * The app has gone to the background. Opening it is enough to start hosting, so this stops it
-     * again if nothing comes of that: nobody else here, no game on and no TV ([casting]) for a
-     * while. Not at once, as sharing the link means leaving the app too.
+     * again if nothing comes of that and it isn't [inUse] for a while. Not at once, as sharing the
+     * link means leaving the app too.
      */
     fun away(casting: () -> Boolean) {
         awayJob?.cancel()
@@ -221,7 +234,7 @@ class GameHost private constructor(context: Context) {
             var idle = 0
             while (idle < IDLE_MINUTES) {
                 delay(60_000)
-                idle = if (company.value || gameInProgress || casting()) 0 else idle + 1
+                idle = if (inUse(casting())) 0 else idle + 1
             }
             stop()
         }

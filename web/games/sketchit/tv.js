@@ -4,7 +4,7 @@
 import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { createClockBar, playerOf, podium, teamColour, teamName } from '../../shared/ui.js';
-import { guessers, letterCount, loadStyle, renderBlanks, standings } from './common.js';
+import { guessers, letterCount, loadStyle, refill, renderBlanks, standings } from './common.js';
 import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -38,6 +38,7 @@ export function mount(root) {
   const count = h('div.si-count');
   const clock = createClockBar('si-tv-clock');
   const guesses = h('div.si-tv-guesses');
+  const chips = h('div.si-chips');
   const scores = h('div.si-tv-scores');
   const final = h('div.final', { hidden: true });
   const layout = h('div.si-tv-layout',
@@ -94,7 +95,7 @@ export function mount(root) {
 
     if (p.phase === 'reveal') {
       word.className = 'si-tv-word reveal';
-      word.replaceChildren(h('div.si-label', p.skipped ? 'Skipped' : 'It was'), h('div.si-answer', p.word || '?'));
+      refill(word, h('div.si-label', p.skipped ? 'Skipped' : 'It was'), h('div.si-answer', p.word || '?'));
     } else if (p.phase === 'draw') {
       word.className = 'si-tv-word';
       renderBlanks(blanks, p.blanks);
@@ -110,12 +111,13 @@ export function mount(root) {
       const got = p.correct.map((c) => h(`span.si-chip.seat-${player(c.id).colour}`, { 'data-id': c.id }, h('span.dot'), `${player(c.id).name} got it`));
       const wrong = p.aloud ? [] : p.feed.slice(-6).map((g) =>
         h(`div.si-guess-line.seat-${player(g.id).colour}`, h('b', player(g.id).name), ` ${g.text}`));
-      fill(guesses,
-        got.length ? h('div.si-chips', got) : null,
-        p.aloud && p.phase === 'draw' ? h('div.si-shout', 'Shout out your guesses!') : null,
-        ...wrong,
+      refill(chips, got);
+      refill(guesses,
+        got.length && chips,
+        p.aloud && p.phase === 'draw' && h('div.si-shout', 'Shout out your guesses!'),
+        wrong,
+        p.phase === 'reveal' && !got.length && h('div.si-hint', p.skipped ? '' : 'Nobody got it'),
       );
-      if (p.phase === 'reveal' && !p.correct.length) guesses.append(h('div.si-hint', p.skipped ? '' : 'Nobody got it'));
     } else {
       guesses.replaceChildren();
     }

@@ -69,6 +69,15 @@ class SameOnThePagesTest {
         assertEquals(Countdown.TIME.choices.map { (seconds) -> seconds.int }, arranged)
     }
 
+    /** The browser tests have a stand-in for the app, so a method missing from the real one would only show on a phone. */
+    @Test
+    fun whatThePageAsksTheApp() {
+        fun names(pattern: String, path: String) = Regex(pattern).findAll(File(root, path).readText()).map { it.groupValues[1] }.toSet()
+        val app = names("@JavascriptInterface fun (\\w+)", "app/src/main/java/com/castgame/MainActivity.kt")
+        assertTrue("No bridge in MainActivity.kt", app.isNotEmpty())
+        assertEquals(app, names("bridge\\??\\.(\\w+)\\(", "web/player/app.js"))
+    }
+
     @Test
     fun shortestWordsAndFurthestSums() {
         assertEquals(Countdown.MIN_WORD.toLong(), constant("games/countdown/player.js", "MIN_WORD"))

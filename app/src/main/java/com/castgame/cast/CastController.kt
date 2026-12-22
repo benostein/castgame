@@ -69,6 +69,9 @@ class CastController private constructor(context: Context) {
 
     val isCasting: Boolean get() = session?.isConnected == true
 
+    /** True while there's a TV, or one on its way. Safe to ask from any thread. */
+    val inUse: Boolean get() = _deviceName.value != null || _castState.value == CastState.CONNECTED || _castState.value == CastState.CONNECTING
+
     /** Which devices can run our receiver, for discovering them with MediaRouter. Null without Cast. */
     val routeSelector: MediaRouteSelector? get() = castContext?.mergedSelector
 

@@ -161,8 +161,8 @@ private fun CastPickerSheet(cast: CastController, onDismiss: () -> Unit) {
             )
         }
         routes.forEach { route ->
-            // The Cast framework notices the selection and starts the session; the cast bar
-            // shows it connecting.
+            // The Cast framework notices the selection and starts the session; the page's
+            // Cast button shows it connecting.
             DeviceRow(route, onClick = { close { route.select() } })
         }
     }
