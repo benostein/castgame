@@ -1,13 +1,6 @@
 package com.castgame.server
 
-import com.castgame.engine.countdown.BundledConundrums
-import com.castgame.engine.countdown.Countdown
-import com.castgame.engine.crosstiles.BundledDefinitions
-import com.castgame.engine.crosstiles.BundledWords
-import com.castgame.engine.crosstiles.Crosstiles
-import com.castgame.engine.sketchit.BundledSketchWords
-import com.castgame.engine.sketchit.SketchIt
-import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.BundledGames
 import java.io.File
 import java.net.Inet4Address
 import java.nio.file.Files
@@ -34,14 +27,7 @@ fun main() {
 }
 
 internal class DevServer(webDir: File, private val saved: File, private val seats: File) {
-    private val words = BundledWords.load()
-    private val definitions = BundledDefinitions.load()
-    private val games = listOf(
-        Crosstiles(words, definitions),
-        SketchIt(BundledSketchWords.load()),
-        TileHeist(words),
-        Countdown(words, definitions, BundledConundrums.load()),
-    )
+    private val games = BundledGames.load()
     // On a thread of its own: it's asked for by a socket on the server it has to stop.
     private val tools = DevTools(webDir, seats, onFresh = { thread { startFreshRoom() } })
 

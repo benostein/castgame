@@ -5,18 +5,10 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.util.Log
+import com.castgame.engine.BundledGames
+import com.castgame.engine.GameDefinition
 import com.castgame.engine.Room
 import com.castgame.engine.UnfinishedGame
-import com.castgame.engine.countdown.BundledConundrums
-import com.castgame.engine.countdown.Countdown
-import com.castgame.engine.crosstiles.BundledDefinitions
-import com.castgame.engine.crosstiles.BundledWords
-import com.castgame.engine.crosstiles.Crosstiles
-import com.castgame.engine.crosstiles.Definitions
-import com.castgame.engine.sketchit.BundledSketchWords
-import com.castgame.engine.sketchit.SketchIt
-import com.castgame.engine.tileheist.Lexicon
-import com.castgame.engine.tileheist.TileHeist
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
 import java.io.File
@@ -54,8 +46,8 @@ class GameHost private constructor(context: Context) {
     private val saved = File(app.filesDir, "room.json")
     @Volatile private var server: GameServer? = null
     private var tvJob: Job? = null
-    private var words: Lexicon? = null
-    private var definitions: Definitions? = null
+    /** Kept once loaded, as reading the word lists takes a moment. */
+    private var games: List<GameDefinition>? = null
 
     private val _hosting = MutableStateFlow<Hosting?>(null)
     /** Null while nothing is being hosted, or while the server is still starting. */
@@ -122,15 +114,8 @@ class GameHost private constructor(context: Context) {
                 }
                 if (pickGame && System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS) store.clear()
                 try {
-                    val wordList = words ?: BundledWords.load().also { words = it }
-                    val meanings = definitions ?: BundledDefinitions.load().also { definitions = it }
                     val started = GameServer(
-                        games = listOf(
-                            Crosstiles(wordList, meanings),
-                            SketchIt(BundledSketchWords.load()),
-                            TileHeist(wordList),
-                            Countdown(wordList, meanings, BundledConundrums.load()),
-                        ),
+                        games = games ?: BundledGames.load().also { games = it },
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )

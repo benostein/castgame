@@ -1,0 +1,63 @@
+// Run with: node --test "tests/web/*.test.js"
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { work } from '../../web/games/countdown/sums.js';
+import { formatTime, secondsLeft } from '../../web/shared/client.js';
+import { decode, encode, MAX_STROKE_MS, simplify } from '../../web/shared/sketch/sketch.js';
+import { render, SOUNDS } from '../../web/shared/sound.js';
+import { lastGameLine, listNames, resultTitle } from '../../web/shared/ui.js';
+
+// The same examples go through the engine, in SameOnThePagesTest.kt.
+const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
+
+test('sums come out the same as in the engine', () => {
+  for (const [x, op, y, result] of examples('sums.json')) {
+    const { value, problem } = work(x, op, y);
+    assert.equal(value ?? null, result, `${x} ${op} ${y}`);
+    assert.equal(Boolean(problem), result === null, 'says why when it is not allowed');
+  }
+});
+
+test('strokes are sent the way the engine reads them', () => {
+  for (const { why, points, colour, size, ms, stroke } of examples('strokes.json')) {
+    assert.deepEqual(encode(points, colour, size, ms), stroke, why);
+    assert.ok(decode(stroke).ms <= MAX_STROKE_MS);
+  }
+  assert.deepEqual(decode([3, 2, 250, 100, 100, 5, -3]).points, [[100, 100], [105, 97]]);
+});
+
+test('simplifying a line keeps its shape and drops the rest', () => {
+  assert.deepEqual(simplify([[0, 0], [5, 0], [10, 0]], 1), [[0, 0], [10, 0]]);
+  assert.deepEqual(simplify([[0, 0], [5, 8], [10, 0]], 1), [[0, 0], [5, 8], [10, 0]]);
+});
+
+test('names and results read as sentences', () => {
+  assert.equal(listNames(['Ann', 'Bob', 'Cy']), 'Ann, Bob and Cy');
+  assert.equal(resultTitle([]), 'Nobody scored');
+  assert.equal(resultTitle(['Ann']), 'Ann wins');
+  assert.equal(resultTitle(['You']), 'You win');
+  assert.equal(resultTitle(['You', 'Ann']), 'You and Ann tie');
+  const room = { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }], last: { game: 'Crosstiles', winners: ['a', 'b'] } };
+  assert.equal(lastGameLine(room, 'b'), 'Last game: you and Ann won Crosstiles');
+  assert.equal(lastGameLine({ players: [] }), '');
+});
+
+test('times', () => {
+  assert.equal(formatTime(75), '1:15');
+  assert.equal(formatTime(5), '0:05');
+  assert.equal(secondsLeft(Date.now() - 1000, 0), 0);
+  // This device's clock is a minute behind the host's.
+  assert.equal(secondsLeft(Date.now() + 90_000, 60_000), 30);
+});
+
+test('every sound is audible and never clips', () => {
+  for (const name of Object.keys(SOUNDS)) {
+    let peak = 0;
+    for (const v of render(name, 8000)) {
+      assert.ok(Number.isFinite(v), name);
+      peak = Math.max(peak, Math.abs(v));
+    }
+    assert.ok(peak > 0.01 && peak < 1, `${name} peaks at ${peak}`);
+  }
+});

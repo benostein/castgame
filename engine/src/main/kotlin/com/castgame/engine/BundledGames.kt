@@ -1,0 +1,25 @@
+package com.castgame.engine
+
+import com.castgame.engine.countdown.BundledConundrums
+import com.castgame.engine.countdown.Countdown
+import com.castgame.engine.crosstiles.BundledDefinitions
+import com.castgame.engine.crosstiles.BundledWords
+import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.sketchit.BundledSketchWords
+import com.castgame.engine.sketchit.SketchIt
+import com.castgame.engine.tileheist.TileHeist
+
+/** Every game, in the order they're on the shelf. The app, the dev server and GameRulesTest all use this list. */
+object BundledGames {
+    /** Reads the word lists, so it takes a moment: call it off the main thread, and keep what it returns. */
+    fun load(): List<GameDefinition> {
+        val words = BundledWords.load()
+        val definitions = BundledDefinitions.load()
+        return listOf(
+            Crosstiles(words, definitions),
+            SketchIt(BundledSketchWords.load()),
+            TileHeist(words),
+            Countdown(words, definitions, BundledConundrums.load()),
+        )
+    }
+}

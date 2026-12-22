@@ -1,0 +1,70 @@
+package com.castgame.engine
+
+import com.castgame.engine.countdown.Countdown
+import com.castgame.engine.countdown.Numbers
+import com.castgame.engine.sketch.Sketch
+import com.castgame.engine.tileheist.TileHeist
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A few rules and numbers are in the web pages as well as here. This is what stops them drifting
+ * apart: the same examples (tests/shared/) go through both, here and in tests/web/.
+ */
+class SameOnThePagesTest {
+    private val root = File(System.getProperty("castgame.root"))
+
+    private fun shared(name: String) = Json.parseToJsonElement(File(root, "tests/shared/$name").readText()).jsonArray
+
+    /** The value of `const NAME = 123;` in a page's script. */
+    private fun constant(path: String, name: String): Long {
+        val found = Regex("""^(?:export )?const $name = (\d+);""", RegexOption.MULTILINE).find(File(root, "web/$path").readText())
+        return requireNotNull(found) { "No $name in $path" }.groupValues[1].toLong()
+    }
+
+    @Test
+    fun sums() {
+        for (example in shared("sums.json")) {
+            val (x, op, y, result) = example.jsonArray.map { it.jsonPrimitive }
+            assertEquals("$example", result.intOrNull, Numbers.apply(x.int, op.content.single(), y.int))
+        }
+    }
+
+    @Test
+    fun strokes() {
+        for (example in shared("strokes.json")) assertNotNull("$example", Sketch.parseStroke(example.jsonObject["stroke"]))
+        val sketch = "shared/sketch/sketch.js"
+        assertEquals(Sketch.PAGE.toLong(), constant(sketch, "PAGE"))
+        assertEquals(Sketch.MAX_STROKES.toLong(), constant(sketch, "MAX_STROKES"))
+        assertEquals(Sketch.MAX_POINTS.toLong(), constant(sketch, "MAX_POINTS"))
+        assertEquals(Sketch.MAX_STROKE_POINTS.toLong(), constant(sketch, "MAX_STROKE_POINTS"))
+        assertEquals(Sketch.MAX_STROKE_MS.toLong(), constant(sketch, "MAX_STROKE_MS"))
+    }
+
+    @Test
+    fun countdownsTimings() {
+        val common = "games/countdown/common.js"
+        assertEquals(Countdown.LEAD_MS, constant(common, "LEAD_MS"))
+        assertEquals(Countdown.REVEAL_EACH_MS, constant(common, "ANSWER_MS"))
+        assertEquals(Countdown.SETTLE_MS, constant(common, "SETTLE_MS"))
+        // The target lands, then there's a moment with everything showing.
+        val landed = constant("games/countdown/tv.js", "SPIN_TO")
+        assertTrue("The target is still spinning when the clock starts", landed <= Countdown.DEAL_MS - Countdown.DEALT_MS)
+    }
+
+    @Test
+    fun shortestWordsAndFurthestSums() {
+        assertEquals(Countdown.MIN_WORD.toLong(), constant("games/countdown/player.js", "MIN_WORD"))
+        assertEquals(Countdown.MOST_AWAY.toLong(), constant("games/countdown/player.js", "MOST_AWAY"))
+        assertEquals(TileHeist.MIN_WORD.toLong(), constant("games/tileheist/player.js", "MIN_WORD"))
+    }
+}

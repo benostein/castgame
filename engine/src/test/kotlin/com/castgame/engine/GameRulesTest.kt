@@ -1,0 +1,281 @@
+package com.castgame.engine
+
+import com.castgame.engine.crosstiles.BundledWords
+import com.castgame.engine.tileheist.Grid
+import kotlin.random.Random
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * What the room, the server and the pages count on from every game (see [GameSession]). Each game is
+ * played to the end by a bot that only knows what a phone would, and checked at every step.
+ *
+ * A new game needs a bot in [bots]. It doesn't have to play well, only to get through every phase.
+ */
+class GameRulesTest {
+    /** What someone at this phone would do now, given the public view and their own. Null to leave it. */
+    private fun interface Bot {
+        fun move(me: String, public: JsonObject, private: JsonObject): JsonObject?
+    }
+
+    private val bots = mapOf(
+        "crosstiles" to Bot { me, public, private -> crosstiles(me, public, private) },
+        "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
+        "tileheist" to Bot { _, public, _ -> tileHeist(public) },
+        "countdown" to Bot { me, public, private -> countdown(me, public, private) },
+    )
+
+    @Test
+    fun everyGameHasABot() = assertEquals(games.map { it.id }.toSet(), bots.keys)
+
+    @Test
+    fun everyGameKeepsTheRulesFromStartToFinish() {
+        for (game in games) for (count in setOf(game.players.first, game.players.last)) {
+            val room = started(game, count)
+            val sent = mutableSetOf<JsonObject>()
+            var now = 0L
+            var steps = 0
+            while (!room.session!!.isOver) {
+                assertTrue("${game.name} never ends", steps++ < 1_000)
+                check(game, room, sent, now)
+                val moved = room.players.any { player ->
+                    val state = room.stateFor(player.id)
+                    val move = bots.getValue(game.id).move(player.id, state.view("public"), state.view("private")) ?: return@any false
+                    sent += move
+                    assertNull("${game.name}: $move", room.handle(player.id, buildJsonObject { put("t", "act"); put("a", move) }, now))
+                    true
+                }
+                if (!moved) {
+                    now = requireNotNull(room.nextDeadline()) { "${game.name} is stuck: nobody can move and no clock is running" }
+                    assertTrue(room.tick(now))
+                }
+            }
+            check(game, room, sent, now)
+            assertTrue("${game.name}: the bot never scored, so this hasn't tested much", room.session!!.hasScores)
+        }
+    }
+
+    private fun check(game: GameDefinition, room: Room, sent: Set<JsonObject>, now: Long) {
+        val session = room.session!!
+        val players = room.players.map { it.id }
+        val public = session.publicView().jsonObject
+        fun copy() = game.restore(session.snapshot(), Random(1))
+        val about = "${game.name}, ${public["phase"]}"
+
+        // The pages read these from every game.
+        assertEquals(about, session.isOver, public.getValue("over").jsonPrimitive.boolean)
+        assertTrue(about, "paused" in public && "deadline" in public)
+
+        // Only a finished game that somebody scored in has winners.
+        if (session.isOver && session.hasScores) {
+            assertTrue(about, session.winners.isNotEmpty() && players.containsAll(session.winners))
+        } else {
+            assertEquals(about, emptyList<String>(), session.winners)
+        }
+        session.waitingOn?.let { assertTrue(about, it in players) }
+
+        // What's private stays off the TV, and everything fits in one Cast message.
+        for (id in players + "stranger") {
+            val private = session.privateView(id).jsonObject
+            assertEquals("$about: in both views", emptySet<String>(), private.keys intersect public.keys)
+            assertEquals("$about: private, but on the TV", emptySet<String>(), private.words() intersect public.words())
+        }
+        val bytes = room.tvState().toString().toByteArray().size
+        assertTrue("$about: $bytes bytes is too big for the TV", bytes < CAST_LIMIT - ROOM_TO_SPARE)
+
+        // Closing the app and coming back changes nothing.
+        val restored = copy()
+        assertEquals(about, public, restored.publicView())
+        for (id in players) assertEquals(about, session.privateView(id), restored.privateView(id))
+        assertEquals(about, session.nextDeadline(), restored.nextDeadline())
+        assertEquals(about, session.waitingOn, restored.waitingOn)
+        assertEquals(about, session.hasScores, restored.hasScores)
+        assertEquals(about, session.winners, restored.winners)
+
+        // While it's paused no time passes, and then there's some left.
+        val paused = copy()
+        paused.setPaused(true, now)
+        paused.setPaused(true, now + 1_000)
+        assertNull(about, paused.nextDeadline())
+        assertEquals(about, session.nextDeadline() != null, paused.publicView().jsonObject.getValue("paused").jsonPrimitive.boolean)
+        paused.setPaused(false, now + DAY)
+        assertEquals(about, session.nextDeadline() != null, paused.nextDeadline() != null)
+        paused.nextDeadline()?.let { assertTrue(about, it > now + DAY) }
+
+        // The host can stop it anywhere.
+        val stopped = copy()
+        stopped.finish(now)
+        assertTrue(about, stopped.isOver)
+        assertNull(about, stopped.nextDeadline())
+        assertNull(about, stopped.waitingOn)
+        assertEquals(about, stopped.hasScores, stopped.winners.isNotEmpty())
+        assertFalse("$about: skipped a finished game", stopped.skip(now))
+
+        // Anyone on the Wi-Fi can send anything. It never crashes, and being told no changes nothing.
+        for (action in sent.flatMap(::garbled) + JsonObject(emptyMap())) for (id in listOf(players.first(), players.last(), "stranger")) {
+            val target = copy()
+            val before = target.snapshot()
+            val result = target.handle(id, action, now)
+            if (id == "stranger") assertTrue("$about: a stranger did $action", result is ActionResult.Rejected)
+            if (result is ActionResult.Rejected) assertEquals("$about: $action", before, target.snapshot())
+        }
+    }
+
+    /** A real move with each part missing, or swapped for something it shouldn't be. */
+    private fun garbled(move: JsonObject): List<JsonObject> = move.keys.flatMap { key ->
+        listOf(JsonObject(move - key)) +
+            listOf(JsonNull, JsonPrimitive(-1), JsonPrimitive(Int.MAX_VALUE), JsonPrimitive("\u0000?"), JsonArray(emptyList()),
+                buildJsonArray { add(-1) }, JsonObject(emptyMap())).map { JsonObject(move + (key to it)) }
+    }
+
+    @Test
+    fun badOptionsNeverStopAGameStarting() {
+        for (game in games) {
+            val players = List(game.players.first) { "p$it" }
+            for (key in game.defaultOptions.keys) {
+                for (bad in listOf(JsonPrimitive(-5), JsonPrimitive(Int.MAX_VALUE), JsonPrimitive("nope"), JsonPrimitive(""), JsonNull)) {
+                    val session = game.create(players, JsonObject(game.defaultOptions + (key to bad)), Random(1), 0)
+                    assertFalse("${game.name}: $key = $bad", session.isOver)
+                }
+            }
+            assertNotNull(game.create(players, JsonObject(emptyMap()), Random(1), 0))
+        }
+    }
+
+    private fun started(game: GameDefinition, count: Int): Room {
+        val room = Room("token", "hostkey", games, Random(count))
+        val host = List(count) { i ->
+            val joined = room.join("M".repeat(Room.MAX_NAME_LENGTH - 1) + i, null, if (i == 0) "hostkey" else null) as JoinResult.Joined
+            room.setConnected(joined.player.id, true, 0)
+            joined.player
+        }.first()
+        assertNull(room.handle(host.id, buildJsonObject { put("t", "pick"); put("game", game.id) }, 0))
+        assertNull(room.handle(host.id, buildJsonObject { put("t", "start") }, 0))
+        return room
+    }
+
+    // ---------- Bots ----------
+
+    /** Lays the first word it can make across the middle, then passes. */
+    private fun crosstiles(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("turn") != me) return null
+        val rack = private.getValue("rack").jsonArray.map { it.jsonPrimitive.content }.filter { it != "?" }
+        val empty = public.getValue("board").jsonArray.all { row -> row.jsonPrimitive.content.all { it == '.' } }
+        val word = if (empty) pairs(rack.size).firstOrNull { (a, b) -> rack[a] + rack[b] in words } else null
+        if (word == null) return move("pass")
+        return move("play") {
+            put("tiles", buildJsonArray {
+                word.toList().forEachIndexed { i, tile ->
+                    add(buildJsonObject { put("r", 7); put("c", 7 + i); put("letter", rack[tile]); put("blank", false) })
+                }
+            })
+        }
+    }
+
+    /** Draws a line. Everyone guesses wrong once, then right. */
+    private fun sketchIt(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val drawing = public.text("drawer") == me
+        return when (public.text("phase")) {
+            "choose" -> if (drawing) move("choose") { put("i", 0) }.also { answer = private.getValue("offered").jsonArray[0].jsonPrimitive.content } else null
+            "draw" -> when {
+                drawing && public.getValue("strokes").jsonArray.isEmpty() ->
+                    move("stroke") { put("s", buildJsonArray { listOf(0, 1, 200, 100, 100, 50, 50).forEach { add(it) } }) }
+                drawing || private.getValue("got").jsonPrimitive.boolean -> null
+                public.getValue("feed").jsonArray.none { it.jsonObject.text("id") == me } -> move("guess") { put("text", "zzzz") }
+                else -> move("guess") { put("text", answer) }
+            }
+            else -> null
+        }
+    }
+    private var answer = ""   // shouted across the room
+
+    /** Three-letter words, the first few there are. */
+    private fun tileHeist(public: JsonObject): JsonObject? {
+        if (public.text("phase") != "play" || public.getValue("count").jsonPrimitive.int >= 8) return null
+        val letters = public.text("letters")!!
+        val size = public.getValue("size").jsonPrimitive.int
+        val free = public.getValue("owner").jsonArray.map { it.jsonPrimitive.int < 0 }
+        for (a in letters.indices) for (b in Grid.neighbours(a, size)) for (c in Grid.neighbours(b, size)) {
+            if (c == a || !free[a] || !free[b] || !free[c] || "${letters[a]}${letters[b]}${letters[c]}" !in words) continue
+            return move("word") { put("path", buildJsonArray { add(a); add(b); add(c) }) }
+        }
+        return null
+    }
+
+    /** Two words in a letters round, so there's a choice to make, and the nearest single number. */
+    private fun countdown(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val round = public.text("round")
+        return when (public.text("phase")) {
+            "pick" -> when {
+                public.text("picker") != me -> null
+                round == "numbers" -> move("large") { put("n", 2) }
+                else -> move("letter") { put("vowel", public.getValue("canVowel").jsonPrimitive.boolean) }
+            }
+            "think" -> when (round) {
+                "letters" -> {
+                    val letters = public.text("letters")!!
+                    val kept = private.getValue("words").jsonArray.map { it.jsonPrimitive.content }
+                    val next = pairs(letters.length).firstOrNull { (a, b) -> "${letters[a]}${letters[b]}".let { it in words && it !in kept } }
+                    next?.takeIf { kept.size < 2 }?.let { (a, b) -> move("word") { put("tiles", buildJsonArray { add(a); add(b) }) } }
+                }
+                "numbers" -> if ("value" in private) null else {
+                    // Everything added up: rarely close, but it's a real sum.
+                    move("sum") {
+                        put("steps", buildJsonArray { add(buildJsonArray { add(0); add("+"); add(1) }) })
+                        put("pick", 6)
+                    }
+                }
+                else -> null
+            }
+            "choose" -> if (private["choosing"]?.jsonPrimitive?.boolean != true) null else {
+                move("choose") { put("word", private.getValue("words").jsonArray.last()); put("done", true) }
+            }
+            else -> null
+        }
+    }
+
+    private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }
+
+    private fun move(type: String, build: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}) =
+        buildJsonObject { put("type", type); build() }
+
+    private fun JsonObject.view(name: String) = getValue(name).jsonObject
+    private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    /** Every piece of text in a view long enough to give something away. */
+    private fun JsonElement.words(): Set<String> = when (this) {
+        is JsonObject -> values.flatMapTo(HashSet()) { it.words() }
+        is JsonArray -> flatMapTo(HashSet()) { it.words() }
+        is JsonPrimitive -> if (isString && content.length > 1) setOf(content) else emptySet()
+    }
+
+    private companion object {
+        const val CAST_LIMIT = 64 * 1024
+
+        /** For the join address and whatever else the server adds. */
+        const val ROOM_TO_SPARE = 1024
+        const val DAY = 24 * 60 * 60 * 1000L
+
+        // Once for the class: JUnit makes a new one for every test.
+        val games = BundledGames.load()
+        val words = BundledWords.load()
+    }
+}
