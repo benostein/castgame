@@ -627,9 +627,6 @@ function renderMenu() {
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
-    h('p.hint', room.hasScores
-      ? 'Ending now makes the scores so far final.'
-      : 'Nobody has scored yet, so ending now goes back to the games.'),
     h('button.quiet', { onclick: closeSheet }, 'Keep playing'));
 }
 
