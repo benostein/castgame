@@ -2,6 +2,7 @@
 //   node render.mjs            render everything
 //   node render.mjs 02 fold    render slides with "02" or "fold" in their name
 //   node render.mjs --readme   render the GitHub README images to ../docs/images/
+//   node render.mjs --tv       render the picture of each game on the TV that the app shows, to ../web/games/<id>/tv.png
 //   node render.mjs --serve    just serve the preview at http://localhost:4321/store/
 //
 // Uses your installed Google Chrome through playwright-core (no browser download).
@@ -78,6 +79,15 @@ async function open(browser, base, { id, size }) {
   return page;
 }
 
+/** Opens the TV page on its own, showing a moment from states/. */
+async function openTv(browser, base, { state, size }) {
+  const page = await browser.newPage({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale, reducedMotion: 'reduce' });
+  await page.goto(`${base}/web/tv/index.html?debug=&r=store&state=${state}`);
+  const error = await page.evaluate(() => window.storeReady.then(() => null, (e) => e.message));
+  if (error) throw new Error(`${state}: ${error}`);
+  return page;
+}
+
 const args = process.argv.slice(2);
 // The preview uses a fixed port; renders take any free one, so they work while the preview is open.
 const server = await serve(args.includes('--serve') ? PORT : 0);
@@ -93,7 +103,8 @@ if (args.includes('--serve')) {
     height: S.sizes.phone.height * strip.shrink,
     scale: strip.scale,
   };
-  const jobs = args.includes('--readme') ? [
+  const jobs = args.includes('--tv') ? Object.entries(S.tv).map(([id, state]) => ({ state, size: S.sizes.tv, file: `../../web/games/${id}/tv.png` }))
+  : args.includes('--readme') ? [
     { id: banner.id, size: S.sizes.banner, file: '../../docs/images/banner.png' },
     { id: strip.id, size: stripSize, file: '../../docs/images/screenshots.png', clear: true },
   ] : [
@@ -110,9 +121,9 @@ if (args.includes('--serve')) {
     await mkdir(join(out, 'foldable'), { recursive: true });
     await mkdir(join(root, 'docs/images'), { recursive: true });
     await Promise.all(jobs.map(async (j) => {
-      const page = await open(browser, `http://localhost:${server.address().port}`, j);
+      const page = await (j.state ? openTv : open)(browser, `http://localhost:${server.address().port}`, j);
       // Opaque unless it's for the README, as Play rejects an alpha channel.
-      await page.locator('#canvas').screenshot({ path: join(out, j.file), omitBackground: !!j.clear });
+      await page.locator(j.state ? 'body' : '#canvas').screenshot({ path: join(out, j.file), omitBackground: !!j.clear });
       await page.close();
       console.log(`  ${j.file}  ${j.size.width * j.size.scale} x ${j.size.height * j.size.scale}`);
     }));

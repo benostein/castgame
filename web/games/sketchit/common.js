@@ -28,6 +28,26 @@ export function renderBlanks(el, blanks) {
   }));
 }
 
+/**
+ * Like `fill`, except that whatever's there already and hasn't changed stays where it is. Every line
+ * drawn is an update, and an element put back in the page plays its entrance again.
+ */
+export function refill(el, ...children) {
+  let at = el.firstChild;
+  const dropUntil = (end) => { while (at !== end) { const gone = at; at = at.nextSibling; gone.remove(); } };
+  for (const child of children.flat().filter(Boolean)) {
+    let same = at;
+    while (same && !same.isEqualNode(child)) same = same.nextSibling;
+    if (same) {
+      dropUntil(same);
+      at = same.nextSibling;
+    } else {
+      el.insertBefore(child, at);
+    }
+  }
+  dropUntil(null);
+}
+
 /** Hidden letters in the blanks, for "6 letters". */
 export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;

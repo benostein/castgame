@@ -61,7 +61,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -73,14 +72,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.castgame.cast.CastController
 import com.castgame.host.FirstScreen
 import com.castgame.host.GameHost
-import com.castgame.host.Hosting
 import com.castgame.host.StoppedGame
 import com.castgame.server.TvCode
 import com.castgame.ui.Accent
@@ -94,6 +94,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
@@ -106,12 +107,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             CastGameTheme { CastGameApp(host, cast, onClose = ::finish, onHide = { moveTaskToBack(true) }) }
         }
-        host.onQuit = ::finish
-    }
-
-    override fun onDestroy() {
-        GameHost.get(this).onQuit = null
-        super.onDestroy()
+        lifecycleScope.launch { host.quit.collect { finish() } }
     }
 
     /** While casting, the phone's volume buttons change the TV's volume. */
@@ -135,10 +131,6 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Unit, onHide: () -> Unit) {
     val context = LocalContext.current
-    val hosting by host.hosting.collectAsStateWithLifecycle()
-    val failed by host.failed.collectAsStateWithLifecycle()
-    val company by host.company.collectAsStateWithLifecycle()
-    val tvCode by host.tvCode.collectAsStateWithLifecycle()
 
     // Hosting carries on in the background; reopening the app goes straight back to the room. Saved,
     // so it also does if Android killed the app mid-game.
@@ -146,8 +138,8 @@ private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Uni
     var unfinished by remember { mutableStateOf(if (opened) null else host.stoppedGame()) }
     var first by remember { mutableStateOf(host.firstScreen(pickGame = !opened)) }
     val open = { pickGame: Boolean ->
-        // Asked before starting, which changes what's saved.
-        first = host.firstScreen(pickGame)
+        // Otherwise it's what was worked out above: the shelf.
+        if (!pickGame) first = FirstScreen.Game
         unfinished = null
         opened = true
         host.start(pickGame)
@@ -160,7 +152,7 @@ private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Uni
             if (host.hosting.value == null) first = host.firstScreen(pickGame = false)
             host.start()
         }
-        onStopOrDispose { host.away(casting = { cast.deviceName.value != null }) }
+        onStopOrDispose { host.away(casting = cast::inUse) }
     }
     // The first WebView holds everything up while Android loads its browser, which would freeze the
     // skeleton. Asking for this does most of the loading on another thread, while the server starts.
@@ -172,27 +164,14 @@ private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Uni
     // Asked once there's someone to get back to, rather than the moment the app opens.
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     var asked by rememberSaveable { mutableStateOf(false) }
+    val company by host.company.collectAsStateWithLifecycle()
     LaunchedEffect(company) {
         if (!company || asked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
         asked = true
         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    PlayScreen(
-        hosting, failed, first, cast,
-        opened = opened,
-        company = company,
-        tvCode = tvCode,
-        onShowCode = host::showCode,
-        gameInProgress = { host.gameInProgress },
-        onRetry = { host.start() },
-        onHide = onHide,
-        onLeave = {
-            onClose()
-            cast.stop()
-            host.stop()
-        },
-    )
+    PlayScreen(host, cast, first, opened, onHide)
     unfinished?.let { UnfinishedSheet(it, onCarryOn = { open(false) }, onPickGame = { open(true) }, onBack = onClose) }
 }
 
@@ -229,13 +208,13 @@ private fun UnfinishedSheet(stopped: StoppedGame, onCarryOn: () -> Unit, onPickG
 
 /** The question at the top of a sheet, and a line about it. */
 @Composable
-private fun SheetText(title: String, text: String) {
+private fun SheetText(title: String, text: String, bottom: Dp = 24.dp) {
     Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
+        modifier = Modifier.padding(top = 8.dp, bottom = bottom),
     )
 }
 
@@ -300,37 +279,23 @@ private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = M
     }
 }
 
+/** The room, or the shape of [first] until it's there. Still, until it's been [opened]. */
 @Composable
-private fun PlayScreen(
-    hosting: Hosting?,
-    failed: Boolean,
-    first: FirstScreen,
-    cast: CastController,
-    opened: Boolean,
-    company: Boolean,
-    tvCode: TvCode,
-    onShowCode: (Boolean) -> Unit,
-    gameInProgress: () -> Boolean,
-    onRetry: () -> Unit,
-    onHide: () -> Unit,
-    onLeave: () -> Unit,
-) {
+private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen, opened: Boolean, onHide: () -> Unit) {
+    val hosting by host.hosting.collectAsStateWithLifecycle()
+    val failed by host.failed.collectAsStateWithLifecycle()
+    val tvCode by host.tvCode.collectAsStateWithLifecycle()
     val castState by cast.castState.collectAsStateWithLifecycle()
     val casting = castState == CastState.CONNECTED
     val openCast = rememberCastDialog()
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
-    // Only worth asking about if it would interrupt something.
     val leave = {
-        val idle = !company && !gameInProgress() && !casting && castState != CastState.CONNECTING
-        if (idle) onLeave() else leaving = true
+        cast.stop()
+        host.quit()
     }
-    var page by remember { mutableStateOf<WebView?>(null) }
-    // Back closes whatever the page has open. With nothing open it's like pressing home: the room stays.
-    BackHandler {
-        page?.evaluateJavascript("window.castgameBack ? castgameBack() : false") { if (it != "true") onHide() } ?: onHide()
-    }
+    BackHandler(onBack = onHide)
 
     // The page goes right to the bottom edge, under the phone's own bar, so its drawers do too. It's
     // told how much to leave clear, which is nothing while the keyboard is there instead.
@@ -341,8 +306,9 @@ private fun PlayScreen(
         derivedStateOf { with(density) { if (keyboard.getBottom(this) > 0) 0.dp else bars.getBottom(this).toDp() } }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().imePadding()) {
-        if (hosting == null && failed) {
+    Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().imePadding()) {
+        val room = hosting
+        if (room == null && failed) {
             Column(
                 Modifier.fillMaxSize().navigationBarsPadding().padding(24.dp),
                 verticalArrangement = Arrangement.Center,
@@ -356,34 +322,32 @@ private fun PlayScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
                 )
-                BigButton("Try again", onClick = onRetry)
+                BigButton("Try again", onClick = { host.start() })
             }
         } else {
             // One wait from the tap to a page with something on it, however many steps that takes.
-            var drawn by remember(hosting?.hostUrl) { mutableStateOf(false) }
-            Box(Modifier.fillMaxSize()) {
-                if (hosting != null) {
-                    GamePage(
-                        hosting.hostUrl,
-                        AppStatus(tv = tvStatus(cast, castState), wifi = hosting.joinUrl != null, code = casting && tvCode == TvCode.SHOWN, bottom = underBar.value),
-                        PageActions(
-                            drawn = { drawn = true },
-                            cast = openCast,
-                            invite = { inviting = true },
-                            about = { about = true },
-                            stop = leave,
-                        ),
-                        onPage = { page = it },
-                        Modifier.fillMaxSize(),
-                    )
-                }
-                // Fully qualified, or the Column's own version is picked, which can't be used in here.
-                androidx.compose.animation.AnimatedVisibility(!drawn, enter = EnterTransition.None, exit = fadeOut(tween(FADE_MS))) {
-                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                        when (first) {
-                            is FirstScreen.Shelf -> RoomSkeleton(first.games, first.people, underBar, Modifier.fillMaxSize().clipToBounds(), loading = opened)
-                            FirstScreen.Game -> LateSpinner()
-                        }
+            var drawn by remember(room?.hostUrl) { mutableStateOf(false) }
+            if (room != null) {
+                GamePage(
+                    room.hostUrl,
+                    AppStatus(tv = tvStatus(cast, castState), wifi = room.joinUrl != null, code = casting && tvCode == TvCode.SHOWN, bottom = underBar.value),
+                    PageActions(
+                        drawn = { drawn = true },
+                        cast = openCast,
+                        invite = { inviting = true },
+                        about = { about = true },
+                        // Only worth asking about if it would interrupt something.
+                        stop = { if (host.inUse(cast.inUse)) leaving = true else leave() },
+                        hide = onHide,
+                    ),
+                    Modifier.fillMaxSize(),
+                )
+            }
+            AnimatedVisibility(!drawn, enter = EnterTransition.None, exit = fadeOut(tween(FADE_MS))) {
+                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                    when (first) {
+                        is FirstScreen.Shelf -> RoomSkeleton(first.games, first.people, underBar, Modifier.fillMaxSize().clipToBounds(), loading = opened)
+                        FirstScreen.Game -> LateSpinner()
                     }
                 }
             }
@@ -391,17 +355,17 @@ private fun PlayScreen(
     }
 
     if (about) AboutSheet(onDismiss = { about = false })
-    if (inviting) InviteSheet(hosting?.joinUrl, tvCode, casting, onShowCode, onDismiss = { inviting = false })
+    if (inviting) InviteSheet(hosting?.joinUrl, tvCode, casting, host::showCode, onDismiss = { inviting = false })
     if (leaving) {
         // Decided once, so the words don't change while the sheet is up.
-        val midGame = remember { gameInProgress() }
+        val midGame = remember { host.gameInProgress }
         CastSheetFrame(onDismiss = { leaving = false }) { close ->
             SheetText(
                 if (midGame) "Stop for now?" else "Stop hosting?",
                 if (midGame) "The game is saved. You can carry on when you next open the app, and everyone's phones will reconnect."
                 else "Everyone will be disconnected.",
             )
-            BigButton(if (midGame) "Stop for now" else "Stop hosting", onClick = { close(onLeave) })
+            BigButton(if (midGame) "Stop for now" else "Stop hosting", onClick = { close(leave) })
             QuietButton(if (midGame) "Keep playing" else "Stay", onClick = { close {} })
         }
     }
@@ -416,7 +380,7 @@ private fun LateSpinner() {
 }
 
 /** What the page needs to know about the app, as it reads it (see web/player/app.js). */
-private data class AppStatus(val tv: String, val wifi: Boolean, val code: Boolean = false, val bottom: Float = 0f) {
+private data class AppStatus(val tv: String, val wifi: Boolean, val code: Boolean, val bottom: Float) {
     fun toJson() = """{"tv":"$tv","wifi":$wifi,"code":$code,"bottom":$bottom}"""
 }
 
@@ -427,19 +391,25 @@ private fun tvStatus(cast: CastController, castState: Int) = when {
     else -> "off"
 }
 
-/** What the page can ask the app to do. [drawn] is once its first screen is up, fonts and pictures included. */
+/**
+ * What the page can ask the app to do. [drawn] is once its first screen is up, fonts and pictures
+ * included, and [hide] is the back button with nothing open for it to close.
+ */
 private class PageActions(
     val drawn: () -> Unit,
     val cast: () -> Unit,
     val invite: () -> Unit,
     val about: () -> Unit,
     val stop: () -> Unit,
+    val hide: () -> Unit,
 )
 
 /** `castgameApp` in the page (see web/player/app.js). The page calls these on a thread of its own. */
-private class PageBridge(private val run: (PageActions.() -> Unit) -> Unit, private val onReady: () -> Unit) {
-    @Volatile var status = AppStatus(tv = "none", wifi = true)
-
+private class PageBridge(
+    @Volatile var status: AppStatus,
+    private val run: (PageActions.() -> Unit) -> Unit,
+    private val onReady: () -> Unit,
+) {
     @JavascriptInterface fun status() = status.toJson()
     @JavascriptInterface fun ready() = onReady()
     @JavascriptInterface fun cast() = run { cast() }
@@ -451,7 +421,7 @@ private class PageBridge(private val run: (PageActions.() -> Unit) -> Unit, priv
 /** The host's own seat: the same page guests get, loaded from the server on this phone. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun GamePage(url: String, status: AppStatus, actions: PageActions, onPage: (WebView?) -> Unit, modifier: Modifier = Modifier) {
+private fun GamePage(url: String, status: AppStatus, actions: PageActions, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val current by rememberUpdatedState(actions)
     val (webView, bridge) = remember {
@@ -469,10 +439,10 @@ private fun GamePage(url: String, status: AppStatus, actions: PageActions, onPag
             override fun onComplete(requestId: Long) = current.drawn()
         }
         val bridge = PageBridge(
+            status,
             run = { action -> view.post { current.action() } },
             onReady = { view.post { view.postVisualStateCallback(0, onScreen) } },
         )
-        bridge.status = status
         view.addJavascriptInterface(bridge, "castgameApp")
         view to bridge
     }
@@ -486,13 +456,11 @@ private fun GamePage(url: String, status: AppStatus, actions: PageActions, onPag
         delay(5_000)
         current.drawn()
     }
-    DisposableEffect(Unit) {
-        onPage(webView)
-        onDispose {
-            onPage(null)
-            webView.destroy()
-        }
+    // Back closes whatever the page has open. With nothing open it's like pressing home: the room stays.
+    BackHandler {
+        webView.evaluateJavascript("window.castgameBack ? castgameBack() : false") { if (it != "true") current.hide() }
     }
+    DisposableEffect(Unit) { onDispose { webView.destroy() } }
     // Clipped, as a WebView with nothing to show yet paints black over everything around it too.
     AndroidView(factory = { webView }, modifier = modifier.clipToBounds())
 }
@@ -507,25 +475,18 @@ private fun InviteSheet(
 ) {
     val context = LocalContext.current
     CastSheetFrame(onDismiss) { close ->
-        Text("Invite players", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
         if (joinUrl == null) {
-            Text(
-                "Connect this phone to Wi-Fi so others can join.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            SheetText("Invite players", "Connect this phone to Wi-Fi so others can join.", bottom = 0.dp)
             return@CastSheetFrame
         }
-        Text(
+        SheetText(
+            "Invite players",
             "They scan this with their phone's camera, on the same Wi-Fi as you." + when {
                 tvCode != TvCode.LOBBY -> " They can watch this game and play in the next."
                 casting -> " The same code is on the TV."
                 else -> ""
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
+            bottom = 0.dp,
         )
         Box(
             Modifier.padding(vertical = 20.dp).align(Alignment.CenterHorizontally).size(240.dp)

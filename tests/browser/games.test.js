@@ -4,9 +4,8 @@
 // Build the server first (./gradlew :server:installDist), then npm ci && npm test in this folder.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { openRoom } from './room.js';
 
@@ -92,11 +91,15 @@ const tests = {
 
     // A line with a finger, or a mouse here, turns up on the TV.
     const pad = await phones[drawer].locator('.sk-pad').boundingBox();
-    await room.page.mouse.move(pad.x + 60, pad.y + 60);
-    await room.page.mouse.down();
-    await room.page.mouse.move(pad.x + 200, pad.y + 180, { steps: 6 });
-    await room.page.mouse.up();
-    await room.until(() => now().public.strokes.length === 1, 'the line');
+    const drawLine = async (y) => {
+      const before = now().public.strokes.length;
+      await room.page.mouse.move(pad.x + 60, pad.y + y);
+      await room.page.mouse.down();
+      await room.page.mouse.move(pad.x + 200, pad.y + y + 120, { steps: 6 });
+      await room.page.mouse.up();
+      await room.until(() => now().public.strokes.length === before + 1, 'the line');
+    };
+    await drawLine(60);
 
     const word = room.secret(drawer).word;
     const guess = async (name, text) => {
@@ -108,6 +111,18 @@ const tests = {
     await guess(a, word);
     await phones[a].getByText('You got it!').waitFor();
     await room.shot('sketchit-draw');
+
+    // Guesses already up stay as they are while the drawing goes on and more come in: one that's
+    // taken out and put back plays its entrance again.
+    const up = '.si-chip, .si-guess-line';
+    const screens = [room.tv, phones[b]];
+    for (const page of screens) assert.equal(await page.locator(up).evaluateAll((els) => els.map((el) => { el.marked = true; }).length), 2);
+    await drawLine(30);
+    await guess(b, 'rubbish');
+    for (const page of screens) {
+      await page.getByText('rubbish').waitFor();
+      assert.deepEqual(await page.locator(up).evaluateAll((els) => els.map((el) => Boolean(el.marked))), [true, true, false]);
+    }
     await guess(b, word);
     await phones[b].getByText('The word was').waitFor();
     await room.shot('sketchit-reveal');
@@ -335,11 +350,7 @@ async function hostInTheApp(room) {
   const button = (name, inside = host) => inside.getByRole('button', { name, exact: true });
   const asked = () => host.evaluate(() => window.standIn.asked.splice(0));
   const app = (change) => host.evaluate((c) => window.standIn.set(c), change);
-  const picture = async (name) => {
-    mkdirSync(new URL('shots/', import.meta.url), { recursive: true });
-    await room.sleep(600);
-    await (await host.frameElement()).screenshot({ path: fileURLToPath(new URL(`shots/app-${name}.png`, import.meta.url)) });
-  };
+  const picture = (name) => room.shot(`app-${name}`, { host });
 
   // Straight to the games, with nothing to fill in, and the app told to lift its cover.
   await host.getByRole('heading', { name: 'Pick a game' }).waitFor();
@@ -429,7 +440,7 @@ describe('on the real pages', { concurrency: 3 }, () => {
     const games = readdirSync(new URL('../../web/games/', import.meta.url), { withFileTypes: true }).filter((f) => f.isDirectory());
     for (const { name } of games) {
       assert.ok(tests[name], name);
-      assert.ok(existsSync(new URL(`../../web/games/${name}/tv.png`, import.meta.url)), `${name} has no tv.png: see pictures.js`);
+      assert.ok(existsSync(new URL(`../../web/games/${name}/tv.png`, import.meta.url)), `${name} has no tv.png: see tv in store/config.js`);
     }
   });
 

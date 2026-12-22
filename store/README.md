@@ -12,6 +12,7 @@ npm run preview      # http://localhost:4321/store/ shows every image side by si
 npm run render       # writes out/phone/, out/foldable/, out/feature-graphic.png and out/play-icon.png
 npm run render 02    # just the slides whose id contains "02" ("fold" for just the foldable ones)
 npm run render:readme  # the GitHub README images, into ../docs/images/ (committed)
+npm run render:tv    # each game on the TV, as the app shows it before anyone's playing, into ../web/games/ (committed)
 npm run states       # plays the moments again, into states/ (needs the JDK, like the app)
 ```
 
@@ -28,6 +29,7 @@ npm run states       # plays the moments again, into states/ (needs the JDK, lik
 | Words, scores, people, time left | `StoreStates.kt` in `server/src/test/`, then `npm run states` |
 | Where things sit on a slide | `src/scenes.js` |
 | README banner and row of slides | `config.js` > `readme` |
+| Which moment the app shows of each game | `config.js` > `tv` |
 | The devices | `src/app-ui.js`, `src/style.css` |
 
 In headlines, `*words in asterisks*` get the highlight colour and `\n` forces a line break.

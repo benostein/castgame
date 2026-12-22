@@ -140,12 +140,12 @@ export async function openRoom(t, guests = 2, app = null) {
       await page.getByRole('region', { name: title }).getByRole('button', { name: yes ? 'Go offline' : 'Go online' }).click();
       await until(() => latest.get('tv').room.players.find((p) => names[p.id] === name).connected === !yes, `${name} to drop`);
     },
-    /** Pictures of the TV and two phones, to look at if something fails. */
-    async shot(name) {
+    /** Pictures of the TV and two phones, or of the pages in `who`, to look at if something fails. */
+    async shot(name, who = { tv: frames.TV, host: phones.Host, guest: phones.Gus }) {
       await page.waitForTimeout(600);   // for whatever's sliding in
       mkdirSync(shots, { recursive: true });
-      for (const [who, frame] of [['tv', frames.TV], ['host', phones.Host], ['guest', phones.Gus]]) {
-        await (await frame.frameElement()).screenshot({ path: join(shots, `${name}-${who}.png`) });
+      for (const [title, frame] of Object.entries(who)) {
+        await (await frame.frameElement()).screenshot({ path: join(shots, `${name}-${title}.png`) });
       }
     },
     errors,
