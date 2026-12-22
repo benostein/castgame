@@ -1,10 +1,14 @@
 package com.castgame.engine
 
+import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.crosstiles.Definitions
+import com.castgame.engine.tileheist.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -529,5 +533,70 @@ class RoomTest {
         assertNull(Room.restore("""{"token":"t","hostKey":"h","players":[],"gameId":"crosstiles","options":{},"session":null,"rev":3}""", games, now = 0))
         val (room, _, _) = started()
         assertNull(Room.restore(room.snapshot(), games = emptyList(), now = 0))
+    }
+
+    @Test
+    fun theHostCanMoveEveryoneOnWhenItIsNobodysTurn() {
+        val game = Countdown(Lexicon(listOf("CAT")), Definitions { null }, listOf("EDUCATION"))
+        val room = Room("token", "hostkey", listOf(game), Random(3))
+        val host = room.seat("Ben", host = true)
+        val guest = room.seat("Guest")
+        assertNull(room.handle(host.id, msg("pick") { put("game", "countdown") }, 0))
+        assertNull(room.handle(host.id, msg("start"), 0))
+        val picker = room.tvState().room().getValue("waitingOn").jsonPrimitive.content
+        val phase = { room.tvState().getValue("public").jsonObject.getValue("phase").jsonPrimitive.content }
+        assertNull(room.handle(host.id, msg("skip") { put("id", picker) }, 5_000))
+        assertEquals("think", phase())
+        assertEquals("There's nobody to skip", room.handle(host.id, msg("skip"), 6_000))
+        room.tick(room.nextDeadline()!!)
+        assertEquals("reveal", phase())
+        // Nobody in particular is holding this up, so only a skip that names nobody will do.
+        assertEquals("They've already gone", room.handle(host.id, msg("skip") { put("id", picker) }, 80_000))
+        assertEquals("Only the host can do that", room.handle(guest.id, msg("skip"), 80_000))
+        assertNull(room.handle(host.id, msg("skip"), 80_000))
+        assertEquals("pick", phase())
+    }
+
+    @Test
+    fun aGameThatEndsWithASkipStillCountsTheWin() {
+        val game = Countdown(Lexicon(listOf("CAT")), Definitions { null }, listOf("EDUCATION"))
+        val room = Room("token", "hostkey", listOf(game), Random(3))
+        val host = room.seat("Ben", host = true)
+        val guest = room.seat("Guest")
+        assertNull(room.handle(host.id, msg("pick") { put("game", "countdown") }, 0))
+        assertNull(room.handle(host.id, msg("options") { put("options", buildJsonObject { put("length", "short") }) }, 0))
+        assertNull(room.handle(host.id, msg("start"), 0))
+        val public = { room.tvState().getValue("public").jsonObject }
+        while (public().getValue("round").jsonPrimitive.content != "conundrum" || public().getValue("phase").jsonPrimitive.content != "think") {
+            room.tick(room.nextDeadline()!!)
+        }
+        val now = room.nextDeadline()!! - 10_000
+        val left = public().getValue("letters").jsonPrimitive.content.toMutableList()
+        val answer = "EDUCATION".map { ch -> left.indexOf(ch).also { left[it] = ' ' } }
+        assertNull(room.handle(guest.id, msg("act") {
+            put("a", buildJsonObject { put("type", "word"); put("tiles", buildJsonArray { answer.forEach { add(it) } }) })
+        }, now))
+        assertEquals(0, room.tvState().wins(guest.id))
+        assertNull(room.handle(host.id, msg("skip"), now + 5_000))
+        assertTrue(room.session!!.isOver)
+        assertEquals(1, room.tvState().wins(guest.id))
+        assertEquals(0, room.tvState().wins(host.id))
+    }
+
+    @Test
+    fun skippingWhileEveryoneIsAwayDoesntStartTheClock() {
+        val room = room()
+        val host = room.seat("Ben", host = true)
+        val guests = List(2) { room.seat("Guest $it") }
+        assertNull(room.handle(host.id, pick, 0))
+        assertNull(room.handle(host.id, msg("seat") { put("id", host.id); put("playing", false) }, 0))
+        assertNull(room.handle(host.id, msg("options") { put("options", buildJsonObject { put("timer", 60) }) }, 0))
+        assertNull(room.handle(host.id, msg("start"), 0))
+        guests.forEach { room.setConnected(it.id, false, 1_000) }
+        assertNull(room.nextDeadline())
+        assertNull(room.handle(host.id, msg("skip"), 2_000))
+        assertNull(room.nextDeadline())
+        room.setConnected(guests[0].id, true, 3_000)
+        assertNotNull(room.nextDeadline())
     }
 }

@@ -60,7 +60,8 @@ interface GameSession {
 
     /**
      * The host wants to move on without [waitingOn], because their phone has dropped or they're
-     * taking for ever. False if the game isn't waiting on anyone.
+     * taking for ever. A game can also let the host move everyone on when [waitingOn] is null, say
+     * from the answers to the next round. False if there's nothing to move on from.
      */
     fun skip(now: Long): Boolean
 

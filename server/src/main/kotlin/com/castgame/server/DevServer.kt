@@ -1,5 +1,7 @@
 package com.castgame.server
 
+import com.castgame.engine.countdown.BundledConundrums
+import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
@@ -33,7 +35,13 @@ fun main() {
 
 internal class DevServer(webDir: File, private val saved: File, private val seats: File) {
     private val words = BundledWords.load()
-    private val games = listOf(Crosstiles(words, BundledDefinitions.load()), SketchIt(BundledSketchWords.load()), TileHeist(words))
+    private val definitions = BundledDefinitions.load()
+    private val games = listOf(
+        Crosstiles(words, definitions),
+        SketchIt(BundledSketchWords.load()),
+        TileHeist(words),
+        Countdown(words, definitions, BundledConundrums.load()),
+    )
     // On a thread of its own: it's asked for by a socket on the server it has to stop.
     private val tools = DevTools(webDir, seats, onFresh = { thread { startFreshRoom() } })
 

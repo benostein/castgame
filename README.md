@@ -9,6 +9,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
 - **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
+- **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
 
 ## In this repo
 
@@ -37,5 +38,7 @@ Then `./gradlew installDebug` with the phone connected over USB.
 ## Word list
 
 ENABLE, plus the British spellings in 12dicts' 2of4brif list. Both are in the public domain. `tools/build_words.py` builds the bundled list from them.
+
+Countdown's conundrums are the nine-letter words in 2of4brif that have a meaning and no anagrams, less some that aren't for family play. `tools/build_conundrums.py` builds that list.
 
 The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/crosstiles/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 170,000 playable words have one.

@@ -7,6 +7,8 @@ import android.net.Network
 import android.util.Log
 import com.castgame.engine.Room
 import com.castgame.engine.UnfinishedGame
+import com.castgame.engine.countdown.BundledConundrums
+import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.BundledDefinitions
 import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.crosstiles.Crosstiles
@@ -121,11 +123,13 @@ class GameHost private constructor(context: Context) {
                 if (pickGame && System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS) store.clear()
                 try {
                     val wordList = words ?: BundledWords.load().also { words = it }
+                    val meanings = definitions ?: BundledDefinitions.load().also { definitions = it }
                     val started = GameServer(
                         games = listOf(
-                            Crosstiles(wordList, definitions ?: BundledDefinitions.load().also { definitions = it }),
+                            Crosstiles(wordList, meanings),
                             SketchIt(BundledSketchWords.load()),
                             TileHeist(wordList),
+                            Countdown(wordList, meanings, BundledConundrums.load()),
                         ),
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
