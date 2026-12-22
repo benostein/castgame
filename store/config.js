@@ -20,10 +20,10 @@ window.STORE = {
       bg: 'radial-gradient(110% 60% at 50% 75%, #437BFF 0%, #2D6BFF 50%, #1F5AEA 100%)',
       text: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', em: '#FFDD6B',
     },
-    crosstiles: { bg: '#048B56', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
-    sketchit: { bg: '#7C60BD', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
-    tileheist: { bg: '#00848F', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
-    countdown: { bg: '#B84E44', text: '#FFFFFF', sub: 'rgba(255,255,255,0.9)', em: '#FFDD6B' },
+    crosstiles: { bg: '#02985F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.

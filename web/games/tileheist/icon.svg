@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Tile Heist: a word traced across a block of tiles, ending on the yellow one. -->
-<rect width="120" height="120" fill="#00848F"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Tile Heist: a tile in a burglar's mask. -->
+<rect width="120" height="120" fill="#03919D"/>
 <g transform="rotate(-8 60 60)">
-<g fill="#004950"><rect x="20" y="22" width="38" height="38" rx="6"/><rect x="62" y="22" width="38" height="38" rx="6"/><rect x="20" y="64" width="38" height="38" rx="6"/><rect x="62" y="64" width="38" height="38" rx="6"/></g>
-<g fill="#F1EDE4"><rect x="20" y="18" width="38" height="38" rx="6"/><rect x="62" y="18" width="38" height="38" rx="6"/><rect x="20" y="60" width="38" height="38" rx="6"/></g>
-<rect x="62" y="60" width="38" height="38" rx="6" fill="#F2C744"/>
-<path d="M39 79V37H81L81 79" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<g fill="#17181C"><circle cx="39" cy="79" r="8"/><circle cx="81" cy="79" r="8"/></g>
+<g fill="#004C53"><rect x="20" y="25" width="76" height="76" rx="6"/><path d="M91 51L104 43a2 2 0 013 2L104 55L109 64a2 2 0 01-2 3L91 62z" transform="translate(0 4)"/></g>
+<path d="M91 51L104 43a2 2 0 013 2L104 55L109 64a2 2 0 01-2 3L91 62z" fill="#17181C"/>
+<g fill="#F1EDE4"><rect x="20" y="21" width="76" height="76" rx="6"/></g>
+<path d="M20 44H96V63C96 70 86 74 77 72C69 70 65 62 58 62S47 70 39 72C30 74 20 70 20 63z" fill="#17181C"/>
+<path d="M29 53Q39 48 49 58Q37 67 29 53zM87 53Q77 48 67 58Q79 67 87 53z" fill="#F2C744"/>
 </g></svg>

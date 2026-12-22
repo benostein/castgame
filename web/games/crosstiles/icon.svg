@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Crosstiles: FOX and TOP crossing on their O. Letters are drawn, not text, so no font is needed. -->
-<rect width="120" height="120" fill="#048B56"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Crosstiles: a rack of tiles, with the yellow one being picked out. -->
+<rect width="120" height="120" fill="#02985F"/>
 <g transform="rotate(-8 60 60)">
-<g fill="#004D2D"><rect x="45" y="17" width="30" height="30" rx="6"/><rect x="13" y="49" width="30" height="30" rx="6"/><rect x="45" y="49" width="30" height="30" rx="6"/><rect x="77" y="49" width="30" height="30" rx="6"/><rect x="45" y="81" width="30" height="30" rx="6"/></g>
-<g fill="#F1EDE4"><rect x="45" y="13" width="30" height="30" rx="6"/><rect x="13" y="45" width="30" height="30" rx="6"/><rect x="77" y="45" width="30" height="30" rx="6"/><rect x="45" y="77" width="30" height="30" rx="6"/></g>
-<rect x="45" y="45" width="30" height="30" rx="6" fill="#F2C744"/>
-<g fill="none" stroke="#17181C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M53.5 21.5h13M60 21.5v13"/><path d="M24 67V53.500h9.500M24 60.500h8"/><circle cx="60" cy="60" r="7"/><path d="M86.500 53.500l11 13M97.500 53.500l-11 13"/><path d="M55.500 99V85.500h5.500a4.200 4.200 0 010 8.400h-5.500"/></g>
+<g fill="#00502F"><rect x="10" y="73" width="94" height="21" rx="8"/><rect x="12.5" y="56" width="21.5" height="26" rx="6"/><rect x="35" y="56" width="21.5" height="26" rx="6"/><rect x="80" y="56" width="21.5" height="26" rx="6"/><rect x="56.5" y="29" width="23" height="26" rx="6" transform="rotate(12 68 42)"/></g>
+<g fill="#17181C"><rect x="10" y="69" width="94" height="21" rx="8"/></g>
+<g fill="#F1EDE4"><rect x="12.5" y="52" width="21.5" height="26" rx="6"/><rect x="35" y="52" width="21.5" height="26" rx="6"/><rect x="80" y="52" width="21.5" height="26" rx="6"/></g>
+<g fill="#F2C744"><rect x="56.5" y="25" width="23" height="26" rx="6" transform="rotate(12 68 38)"/></g>
 </g></svg>
