@@ -193,6 +193,18 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 /* What everyone but the host sees: the answer, with nothing to tap. */
 .options .value { font-weight: 500; color: var(--text-2); }
 
+/* The two teams, for a game that's played in them */
+.teams { margin-top: 8px; }
+.teams .sides { display: flex; }
+.team { flex: 1; min-width: 0; padding: 14px 8px 8px; border-radius: var(--radius-m); background: var(--surface); }
+.team + .team { margin-left: 10px; }
+.team h3 { margin: 0 8px 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+/* A button if the host can move them, otherwise just their name in the same place. */
+.team .member { width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; display: flex; align-items: center; border-radius: 10px; font-size: 15px; font-weight: 500; }
+.team .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
+.team .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams .hint { margin-top: 10px; }
+
 /* Stays in view when the screen scrolls, so Start is never hidden under a long list. */
 .footer { position: sticky; bottom: 0; z-index: 1; background: var(--bg); margin-top: auto; padding: 16px 0 20px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
 

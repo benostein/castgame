@@ -1,6 +1,7 @@
 package com.castgame.engine.sketchit
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.GARBLED
 import com.castgame.engine.Room
 import com.castgame.engine.sketch.Sketch
 import kotlin.random.Random
@@ -176,7 +177,7 @@ class SketchItTest {
         assertEquals(1, s.pub()["strokes"]!!.jsonArray.size)
         s.ok("ann", "clear")
         assertEquals(0, s.pub()["strokes"]!!.jsonArray.size)
-        assertEquals(SketchIt.GARBLED, s.rejected("ann", "stroke", mapOf("s" to listOf(0, 1, 200, 2000, 100))))
+        assertEquals(GARBLED, s.rejected("ann", "stroke", mapOf("s" to listOf(0, 1, 200, 2000, 100))))
     }
 
     @Test
@@ -228,7 +229,7 @@ class SketchItTest {
         s.chooseFirst()
         assertEquals("Say your guess out loud", s.rejected("bob", "guess", mapOf("text" to "cat")))
         assertEquals("It's not your turn to draw", s.rejected("bob", "award", mapOf("player" to "cy")))
-        assertEquals(SketchIt.GARBLED, s.rejected("ann", "award", mapOf("player" to "ann")))
+        assertEquals(GARBLED, s.rejected("ann", "award", mapOf("player" to "ann")))
         s.ok("ann", "award", mapOf("player" to "cy"))
         assertEquals(100, s.score("cy"))
         assertEquals(50, s.score("ann"))
@@ -349,10 +350,10 @@ class SketchItTest {
     }
 
     @Test
-    fun optionsAreKeptInRange() {
+    fun onlyTheChoicesOnOfferAreAccepted() {
         val s = start(mapOf("time" to 5, "laps" to 9, "words" to "silly", "guessing" to "mime"))
-        assertEquals(SketchIt.MIN_DRAW_SECONDS, s.state.drawSeconds)
-        assertEquals(SketchIt.MAX_LAPS, s.state.laps)
+        assertEquals(80, s.state.drawSeconds)
+        assertEquals(1, s.state.laps)
         assertEquals(SketchIt.LEVEL_MIXED, s.state.level)
         assertFalse(s.state.aloud)
     }

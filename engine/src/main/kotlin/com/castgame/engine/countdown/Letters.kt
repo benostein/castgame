@@ -1,6 +1,6 @@
 package com.castgame.engine.countdown
 
-import com.castgame.engine.crosstiles.Tiles
+import com.castgame.engine.words.Tiles
 import kotlin.random.Random
 
 /** The letters round: dealing nine letters, some vowels and some consonants, as the picker asks. */

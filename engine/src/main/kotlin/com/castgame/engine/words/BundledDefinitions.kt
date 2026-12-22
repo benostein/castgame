@@ -1,9 +1,9 @@
-package com.castgame.engine.crosstiles
+package com.castgame.engine.words
 
 import java.util.zip.GZIPInputStream
 
 /**
- * One-line meanings for the TV, from WordNet (licence in resources/crosstiles/WORDNET-LICENSE.txt).
+ * One-line meanings for the TV, from WordNet (licence in resources/words/WORDNET-LICENSE.txt).
  * Built by tools/build_definitions.py. Covers about 100,000 of the playable words; the rest
  * have nothing to show.
  *
@@ -11,7 +11,7 @@ import java.util.zip.GZIPInputStream
  * would cost several times the memory, on a phone that's also running the game.
  */
 object BundledDefinitions {
-    private const val RESOURCE = "/crosstiles/definitions.txt.gz"
+    private const val RESOURCE = "/words/definitions.txt.gz"
     private const val TAB = '\t'.code.toByte()
     private const val NEWLINE = '\n'.code.toByte()
 

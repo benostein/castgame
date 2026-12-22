@@ -2,53 +2,11 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
-import { optionRow, watchingLine, winsTag } from '../../shared/ui.js';
+import { watchingLine, winsTag } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, joinNames, loadStyle, playerName, ranked, resultTitle, sideColour, sideName, sideOf } from './board.js';
 import { createTracer } from './trace.js';
 
 const MIN_WORD = 3;
-const TIME_CHOICES = [[120, '2 min'], [180, '3 min'], [300, '5 min']];
-const TEAM_CHOICES = [['solo', 'Off'], ['two', 'Two teams']];
-
-/**
- * The two teams as the host has them. Until they've chosen, or if a team has emptied, people are
- * dealt out in turn by id. TileHeist.kt does the same when the game starts; change both together.
- */
-function teamsOf(players, second) {
-  let ids = second.split(',').filter((id) => players.some((p) => p.id === id));
-  if (!ids.length || ids.length === players.length) ids = players.map((p) => p.id).sort().filter((_, i) => i % 2);
-  return [players.filter((p) => !ids.includes(p.id)), players.filter((p) => ids.includes(p.id))];
-}
-
-/** Both teams side by side. The host taps someone to move them across. */
-function teamPicker(players, options, canEdit, set) {
-  const teams = teamsOf(players, options.second);
-  const move = (p) => {
-    const ids = teams[1].map((q) => q.id);
-    set({ second: (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]).join(',') });
-  };
-  return h('div.th-teams',
-    h('div.th-team-row', teams.map((team, i) => h('div.th-team',
-      h('h3', `Team ${i + 1}`),
-      // A team can't be left empty, so its last member stays put.
-      team.map((p) => (canEdit && team.length > 1
-        ? h(`button.member.seat-${p.colour}`, { onclick: () => move(p) }, h('span.dot'), h('span.name', p.name))
-        : h(`div.member.seat-${p.colour}`, h('span.dot'), h('span.name', p.name))))))),
-    canEdit && h('p.th-note', 'Tap someone to switch their team.'));
-}
-
-/** Game setup. Everyone sees the settings; only the host can change them. */
-export function renderOptions(el, { options, canEdit, players, set }) {
-  loadStyle();
-  // Two people in teams are just two people.
-  const canTeam = players.length >= 3;
-  const row = (label, key, choices) => optionRow(label, choices, options[key], canEdit, (value) => set({ [key]: value }));
-  fill(el,
-    row('Time', 'time', TIME_CHOICES),
-    canTeam && row('Teams', 'teams', TEAM_CHOICES),
-    canTeam && options.teams === 'two' && teamPicker(players, options, canEdit, set),
-  );
-}
 
 export function mount(root, api) {
   let state = null;

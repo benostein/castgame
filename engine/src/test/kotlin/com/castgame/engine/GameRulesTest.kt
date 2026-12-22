@@ -1,7 +1,7 @@
 package com.castgame.engine
 
-import com.castgame.engine.crosstiles.BundledWords
 import com.castgame.engine.tileheist.Grid
+import com.castgame.engine.words.BundledWords
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

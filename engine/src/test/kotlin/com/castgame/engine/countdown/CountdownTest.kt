@@ -1,9 +1,11 @@
 package com.castgame.engine.countdown
 
 import com.castgame.engine.ActionResult
-import com.castgame.engine.crosstiles.BundledWords
-import com.castgame.engine.crosstiles.Definitions
-import com.castgame.engine.tileheist.Lexicon
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
+import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Definitions
+import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -40,7 +42,7 @@ class CountdownTest {
             conundrum = "EDUCATION",
             scores = people.associateWith { 0 },
             phase = Phase.THINK,
-            deadline = 45_000,
+            clock = Clock(45_000),
         ).change(),
         words, definitions, Random(3),
     )
@@ -126,7 +128,7 @@ class CountdownTest {
         assertFalse("CATS\"" in s.publicView().toString() || "CATS" in s.privateView("bob").toString())
         assertEquals("Not now", no(s.choose("bob", "CAT")))
         assertEquals("Not now", no(s.word("ann", 0, 1)))
-        assertEquals(Countdown.GARBLED, no(s.choose("ann", "CARTS")))
+        assertEquals(GARBLED, no(s.choose("ann", "CARTS")))
         ok(s.choose("ann", "CATS"))
         assertEquals(Phase.REVEAL, s.state.phase)
         assertEquals(listOf(4, 0, 0), s.scores())
@@ -243,11 +245,11 @@ class CountdownTest {
     @Test
     fun lettersAreUsedOnceAndHaveToExist() {
         val s = letters()
-        assertEquals(Countdown.GARBLED, no(s.word("ann", 0, 1, 1)))
-        assertEquals(Countdown.GARBLED, no(s.word("ann", 0, 1, 9)))
+        assertEquals(GARBLED, no(s.word("ann", 0, 1, 1)))
+        assertEquals(GARBLED, no(s.word("ann", 0, 1, 9)))
         assertEquals("Words need at least 2 letters", no(s.word("ann", 0)))
-        assertEquals(Countdown.GARBLED, no(s.send("ann", "word")))
-        assertEquals(Countdown.GARBLED, no(s.sum("ann", 0)))
+        assertEquals(GARBLED, no(s.send("ann", "word")))
+        assertEquals(GARBLED, no(s.sum("ann", 0)))
         assertEquals("You're not in this game", no(s.word("zed", 0, 1, 2)))
         assertTrue(s.state.kept.isEmpty())
     }
@@ -330,11 +332,11 @@ class CountdownTest {
     @Test
     fun badSumsAreRefused() {
         val s = numbers()
-        assertEquals(Countdown.GARBLED, no(s.sum("ann", 6, Triple(4, "/", 3))))
-        assertEquals(Countdown.GARBLED, no(s.sum("ann", 6, Triple(0, "?", 3))))
-        assertEquals(Countdown.GARBLED, no(s.sum("ann", 6, Triple(0, "+", 0))))
-        assertEquals(Countdown.GARBLED, no(s.send("ann", "sum")))
-        assertEquals(Countdown.GARBLED, no(s.word("ann", 0, 1)))
+        assertEquals(GARBLED, no(s.sum("ann", 6, Triple(4, "/", 3))))
+        assertEquals(GARBLED, no(s.sum("ann", 6, Triple(0, "?", 3))))
+        assertEquals(GARBLED, no(s.sum("ann", 6, Triple(0, "+", 0))))
+        assertEquals(GARBLED, no(s.send("ann", "sum")))
+        assertEquals(GARBLED, no(s.word("ann", 0, 1)))
         assertTrue(s.state.sums.isEmpty())
     }
 
@@ -367,7 +369,7 @@ class CountdownTest {
         assertFalse("lockedUntil" in s.privateView("bob").jsonObject)
         ok(s.word("ann", 8, 7, 6, 5, 4, 3, 2, 1, 0, now = 6_000))
         assertEquals(10, s.state.scores["ann"])
-        assertEquals(Countdown.GARBLED, no(conundrum().word("ann", 0, 1, 2)))
+        assertEquals(GARBLED, no(conundrum().word("ann", 0, 1, 2)))
     }
 
     // ---------- Picking ----------
@@ -420,7 +422,7 @@ class CountdownTest {
     fun thePickerChoosesTheNumbers() {
         val s = session(Round.NUMBERS) { copy(phase = Phase.PICK) }
         assertEquals(JsonNull, s.pub()["target"])
-        assertEquals(Countdown.GARBLED, no(s.send("cy", "large") { put("n", 5) }))
+        assertEquals(GARBLED, no(s.send("cy", "large") { put("n", 5) }))
         assertEquals("It's not your turn to pick", no(s.send("bob", "large") { put("n", 2) }))
         ok(s.send("cy", "large") { put("n", 2) })
         assertEquals(2, s.state.numbers.count { it > 10 })
@@ -437,7 +439,7 @@ class CountdownTest {
         assertFalse(s.skip(5_000))
         s.timeUp()
         assertEquals(Phase.THINK, s.state.phase)
-        assertEquals(1_000 + Countdown.DEAL_MS + 45_000, s.state.deadline)
+        assertEquals(1_000 + Countdown.DEAL_MS + 45_000, s.state.clock.deadline)
 
         // Coming back from a pause doesn't turn them all over again.
         val paused = session(Round.NUMBERS) { copy(phase = Phase.PICK) }

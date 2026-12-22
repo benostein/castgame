@@ -1,0 +1,45 @@
+package com.castgame.engine
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.put
+
+/**
+ * The clock on whatever part of a game is timed: running, stopped part-way while everyone's away, or
+ * not there at all. It's a value, so it's kept in a game's state and saved with it.
+ */
+@Serializable
+data class Clock(
+    /** When it runs out (epoch ms), or null if it isn't running. */
+    val deadline: Long? = null,
+    /** What's left while it's stopped. */
+    val remaining: Long? = null,
+) {
+    val isPaused: Boolean get() = remaining != null
+
+    fun left(now: Long): Long = deadline?.let { it - now } ?: remaining ?: 0L
+
+    /**
+     * Stopped or started again, for a stretch that lasts [phaseMs] in all. A game picked up long after
+     * its deadline still has a moment left, so people can get their phones out.
+     */
+    fun setPaused(paused: Boolean, now: Long, phaseMs: Long): Clock = when {
+        paused && deadline != null -> Clock(remaining = (deadline - now).coerceAtLeast(minOf(MIN_RESUME_MS, phaseMs)))
+        !paused && remaining != null -> Clock(deadline = now + remaining)
+        else -> this
+    }
+
+    companion object {
+        /** The least time left when a clock starts again, unless the whole phase is shorter. */
+        const val MIN_RESUME_MS = 15_000L
+
+        fun start(now: Long, ms: Long) = Clock(deadline = now + ms)
+    }
+}
+
+/** What the pages need to draw a clock: how long this lasts in all, when it runs out, and whether it's stopped. */
+internal fun JsonObjectBuilder.putClock(clock: Clock, phaseMs: Long) {
+    put("time", phaseMs)
+    put("deadline", clock.deadline)
+    put("paused", clock.isPaused)
+}

@@ -10,7 +10,7 @@
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
-import { lastGameLine, winsTag } from '../shared/ui.js';
+import { lastGameLine, optionRow, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -237,18 +237,11 @@ function renderSetup() {
   const self = me();
   const g = picked();
 
-  const options = h('div.options');
-  const fillOptions = (module) => {
-    // A newer update may already have replaced this screen. Measuring a detached row gives zeros.
-    if (!options.isConnected) return;
-    module.renderOptions?.(options, {
-      options: room.options,
-      canEdit: self.host,
-      players: room.players.filter((p) => p.playing),
-      set: (changes) => client.send({ t: 'options', options: changes }),
-    });
-    slidePills(options, g.id);
-  };
+  // The game says what can be chosen, so there's nothing about any one game here.
+  const options = h('div.options',
+    room.setup.map(({ key, label, choices }) => optionRow(label, choices, room.options[key], self.host,
+      (value) => client.send({ t: 'options', options: { [key]: value } }))),
+    room.teams && teamPicker(room, self.host));
 
   // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
   // needs to know who's sitting out.
@@ -278,10 +271,25 @@ function renderSetup() {
     options,
     footer,
   );
-  // Once the game's module is in, fill its options in the same frame, so the row doesn't
-  // blink out on every update while an import resolves.
-  const module = loadedGames.get(g.id);
-  if (module) fillOptions(module); else loadGame(g.id).then(fillOptions);
+  slidePills(options, g.id);
+  // Fetched now so the game's there the moment it starts. If it can't be, starting it will say so.
+  loadGame(g.id).catch(() => {});
+}
+
+/** Both teams side by side. The host taps someone to move them across. */
+function teamPicker(room, canEdit) {
+  return h('div.teams',
+    h('div.sides', room.teams.map((team, i) => h('div.team',
+      h('h3', `Team ${i + 1}`),
+      team.map((id) => {
+        const p = room.players.find((q) => q.id === id);
+        const who = [h('span.dot'), h('span.name', p.name)];
+        // A team can't be left empty, so its last member stays put.
+        return canEdit && team.length > 1
+          ? h(`button.member.seat-${p.colour}`, { onclick: () => client.send({ t: 'team', id }) }, who)
+          : h(`div.member.seat-${p.colour}`, who);
+      })))),
+    canEdit && h('p.hint', 'Tap someone to switch their team.'));
 }
 
 // The picked option in a .choices row sits on a pill that slides over when the pick changes.
@@ -326,14 +334,7 @@ const movePill = (pill, from, to) =>
 const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.5;
 const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-const loadedGames = new Map(); // game id -> its player module, once imported
-
-function loadGame(id) {
-  return import(`../games/${id}/player.js`).then((module) => {
-    loadedGames.set(id, module);
-    return module;
-  });
-}
+const loadGame = (id) => import(`../games/${id}/player.js`);
 
 function unmountGame() {
   game?.view.unmount?.();

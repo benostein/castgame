@@ -1,6 +1,7 @@
 package com.castgame.engine.crosstiles
 
 import com.castgame.engine.crosstiles.Layout.SIZE
+import com.castgame.engine.words.Tiles
 import kotlinx.serialization.Serializable
 
 /** A tile on the board. A blank keeps the letter it stands for but scores nothing. */
@@ -111,7 +112,7 @@ fun checkMove(board: List<Cell?>, placed: List<Placement>, isWord: (String) -> B
     }
     if (words.isEmpty()) return MoveCheck.Illegal("That doesn't make a word")
 
-    val bonus = if (placed.size == Tiles.RACK_SIZE) Tiles.FULL_RACK_BONUS else 0
+    val bonus = if (placed.size == Rack.SIZE) Rack.FULL_BONUS else 0
     return MoveCheck.Legal(words, bonus)
 }
 

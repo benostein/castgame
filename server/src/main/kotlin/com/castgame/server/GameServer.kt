@@ -4,6 +4,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.JoinResult
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Room
+import com.castgame.engine.string
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -52,7 +53,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** Where the player pages come from: a folder on a laptop, the APK's assets on a phone. */
@@ -385,8 +385,6 @@ class GameServer(
     }
 
     private fun parse(text: String): JsonObject? = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
-
-    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
     private fun randomId(length: Int) = String(CharArray(length) { ID_CHARS[rng.nextInt(ID_CHARS.length)] })
 

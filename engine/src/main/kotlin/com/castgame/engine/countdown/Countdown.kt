@@ -1,11 +1,20 @@
 package com.castgame.engine.countdown
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
+import com.castgame.engine.GARBLED
 import com.castgame.engine.GameDefinition
+import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
-import com.castgame.engine.crosstiles.Definitions
-import com.castgame.engine.tileheist.Lexicon
+import com.castgame.engine.boolean
+import com.castgame.engine.int
+import com.castgame.engine.putClock
+import com.castgame.engine.putStrings
+import com.castgame.engine.string
+import com.castgame.engine.withTheMost
+import com.castgame.engine.words.Definitions
+import com.castgame.engine.words.Lexicon
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -16,10 +25,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -42,19 +49,20 @@ class Countdown(
     override val blurb = "Longest word, closest sum, against the clock."
     override val players = 2..8
 
-    override val defaultOptions = buildJsonObject {
-        put(OPTION_TIME, DEFAULT_SECONDS)
-        put(OPTION_LENGTH, NORMAL)
-    }
+    override val options = listOf(LENGTH, TIME)
 
-    override fun create(players: List<PlayerId>, options: JsonObject, rng: Random, now: Long): GameSession {
+    override fun create(
+        players: List<PlayerId>,
+        options: JsonObject,
+        rng: Random,
+        now: Long,
+        sides: List<List<PlayerId>>,
+    ): GameSession {
         require(players.size in this.players) { "Countdown needs ${this.players.first} to ${this.players.last} players" }
-        val seconds = (options[OPTION_TIME] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull ?: DEFAULT_SECONDS
-        val length = (options[OPTION_LENGTH] as? JsonPrimitive)?.contentOrNull
         val state = CountdownState(
             order = players,
-            thinkMs = seconds.coerceIn(MIN_SECONDS, MAX_SECONDS) * 1000L,
-            rounds = (LENGTHS[length] ?: LENGTHS.getValue(NORMAL)).map { LETTER_CODES.getValue(it) },
+            thinkMs = TIME.of(options) * 1000L,
+            rounds = LENGTHS.getValue(LENGTH.of(options)).map { LETTER_CODES.getValue(it) },
             conundrum = conundrums.random(rng),
             scores = players.associateWith { 0 },
         )
@@ -65,18 +73,15 @@ class Countdown(
         CountdownSession(Json.decodeFromString(CountdownState.serializer(), snapshot), words, definitions, rng)
 
     companion object {
-        const val OPTION_TIME = "time"
-        const val OPTION_LENGTH = "length"
-        const val NORMAL = "normal"
-
         /** L is letters, N is numbers, C is the conundrum. */
-        private val LENGTHS = mapOf("short" to "LNC", NORMAL to "LLNLLNC", "long" to "LLNLLNLLNC")
+        private val LENGTHS = mapOf("short" to "LNC", "normal" to "LLNLLNC", "long" to "LLNLLNLLNC")
         private val LETTER_CODES = mapOf('L' to Round.LETTERS, 'N' to Round.NUMBERS, 'C' to Round.CONUNDRUM)
 
-        /** Longer than you'd give people with a pen: tapping tiles is slower than writing. */
-        const val DEFAULT_SECONDS = 45
-        const val MIN_SECONDS = 20
-        const val MAX_SECONDS = 120
+        /** How many rounds. */
+        val LENGTH = GameOption("length", "Rounds", "normal", "short" to "3", "normal" to "7", "long" to "10")
+
+        /** Seconds. Longer than you'd give people with a pen: tapping tiles is slower than writing. */
+        val TIME = GameOption("time", "Time to think", 45, 30 to "30s", 45 to "45s", 60 to "60s")
 
         internal const val PICK_MS = 20_000L
 
@@ -114,9 +119,6 @@ class Countdown(
         /** A skip this soon after a phase starts was meant for the one that had just ended by itself. */
         internal const val LATE_SKIP_MS = 1_000L
 
-        /** The least time a phase has left when its clock restarts after a pause. */
-        internal const val MIN_RESUME_MS = 15_000L
-
         /** How long a wrong go at the conundrum keeps you from having another. */
         internal const val LOCKOUT_MS = 5_000L
 
@@ -129,8 +131,6 @@ class Countdown(
 
         /** Further off than this doesn't score. */
         internal const val MOST_AWAY = 10
-
-        internal const val GARBLED = "That didn't work. Try again."
     }
 }
 
@@ -180,9 +180,7 @@ data class CountdownState(
     val best: Best? = null,
     /** Points from this round, once it's over. Already in [scores]. */
     val gains: Map<PlayerId, Int> = emptyMap(),
-    val deadline: Long? = null,
-    /** Time left in the phase while the clock is stopped; [deadline] is null meanwhile. */
-    val pausedRemaining: Long? = null,
+    val clock: Clock = Clock(),
 )
 
 class CountdownSession internal constructor(
@@ -221,13 +219,12 @@ class CountdownSession internal constructor(
     override val winners: List<PlayerId>
         get() {
             if (!isOver || !hasScores) return emptyList()
-            val most = state.scores.values.max()
-            return state.order.filter { state.scores[it] == most }
+            return state.order.withTheMost(state.scores)
         }
 
     /** A round that's still going doesn't count: nobody's answers have been marked. */
     override fun finish(now: Long) {
-        state = state.copy(phase = Phase.OVER, deadline = null, pausedRemaining = null)
+        state = state.copy(phase = Phase.OVER, clock = Clock())
     }
 
     private val phaseMs: Long
@@ -244,7 +241,7 @@ class CountdownSession internal constructor(
         }
 
     override fun nextDeadline(): Long? =
-        state.deadline?.let { if (state.phase == Phase.THINK) it + Countdown.GRACE_MS else it }
+        state.clock.deadline?.let { if (state.phase == Phase.THINK) it + Countdown.GRACE_MS else it }
 
     override fun onDeadline(now: Long) {
         val deadline = nextDeadline() ?: return
@@ -260,20 +257,14 @@ class CountdownSession internal constructor(
     }
 
     override fun setPaused(paused: Boolean, now: Long) {
-        val deadline = state.deadline
-        val remaining = state.pausedRemaining
-        if (paused && deadline != null) {
-            val left = when (state.phase) {
-                // The TV shows everything at once while it's paused, so carry on from there with time to read it.
-                Phase.REVEAL -> Countdown.REST_MS
-                Phase.DEAL -> Countdown.DEALT_MS
-                // A game restored long after its deadline still gets a moment to pick up the phone.
-                else -> (deadline - now).coerceAtLeast(minOf(Countdown.MIN_RESUME_MS, phaseMs))
-            }
-            state = state.copy(deadline = null, pausedRemaining = left)
-        } else if (!paused && remaining != null) {
-            state = state.copy(deadline = now + remaining, pausedRemaining = null)
+        val clock = when {
+            !paused || state.clock.deadline == null -> state.clock.setPaused(paused, now, phaseMs)
+            // The TV shows everything at once while it's paused, so carry on from there with time to read it.
+            state.phase == Phase.REVEAL -> Clock(remaining = Countdown.REST_MS)
+            state.phase == Phase.DEAL -> Clock(remaining = Countdown.DEALT_MS)
+            else -> state.clock.setPaused(true, now, phaseMs)
         }
+        state = state.copy(clock = clock)
     }
 
     /** Picks for someone who's gone quiet, stops waiting for people to choose, or goes on from the answers. */
@@ -292,7 +283,7 @@ class CountdownSession internal constructor(
     }
 
     private fun justStarted(now: Long): Boolean =
-        state.deadline?.let { now - (it - phaseMs) < Countdown.LATE_SKIP_MS } ?: false
+        state.clock.deadline?.let { now - (it - phaseMs) < Countdown.LATE_SKIP_MS } ?: false
 
     override fun snapshot(): String = Json.encodeToString(CountdownState.serializer(), state)
 
@@ -300,22 +291,22 @@ class CountdownSession internal constructor(
         if (player !in state.scores) return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("The game is over")
         val thinking = state.phase == Phase.THINK
-        return when ((action["type"] as? JsonPrimitive)?.contentOrNull) {
+        return when (action.string("type")) {
             "letter" -> pickLetter(player, action, now)
             "large" -> pickNumbers(player, action, now)
             "word" -> when {
-                round == Round.NUMBERS -> ActionResult.Rejected(Countdown.GARBLED)
+                round == Round.NUMBERS -> ActionResult.Rejected(GARBLED)
                 !thinking -> ActionResult.Rejected("Not now")
                 round == Round.LETTERS -> keepWord(player, action)
                 else -> solve(player, action, now)
             }
             "choose" -> chooseWord(player, action, now)
             "sum" -> when {
-                round != Round.NUMBERS -> ActionResult.Rejected(Countdown.GARBLED)
+                round != Round.NUMBERS -> ActionResult.Rejected(GARBLED)
                 !thinking -> ActionResult.Rejected("Not now")
                 else -> keepSum(player, action)
             }
-            else -> ActionResult.Rejected(Countdown.GARBLED)
+            else -> ActionResult.Rejected(GARBLED)
         }
     }
 
@@ -324,7 +315,7 @@ class CountdownSession internal constructor(
     private fun pickLetter(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (round != Round.LETTERS || state.phase != Phase.PICK) return ActionResult.Rejected("Not now")
         if (player != picker) return ActionResult.Rejected("It's not your turn to pick")
-        val vowel = (action["vowel"] as? JsonPrimitive)?.booleanOrNull ?: return ActionResult.Rejected(Countdown.GARBLED)
+        val vowel = action.boolean("vowel") ?: return ActionResult.Rejected(GARBLED)
         if (!Letters.canTake(vowel, state.letters)) {
             return ActionResult.Rejected(if (vowel) "That's enough vowels" else "That's enough consonants")
         }
@@ -336,7 +327,7 @@ class CountdownSession internal constructor(
     private fun pickNumbers(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (round != Round.NUMBERS || state.phase != Phase.PICK) return ActionResult.Rejected("Not now")
         if (player != picker) return ActionResult.Rejected("It's not your turn to pick")
-        val large = action["n"].int()?.takeIf { it in 0..Numbers.MOST_LARGE } ?: return ActionResult.Rejected(Countdown.GARBLED)
+        val large = action["n"].int()?.takeIf { it in 0..Numbers.MOST_LARGE } ?: return ActionResult.Rejected(GARBLED)
         dealNumbers(large, now)
         return ActionResult.Ok
     }
@@ -367,7 +358,7 @@ class CountdownSession internal constructor(
 
     /** Whether it's a real word isn't said until the reveal: risking one you're not sure of is part of the game. */
     private fun keepWord(player: PlayerId, action: JsonObject): ActionResult {
-        val tiles = parseTiles(action["tiles"]) ?: return ActionResult.Rejected(Countdown.GARBLED)
+        val tiles = parseTiles(action["tiles"]) ?: return ActionResult.Rejected(GARBLED)
         if (tiles.size < Countdown.MIN_WORD) return ActionResult.Rejected("Words need at least ${Countdown.MIN_WORD} letters")
         val before = state.found[player].orEmpty()
         // One already there can still be sent again by hand, just after the clock cut it off.
@@ -375,7 +366,7 @@ class CountdownSession internal constructor(
         if (!again && before.size >= Countdown.MOST_FOUND) return ActionResult.Rejected("That's plenty of words")
         val found = if (again) before else (before + listOf(tiles)).sortedByDescending { it.size }
         // One the clock cut off might not be finished, so it's only played if they choose it or have nothing else.
-        val cutOff = (action["late"] as? JsonPrimitive)?.booleanOrNull == true
+        val cutOff = action.boolean("late") == true
         val playing = state.kept[player]
         val best = if (playing == null || (!cutOff && tiles.size > playing.size)) tiles else playing
         state = state.copy(found = state.found + (player to found), kept = state.kept + (player to best))
@@ -388,17 +379,17 @@ class CountdownSession internal constructor(
     /** Their phone says which word is marked as they go, so running out of time plays that one. */
     private fun chooseWord(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (state.phase != Phase.CHOOSE || player !in undecided()) return ActionResult.Rejected("Not now")
-        val word = (action["word"] as? JsonPrimitive)?.contentOrNull
-        val tiles = state.found.getValue(player).firstOrNull { spell(it) == word } ?: return ActionResult.Rejected(Countdown.GARBLED)
-        val done = (action["done"] as? JsonPrimitive)?.booleanOrNull == true
+        val word = action.string("word")
+        val tiles = state.found.getValue(player).firstOrNull { spell(it) == word } ?: return ActionResult.Rejected(GARBLED)
+        val done = action.boolean("done") == true
         state = state.copy(kept = state.kept + (player to tiles), chosen = if (done) state.chosen + player else state.chosen)
         if (undecided().isEmpty()) reveal(now)
         return ActionResult.Ok
     }
 
     private fun keepSum(player: PlayerId, action: JsonObject): ActionResult {
-        val working = parseWorking(action) ?: return ActionResult.Rejected(Countdown.GARBLED)
-        val result = Numbers.result(state.numbers, working) ?: return ActionResult.Rejected(Countdown.GARBLED)
+        val working = parseWorking(action) ?: return ActionResult.Rejected(GARBLED)
+        val result = Numbers.result(state.numbers, working) ?: return ActionResult.Rejected(GARBLED)
         // The phone only sends better ones, but two could arrive out of order.
         val before = state.sums[player]?.let { away(it) }
         if (before == null || abs(result - state.target) < before) state = state.copy(sums = state.sums + (player to working))
@@ -407,7 +398,7 @@ class CountdownSession internal constructor(
 
     private fun solve(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         val tiles = parseTiles(action["tiles"])?.takeIf { it.size == state.letters.length }
-            ?: return ActionResult.Rejected(Countdown.GARBLED)
+            ?: return ActionResult.Rejected(GARBLED)
         if ((state.lockedUntil[player] ?: 0L) > now) return ActionResult.Rejected("Not yet")
         if (spell(tiles) == state.conundrum) {
             state = state.copy(kept = mapOf(player to tiles))
@@ -474,7 +465,7 @@ class CountdownSession internal constructor(
     }
 
     private fun startClock(now: Long) {
-        state = state.copy(deadline = now + phaseMs, pausedRemaining = null)
+        state = state.copy(clock = Clock.start(now, phaseMs))
     }
 
     /** Marks the round. Only the best answer scores, and everyone who has it gets the points. */
@@ -527,9 +518,7 @@ class CountdownSession internal constructor(
         put("index", s.index)
         put("rounds", s.rounds.size)
         put("picker", picker?.takeIf { !isOver }?.let(::JsonPrimitive) ?: JsonNull)
-        put("time", phaseMs)
-        put("deadline", s.deadline?.let(::JsonPrimitive) ?: JsonNull)
-        put("paused", s.pausedRemaining != null)
+        putClock(s.clock, phaseMs)
         // For the TV to show on the clock while it waits to start.
         if (s.phase == Phase.DEAL) put("think", s.thinkMs)
         if (!isOver) when (round) {
@@ -549,7 +538,7 @@ class CountdownSession internal constructor(
             Phase.CHOOSE -> s.order - undecided()
             else -> null
         }
-        if (ready != null) putJsonArray("kept") { ready.forEach { add(JsonPrimitive(it)) } }
+        if (ready != null) putStrings("kept", ready)
         if (s.phase == Phase.REVEAL) putReveal()
         putJsonArray("players") {
             for (id in s.order) add(buildJsonObject {
@@ -559,7 +548,7 @@ class CountdownSession internal constructor(
             })
         }
         put("over", isOver)
-        if (isOver) putJsonArray("winners") { winners.forEach { add(JsonPrimitive(it)) } }
+        if (isOver) putStrings("winners", winners)
     }
 
     /** Everyone's answers, worst first, which is the order the TV shows them in. */
@@ -596,7 +585,7 @@ class CountdownSession internal constructor(
             val by = s.order.firstOrNull { id -> s.sums[id]?.let { away(it) } == 0 }
             put("by", by?.let(::JsonPrimitive) ?: JsonNull)
             val steps = (by?.let(s.sums::get) ?: s.solution)?.let { Numbers.written(s.numbers, it) }.orEmpty()
-            putJsonArray("steps") { steps.forEach { add(JsonPrimitive(it)) } }
+            putStrings("steps", steps)
         }
     }
 
@@ -614,6 +603,4 @@ class CountdownSession internal constructor(
         }
         s.lockedUntil[player]?.let { put("lockedUntil", it) }
     }
-
-    private fun JsonElement?.int(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
 }

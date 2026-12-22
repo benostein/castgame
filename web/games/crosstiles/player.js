@@ -13,18 +13,12 @@
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { optionRow, resultTitle, watchingLine, winsTag } from '../../shared/ui.js';
+import { resultTitle, watchingLine, winsTag } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
 import { createDrag } from './drag.js';
 
-const TIMER_CHOICES = [[0, 'Off'], [60, '1 min'], [120, '2 min'], [180, '3 min']];
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const ZOOM = 2;
-
-/** Game setup. Everyone sees the settings; only the host can change them. */
-export function renderOptions(el, { options, canEdit, set }) {
-  el.replaceChildren(optionRow('Turn timer', TIMER_CHOICES, options.timer, canEdit, (timer) => set({ timer })));
-}
 
 export function mount(root, api) {
   let state = null;

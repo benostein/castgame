@@ -1,12 +1,8 @@
-package com.castgame.engine.crosstiles
+package com.castgame.engine.words
 
-/** The Crosstiles tile set: how many of each letter are in the bag and what each scores. */
+/** Our letter tiles: how many of each are in the bag, and what each scores in Crosstiles. */
 object Tiles {
     const val BLANK = '?'
-    const val RACK_SIZE = 7
-
-    /** Extra points for playing a whole rack in one move. */
-    const val FULL_RACK_BONUS = 40
 
     private class Spec(val count: Int, val value: Int)
 
