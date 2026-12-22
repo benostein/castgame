@@ -19,7 +19,7 @@ fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.tak
 
 internal fun JsonObject.int(key: String): Int? = this[key].int()
 
-internal fun JsonObject.boolean(key: String): Boolean? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+fun JsonObject.boolean(key: String): Boolean? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 
 internal fun JsonElement?.int(): Int? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
 

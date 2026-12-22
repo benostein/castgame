@@ -53,6 +53,25 @@ function standInForApp(status) {
 }
 
 /**
+ * Runs in every frame before its page does. Keeps a note of the music the TV plays: each part as it's lined
+ * up, with when the first beat of it was or will be, and when it was cut short. Only music has 24000 samples
+ * a second (RATE in music.js).
+ */
+function listenIn() {
+  window.heard = [];
+  const { start, stop } = AudioBufferSourceNode.prototype;
+  const note = (what) => window.heard.push(what);
+  AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0) {
+    if (this.buffer.sampleRate === 24000) note({ from: when - offset, joined: offset > 0.05 });
+    return start.call(this, when, offset);
+  };
+  AudioBufferSourceNode.prototype.stop = function (when) {
+    if (this.buffer.sampleRate === 24000) note({ cut: true });
+    return stop.call(this, when);
+  };
+}
+
+/**
  * Opens a room with the host and `guests` others. Everyone is known by their name: Host, Gus, Gwen...
  * Closes itself when the test ends, which fails if any page had an error.
  *
@@ -62,10 +81,11 @@ function standInForApp(status) {
 export async function openRoom(t, guests = 2, app = null) {
   const { url, stop } = await serve();
   t.after(stop);
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1700, height: 1250 } });
   page.setDefaultTimeout(10_000);
+  await page.addInitScript(listenIn);
   if (app) await page.addInitScript(standInForApp, app);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

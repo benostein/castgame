@@ -1,4 +1,4 @@
-// The sounds: one wooden bar, hit with a soft mallet.
+// The sounds: one wooden bar, hit with a soft mallet. The music (music.js) is built on the same one.
 //
 // Everything is that same bar, so the games sound like they belong together. What changes is only
 // which note, how many, and how long it rings. The same kind of moment sounds the same in every
@@ -42,49 +42,57 @@ export const SOUNDS = {
   tick: { level: -33, hits: [hit(0, D5, 1, 0.035)] },
 };
 
-/** The samples for a sound, from -1 to 1. */
-export function render(name, rate = 48000) {
-  const { level, hits } = SOUNDS[name];
-  const tail = (h) => h.ring * 7 + 0.06;
-  const out = new Float32Array(Math.ceil(Math.max(...hits.map((h) => h.at + tail(h))) * rate));
+/** Noise that's the same every time. */
+export function createNoise() {
   let seed = 7;
-  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+  return () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; };
+}
 
-  for (const h of hits) {
-    const from = Math.round(h.at * rate);
-    const length = Math.min(out.length - from, Math.ceil(tail(h) * rate));
-    const wave = new Float32Array(length);
-    // Bars like these ring at about 4 and 9 times the note as well, for much less time.
-    for (const [f, amp, decay] of [[h.f, 1, h.ring], [h.f * 3.93, OVERTONE, h.ring * 0.26], [h.f * 9.2, OVERTONE * 0.25, h.ring * 0.1]]) {
-      // A ringing resonator: two multiplications a sample, as an old Chromecast is slow at sines.
-      const w = 2 * Math.PI * f / rate;
-      const r = Math.exp(-1 / (decay * rate));
-      const a = 2 * r * Math.cos(w);
-      const b = r * r;
-      let y1 = 0;
-      let y2 = -amp * Math.sin(w) / r;
-      for (let i = 0; i < length; i++) {
-        const y = a * y1 - b * y2;
-        wave[i] += y;
-        y2 = y1;
-        y1 = y;
-      }
-    }
-    // The mallet landing: a puff of noise with the hiss taken off.
-    const cut = 1 - Math.exp(-2 * Math.PI * 1300 / rate);
-    const fade = Math.exp(-1 / (0.006 * rate));
-    let low = 0;
-    let env = KNOCK;
-    for (let i = 0; i < length && env > 1e-4; i++, env *= fade) {
-      low += cut * (random() - low);
-      wave[i] += low * env;
-    }
-    const soften = Math.exp(-1 / (ATTACK * rate));
-    let closed = 1;
-    for (let i = 0; i < length; i++, closed *= soften) out[from + i] += wave[i] * h.v * (1 - closed);
+/** Adds one hit of the bar to `out`. */
+export function strike(out, { at, f, v, ring }, rate, random) {
+  const from = Math.round(at * rate);
+  const length = Math.min(out.length - from, Math.ceil(tail(ring) * rate));
+  const wave = new Float32Array(length);
+  // Bars like these ring at about 4 and 9 times the note as well, for much less time.
+  for (const [pitch, amp, decay] of [[f, 1, ring], [f * 3.93, OVERTONE, ring * 0.26], [f * 9.2, OVERTONE * 0.25, ring * 0.1]]) {
+    // Too high for this many samples a second: it would fold back down as a wrong note.
+    if (pitch < rate / 2) resonate(wave, pitch, amp, decay, rate);
   }
+  // The mallet landing: a puff of noise with the hiss taken off.
+  const cut = 1 - Math.exp(-2 * Math.PI * 1300 / rate);
+  const fade = Math.exp(-1 / (0.006 * rate));
+  let low = 0;
+  let env = KNOCK;
+  for (let i = 0; i < length && env > 1e-4; i++, env *= fade) {
+    low += cut * (random() - low);
+    wave[i] += low * env;
+  }
+  const soften = Math.exp(-1 / (ATTACK * rate));
+  let closed = 1;
+  for (let i = 0; i < length; i++, closed *= soften) out[from + i] += wave[i] * v * (1 - closed);
+}
 
-  // A little of the room: a few faint, dulled echoes, so it doesn't sound like it's in a vacuum.
+/** How long a hit takes to die away completely. */
+const tail = (ring) => ring * 7 + 0.06;
+
+/** Adds a note that dies away. Two multiplications a sample, as an old Chromecast is slow at sines. */
+export function resonate(wave, f, amp, decay, rate) {
+  const w = 2 * Math.PI * f / rate;
+  const r = Math.exp(-1 / (decay * rate));
+  const a = 2 * r * Math.cos(w);
+  const b = r * r;
+  let y1 = 0;
+  let y2 = -amp * Math.sin(w) / r;
+  for (let i = 0; i < wave.length; i++) {
+    const y = a * y1 - b * y2;
+    wave[i] += y;
+    y2 = y1;
+    y1 = y;
+  }
+}
+
+/** A little of the room: a few faint, dulled echoes, so it doesn't sound like it's in a vacuum. */
+export function addRoom(out, rate) {
   const dry = out.slice();
   for (const [ms, gain] of [[11, 0.16], [19, 0.12], [29, 0.08], [43, 0.05]]) {
     const delay = Math.round(ms * rate / 1000);
@@ -94,8 +102,10 @@ export function render(name, rate = 48000) {
       out[i] += low * gain;
     }
   }
+}
 
-  // Level by the loudest tenth of a second rather than the peak: a click peaks high but sounds quiet.
+/** How loud the loudest tenth of a second is. Not the peak: a click peaks high but sounds quiet. */
+export function loudest(out, rate) {
   const window = Math.round(rate / 10);
   let sum = 0;
   let most = 0;
@@ -103,7 +113,17 @@ export function render(name, rate = 48000) {
     sum += out[i] * out[i] - (i >= window ? out[i - window] * out[i - window] : 0);
     most = Math.max(most, sum);
   }
-  const gain = 10 ** (level / 20) / Math.sqrt(most / window);
+  return Math.sqrt(most / window);
+}
+
+/** The samples for a sound, from -1 to 1. */
+export function render(name, rate = 48000) {
+  const { level, hits } = SOUNDS[name];
+  const out = new Float32Array(Math.ceil(Math.max(...hits.map((h) => h.at + tail(h.ring))) * rate));
+  const random = createNoise();
+  for (const h of hits) strike(out, h, rate, random);
+  addRoom(out, rate);
+  const gain = 10 ** (level / 20) / loudest(out, rate);
   const end = Math.round(rate * 0.01);
   for (let i = 0; i < out.length; i++) out[i] *= gain * Math.min(1, (out.length - 1 - i) / end);
   return out;
@@ -151,6 +171,8 @@ export function createSounds({ ambient = false } = {}) {
 
   return {
     wake,
+    /** What everything here plays through, once there is one. The music shares it. */
+    get context() { return context; },
     /** Works every sound out ahead of time, in small steps, so the first one isn't late on a slow TV. */
     prepare() {
       const names = Object.keys(SOUNDS);
@@ -161,7 +183,7 @@ export function createSounds({ ambient = false } = {}) {
       };
       next();
     },
-    /** The host's "Game sounds" switch. */
+    /** The host's "Sound effects" switch. */
     enable(value) { on = value; },
     /** Plays a sound now, or `after` seconds from now. */
     play(name, after = 0) {

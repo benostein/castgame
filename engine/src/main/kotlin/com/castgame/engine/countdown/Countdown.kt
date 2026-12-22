@@ -519,8 +519,8 @@ class CountdownSession internal constructor(
         put("rounds", s.rounds.size)
         put("picker", picker?.takeIf { !isOver }?.let(::JsonPrimitive) ?: JsonNull)
         putClock(s.clock, phaseMs)
-        // For the TV to show on the clock while it waits to start.
-        if (s.phase == Phase.DEAL) put("think", s.thinkMs)
+        // The TV shows it on the clock while it waits to start, and gets the music for it ready.
+        put("think", s.thinkMs)
         if (!isOver) when (round) {
             Round.LETTERS, Round.CONUNDRUM -> put("letters", s.letters)
             Round.NUMBERS -> {

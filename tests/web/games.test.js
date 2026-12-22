@@ -7,7 +7,9 @@ import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
-import { SOUNDS } from '../../web/shared/sound.js';
+import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
+import { loudest, SOUNDS } from '../../web/shared/sound.js';
+import lobbyTune from '../../web/tv/tune.js';
 
 const folder = new URL('../../web/games/', import.meta.url);
 const games = readdirSync(folder, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name);
@@ -52,6 +54,47 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
+});
+
+const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
+const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
+
+test('music only plays while the clock is running', async () => {
+  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play']]) {
+    const { music } = await import(new URL(`${id}/tv.js`, folder));
+    assert.equal(music({ phase, paused: false }).on, true, id);
+    assert.equal(music({ phase, paused: true }).on, false, id);
+    assert.equal(music({ phase: 'reveal', paused: false }).on, false, id);
+  }
+});
+
+test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
+  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['tileheist', [120, 180, 300]]]) {
+    const tune = await tuneOf(id);
+    for (const seconds of lengths) {
+      const { parts, beat } = arrange(tune, seconds);
+      assert.ok(Math.abs(beats(tune, parts) * beat - seconds) < 0.001, `${id} ${seconds}`);
+      assert.ok(Math.abs(beat / tune.beat - 1) < 0.03, `${id} at ${seconds}s runs at ${beat / tune.beat}`);
+    }
+  }
+});
+
+test('every note in every tune can be played, in its own part and under the winner', async () => {
+  const winner = 10 ** (SOUNDS.win.level / 20);
+  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'sketchit', 'tileheist'].map(tuneOf))]) {
+    for (const [name, { beats: long, lines }] of Object.entries(tune.parts)) {
+      for (const line of lines) {
+        for (const [at, note] of hits(line, long)) {
+          assert.ok(at >= 0 && at < long, `${name} ${line[0]} at ${at}`);
+          if (note) assert.ok(pitch(note) > 20 && pitch(note) < RATE / 4, `${name} ${note}`);
+        }
+      }
+      const samples = renderPart(tune, name, tune.beat);
+      assert.ok(samples.every(Number.isFinite), name);
+      const level = loudest(samples, RATE);
+      assert.ok(level > 0.01 && level < winner * 1.1, `${name} is at ${20 * Math.log10(level)} dB`);
+    }
+  }
 });
 
 /** Countdown, part-way through showing everyone's answers. */

@@ -9,6 +9,7 @@ import com.castgame.engine.BundledGames
 import com.castgame.engine.GameDefinition
 import com.castgame.engine.Room
 import com.castgame.engine.UnfinishedGame
+import com.castgame.server.Audio
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
 import com.castgame.server.TvCode
@@ -91,14 +92,22 @@ class GameHost private constructor(context: Context) {
     fun showCode(on: Boolean) { server?.showCode(on) }
 
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val _sounds = MutableStateFlow(prefs.getBoolean(PREF_SOUNDS, true))
-    /** Whether the TV and phones make sounds during a game. Remembered on this phone. */
-    val sounds: StateFlow<Boolean> = _sounds.asStateFlow()
+    // Somebody who'd turned everything off before there was music doesn't want music either.
+    private val _audio = MutableStateFlow(prefs.getBoolean(PREF_SOUNDS, true).let { sounds ->
+        Audio(music = prefs.getBoolean(PREF_MUSIC, sounds), sounds = sounds)
+    })
+    /** Whether there's music and sound effects. Remembered on this phone. */
+    val audio: StateFlow<Audio> = _audio.asStateFlow()
 
-    fun setSounds(on: Boolean) {
-        _sounds.value = on
-        prefs.edit().putBoolean(PREF_SOUNDS, on).apply()
-        server?.sounds = on
+    fun setAudio(audio: Audio) {
+        keepAudio(audio)
+        server?.setAudio(audio)
+    }
+
+    private fun keepAudio(audio: Audio) {
+        if (_audio.value == audio) return
+        _audio.value = audio
+        prefs.edit().putBoolean(PREF_MUSIC, audio.music).putBoolean(PREF_SOUNDS, audio.sounds).apply()
     }
 
     private val store = object : RoomStore {
@@ -161,13 +170,15 @@ class GameHost private constructor(context: Context) {
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                     )
-                    started.sounds = _sounds.value
+                    started.setAudio(_audio.value)
                     if (pickGame) started.backToShelf()
                     started.start()
                     server = started
-                    // In case the switch was flipped while it was starting.
-                    started.sounds = _sounds.value
+                    // In case a switch was flipped while it was starting.
+                    started.setAudio(_audio.value)
                     serverJob = scope.launch {
+                        // The host can change it from the menu over the game too.
+                        launch { started.audio.collect(::keepAudio) }
                         launch { started.tv.collect { _tv.value = it } }
                         launch { started.company.collect { _company.value = it } }
                         launch { started.tvCode.collect { _tvCode.value = it } }
@@ -250,6 +261,7 @@ class GameHost private constructor(context: Context) {
     companion object {
         private const val TAG = "GameHost"
         private const val PREF_SOUNDS = "sounds"
+        private const val PREF_MUSIC = "music"
 
         /** How long a stopped room keeps its people when the host starts something new. */
         private const val SAME_EVENING_MS = 12 * 60 * 60 * 1000L

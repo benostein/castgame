@@ -6,6 +6,7 @@ import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { msLeft, playerOf, podium, reducedMotion } from '../../shared/ui.js';
 import { answersShown, describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
+import tune from './tune.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RING = 2 * Math.PI * 45;
@@ -82,6 +83,9 @@ export function sounds(was, now) {
 }
 
 export const tickTo = (p) => (p.phase === 'think' ? p.deadline : null);
+
+/** Only while people think, so it means the clock's running. Older apps only say how long that is once it's begun. */
+export const music = (p) => ({ tune, on: p.phase === 'think' && !p.paused, time: p.think ?? p.time, until: p.deadline });
 
 export function mount(root) {
   let state = null;

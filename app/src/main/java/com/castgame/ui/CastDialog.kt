@@ -52,7 +52,7 @@ private enum class CastSheet { Picker, Controls }
 
 /**
  * Returns a function for our Cast buttons. Disconnected, it opens [CastPickerSheet] to choose
- * a TV; connected, [CastControlsSheet] with the TV's volume, game sounds and "Stop casting".
+ * a TV; connected, [CastControlsSheet] with the TV's volume, music, sound effects and "Stop casting".
  * Both replace the system MediaRouter dialogs, which can't be styled to match.
  */
 @Composable
@@ -207,13 +207,13 @@ private fun DeviceRow(route: MediaRouter.RouteInfo, onClick: () -> Unit) {
     }
 }
 
-/** The TV's name, its volume, whether games make sounds, and a way to stop casting. */
+/** The TV's name, its volume, what it plays, and a way to stop casting. */
 @Composable
 private fun CastControlsSheet(deviceName: String, cast: CastController, onDismiss: () -> Unit) {
     val volume by cast.volume.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val host = remember { GameHost.get(context) }
-    val sounds by host.sounds.collectAsStateWithLifecycle()
+    val audio by host.audio.collectAsStateWithLifecycle()
     // While dragging, follow the finger rather than the TV's (slightly behind) reports.
     var dragging by remember { mutableStateOf<Float?>(null) }
 
@@ -244,19 +244,9 @@ private fun CastControlsSheet(deviceName: String, cast: CastController, onDismis
                 modifier = Modifier.weight(1f).padding(start = 16.dp),
             )
         }
-        // The whole row is the switch, so it's an easy tap.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp)
-                .toggleable(value = sounds, role = Role.Switch, onValueChange = host::setSounds),
-        ) {
-            Text("Game sounds", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
-            Switch(
-                checked = sounds,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(checkedThumbColor = OnAccent, checkedTrackColor = Accent),
-            )
-        }
+        // The same two are in the menu over a game (renderMenu in player.js).
+        SwitchRow("Music", audio.music, Modifier.padding(top = 12.dp)) { host.setAudio(audio.copy(music = it)) }
+        SwitchRow("Sound effects", audio.sounds) { host.setAudio(audio.copy(sounds = it)) }
         Button(
             onClick = { close { cast.stop() } },
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
@@ -265,5 +255,21 @@ private fun CastControlsSheet(deviceName: String, cast: CastController, onDismis
         ) {
             Text("Stop casting", style = MaterialTheme.typography.labelLarge)
         }
+    }
+}
+
+/** The whole row is the switch, so it's an easy tap. */
+@Composable
+private fun SwitchRow(label: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().height(52.dp).toggleable(value = on, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.weight(1f))
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedThumbColor = OnAccent, checkedTrackColor = Accent),
+        )
     }
 }

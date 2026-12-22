@@ -28,14 +28,22 @@
     <p>Set your volume so someone talking in a video sounds normal, then leave it. These are meant to sit under that.</p>
     <h2>In play</h2>
     <div class="grid" id="scenes"></div>
+    <h2>Music</h2>
+    <div class="grid" id="tunes"></div>
     <p id="now" role="status"></p>
     <div id="groups"></div>
   </main>
   <script type="module">
+    import clock from '../games/countdown/tune.js';
+    import sketch from '../games/sketchit/tune.js';
+    import heistTune from '../games/tileheist/tune.js';
+    import { arrange, createMusic } from '../shared/music.js';
     import { createSounds } from '../shared/sound.js';
+    import lobby from '../tv/tune.js';
 
     const sounds = createSounds();
     sounds.wake();
+    const music = createMusic(sounds);
 
     const now = document.getElementById('now');
     let timers = [];
@@ -43,6 +51,7 @@
     function stop() {
       timers.forEach(clearTimeout);
       timers = [];
+      music.play(null);
       playing?.classList.remove('on');
       playing = null;
       now.textContent = '';
@@ -84,6 +93,37 @@
       el.onclick = () => onclick(el);
       return el;
     }
+
+    /** From the start, or for one with an ending, from as near the end as `left` seconds. */
+    function play(el, tune, seconds, left = seconds) {
+      const again = playing === el;
+      stop();
+      if (again) return;
+      playing = el;
+      el.classList.add('on');
+      if (!seconds) return music.play({ tune });
+      const until = Date.now() + left * 1000 + 100;
+      music.play({ tune, time: seconds * 1000, until });
+      const { parts, beat } = arrange(tune, seconds);
+      let at = left - seconds;
+      for (const name of parts) {
+        const ends = at + tune.parts[name].beats * beat;
+        const text = `${Math.round(left - Math.max(0, at))} seconds left: ${name}`;
+        if (ends > 0) timers.push(setTimeout(() => { now.textContent = text; }, Math.max(0, at * 1000 + 100)));
+        at = ends;
+      }
+      timers.push(setTimeout(stop, left * 1000 + 1500));
+    }
+    for (const [name, note, ...how] of [
+      ['Countdown, 30s', 'As it was written', clock, 30],
+      ['Countdown, 45s', 'Twice at each step but the last', clock, 45],
+      ['Countdown, 60s', 'Drops back half-way', clock, 60],
+      ['Countdown, the end', 'The last ten seconds', clock, 45, 10],
+      ['Tile Heist, 2 min', 'Something added every so often', heistTune, 120],
+      ['Tile Heist, the end', 'The last fifteen seconds', heistTune, 180, 15],
+      ['Sketch It', 'Round and round', sketch],
+      ['Join screen', 'Round and round', lobby],
+    ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
 
     // [seconds, what's happening, sound]
     const ticks = (from) => [0, 1, 2, 3, 4].map((i) => [from + i, `${5 - i}`, 'tick']);

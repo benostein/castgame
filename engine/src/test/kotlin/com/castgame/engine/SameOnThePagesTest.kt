@@ -61,6 +61,14 @@ class SameOnThePagesTest {
         assertTrue("The target is still spinning when the clock starts", landed <= Countdown.DEAL_MS - Countdown.DEALT_MS)
     }
 
+    /** The music is arranged for each length, so a new one needs an arrangement of its own. */
+    @Test
+    fun countdownsMusicFitsEveryLength() {
+        val tune = File(root, "web/games/countdown/tune.js").readText()
+        val arranged = Regex("""^  \[(\d+), \['intro'""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
+        assertEquals(Countdown.TIME.choices.map { (seconds) -> seconds.int }, arranged)
+    }
+
     /** The browser tests have a stand-in for the app, so a method missing from the real one would only show on a phone. */
     @Test
     fun whatThePageAsksTheApp() {

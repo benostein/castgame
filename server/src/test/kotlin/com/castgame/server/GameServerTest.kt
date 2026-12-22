@@ -132,9 +132,27 @@ class GameServerTest {
         val host = join(server, "Ben", host = true)
         fun JsonObject.sounds() = getValue("sounds").jsonPrimitive.content
         assertEquals("true", host.socket.next("state").sounds())
-        server.sounds = false
+        server.setAudio(Audio(sounds = false))
         host.socket.state { it.sounds() == "false" }
         assertTrue(server.tv.value!!.contains("\"sounds\":false"))
+        assertTrue(server.tv.value!!.contains("\"music\":true"))
+    }
+
+    @Test
+    fun onlyTheHostCanTurnTheMusicOffFromTheirPage() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        val guest = join(server, "Ann")
+        guest.socket.send(Frame.Text("""{"t":"audio","music":false}"""))
+        assertEquals("Only the host can do that", guest.socket.next("error").getValue("message").jsonPrimitive.content)
+        assertEquals(Audio(), server.audio.value)
+        host.socket.send(Frame.Text("""{"t":"audio","music":false}"""))
+        guest.socket.state { it.getValue("music").jsonPrimitive.content == "false" }
+        // The other one is left as it was, and nonsense changes nothing.
+        host.socket.send(Frame.Text("""{"t":"audio","sounds":"loud"}"""))
+        host.socket.send(Frame.Text("""{"t":"audio","sounds":false}"""))
+        guest.socket.state { it.getValue("sounds").jsonPrimitive.content == "false" }
+        assertEquals(Audio(music = false, sounds = false), server.audio.value)
     }
 
     @Test
