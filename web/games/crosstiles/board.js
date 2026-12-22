@@ -1,6 +1,7 @@
 // The Crosstiles board, drawn the same way on phones and on the TV.
 
 import { h } from '../../shared/client.js';
+import { addStyle } from '../../shared/ui.js';
 
 const PREMIUM_LABEL = { d: '2L', t: '3L', D: '2W', T: '3W', '*': '' };
 const PREMIUM_CLASS = { d: 'dl', t: 'tl', D: 'dw', T: 'tw', '*': 'start' };
@@ -117,17 +118,4 @@ export function signed(n) {
   return n < 0 ? `−${-n}` : `+${n}`;
 }
 
-/** A score for display. Scores can go below zero at the end, so this gets a proper minus sign too. */
-export function points(n) {
-  return n < 0 ? `−${-n}` : String(n);
-}
-
-/** Adds the Crosstiles stylesheet to the page, once. */
-export function loadStyle() {
-  const href = new URL('./crosstiles.css', import.meta.url).href;
-  if ([...document.styleSheets].some((sheet) => sheet.href === href)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  document.head.append(link);
-}
+export const loadStyle = () => addStyle(new URL('./crosstiles.css', import.meta.url));

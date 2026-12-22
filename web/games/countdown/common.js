@@ -1,7 +1,7 @@
 // Bits of Countdown that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
-import { listNames } from '../../shared/ui.js';
+import { addStyle, listNames, msLeft, namesFor, ranked } from '../../shared/ui.js';
 
 // The reveal on the TV: a beat, then the answers one at a time, then another beat before the points go
 // up. Countdown.kt leaves the same time for each, so change both together.
@@ -11,24 +11,7 @@ const SETTLE_MS = 1000;
 
 export const ROUND_NAMES = { letters: 'Letters', numbers: 'Numbers', conundrum: 'Conundrum' };
 
-/** Adds the stylesheet to the page, once. */
-export function loadStyle() {
-  const href = new URL('./countdown.css', import.meta.url).href;
-  if ([...document.styleSheets].some((sheet) => sheet.href === href)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  document.head.append(link);
-}
-
-export const playerOf = (state, id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
-
-/** Names to go in a sentence, with "You" first: "You and Ann". */
-export const namesFor = (state, ids) =>
-  [...ids].sort((a, b) => (b === state.you) - (a === state.you)).map((id) => (id === state.you ? 'You' : playerOf(state, id).name));
-
-export const msLeft = (state) =>
-  (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+export const loadStyle = () => addStyle(new URL('./countdown.css', import.meta.url));
 
 /** How long the reveal has been going. A paused one has nothing left to wait for. */
 function revealAge(state) {
@@ -55,10 +38,9 @@ export function answersShown(state) {
 /** Players with the scores it's fair to show right now, best first. Ties keep the picking order. */
 export function standings(state) {
   const held = !revealed(state);
-  return state.public.players
-    // What the last round added is old news once the game is over.
-    .map((p, i) => ({ id: p.id, i, gain: held || state.public.over ? 0 : p.gain, score: held ? p.score - p.gain : p.score }))
-    .sort((a, b) => b.score - a.score || a.i - b.i);
+  // What the last round added is old news once the game is over.
+  return ranked(state.public.players.map((p) => (
+    { id: p.id, gain: held || state.public.over ? 0 : p.gain, score: held ? p.score - p.gain : p.score })));
 }
 
 /** "3 away", "Exactly" */
@@ -79,12 +61,4 @@ export function roundResult(state) {
   }
   const names = listNames(namesFor(state, winners.map((a) => a.id)));
   return `${names} ${winners.length > 1 || names === 'You' ? 'get' : 'gets'} ${winners[0].points}`;
-}
-
-/** Who won the game, as a heading. */
-export function resultTitle(state) {
-  const names = namesFor(state, state.public.winners);
-  if (!names.length) return 'Nobody scored';
-  if (names.length > 1) return `${listNames(names)} tie`;
-  return `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
 }

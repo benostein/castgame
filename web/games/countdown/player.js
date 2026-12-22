@@ -6,10 +6,10 @@
 // Each screen is built once per round and then updated in place: rebuilding would lose the word
 // someone is half-way through whenever anyone else keeps theirs.
 
-import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
+import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { listNames, watchingLine, winsTag } from '../../shared/ui.js';
-import { describeAway, loadStyle, msLeft, playerOf, resultTitle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
+import { createStatusBar, createWarning, listNames, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
+import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, say, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
 import { createSums } from './sums.js';
@@ -24,20 +24,17 @@ export function mount(root, api) {
   let state = null;
   let screen = null;   // { key, update(), tick?() }
   let ticker = 0;
-  let warned = -1;     // the round we've already buzzed the ten-second warning for
 
   loadStyle();
-  const status = h('div.cd-status');
-  const timer = h('div.cd-timer');
+  const bar = createStatusBar();
+  const warn = createWarning();
   const main = h('div.cd-main');
-  const top = h('div.cd-top', status, timer);
-  root.append(h('div.cd.cd-player', top, main));
+  root.append(h('div.cd.cd-player', bar.el, main));
 
   const pub = () => state.public;
   const priv = () => state.private || {};
   const inGame = () => pub().players.some((p) => p.id === state.you);
   const isHost = () => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
-  const nameOf = (id) => (id === state.you ? 'You' : playerOf(state, id).name);
 
   function mode() {
     const p = pub();
@@ -85,21 +82,15 @@ export function mount(root, api) {
     screen.tick?.();
     renderTop();
     const p = pub();
-    if (p.phase === 'think' && inGame() && warned !== p.index && secondsLeft(p.deadline, state.clockOffset) <= 10) {
-      warned = p.index;
-      navigator.vibrate?.(30);
-    }
+    if (p.phase === 'think' && inGame()) warn(state, p.index);
   }
 
   function renderTop() {
     const p = pub();
     // The result says it all.
-    top.hidden = p.over;
-    status.textContent = `${ROUND_NAMES[p.round]} \u00b7 ${p.index + 1} of ${p.rounds}`;
-    const timed = p.deadline && p.phase !== 'reveal' && p.phase !== 'deal';
-    const left = timed ? secondsLeft(p.deadline, state.clockOffset) : null;
-    timer.textContent = p.paused ? 'Paused' : timed ? formatTime(left) : '';
-    timer.classList.toggle('low', p.phase === 'think' && timed && left <= 10);
+    bar.el.hidden = p.over;
+    bar.say(`${ROUND_NAMES[p.round]} \u00b7 ${p.index + 1} of ${p.rounds}`);
+    bar.time(state, { timed: p.phase !== 'reveal' && p.phase !== 'deal', matters: p.phase === 'think' });
   }
 
   /** The scores. After a round, what each person came up with sits beside their name. */
@@ -112,12 +103,9 @@ export function mount(root, api) {
       if (p.round === 'numbers') return h(`span.said${cls}`, `${a.value} \u00b7 ${describeAway(a.away)}`);
       return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.cd-unseen', ' not a word'));
     };
-    return h('ul.cd-scores', standings(state).map((entry) =>
-      h(`li.seat-${playerOf(state, entry.id).colour}${entry.id === state.you ? '.you' : ''}`,
-        h('span.dot'), h('span.name', nameOf(entry.id)),
-        p.over && winsTag(playerOf(state, entry.id)),
-        answers && [said(entry.id), h('span.gain', entry.gain ? `+${entry.gain}` : '')],
-        h('span.points', String(entry.score)))));
+    return scoreList(state, standings(state), {
+      extra: answers && ((entry) => [said(entry.id), h('span.gain', entry.gain ? `+${entry.gain}` : '')]),
+    });
   }
 
   /** What a screen is about, in the middle of whatever room the controls leave. */
@@ -169,16 +157,11 @@ export function mount(root, api) {
     /** Someone else is choosing. */
     waiting() {
       const box = h('div.cd-screen');
-      // The host can pick for someone whose phone has dropped.
-      const skip = h('button.primary', { onclick: () => api.room({ t: 'skip', id: pub().picker }) });
-      const foot = h('div.cd-next', { hidden: true }, skip);
-      main.append(box, foot);
+      main.append(box);
       return {
         update() {
           const p = pub();
           const picker = playerOf(state, p.picker);
-          foot.hidden = !isHost() || picker.connected !== false;
-          skip.textContent = `Pick for ${picker.name}`;
           fill(box,
             hero(h('p.cd-big', `${picker.name} is picking the ${p.round}`), p.round === 'letters' && dealt(), watching()),
             scoreboard());
@@ -423,7 +406,7 @@ export function mount(root, api) {
     over() {
       const box = h('div.cd-screen');
       main.append(box);
-      return { update() { fill(box, hero(h('p.cd-big.cd-won', resultTitle(state))), scoreboard()); } };
+      return { update() { fill(box, hero(h('p.cd-big.cd-won', resultTitle(namesFor(state, pub().winners)))), scoreboard()); } };
     },
   };
 

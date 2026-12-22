@@ -1,8 +1,6 @@
 /* Countdown: the tiles, then the phone, then the TV. The TV part sticks to margins rather than flex
    gap, because old Chromecasts run old browsers. */
 
-.cd { --tile: #f1ede4; --tile-ink: #17181c; }
-
 .cd-tile {
   display: flex;
   align-items: center;
@@ -34,11 +32,6 @@
 @keyframes cd-press { from { opacity: 0.6; transform: scale(0.95); } }
 
 .cd-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.cd-top { flex: none; display: flex; align-items: center; height: 44px; padding: 0 16px; }
-.cd-status, .cd-timer { flex: none; white-space: nowrap; }
-.cd-status { font-size: 16px; font-weight: 500; }
-.cd-timer { margin-left: auto; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cd-timer.low { color: var(--danger); }
 .cd-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
 .cd-main > * { flex-shrink: 0; }
 
@@ -97,25 +90,18 @@
 .cd-hero + .cd-kept { display: flex; align-items: center; justify-content: center; min-height: 40px; white-space: pre-wrap; }
 .cd-numbers .long { font-size: 20px; }
 /* A number you made, rather than one you were dealt. */
-.cd-numbers .made { background: #cfe0ff; }
+.cd-numbers .made { background: var(--tile-new); }
 .cd-numbers .on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent); }
 .cd-signs { display: flex; margin-top: 4px; }
 .cd-sign { flex: 1; min-height: 60px; padding: 0; font-size: 28px; }
 .cd-sign + .cd-sign { margin-left: 8px; }
 .cd-sign.on { background: var(--accent); color: var(--on-accent); }
 
-/* Scores, and what everyone came up with */
-.cd-scores { flex: none; list-style: none; margin: 0; padding: 6px 16px; border-radius: var(--radius-m); background: var(--surface); }
-.cd-scores li { display: flex; align-items: center; min-height: 38px; font-size: 16px; }
-.cd-scores .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
-.cd-scores .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-scores .you .name { font-weight: 600; }
-.cd-scores .wins { margin-left: 10px; }
-.cd-scores .said { flex: none; margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.cd-scores .said.won { font-weight: 600; color: var(--text); }
-.cd-scores .gain { flex: none; min-width: 32px; text-align: right; font-size: 14px; font-weight: 600; color: var(--good); }
-.cd-scores .name + .points, .cd-scores .wins + .points { margin-left: auto; }
-.cd-scores .points { flex: none; min-width: 34px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* What everyone came up with, beside their score */
+.cd .said { flex: none; margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cd .said.won { font-weight: 600; color: var(--text); }
+.cd .gain { flex: none; min-width: 32px; text-align: right; font-size: 14px; font-weight: 600; color: var(--good); }
+.cd .gain + .points { margin-left: 0; }
 
 /* In a full room the scores run off a small phone; the host can still reach this. */
 .cd-next { position: sticky; bottom: -16px; flex-shrink: 0; margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--bg); }
@@ -175,8 +161,8 @@
 /* A card each. JS sets the widths, so two people or eight fill the row evenly. */
 .cd-tv-scores { position: relative; flex: none; height: 15vh; }
 .cd-tv-score { position: absolute; top: 0; left: 0; height: 15vh; padding: 0 1vh; display: flex; flex-direction: column; justify-content: center; border-radius: 2vh; background: var(--surface); text-align: center; transition: transform 500ms var(--ease-in-out); }
-.cd-tv .dot { flex: none; width: 1.8vh; height: 1.8vh; margin-right: 1vh; border-radius: 50%; background: var(--seat); }
-.cd-tv .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-tv-score .dot { flex: none; width: 1.8vh; height: 1.8vh; margin-right: 1vh; border-radius: 50%; background: var(--seat); }
+.cd-tv-score .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cd-tv-score .who { display: flex; align-items: center; justify-content: center; font-size: 2.9vh; }
 .cd-tv-score .points { font-size: 6.4vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 /* Got an answer: a tick where the dot was. */
@@ -185,19 +171,11 @@
 .cd-tv-score.kept .dot { display: none; }
 .cd-tv-score.away .name { color: var(--text-3); }
 
-.cd-tv-final { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.cd-tv-title { font-size: 11vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
-.cd-tv-podium { width: 90vh; margin-top: 4vh; }
-.cd-tv-podium > div { display: flex; align-items: center; height: 7.6vh; font-size: 4.8vh; animation: cd-rise 400ms var(--ease-out) backwards; }
-.cd-tv-podium .dot { width: 2.6vh; height: 2.6vh; margin-right: 2vh; }
-.cd-tv-podium .wins { margin-left: 2vh; }
-.cd-tv-podium .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
-
 @keyframes cd-rise {
   from { opacity: 0; transform: translateY(1.6vh); }
   to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cd-tile.fresh, .cd-tv-answer, .cd-tv-outcome, .cd-tv-lesson, .cd-tv-podium > div { animation: none; }
+  .cd-tile.fresh, .cd-tv-answer, .cd-tv-outcome, .cd-tv-lesson { animation: none; }
 }

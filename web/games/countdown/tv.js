@@ -4,8 +4,8 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { winsTag } from '../../shared/ui.js';
-import { answersShown, describeAway, loadStyle, msLeft, playerOf, resultTitle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
+import { msLeft, playerOf, podium, reducedMotion } from '../../shared/ui.js';
+import { answersShown, describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const RING = 2 * Math.PI * 45;
@@ -95,7 +95,6 @@ export function mount(root) {
   const status = h('div.cd-tv-status');
   const stage = h('div.cd-tv-stage');
   const target = h('div.cd-tv-target');
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const below = h('div.cd-tv-below');
   const clock = createClock();
   const scores = h('div.cd-tv-scores');
@@ -103,7 +102,7 @@ export function mount(root) {
     status, clock.el,
     h('div.cd-tv-middle', stage, below),
     scores);
-  const final = h('div.cd-tv-final', { hidden: true });
+  const final = h('div.final', { hidden: true });
   root.append(h('div.cd.cd-tv', layout, final));
 
   function renderClock() {
@@ -148,7 +147,7 @@ export function mount(root) {
     const spinning = age >= SPIN_FROM && age < SPIN_TO;
     let text = '';
     if (p.target != null && age >= SPIN_TO) text = String(p.target);
-    else if (spinning && !still.matches) text = String(100 + Math.floor(Math.random() * 900));
+    else if (spinning && !reducedMotion()) text = String(100 + Math.floor(Math.random() * 900));
     target.classList.toggle('spinning', spinning);
     if (target.textContent !== text) target.textContent = text;
   }
@@ -214,13 +213,6 @@ export function mount(root) {
     });
   }
 
-  function renderFinal() {
-    fill(final,
-      h('div.cd-tv-title', resultTitle(state)),
-      h('div.cd-tv-podium', standings(state).map((e, i) => h(`div.seat-${playerOf(state, e.id).colour}`, { style: `animation-delay: ${i * 120}ms` },
-        h('span.dot'), h('span.name', playerOf(state, e.id).name), winsTag(playerOf(state, e.id)), h('span.points', String(e.score))))));
-  }
-
   /** The clock goes when time's up, and the letters or numbers slide up into its place. */
   function makeRoom(yes) {
     if (layout.classList.contains('reveal') === yes) return;
@@ -228,7 +220,7 @@ export function mount(root) {
     layout.classList.toggle('reveal', yes);
     clock.el.hidden = yes;
     // Only on the way in: the next round brings new tiles.
-    if (!yes || !stage.animate || still.matches) return;
+    if (!yes || !stage.animate || reducedMotion()) return;
     movedAt = Date.now();
     const by = before - stage.getBoundingClientRect().top;
     stage.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
@@ -252,7 +244,7 @@ export function mount(root) {
       clearInterval(ticker);
       layout.hidden = p.over;
       final.hidden = !p.over;
-      if (p.over) return renderFinal();
+      if (p.over) return fill(final, podium(state, standings(state)));
       render();
       // Answers and numbers come up as time passes, not as messages arrive.
       if (p.deadline) {

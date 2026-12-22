@@ -1,17 +1,12 @@
 // Bits of Sketch It that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
+import { addStyle } from '../../shared/ui.js';
 
 /** Adds the Sketch It and drawing kit stylesheets to the page, once each. */
 export function loadStyle() {
-  for (const path of ['../../shared/sketch/sketch.css', './sketchit.css']) {
-    const href = new URL(path, import.meta.url).href;
-    if ([...document.styleSheets].some((sheet) => sheet.href === href)) continue;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = href;
-    document.head.append(link);
-  }
+  addStyle(new URL('../../shared/sketch/sketch.css', import.meta.url));
+  addStyle(new URL('./sketchit.css', import.meta.url));
 }
 
 /**
@@ -36,9 +31,4 @@ export function renderBlanks(el, blanks) {
 /** Hidden letters in the blanks, for "6 letters". */
 export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;
-}
-
-/** Players, highest score first. Ties keep the drawing order. */
-export function ranked(pub) {
-  return pub.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score || a.i - b.i);
 }

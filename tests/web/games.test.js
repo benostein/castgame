@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
-import { letterCount, ranked } from '../../web/games/sketchit/common.js';
+import { letterCount } from '../../web/games/sketchit/common.js';
+import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { SOUNDS } from '../../web/shared/sound.js';
 
 const folder = new URL('../../web/games/', import.meta.url);
@@ -67,5 +68,14 @@ test('Countdown says who won a round', () => {
 
 test('Sketch It counts letters, not gaps', () => {
   assert.equal(letterCount("___ ____-_'_"), 9);
-  assert.deepEqual(ranked({ players: [{ id: 'a', score: 1 }, { id: 'b', score: 5 }, { id: 'c', score: 5 }] }).map((p) => p.id), ['b', 'c', 'a']);
+});
+
+test('Tile Heist says which side won, whether or not it\'s a team', () => {
+  const people = [['a', 'Ann'], ['b', 'Bob'], ['c', 'Cy'], ['d', 'Di']].map(([id, name]) => ({ id, name }));
+  const title = (you, winners, ...sides) => sidesTitle({ you, room: { players: people }, public: { winners, sides: sides.map((players) => ({ players })) } });
+  assert.equal(title(null, [0], ['a'], ['b']), 'Ann wins');
+  assert.equal(title('a', [0], ['a'], ['b']), 'You win');
+  assert.equal(title(null, [1], ['a', 'c'], ['b', 'd']), 'Bob & Di win');
+  assert.equal(title('d', [0, 1], ['a', 'c'], ['b', 'd']), 'You & Bob and Ann & Cy tie');
+  assert.equal(title('a', [], ['a'], ['b']), 'Nobody scored');
 });

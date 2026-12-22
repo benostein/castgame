@@ -20,13 +20,13 @@
 }
 .th-letter { font-size: 0.5em; font-weight: 600; line-height: 1; }
 .th-strength { position: absolute; right: 0.4em; bottom: 0.3em; font-size: 0.22em; font-weight: 700; line-height: 1; }
-.th-cell.held .th-tile { background: var(--seat); color: #17181c; }
+.th-cell.held .th-tile { background: var(--seat); color: var(--tile-ink); }
 /* Some seat colours are close, so your own tiles are ringed as well. */
 .th-player .th-cell.mine .th-tile { box-shadow: inset 0 0 0 2px #fff; }
 .th-tile.pop { animation: th-pop 350ms var(--ease-out) backwards; }
 
 /* No fade: it has to keep up with a finger. */
-.th-cell.on .th-tile { background: var(--text); color: #17181c; transition: none; }
+.th-cell.on .th-tile { background: var(--text); color: var(--tile-ink); transition: none; }
 /* Traced, but the word isn't long enough to take it yet. */
 .th-cell.stuck .th-tile { background: var(--text-2); }
 .th-cell.stuck .th-strength { color: #a3121a; transform: scale(1.5); transform-origin: 100% 100%; }
@@ -56,10 +56,10 @@
   justify-content: center;
   border-radius: 0.16em;
   background: var(--seat);
-  color: #17181c;
+  color: var(--tile-ink);
   animation: th-claim 350ms var(--ease-out) backwards;
 }
-.th-demo-tile.was-held { --from: var(--was); --from-ink: #17181c; }
+.th-demo-tile.was-held { --from: var(--was); --from-ink: var(--tile-ink); }
 .th-demo .th-strength.new { animation: th-appear 1ms backwards; }
 .th-demo .th-strength.old { opacity: 0; animation: th-vanish 1ms backwards; }
 .th-demo-finger {
@@ -101,12 +101,6 @@
 
 .th-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .th-player > * { flex-shrink: 0; }
-.th-top { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; }
-.th-status { font-size: 16px; font-weight: 500; }
-.th-status[class*="seat-"] { color: var(--seat); }
-.th-timer { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.th-timer.low { color: var(--danger); }
-
 /* Get ready: seen for a few seconds, so it's a picture and a number rather than a page of rules. */
 .th-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; text-align: center; }
 .th-with { margin: 0; font-size: 17px; color: var(--text-2); }
@@ -153,13 +147,7 @@
 .th-tv-side { flex: 1; min-width: 0; margin-left: 6vh; display: flex; flex-direction: column; }
 .th-tv-title { flex: none; margin-bottom: 4vh; font-size: 6.4vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
 
-.th-tv-clock { flex: none; margin-bottom: 4vh; }
-.th-tv-clock .time { font-size: 8vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-.th-tv-clock .bar { height: 0.8vh; margin-top: 1.6vh; border-radius: 0.4vh; background: var(--surface-2); overflow: hidden; }
-.th-tv-clock .fill { height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 250ms linear; }
-.th-tv-clock.low .time { color: var(--danger); }
-.th-tv-clock.low .fill { background: var(--danger); }
-
+.th-tv-clock { margin-bottom: 4vh; font-size: 8vh; }
 .th-tv-scores { position: relative; flex: none; }
 .th-tv-score { position: absolute; top: 0; left: 0; width: 100%; height: 6.4vh; display: flex; align-items: center; font-size: 3.6vh; transition: transform 500ms var(--ease-in-out); }
 .th-tv-score .dot { flex: none; width: 2.2vh; height: 2.2vh; margin-right: 1.8vh; border-radius: 50%; background: var(--seat); }

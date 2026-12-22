@@ -1,7 +1,44 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
-import { h } from './client.js';
+import { fill, formatTime, h, secondsLeft } from './client.js';
 import { icon } from './icons.js';
+
+/** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
+export function addStyle({ href }, onLoad) {
+  if ([...document.styleSheets].some((sheet) => sheet.href === href)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  if (onLoad) link.addEventListener('load', onLoad);
+  document.head.append(link);
+}
+
+export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/** Restarts a one-shot CSS animation on an element that's already on screen. */
+export function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+// ---------- People and scores ----------
+
+export const playerOf = (state, id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+
+/** Their name, or "You" for whoever's reading. The TV isn't anyone, so it always gets the name. */
+export const nameFor = (state, id) => (id === state.you ? 'You' : playerOf(state, id).name);
+
+/** Names to go in a sentence, with "You" first: "You and Bob tie" reads better than "Bob and You tie". */
+export const namesFor = (state, ids) =>
+  [...ids].sort((a, b) => (b === state.you) - (a === state.you)).map((id) => nameFor(state, id));
+
+/** Best first, each with `i`, its place in the list it came from. Ties stay in that order. */
+export const ranked = (list, score = (it) => it.score) =>
+  list.map((it, i) => ({ ...it, i })).sort((a, b) => score(b) - score(a) || a.i - b.i);
+
+/** A score for display. They can go below zero, so this has a proper minus sign. */
+export const points = (n) => (n < 0 ? `−${-n}` : String(n));
 
 /** A trophy and how many games they've won in this room, or null if none yet. */
 export function winsTag(player) {
@@ -15,11 +52,14 @@ export function listNames(names) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '';
 }
 
-/** Who won, as a heading. `names` in the order to show them, with "You" for whoever's reading. */
-export function resultTitle(names) {
+/**
+ * Who won, as a heading. `names` in the order to show them, with "You" for whoever's reading.
+ * `several` is true if the one name is more than one person: "Ann & Bob win".
+ */
+export function resultTitle(names, several = names[0] === 'You') {
   if (!names.length) return 'Nobody scored';
   if (names.length > 1) return `${listNames(names)} tie`;
-  return `${names[0]} ${names[0] === 'You' ? 'win' : 'wins'}`;
+  return `${names[0]} ${several ? 'win' : 'wins'}`;
 }
 
 /** "Last game: Ann won Crosstiles", or '' if there hasn't been one. `you` is who's reading. */
@@ -29,6 +69,34 @@ export function lastGameLine(room, you) {
     .sort((a, b) => (b === you) - (a === you))
     .map((id) => (id === you ? 'you' : room.players.find((p) => p.id === id)?.name || 'Someone'));
   return `Last game: ${listNames(names)} won ${room.last.game}`;
+}
+
+/**
+ * Everyone's scores on a phone, one to a row. `entries` are {id, score}, in the order to show them.
+ * `extra(entry)` can add something between the name and the score, and `text(score)` say it differently.
+ */
+export function scoreList(state, entries, { extra, text = points } = {}) {
+  return h('ul.scores', entries.map((entry) => {
+    const who = playerOf(state, entry.id);
+    return h(`li.seat-${who.colour}${entry.id === state.you ? '.you' : ''}`,
+      h('span.dot'), h('span.name', nameFor(state, entry.id)),
+      state.public.over && winsTag(who),
+      extra?.(entry),
+      h('span.points', text(entry.score)));
+  }));
+}
+
+/** Who won and everyone's scores, filling the TV. `entries` as in scoreList. */
+export function podium(state, entries) {
+  const { winners } = state.public;
+  return [
+    h('div.title', resultTitle(namesFor(state, winners))),
+    h('div.podium', entries.map((entry, i) => {
+      const who = playerOf(state, entry.id);
+      return h(`div.seat-${who.colour}${winners.includes(entry.id) ? '.won' : ''}`, { style: `animation-delay: ${i * 120}ms` },
+        h('span.dot'), h('span.name', who.name), winsTag(who), h('span.points', points(entry.score)));
+    })),
+  ];
 }
 
 /** What someone who isn't in this game is told. */
@@ -48,4 +116,102 @@ export function optionRow(label, choices, value, canEdit, onPick) {
       ? h('div.choices', choices.map(([choice, text]) =>
         h(`button${choice === value ? '.on' : ''}`, { 'aria-pressed': String(choice === value), onclick: () => onPick(choice) }, text)))
       : h('span.value', choices.find(([choice]) => choice === value)?.[1] ?? ''));
+}
+
+// ---------- Time ----------
+
+/** When to start worrying. */
+const LOW_SECONDS = 10;
+
+/** What's left on the game's clock. 0 if it isn't running. */
+export const msLeft = (state) =>
+  (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+
+/**
+ * The line along the top of a game on a phone: what's going on, and the time left. `say` can take a
+ * colour index, when it's about someone. `time` hides the clock if it's not `timed`, and turns it red
+ * near the end if running out matters.
+ */
+export function createStatusBar() {
+  const status = h('div.status');
+  const timer = h('div.timer');
+  return {
+    el: h('div.status-bar', status, timer),
+    say(text, colour) {
+      status.className = `status${colour == null ? '' : ` seat-${colour}`}`;
+      status.textContent = text;
+    },
+    time(state, { timed = true, matters = true } = {}) {
+      const { deadline, paused } = state.public;
+      const left = timed && deadline ? secondsLeft(deadline, state.clockOffset) : null;
+      timer.textContent = paused ? 'Paused' : left == null ? '' : formatTime(left);
+      timer.classList.toggle('low', matters && left != null && left <= LOW_SECONDS);
+    },
+  };
+}
+
+/** A phone's buzz for the last ten seconds. Call it as time passes; it goes off once for each `key`. */
+export function createWarning() {
+  let warned = null;
+  return (state, key) => {
+    const { deadline } = state.public;
+    if (!deadline || warned === key || secondsLeft(deadline, state.clockOffset) > LOW_SECONDS) return;
+    warned = key;
+    navigator.vibrate?.(30);
+  };
+}
+
+/** The time left on the TV, over a bar that empties. It's as big as the font size it's given. */
+export function createClockBar(cls) {
+  const time = h('div.time');
+  const left = h('div.left');
+  const el = h(`div.clock-bar.${cls}`, time, h('div.bar', left));
+  return {
+    el,
+    show(state, { matters = true } = {}) {
+      const p = state.public;
+      if (p.paused) time.textContent = 'Paused';
+      if (!p.deadline) return;
+      const seconds = secondsLeft(p.deadline, state.clockOffset);
+      time.textContent = formatTime(seconds);
+      el.classList.toggle('low', matters && seconds <= LOW_SECONDS);
+      left.style.transform = `scaleX(${Math.min(1, msLeft(state) / p.time)})`;
+    },
+  };
+}
+
+// ---------- Buttons ----------
+
+const ARMED_MS = 3000;
+const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
+
+/**
+ * A button for things that are annoying to do by accident: the first tap arms it, the second does it.
+ * What's armed is kept by `key` rather than on the button, so it survives the screen being redrawn.
+ * `name` is for a screen reader, if the label is a picture.
+ */
+export function twoTap(key, { label, armed = 'Tap again', name, spec = 'button.quiet', attrs = {}, act }) {
+  let timer = 0;
+  const left = () => (armedUntil.get(key) || 0) - Date.now();
+  const el = h(spec, attrs, {
+    onclick() {
+      if (left() > 0) {
+        armedUntil.delete(key);
+        draw();
+        return act();
+      }
+      armedUntil.set(key, Date.now() + ARMED_MS);
+      draw();
+    },
+  });
+  function draw() {
+    const on = left() > 0;
+    el.classList.toggle('armed', on);
+    if (name && !on) el.setAttribute('aria-label', name); else el.removeAttribute('aria-label');
+    fill(el, on ? armed : label);
+    clearTimeout(timer);
+    if (on) timer = setTimeout(draw, left() + 20);
+  }
+  draw();
+  return el;
 }

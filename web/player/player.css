@@ -44,7 +44,7 @@ button.primary { background: var(--accent); color: var(--on-accent); min-height:
 button.primary:disabled { background: var(--surface-2); color: var(--text-3); }
 button.quiet { background: none; color: var(--text-2); min-height: 44px; padding: 0 12px; font-size: 14px; }
 /* A two-tap button waiting for its second tap. */
-button.armed { color: var(--danger); }
+button.armed:not(.primary) { color: var(--danger); }
 
 input[type="text"] {
   width: 100%;
@@ -210,7 +210,8 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 
 /* Game frame */
 .screen-game .chrome { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 16px; }
-.screen-game .chrome .title { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.screen-game .chrome .title { flex: none; font-size: 14px; font-weight: 500; color: var(--text-2); }
+.screen-game .chrome .skip { min-height: 36px; margin-left: auto; padding: 0 14px; border-radius: 12px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen-game .chrome .more { width: 48px; min-height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-2); }
 .screen-game .chrome .more .icon { width: 24px; height: 24px; stroke-width: 3; }
 .screen-game .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -220,8 +221,8 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 /* As tall as the host's two buttons, so the result sits in the same place on every phone. */
 .after > .hint { min-height: 106px; display: flex; align-items: center; justify-content: center; }
 
-/* The host's menu during a game */
-#menu {
+/* Slides up over a game: the host's menu, or something the game is asking. */
+#sheet {
   position: fixed;
   top: 0;
   left: 0;
@@ -232,11 +233,13 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
   align-items: flex-end;
   justify-content: center;
   background: rgba(0, 0, 0, 0.6);
-  animation: menu-fade 200ms ease-out;
+  animation: sheet-fade 200ms ease-out;
 }
-#menu .sheet {
+#sheet .panel {
   width: 100%;
   max-width: 560px;
+  max-height: 100%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -245,9 +248,32 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
   border-radius: var(--radius-l) var(--radius-l) 0 0;
   animation: sheet-up 300ms var(--ease-out);
 }
-#menu button:not(.quiet) { min-height: 56px; background: var(--surface-3); }
-#menu .danger { color: var(--danger); }
-#menu .hint { padding: 0 8px; text-align: center; font-size: 14px; }
+#sheet .panel > * { flex-shrink: 0; }
+#sheet h2 { margin: 4px 4px 6px; font-size: 20px; color: var(--text); }
+#sheet .panel > button:not(.quiet) { min-height: 56px; background: var(--surface-3); }
+#sheet .danger { color: var(--danger); }
+#sheet .hint { padding: 0 8px; text-align: center; font-size: 14px; }
+/* Someone to pick */
+#sheet .panel > .person { display: flex; align-items: center; text-align: left; font-size: 18px; }
+#sheet .person .dot { flex: none; width: 14px; height: 14px; margin-right: 12px; border-radius: 50%; background: var(--seat); }
+
+/* ---------- Pieces games share (ui.js) ---------- */
+
+/* What's going on, and the time left */
+.status-bar { flex: none; display: flex; align-items: center; height: 44px; padding: 0 16px; white-space: nowrap; }
+.status-bar .status { font-size: 16px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.status-bar .status[class*="seat-"] { color: var(--seat); }
+.status-bar .timer { flex: none; margin-left: auto; padding-left: 12px; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-bar .timer.low { color: var(--danger); }
+
+/* Everyone's scores */
+.scores { flex: none; list-style: none; margin: 0; padding: 6px 16px; border-radius: var(--radius-m); background: var(--surface); }
+.scores li { display: flex; align-items: center; min-height: 38px; font-size: 16px; }
+.scores .dot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
+.scores .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scores .you .name { font-weight: 600; }
+.scores .wins { margin-left: 10px; }
+.scores .points { flex: none; min-width: 34px; margin-left: auto; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 #banner {
   display: flex;
@@ -294,7 +320,7 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes menu-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-up {
   from { opacity: 0; transform: translateY(40px); }
   to { opacity: 1; transform: none; }

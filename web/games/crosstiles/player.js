@@ -13,8 +13,8 @@
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { resultTitle, watchingLine, winsTag } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, points, signed } from './board.js';
+import { createWarning, nameFor, namesFor, playerOf, points, ranked, reducedMotion, replay, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
+import { createBoard, describeMove, loadStyle, signed } from './board.js';
 import { createDrag } from './drag.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -29,10 +29,8 @@ export function mount(root, api) {
   let moveSeen = -1;
   let swapping = null;   // Set of slot ids while choosing tiles to swap
   let zoomed = false;
-  let passArmed = 0;
   let ticker = 0;
   let resultsDismissed = false;
-  let warned = -1;       // the move we've already buzzed the ten-second warning for
   let scoreKey = '';
   let drag = null;       // {slot, over: {r, c} | 'rack' | null, onBoard} while a tile is being dragged
   const shownScores = new Map(); // player id -> score on screen, so a change can pop
@@ -40,6 +38,7 @@ export function mount(root, api) {
   let dealt = 0;                 // highest slot id already drawn: anything newer was just dealt
 
   loadStyle();
+  const warn = createWarning();
   const board = createBoard(tapCell);
   const scores = h('div.ct-scores');
   const boardWrap = h('div.ct-board-wrap', board.el);
@@ -63,11 +62,10 @@ export function mount(root, api) {
   resizer?.observe(boardWrap);
 
   const pub = () => state.public;
-  const player = (id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
-  const self = () => player(state.you);
+  const player = (id) => playerOf(state, id);
+  const nameOf = (id) => nameFor(state, id);
   const inGame = () => pub().players.some((p) => p.id === state.you);
   const myTurn = () => !pub().over && pub().turn === state.you;
-  const nameOf = (id) => (id === state.you ? 'You' : player(id).name);
 
   function update(next) {
     state = next;
@@ -80,10 +78,9 @@ export function mount(root, api) {
       moveSeen = pub().move;
       cursor = null;
       swapping = null;
-      passArmed = 0;
       zoomed = false;
       placed = myTurn() ? adopt(pub().pending) : [];
-      closePicker();
+      api.closeSheet();   // the letter picker
       if (!first && myTurn()) api.nudge();
     }
     placed = placed.filter((p) => slots.some((s) => s.id === p.slot));
@@ -339,20 +336,12 @@ export function mount(root, api) {
     render();
   }
 
-  function closePicker() {
-    if (overlay.querySelector('.ct-letters')) {
-      overlay.hidden = true;
-      overlay.replaceChildren();
-    }
-  }
-
   function pickLetter(onPick) {
-    overlay.replaceChildren(h('div.ct-sheet',
-      h('p', 'Which letter is the blank?'),
+    api.sheet('Which letter is the blank?',
+      h('h2', 'Which letter is the blank?'),
       h('div.ct-letters', [...LETTERS].map((letter) =>
-        h('button', { onclick: () => { closePicker(); onPick(letter); } }, letter))),
-      h('button.quiet', { onclick: closePicker }, 'Cancel')));
-    overlay.hidden = false;
+        h('button', { onclick: () => { api.closeSheet(); onPick(letter); } }, letter))),
+      h('button.quiet', { onclick: api.closeSheet }, 'Cancel'));
   }
 
   function recall() {
@@ -395,25 +384,9 @@ export function mount(root, api) {
     render();
   }
 
-  function pass() {
-    // Passing by accident is annoying, so it takes two taps.
-    if (Date.now() < passArmed) {
-      passArmed = 0;
-      return api.send({ type: 'pass' });
-    }
-    passArmed = Date.now() + 3000;
-    render();
-    setTimeout(() => { if (state) render(); }, 3100);
-  }
-
   function tick() {
     renderScores();
-    const p = pub();
-    if (!p.deadline || !myTurn() || warned === p.move) return;
-    if (secondsLeft(p.deadline, state.clockOffset) <= 10) {
-      warned = p.move;
-      navigator.vibrate?.(30);
-    }
+    if (myTurn()) warn(state, pub().move);
   }
 
   /** Score cards are built once per line-up and then only updated, so their transitions run. */
@@ -468,13 +441,7 @@ export function mount(root, api) {
       }
       return info.replaceChildren(h('span', last ? `${last}. Your turn` : 'Your turn. Drag your tiles onto the board.'));
     }
-    const turn = player(p.turn);
-    const line = h('span.muted', `${last ? `${last}. ` : ''}${turn.name}'s turn`);
-    // Someone's phone has dropped and the game is stuck on them: the host can move it on.
-    if (self().host && turn.connected === false) {
-      return info.replaceChildren(line, h('button.ct-skip', { onclick: () => api.room({ t: 'skip', id: p.turn }) }, `Skip ${turn.name}`));
-    }
-    info.replaceChildren(line);
+    info.replaceChildren(h('span.muted', `${last ? `${last}. ` : ''}${player(p.turn).name}'s turn`));
   }
 
   /** Tiles keep their buttons between updates, so only newly drawn ones deal in. */
@@ -526,9 +493,11 @@ export function mount(root, api) {
     const playable = mine && placed.length > 0 && state.private?.preview?.playable;
     // Pass sits furthest from Play, so the turn-losing button isn't next to the main one.
     // The others are icon-and-word, so Play is the only big word on the row.
-    const passArmedNow = Date.now() < passArmed;
     actions.replaceChildren(
-      h(`button.tool${passArmedNow ? '.armed' : ''}`, { disabled: !mine, onclick: pass }, icon('pass'), h('span', passArmedNow ? 'Tap again' : 'Pass')),
+      twoTap(`pass:${pub().move}`, {
+        label: [icon('pass'), h('span', 'Pass')], armed: [icon('pass'), h('span', 'Tap again')],
+        spec: 'button.tool', attrs: { disabled: !mine }, act: () => api.send({ type: 'pass' }),
+      }),
       h('button.tool', { disabled: !mine || !state.private?.canSwap, onclick: startSwap }, icon('swap'), h('span', 'Swap')),
       placed.length
         ? h('button.tool', { onclick: recall }, icon('undo'), h('span', 'Recall'))
@@ -548,19 +517,15 @@ export function mount(root, api) {
     if (!p.over) {
       resultsDismissed = false;
       scores.classList.remove('behind');
-      if (!overlay.querySelector('.ct-letters')) { overlay.hidden = true; overlay.replaceChildren(); }
+      overlay.hidden = true;
+      overlay.replaceChildren();
       return;
     }
-    const names = [...p.winners].sort((a, b) => (b === state.you) - (a === state.you)).map(nameOf);
-    const ranked = [...p.players].sort((a, b) => b.score - a.score);
     overlay.replaceChildren(h('div.ct-sheet',
-      h('h2', resultTitle(names)),
-      h('ul.ct-results', ranked.map((entry) => h(`li.seat-${player(entry.id).colour}`,
-        h('span.dot'),
-        h('span.name', nameOf(entry.id)),
-        winsTag(player(entry.id)),
-        entry.adjustment ? h('span.adjust', `${signed(entry.adjustment)} for tiles left`) : null,
-        h('span.points', points(entry.score))))),
+      h('h2', resultTitle(namesFor(state, p.winners))),
+      scoreList(state, ranked(p.players), {
+        extra: ({ adjustment }) => (adjustment ? h('span.adjust', `${signed(adjustment)} for tiles left`) : null),
+      }),
       h('button.quiet', { onclick: () => { resultsDismissed = true; showResults(false); } }, 'See the board')));
     showResults(!resultsDismissed);
   }
@@ -606,12 +571,3 @@ export function mount(root, api) {
     },
   };
 }
-
-/** Restarts a one-shot CSS animation on an element that's already on screen. */
-function replay(el, cls) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-}
-
-const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);

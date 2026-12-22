@@ -4,8 +4,6 @@
    iPhones run old browsers. */
 
 .ct {
-  --tile: #f1ede4;
-  --tile-ink: #17181c;
   --square: #17181b;
   --dl: #1d3b30;
   --tl: #2a7a57;
@@ -97,7 +95,7 @@
 .tile .value { position: absolute; right: 9%; bottom: 6%; font-size: calc(1.7 * var(--u)); font-weight: 600; line-height: 1; opacity: 0.7; }
 .tile.blank .letter { color: #7b7f8c; }
 /* Being laid out, not played yet. */
-.tile.pending { background: #cfe0ff; box-shadow: inset 0 0 0 calc(0.45 * var(--u)) var(--accent); }
+.tile.pending { background: var(--tile-new); box-shadow: inset 0 0 0 calc(0.45 * var(--u)) var(--accent); }
 /* The move just played, ringed in the mover's colour. */
 .tile.last { box-shadow: inset 0 0 0 calc(0.5 * var(--u)) var(--seat, var(--accent)); }
 
@@ -192,7 +190,6 @@
 .ct-info .words span { background: var(--surface-2); border-radius: 6px; padding: 2px 8px; font-weight: 600; letter-spacing: 0.04em; }
 .ct-info .words .bad { color: var(--danger); text-decoration: line-through; }
 .ct-info .total { color: var(--good); font-weight: 600; }
-.ct-skip { min-height: 44px; padding: 0 16px; font-size: 14px; }
 
 .ct-rack { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 8px; background: var(--surface); border-radius: var(--radius-m); }
 .ct-rack-tile {
@@ -280,12 +277,9 @@
 .ct-sheet h2 { font-size: 22px; font-weight: 500; color: var(--text); margin: 0; text-wrap: balance; }
 .ct-sheet p { margin: 0; color: var(--text-2); }
 .ct-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.ct-letters button { min-height: 44px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
-.ct-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.ct-results li { display: flex; align-items: center; gap: 10px; font-size: 17px; line-height: 21px; }
-.ct-results .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--seat); flex: none; }
-.ct-results .adjust { font-size: 12px; color: var(--text-2); }
-.ct-results .points { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-letters button { min-height: 48px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
+.ct-sheet .scores { padding: 0; background: none; }
+.ct-sheet .adjust { flex: none; margin-left: 10px; font-size: 12px; color: var(--text-2); }
 
 @keyframes tile-dealt {
   from { transform: translateY(14px) scale(0.9); opacity: 0; }

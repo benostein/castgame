@@ -70,3 +70,33 @@ html, body { overflow: hidden; }
   from { transform: translateY(2vh) scale(0.9); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* ---------- Pieces games share (ui.js) ---------- */
+
+/* Who won and everyone's scores. Eight people fit, even with a long title. */
+.final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.final .title { font-size: 8vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
+.podium { width: 90vh; margin-top: 4vh; }
+.podium > div { display: flex; align-items: center; margin-bottom: 1vh; padding: 1.2vh 3vh; border-radius: 2vh; background: var(--surface); font-size: 4.2vh; animation: podium-in 500ms var(--ease-out) backwards; }
+.podium > .won { background: var(--surface-3); }
+.podium .dot { flex: none; width: 2.2vh; height: 2.2vh; margin-right: 2.2vh; border-radius: 50%; background: var(--seat); }
+.podium .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium .wins { margin-left: 2.2vh; }
+.podium .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* The time left over a bar that empties. The game sets the font size. */
+.clock-bar { flex: none; }
+.clock-bar .time { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.clock-bar .bar { height: 0.8vh; margin-top: 1.4vh; border-radius: 0.4vh; background: var(--surface-2); overflow: hidden; }
+.clock-bar .left { height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 250ms linear; }
+.clock-bar.low .time { color: var(--danger); }
+.clock-bar.low .left { background: var(--danger); }
+
+@keyframes podium-in {
+  from { transform: translateY(2vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .podium > div { animation: none; }
+}

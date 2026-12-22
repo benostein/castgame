@@ -10,18 +10,17 @@
 import { connect, h } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
-import { lastGameLine, optionRow, winsTag } from '../shared/ui.js';
+import { lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
 const toastEl = document.getElementById('toast');
-const menu = document.getElementById('menu');
+const sheet = document.getElementById('sheet');
 
 let state = null;
 let game = null;       // { key, view } for the mounted game module
 let gameLoading = null;  // key of the game being loaded
 let toastTimer = 0;
-const armed = new Map(); // two-tap buttons waiting for their second tap: key -> expiry time
 let screen = '';         // the screen showing now, so only a change of screen animates
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let seen = null;         // ids of players already drawn, so only someone new slides in
@@ -48,7 +47,7 @@ const client = connect({
 
 function leaveRoom(reason) {
   unmountGame();
-  closeMenu();
+  closeSheet();
   state = null;
   renaming = false;
   banner.hidden = true;
@@ -77,25 +76,6 @@ function show(name, ...children) {
 
 function showMessage(text) {
   show('message', h('div.message', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('p', text)));
-}
-
-/**
- * A button for things that are annoying to do by accident: the first tap arms it, the second
- * does it. The armed state lives outside the DOM, so it survives the screen being redrawn.
- */
-function twoTap(key, label, armedLabel, action, spec = 'button.quiet', attrs = {}) {
-  const isArmed = Date.now() < (armed.get(key) || 0);
-  return h(`${spec}${isArmed ? '.armed' : ''}`, isArmed ? {} : attrs, {
-    onclick: () => {
-      if (Date.now() < (armed.get(key) || 0)) {
-        armed.delete(key);
-        return action();
-      }
-      armed.set(key, Date.now() + 3000);
-      render();
-      setTimeout(() => { if (state) render(); }, 3100);
-    },
-  }, isArmed ? armedLabel : label);
 }
 
 /** Asks for a name, to join with or to change to. onSubmit gets it trimmed, and maybe empty. */
@@ -224,8 +204,10 @@ function renderRoom() {
     brand(),
     ...heading,
     h('h2', "Who's here"),
-    playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, icon('x'), 'Remove',
-      () => client.send({ t: 'kick', id: p.id }), 'button.kick', { 'aria-label': `Remove ${p.name}` })),
+    playerList((p) => self.host && !p.host && twoTap(`kick:${p.id}`, {
+      label: icon('x'), name: `Remove ${p.name}`, armed: 'Remove', spec: 'button.kick',
+      act: () => client.send({ t: 'kick', id: p.id }),
+    })),
     last && h('p.hint.last-game', last),
     alone && h('div.footer', h('p.hint', 'Others join by scanning the code on the TV.')),
   );
@@ -332,7 +314,6 @@ const setPill = (pill, at) => Object.assign(pill.style, pillFrame(at));
 const movePill = (pill, from, to) =>
   pill.animate([pillFrame(from), pillFrame(to)], { duration: PILL_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
 const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.5;
-const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 const loadGame = (id) => import(`../games/${id}/player.js`);
 
@@ -368,6 +349,9 @@ function renderGame() {
       /** Something the room handles for the host: {t:"skip", id}. */
       room: (msg) => client.send(msg),
       toast,
+      /** Something to choose, sliding up over the game. Tapping outside it is changing your mind. */
+      sheet: (label, ...content) => openSheet(() => fillSheet(label, ...content)),
+      closeSheet() { if (menuShows === null) closeSheet(); },
       /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound. */
       nudge() {
         navigator.vibrate?.(60);
@@ -393,10 +377,16 @@ function renderAroundGame() {
   const host = me().host;
   if (!chrome.firstChild) {
     chrome.append(h('span.title', picked().name),
+      h('button.skip', { hidden: true, onclick: () => client.send({ t: 'skip', id: state.room.waitingOn }) }),
       h('button.more', { 'aria-label': 'Skip or end', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
   }
-  chrome.lastChild.hidden = !host || over;
-  if (over) closeMenu(); else if (!menu.hidden) renderMenu();
+  const [, skip, more] = chrome.children;
+  // Their phone has dropped and the game's stuck on them, so this is out here rather than in the menu.
+  const gone = !over && host && heldUpBy();
+  skip.hidden = !gone || gone.connected;
+  if (!skip.hidden) skip.textContent = `Skip ${gone.name}`;
+  more.hidden = !host || over;
+  if (over) closeSheet(); else if (menuShows !== null) renderMenu();
   renderAfter(after, over, host);
 }
 
@@ -410,45 +400,56 @@ function renderAfter(after, over, host) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-// The host's menu during a game: move on without whoever it's waiting for, or stop here.
-let menuFor = '';       // what the menu last showed, so an update doesn't rebuild it under a finger
-let menuOpener = null;  // gets the focus back
+/** Who the game is waiting for, unless it's this player: the game itself has a way for them to move on. */
+const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn && p.id !== state.you);
 
-function openMenu(e) {
-  menuOpener = e.currentTarget;
-  menuFor = '';
-  menu.hidden = false;
-  renderMenu();
-  menu.querySelector('button')?.focus({ preventScroll: true });
+// One sheet slides up over a game: the host's menu, or something the game is asking.
+let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
+let sheetOpener = null;  // gets the focus back
+
+function openSheet(draw, opener = document.activeElement) {
+  sheetOpener = opener;
+  sheet.hidden = false;
+  draw();
+  sheet.querySelector('button')?.focus({ preventScroll: true });
 }
 
-function closeMenu() {
-  if (menu.hidden) return;
-  menu.hidden = true;
-  menu.replaceChildren();
-  if (menuOpener?.isConnected) menuOpener.focus({ preventScroll: true });
-  menuOpener = null;
+const fillSheet = (label, ...content) =>
+  sheet.replaceChildren(h('div.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, ...content));
+
+function closeSheet() {
+  menuShows = null;
+  if (sheet.hidden) return;
+  sheet.hidden = true;
+  sheet.replaceChildren();
+  if (sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
+  sheetOpener = null;
+}
+
+/** The host's menu: move on without whoever it's waiting for, or stop here. */
+function openMenu(e) {
+  menuShows = '';
+  openSheet(renderMenu, e.currentTarget);
 }
 
 function renderMenu() {
   const { room } = state;
-  // On your own turn the game itself has a way to move on.
-  const stuck = room.players.find((p) => p.id === room.waitingOn && p.id !== state.you);
+  const stuck = heldUpBy();
   const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}`;
-  if (key === menuFor) return;
-  menuFor = key;
-  const act = (msg) => () => { closeMenu(); client.send(msg); };
-  menu.replaceChildren(h('div.sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': picked().name },
+  if (key === menuShows) return;
+  menuShows = key;
+  const act = (msg) => () => { closeSheet(); client.send(msg); };
+  fillSheet(picked().name,
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
     h('p.hint', room.hasScores
       ? 'Ending now makes the scores so far final.'
       : 'Nobody has scored yet, so ending now goes back to the games.'),
-    h('button.quiet', { onclick: closeMenu }, 'Keep playing')));
+    h('button.quiet', { onclick: closeSheet }, 'Keep playing'));
 }
 
-menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
 function render() {
   if (!state || !me()) return;
@@ -457,7 +458,7 @@ function render() {
     renaming = false; // the game won't wait
     return renderGame();
   }
-  closeMenu();
+  closeSheet();
   if (renaming) return;
   unmountGame();
   if (phase === 'setup') renderSetup(); else renderRoom();

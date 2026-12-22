@@ -25,6 +25,11 @@
   --danger: #ff5a5f;
   --good: #3ecf8e;
 
+  /* Letter and number tiles, in any game that has them. --tile-new is one you've just made or laid. */
+  --tile: #f1ede4;
+  --tile-ink: #17181c;
+  --tile-new: #cfe0ff;
+
   --radius-s: 8px;
   --radius-m: 16px;
   --radius-l: 28px;
