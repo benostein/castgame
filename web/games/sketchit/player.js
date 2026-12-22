@@ -10,7 +10,7 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { createStatusBar, createWarning, nameFor, playerOf, scoreList, teamName, twoTap, watchingLine, winnersTitle } from '../../shared/ui.js';
-import { guessers, letterCount, loadStyle, renderBlanks, standings } from './common.js';
+import { guessers, letterCount, loadStyle, refill, renderBlanks, standings } from './common.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 
@@ -232,6 +232,7 @@ export function mount(root, api) {
     const count = h('div.si-count');
     const frame = h('div.si-view-frame');
     const feed = h('div.si-feed');
+    const chips = h('div.si-chips');
     const bottom = h('div.si-bottom');
     main.append(h('div.si-word-area', blanks, count), frame, feed, bottom);
     const view = createSketchView(frame);
@@ -268,7 +269,8 @@ export function mount(root, api) {
         view.show(p.strokes || []);
         const correct = p.correct.map((c) => h(`span.si-chip.seat-${player(c.id).colour}`, h('span.dot'), `${nameOf(c.id)} got it`));
         const wrong = p.feed.slice(-4).map((g) => h('div.si-guess-line', h('b', nameOf(g.id)), ` ${g.text}`));
-        fill(feed, correct.length ? h('div.si-chips', correct) : null, ...wrong);
+        refill(chips, correct);
+        refill(feed, correct.length && chips, wrong);
         if (kind === 'guess') {
           const mine = p.correct.find((c) => c.id === state.you);
           if (mine && got.hidden) {

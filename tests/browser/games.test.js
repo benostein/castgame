@@ -71,11 +71,15 @@ const tests = {
 
     // A line with a finger, or a mouse here, turns up on the TV.
     const pad = await phones[drawer].locator('.sk-pad').boundingBox();
-    await room.page.mouse.move(pad.x + 60, pad.y + 60);
-    await room.page.mouse.down();
-    await room.page.mouse.move(pad.x + 200, pad.y + 180, { steps: 6 });
-    await room.page.mouse.up();
-    await room.until(() => now().public.strokes.length === 1, 'the line');
+    const drawLine = async (y) => {
+      const before = now().public.strokes.length;
+      await room.page.mouse.move(pad.x + 60, pad.y + y);
+      await room.page.mouse.down();
+      await room.page.mouse.move(pad.x + 200, pad.y + y + 120, { steps: 6 });
+      await room.page.mouse.up();
+      await room.until(() => now().public.strokes.length === before + 1, 'the line');
+    };
+    await drawLine(60);
 
     const word = room.secret(drawer).word;
     const guess = async (name, text) => {
@@ -87,6 +91,18 @@ const tests = {
     await guess(a, word);
     await phones[a].getByText('You got it!').waitFor();
     await room.shot('sketchit-draw');
+
+    // Guesses already up stay as they are while the drawing goes on and more come in: one that's
+    // taken out and put back plays its entrance again.
+    const up = '.si-chip, .si-guess-line';
+    const screens = [room.tv, phones[b]];
+    for (const page of screens) assert.equal(await page.locator(up).evaluateAll((els) => els.map((el) => { el.marked = true; }).length), 2);
+    await drawLine(30);
+    await guess(b, 'rubbish');
+    for (const page of screens) {
+      await page.getByText('rubbish').waitFor();
+      assert.deepEqual(await page.locator(up).evaluateAll((els) => els.map((el) => Boolean(el.marked))), [true, true, false]);
+    }
     await guess(b, word);
     await phones[b].getByText('The word was').waitFor();
     await room.shot('sketchit-reveal');
