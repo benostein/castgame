@@ -11,17 +11,23 @@ import tune from './tune.js';
 export function sounds(was, now) {
   if (!was) return [['start']];
   if (now.over) return was.over ? [] : [['win']];
+  // Someone else's go, then they've picked a word and the clock's running.
+  if (was.turn !== now.turn) return [[now.phase === 'draw' ? 'start' : 'turn']];
+  if (now.phase === 'draw' && was.phase !== 'draw') return [['start']];
   const out = [];
-  const before = was.turn === now.turn ? was.correct?.length || 0 : 0;
-  if ((now.correct?.length || 0) > before) out.push(['good']);
-  // The last person getting it shows the word in the same moment, so let theirs finish first.
-  if (now.phase === 'reveal' && was.phase !== 'reveal' && !now.skipped) out.push(['end', out.length ? 0.6 : 0]);
+  if ((now.correct?.length || 0) > (was.correct?.length || 0)) out.push(['good']);
+  // The last person getting it shows the word in the same moment, so let theirs finish first. Nothing
+  // had begun if the drawer was skipped before picking a word.
+  if (now.phase === 'reveal' && was.phase === 'draw') out.push(['end', out.length ? 0.6 : 0]);
+  // A wrong guess, or another letter of the word.
+  const changed = (key) => JSON.stringify(now[key]) !== JSON.stringify(was[key]);
+  if (now.phase === 'draw' && !out.length && (changed('feed') || changed('blanks'))) out.push(['play']);
   return out;
 }
 
 export const tickTo = (p) => (p.phase === 'draw' ? p.deadline : null);
 
-export const music = (p) => ({ tune, on: p.phase === 'draw' && !p.paused });
+export const music = (p) => (p.phase === 'draw' && !p.paused ? { tune, on: true, time: p.time, until: p.deadline } : { tune, on: false });
 
 export function mount(root) {
   let state = null;

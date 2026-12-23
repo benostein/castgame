@@ -215,7 +215,9 @@ const tests = {
     await turnsTheMusicOff(room);
     await phones.Host.getByRole('button', { name: /^Next round/ }).waitFor({ timeout: 60_000 });
     await room.shot('countdown-result');
+    await room.tv.evaluate(() => { window.heard = []; });
     await endGame(room, 'countdown', / tie$/);
+    await room.until(() => room.tv.evaluate(() => window.heard.some((h) => h.from)), "the join screen's tune, over the result");
   },
 
   async 'joining late'(room) {

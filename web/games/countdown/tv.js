@@ -5,7 +5,7 @@
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { msLeft, playerOf, podium, reducedMotion } from '../../shared/ui.js';
-import { answersShown, describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
+import { answersShown, describeAway, loadStyle, revealed, revealTimes, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import tune from './tune.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -65,11 +65,13 @@ function lesson(p) {
   return h('div.cd-tv-lesson', spell && !p.best.found && h('h3', 'Longest word'), spell && h('b', p.best.word), p.best.meaning && h('p', p.best.meaning));
 }
 
+/** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
   if (now.over) return was && !was.over ? [['win']] : [];
-  if (!was || now.index !== was.index) return [[now.phase === 'think' ? 'start' : 'turn']];
+  if (!was) return [['start']];
+  if (now.index !== was.index) return [[now.phase === 'think' ? 'start' : 'turn']];
   if (now.phase !== was.phase) {
-    if (now.phase === 'deal') return [...now.numbers.map((_, i) => ['play', (DEAL_FIRST + i * DEAL_EACH) / 1000]), ['good', SPIN_TO / 1000]];
+    if (now.phase === 'deal') return [];   // see cues
     if (now.phase === 'think') return [['start']];
     // The clock stopping was the end of the round. Choosing a word comes after it.
     if (was.phase === 'choose') return [];
@@ -80,6 +82,19 @@ export function sounds(was, now) {
   // Another letter, or someone else with an answer in.
   const more = (key) => (now[key]?.length || 0) > (was[key]?.length || 0);
   return more('letters') || more('kept') ? [['play']] : [];
+}
+
+/** What the TV shows by itself as time passes: the numbers and the target, then the answers and who won. */
+export function cues(p) {
+  if (!p.deadline) return [];
+  if (p.phase === 'deal') {
+    const from = p.deadline - p.time;
+    return [...p.numbers.map((_, i) => ['play', from + DEAL_FIRST + i * DEAL_EACH]), ['good', from + SPIN_TO]];
+  }
+  // The conundrum has nothing to build up to.
+  if (p.phase !== 'reveal' || p.round === 'conundrum') return [];
+  const { answers, result } = revealTimes(p);
+  return [...answers.map((at) => ['play', at]), ...(p.answers.some((a) => a.points) ? [['good', result]] : [])];
 }
 
 export const tickTo = (p) => (p.phase === 'think' ? p.deadline : null);

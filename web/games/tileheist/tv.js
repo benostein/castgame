@@ -8,7 +8,7 @@ import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
-  // Nothing while the rules are up: it starts when the letters appear.
+  // It starts when the letters appear. Until then the ticks count down to them.
   if (!was || was.phase === 'ready') return now.phase === 'play' ? [['start']] : [];
   if (now.over) return was.over ? [] : [['end'], ['win', 1.6]];
   const played = now.count - was.count;
@@ -16,7 +16,7 @@ export function sounds(was, now) {
   return [[now.feed.slice(-played).some((play) => play.stolen) ? 'good' : 'play']];
 }
 
-export const tickTo = (p) => (p.phase === 'play' ? p.deadline : null);
+export const tickTo = (p) => (p.over ? null : p.deadline);
 
 export const music = (p) => (p.phase === 'play' && !p.paused ? { tune, on: true, time: p.time, until: p.deadline } : { tune, on: false });
 

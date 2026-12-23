@@ -56,19 +56,24 @@ let game = null;      // { key, view, module } for the mounted game module
 let loading = null;
 let invited = null;   // who was already here when the code went up beside the game. Null while it's down
 let heard = null;     // the state the last sounds were about
-let ticks = [];       // timers for the last few seconds of a countdown
-let ticked = '';      // the tick last played, so an update arriving just after it can't repeat it
+let due = [];         // timers for what's coming up: ticks, and whatever a game shows as time passes
+const played = new Set();   // which of those have been, so an update arriving just after one can't repeat it
 
 const TICKS = 5;
 const LATE_MS = 150;
+/** A tune that goes round and round stops this long before time's up, as the ticks would get lost in it. */
+const MAKE_WAY_MS = (TICKS + 1) * 1000;
 /** The join screen goes quiet once nothing has happened there for this long. Someone may have just left it on. */
 const LOBBY_MUSIC_MS = 5 * 60_000;
+/** It's back this long after a game ends, once the winner has had their moment. */
+const RESULT_MS = 5000;
 const sounds = createSounds();
 sounds.wake();
 sounds.prepare();
 const music = createMusic(sounds);
-let lobbyWas = '';      // who was on the join screen, and what was picked
-let lobbyQuiet = 0;     // timer
+let lobbyWas = '';      // who was on the join screen or the result, and what was picked. Empty during a game
+let lobbyStart = 0;     // timers
+let lobbyQuiet = 0;
 
 /** Nothing can be shown, so say why and what to do about it. */
 function showProblem(text) {
@@ -117,8 +122,12 @@ function handle(msg) {
   } else {
     // Someone new, unless this page has only just opened and everyone is.
     if (heard && someoneNew()) sounds.play('join');
+    if (heard && state.room.phase === 'setup' && heard.room.game !== state.room.game) {
+      sounds.play('pick');
+      if (state.sounds !== false) music.dip();
+    }
     heard = state;
-    ticks.forEach(clearTimeout);
+    due.forEach(clearTimeout);
     lobbyMusic();
     renderRoom();
   }
@@ -126,30 +135,52 @@ function handle(msg) {
 
 /** Nothing more to hear until there's something to show. */
 function hush() {
-  ticks.forEach(clearTimeout);
-  clearTimeout(lobbyQuiet);
-  lobbyWas = '';
+  due.forEach(clearTimeout);
+  leaveLobbyMusic();
   music.play(null);
 }
 
-/** Plays while people are turning up. Anything they do there keeps it going. */
-function lobbyMusic() {
+/** Something else decides what plays from here. */
+function leaveLobbyMusic() {
+  clearTimeout(lobbyStart);
+  clearTimeout(lobbyQuiet);
+  lobbyWas = '';
+}
+
+/** Plays while people are turning up, and while they talk over a result. Anything they do there keeps it going. */
+function lobbyMusic(after = 0) {
   const { room } = state;
   const is = JSON.stringify([state.music, room.phase, room.game, room.round, room.players.map((p) => [p.id, p.connected, p.playing])]);
   if (is === lobbyWas) return;
+  leaveLobbyMusic();
   lobbyWas = is;
-  clearTimeout(lobbyQuiet);
   lobbyQuiet = setTimeout(() => music.play(null), LOBBY_MUSIC_MS);
-  music.play({ tune: lobbyTune });
+  if (!after) return music.play({ tune: lobbyTune });
+  music.prepare({ tune: lobbyTune });
+  lobbyStart = setTimeout(() => music.play({ tune: lobbyTune, fade: 2 }), after);
 }
+
+/** The time by the host's clock, which every deadline is in. */
+const hostNow = () => Date.now() + state.clockOffset;
 
 /** What the game wants playing. Returns the sounds it makes a second time over: it starts and ends with the clock. */
 function gameMusic(now) {
   const { module } = game;
-  const wants = now && !now.over ? module.music?.(now) : null;
   const finished = music.finished();
-  clearTimeout(lobbyQuiet);
-  lobbyWas = '';
+  if (now?.over) {
+    // Only the first time: after that it's the join screen's tune that's playing.
+    if (!lobbyWas) music.play(null);
+    lobbyMusic(RESULT_MS);
+    return [finished && 'end'];
+  }
+  leaveLobbyMusic();
+  let wants = now && module.music?.(now);
+  if (wants?.on && !wants.until) {
+    const deadline = module.tickTo?.(now);
+    const clear = deadline ? deadline - MAKE_WAY_MS - hostNow() : Infinity;
+    if (clear <= 0) wants = { ...wants, on: false };
+    else if (deadline) due.push(setTimeout(() => music.play(null), clear));
+  }
   if (wants && !wants.on) music.prepare(wants);
   // Times come from the host's clock, and it plays by this one.
   music.play(wants?.on ? { ...wants, until: wants.until && wants.until - state.clockOffset } : null);
@@ -159,10 +190,12 @@ function gameMusic(now) {
 /** True if somebody has joined since the last sounds. */
 const someoneNew = () => state.room.players.some((p) => !heard.room.players.some((q) => q.id === p.id));
 
-/** Plays whatever the game says the latest change deserves, and lines up the ticks. */
+/** Plays whatever the game says the latest change deserves, and lines up what comes with time. */
 function gameSounds() {
   const { public: now } = state;
   const { module } = game;
+  due.forEach(clearTimeout);
+  due = [];
   const covered = gameMusic(now);
   // The first look at a game that was already going isn't news.
   if (heard && now) {
@@ -175,19 +208,19 @@ function gameSounds() {
   }
   heard = state;
 
-  ticks.forEach(clearTimeout);
-  ticks = [];
-  const deadline = now && module.tickTo?.(now);
-  if (!deadline) return;
-  for (let left = TICKS; left > 0; left--) {
-    const wait = deadline - left * 1000 - (Date.now() + state.clockOffset);
-    const key = `${deadline}:${left}`;
+  if (!now) return;
+  const deadline = module.tickTo?.(now);
+  const cues = [...(module.cues?.(now) || [])];
+  for (let left = TICKS; deadline && left > 0; left--) cues.push(['tick', deadline - left * 1000]);
+  for (const [name, at] of cues) {
+    const wait = at - hostNow();
+    const key = `${name}:${at}`;
     // One that's only just due may have been cleared by this very update, so it still gets to play.
-    if (wait < -LATE_MS || ticked === key) continue;
-    ticks.push(setTimeout(() => {
-      ticked = key;
+    if (wait < -LATE_MS || played.has(key)) continue;
+    due.push(setTimeout(() => {
+      played.add(key);
       // Music that ends with the clock ticks already, in its own time.
-      if (!music.counting()) sounds.play('tick');
+      if (name !== 'tick' || !music.counting()) sounds.play(name);
     }, wait));
   }
 }
@@ -195,6 +228,7 @@ function gameSounds() {
 function unmountGame() {
   game?.view.unmount?.();
   game = null;
+  played.clear();
   stage.replaceChildren();
 }
 

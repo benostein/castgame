@@ -28,6 +28,12 @@ export function revealed(state) {
   return revealAge(state) >= LEAD_MS + p.answers.length * ANSWER_MS + SETTLE_MS;
 }
 
+/** When the TV gets to each answer and then to who won, by the host's clock. */
+export function revealTimes(p) {
+  const first = p.deadline - p.time + LEAD_MS;
+  return { answers: p.answers.map((_, i) => first + i * ANSWER_MS), result: first + p.answers.length * ANSWER_MS + SETTLE_MS };
+}
+
 /** How many answers the TV has got to. */
 export function answersShown(state) {
   const p = state.public;

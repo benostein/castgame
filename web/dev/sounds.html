@@ -35,6 +35,7 @@
   </main>
   <script type="module">
     import clock from '../games/countdown/tune.js';
+    import waltz from '../games/crosstiles/tune.js';
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
     import { arrange, createMusic } from '../shared/music.js';
@@ -59,15 +60,16 @@
 
     const GROUPS = [
       ['Someone did something', [
-        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed', 'play'],
-        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it', 'good'],
+        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer', 'play'],
+        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it. Countdown: the target, and who won the round', 'good'],
         ['Joined', 'In the room, or while the code is up beside a game', 'join'],
-        ['Next turn', "Crosstiles: low and very quiet", 'turn'],
+        ['Game picked', 'On the join screen: one low knock, with the tune dropping back', 'pick'],
+        ['Next turn', "Any game but Tile Heist: low and very quiet", 'turn'],
         ['Your turn', 'On your phone only: one note, twice', 'nudge'],
       ]],
       ['The whole room: up to begin, down to end', [
-        ['Start', 'Any game', 'start'],
-        ['End', "Tile Heist: time's up. Sketch It: the word", 'end'],
+        ['Start', 'Any game, and each time the clock starts', 'start'],
+        ['End', "Time's up, or Sketch It's word", 'end'],
         ['Winner', 'Start, with one more step', 'win'],
         ['Tick', 'Last five seconds, leading into End', 'tick'],
       ]],
@@ -121,8 +123,10 @@
       ['Countdown, the end', 'The last ten seconds', clock, 45, 10],
       ['Tile Heist, 2 min', 'Something added every so often', heistTune, 120],
       ['Tile Heist, the end', 'The last fifteen seconds', heistTune, 180, 15],
-      ['Sketch It', 'Round and round', sketch],
-      ['Join screen', 'Round and round', lobby],
+      ['Sketch It, 60s', 'Easy going until the end', sketch, 60],
+      ['Sketch It, the end', 'The last eighteen seconds', sketch, 80, 18],
+      ['Crosstiles', 'Round and round, when turns are timed', waltz],
+      ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
 
     // [seconds, what's happening, sound]
@@ -135,18 +139,26 @@
     const SCENES = [
       ['Tile Heist', 'The busiest game, with ticks at the end', [...heist, ...ticks(14), [16.4, 'Ann claims one', 'play'], [19, "Time's up", 'end'], [21, 'Winner', 'win']]],
       ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
-      ['Sketch It', 'The end of one drawing', [[0, 'Bob got it', 'good'], [3, 'Dev got it', 'good'], [4.2, 'Ann got it', 'good'], [6.5, 'The word', 'end']]],
+      ['Sketch It', 'One drawing, sped up', [[0, "Cat's go", 'turn'], [2.5, 'Cat picks a word', 'start'], [5, 'Bob guesses wrong', 'play'], [6.2, 'Dev guesses wrong', 'play'], [8, 'Another letter', 'play'], [9.5, 'Bob got it', 'good'], [12, 'Dev got it', 'good'], [13.2, 'Ann got it', 'good'], [13.8, 'The word', 'end']]],
+      ['Countdown', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
+      ['Crosstiles, out of time', 'A timed turn that runs out', [...ticks(0), [5, "Time's up", 'end'], [5.9, "Bob's turn", 'turn']]],
+      ['Picking a game', 'Over the tune, which drops back for it', [[0, 'The join screen'], [5, 'A game is picked', 'pick'], [8, 'Another one instead', 'pick'], [10, 'Choosing who plays']], lobby],
       ['People arriving', 'Four people, then a game', [[0, 'Ann', 'join'], [1.8, 'Bob', 'join'], [2.5, 'Cat', 'join'], [4.6, 'Dev', 'join'], [7, 'A game starts', 'start']]],
     ];
-    for (const [name, note, events] of SCENES) {
+    for (const [name, note, events, tune] of SCENES) {
       document.getElementById('scenes').append(button(name, note, (el) => {
         const again = playing === el;
         stop();
         if (again) return;
         playing = el;
         el.classList.add('on');
+        if (tune) music.play({ tune });
         for (const [at, text, id] of events) {
-          timers.push(setTimeout(() => { sounds.play(id); now.textContent = text; }, at * 1000 + 150));
+          timers.push(setTimeout(() => {
+            if (id) sounds.play(id);
+            if (id === 'pick') music.dip();
+            now.textContent = text;
+          }, at * 1000 + 150));
         }
         timers.push(setTimeout(stop, events[events.length - 1][0] * 1000 + 2000));
       }));
