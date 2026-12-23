@@ -2,7 +2,7 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, joinNames, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
@@ -112,19 +112,12 @@ export function mount(root, api) {
 
   /** The get ready screen: who you're with if there are teams, and the rules acted out in your colour. */
   function renderReady() {
-    const p = pub();
     const side = mySide();
     // Once only: drawing it again would start the animation over.
     if (!demo.firstChild) demo.append(createDemo(sideColour(state, Math.max(side, 0)), sideColour(state, side === 1 ? 0 : 1)));
-    if (side < 0 || !p.sides.some((s) => s.players.length > 1)) {
-      team.className = 'th-with';
-      fill(team, h('b', 'Get ready'));
-      return;
-    }
-    const mates = p.sides[side].players.filter((id) => id !== state.you).map((id) => playerOf(state, id).name);
-    const others = sideName(state, 1 - side);
-    team.className = `th-with seat-${sideColour(state, side)}`;
-    fill(team, h('b', mates.length ? `You're with ${joinNames(mates)}` : "You're on your own"), h('span', `against ${others}`));
+    const { title, against, colour } = lineUp(state);
+    team.className = `th-with${colour == null ? '' : ` seat-${colour}`}`;
+    fill(team, h('b', title), against && h('span', against));
   }
 
   function update(next) {

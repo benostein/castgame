@@ -2,7 +2,7 @@
 
 import { h } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, ranked, replay, resultTitle } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
+import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
 import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -25,18 +25,23 @@ export const tickTo = (p) => (p.over ? null : p.deadline);
 /** Only when turns are timed. It carries on from one to the next, as starting again each time would grate. */
 export const music = (p) => (p.timer ? { tune, on: Boolean(p.deadline) && !p.paused } : null);
 
+/** Drops words off the end of a meaning until it fits in the lines it has. Some are long, and there may be less room than usual. */
+function shorten(el) {
+  const text = el?.lastChild;
+  while (text?.data.includes(' ', 1) && el.scrollHeight > el.clientHeight) text.data = `${text.data.slice(0, text.data.lastIndexOf(' ')).replace(/[…,;:]+$/, '')}…`;
+}
+
 export function mount(root) {
   let state = null;
   let ticker = 0;
   let turnKey = null;   // what the turn line last said, so it only animates when that changes
   let moveKey = null;   // which move the last-move panel shows
-  const shownScores = new Map();
 
   loadStyle();
   const board = createBoard();
   const turn = h('div.tv-heading');
   const clock = createClockBar();
-  const scores = createScoreRows();
+  const scores = createScoreRows({ gains: true });
   const move = h('div.ct-tv-move.tv-latest');
   root.append(h('div.ct.ct-tv.tv-split', board.el, h('div.tv-side', turn, clock.el, scores.el, move)));
 
@@ -53,19 +58,8 @@ export function mount(root) {
     // In the order they play until the game's over, then highest first.
     scores.update(state, (p.over ? ranked(p.players) : p.players).map(({ id, score, adjustment }) => ({
       ids: [id], score, active: !p.over && p.turn === id, won: p.over && p.winners.includes(id),
-      note: p.over && adjustment ? signed(adjustment) : '',
+      gain: p.over ? adjustment : 0,
     })));
-    for (const { id, score } of p.players) {
-      const was = shownScores.get(id);
-      if (was != null && score > was) {
-        const row = scores.row([id]);
-        replay(row.querySelector('.points'), 'pop');
-        const gain = h('span.gain', `+${score - was}`);
-        row.append(gain);
-        setTimeout(() => gain.remove(), 1700);
-      }
-      shownScores.set(id, score);
-    }
   }
 
   function update(next) {
@@ -107,6 +101,7 @@ export function mount(root) {
         last.bonus ? h('span', 'All seven', h('small', `+${last.bonus}`)) : null),
       last?.definition && h('div.definition', h('b', last.definedWord.toLowerCase()), ` ${last.definition}`),
     ].filter(Boolean));
+    shorten(move.querySelector('.definition'));
     move.classList.remove('fresh');
     if (animate && last) {
       // Each word follows the one before it.

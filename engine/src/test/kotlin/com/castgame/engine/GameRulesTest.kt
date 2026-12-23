@@ -1,5 +1,7 @@
 package com.castgame.engine
 
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Melds
 import com.castgame.engine.tileheist.Grid
 import com.castgame.engine.words.BundledWords
 import kotlin.random.Random
@@ -39,8 +41,14 @@ class GameRulesTest {
     private val bots = mapOf(
         "crosstiles" to Bot { me, public, private -> crosstiles(me, public, private) },
         "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
+        "mistitled" to Bot { me, public, private -> mistitled(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
+        "harmony" to Bot { me, public, private -> harmony(me, public, private) },
+        "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
+        "rummy" to Bot { me, public, private -> rummy(me, public, private) },
+        "highfive" to Bot { me, public, private -> highFive(me, public, private) },
+        "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
     )
 
     @Test
@@ -48,14 +56,16 @@ class GameRulesTest {
 
     @Test
     fun everyGameKeepsTheRulesFromStartToFinish() {
-        // Smallest and largest, then the same in teams if it has them.
+        // Smallest and largest, then the same for each way of splitting people up, if there's a choice.
         val sizes = games.flatMap { game ->
             val teams = game.options.firstNotNullOfOrNull { it as? TeamOption }
-            setOf(game.players.first, game.players.last).map { Triple(game, it, false) } +
-                teams?.let { setOf(it.minPlayers, it.minPlayers + 1, game.players.last).map { count -> Triple(game, count, true) } }.orEmpty()
+            setOf(game.players.first, game.players.last).map { Triple(game, it, null) } + teams?.choices.orEmpty().flatMap { (way) ->
+                val counts = game.players.filter { count -> count >= teams!!.minPlayers && teams.choicesFor(count).any { it.first == way } }
+                setOf(counts[0], counts[1], counts.last()).map { Triple(game, it, way) }
+            }
         }
-        for ((game, count, inTeams) in sizes) {
-            val room = started(game, count, inTeams)
+        for ((game, count, way) in sizes) {
+            val room = started(game, count, way)
             val sent = mutableSetOf<JsonObject>()
             var now = 0L
             var steps = 0
@@ -90,9 +100,12 @@ class GameRulesTest {
         assertEquals(about, session.isOver, public.getValue("over").jsonPrimitive.boolean)
         assertTrue(about, "paused" in public && "deadline" in public)
 
-        // Only a finished game that somebody scored in has winners.
-        if (session.isOver && session.hasScores) {
+        // Only a finished game that somebody scored in has winners. With everyone on one side it depends on the target, if there is one.
+        val together = public["sides"]?.jsonArray?.size == 1
+        if (session.isOver && session.hasScores && !together) {
             assertTrue(about, session.winners.isNotEmpty() && players.containsAll(session.winners))
+        } else if (session.isOver && session.hasScores && "target" in public) {
+            assertTrue(about, session.winners.isEmpty() || session.winners.toSet() == players.toSet())
         } else {
             assertEquals(about, emptyList<String>(), session.winners)
         }
@@ -132,18 +145,22 @@ class GameRulesTest {
         assertTrue(about, stopped.isOver)
         assertNull(about, stopped.nextDeadline())
         assertNull(about, stopped.waitingOn)
-        assertEquals(about, stopped.hasScores, stopped.winners.isNotEmpty())
+        if ("target" !in public) assertEquals(about, stopped.hasScores && !together, stopped.winners.isNotEmpty())
         assertFalse("$about: skipped a finished game", stopped.skip(now))
 
         // Anyone on the Wi-Fi can send anything. It never crashes, and being told no changes nothing.
-        for (action in sent.flatMap(::garbled) + JsonObject(emptyMap())) for (id in listOf(players.first(), players.last(), "stranger")) {
-            val target = copy()
-            val before = target.snapshot()
+        var target = copy()
+        val before = target.snapshot()
+        for (action in recent(sent).flatMap(::garbled) + JsonObject(emptyMap())) for (id in listOf(players.first(), players.last(), "stranger")) {
             val result = target.handle(id, action, now)
             if (id == "stranger") assertTrue("$about: a stranger did $action", result is ActionResult.Rejected)
-            if (result is ActionResult.Rejected) assertEquals("$about: $action", before, target.snapshot())
+            // Still as it was after being told no, so it does for the next one too.
+            if (result is ActionResult.Rejected) assertEquals("$about: $action", before, target.snapshot()) else target = copy()
         }
     }
+
+    /** The last few moves and the last of each kind. A card game has hundreds, and trying them all at every step takes minutes. */
+    private fun recent(sent: Set<JsonObject>): Set<JsonObject> = sent.toList().takeLast(12).toSet() + sent.associateBy { it["type"] }.values
 
     /** A real move with each part missing, or swapped for something it shouldn't be. */
     private fun garbled(move: JsonObject): List<JsonObject> = move.keys.flatMap { key ->
@@ -166,7 +183,7 @@ class GameRulesTest {
         }
     }
 
-    private fun started(game: GameDefinition, count: Int, inTeams: Boolean): Room {
+    private fun started(game: GameDefinition, count: Int, way: JsonPrimitive?): Room {
         val room = Room("token", "hostkey", games, Random(count))
         val host = List(count) { i ->
             val joined = room.join("M".repeat(Room.MAX_NAME_LENGTH - 1) + i, null, if (i == 0) "hostkey" else null) as JoinResult.Joined
@@ -174,7 +191,7 @@ class GameRulesTest {
             joined.player
         }.first()
         assertNull(room.handle(host.id, buildJsonObject { put("t", "pick"); put("game", game.id) }, 0))
-        if (inTeams) assertNull(room.handle(host.id, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "two") }) }, 0))
+        if (way != null) assertNull(room.handle(host.id, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", way) }) }, 0))
         assertNull(room.handle(host.id, buildJsonObject { put("t", "start") }, 0))
         return room
     }
@@ -215,6 +232,27 @@ class GameRulesTest {
         }
     }
     private var answer = ""   // shouted across the room
+
+    /** Draws a line, makes up a title and votes for the first that isn't its own. The artist likes the first it can. */
+    private fun mistitled(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val artist = public.text("artist") == me
+        val ready = public["ready"]?.jsonArray?.any { it.jsonPrimitive.content == me } == true
+        if (ready) return null
+        return when (public.text("phase")) {
+            "draw" -> if (private.getValue("page").jsonArray.isEmpty()) {
+                move("stroke") { put("s", buildJsonArray { listOf(0, 1, 200, 100, 100, 50, 50).forEach { add(it) } }) }
+            } else {
+                move("done") { put("on", true) }
+            }
+            "title" -> if (artist) null else move("title") { put("text", "a title from $me") }
+            "vote" -> when {
+                private["picked"] != JsonNull -> null
+                artist -> private.getValue("likes").jsonArray.firstOrNull()?.let { like -> move("favourite") { put("i", like) } }
+                else -> move("vote") { put("i", if (private.getValue("mine") == JsonPrimitive(0)) 1 else 0) }
+            }
+            else -> null
+        }
+    }
 
     /** Three-letter words, the first few there are. */
     private fun tileHeist(public: JsonObject): JsonObject? {
@@ -258,6 +296,90 @@ class GameRulesTest {
                 move("choose") { put("word", private.getValue("words").jsonArray.last()); put("done", true) }
             }
             else -> null
+        }
+    }
+
+    /** Swaps the first dial and writes a clue. Everyone says the middle, on their own dial or one between them. */
+    private fun harmony(me: String, public: JsonObject, private: JsonObject): JsonObject? = when (public.text("phase")) {
+        "write" -> when {
+            "spot" !in private -> null
+            private.text("written") == "0" && private.text("canSwap") == "true" -> move("swap") { put("n", 0) }
+            else -> move("clue") { put("text", "Zzz"); put("n", private.getValue("written").jsonPrimitive.int) }
+        }
+        "guess" -> {
+            val giver = public.text("giver")!!
+            val team = public["sides"]?.jsonArray?.map { side -> side.jsonObject.getValue("players").jsonArray.map { it.jsonPrimitive.content } }?.first { me in it }
+            val ready = public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }
+            when {
+                me == giver || ready || team?.contains(giver) == false -> null
+                "at" in private -> move("lock")
+                "dial" in public -> move("lock") { put("at", 50) }
+                else -> move("pin") { put("at", 50); put("held", true) }
+            }
+        }
+        else -> null
+    }
+
+    /** Each turn: a pass, a slip that's taken back, a slip that isn't, then four right guesses. */
+    private fun tongueTied(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val describing = public.text("describer") == me
+        // With two of them there's nobody listening, and the describer owns up.
+        val listeners = public["listeners"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        val listening = if (listeners.isEmpty()) describing else me in listeners
+        val done = public["cards"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+        val slip = (public["last"] as? JsonObject)?.getValue("cards")?.jsonArray?.get(1)?.jsonObject
+        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("unbuzz") { put("n", 1) }
+        return when (public.text("phase")) {
+            "ready" -> if (describing) move("start") else null
+            "describe" -> {
+                assertEquals("who has the card", describing || listening, "card" in private)
+                when {
+                    done.size == 0 && describing -> move("pass") { put("n", 0) }
+                    done.size in 1..2 && listening -> move("buzz") { put("n", done.size); put("i", done.size) }
+                    done.size in 3..6 && describing -> move("got") { put("n", done.size); put("player", public.getValue("guessers").jsonArray.first()) }
+                    else -> null
+                }
+            }
+            else -> null
+        }
+    }
+
+    /** Lays and adds whatever it can, then discards its highest card. */
+    private fun rummy(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("turn") != me) return null
+        if (!public.getValue("drawn").jsonPrimitive.boolean) return move("draw") { put("from", "pack") }
+        fun JsonElement.cards() = jsonArray.map { Card(it.jsonPrimitive.content) }
+        fun codes(cards: List<Card>) = buildJsonArray { cards.forEach { add(it.code) } }
+        val hand = private.getValue("hand").cards()
+        for ((a, b) in pairs(hand.size)) for (c in hand) {
+            val three = listOf(hand[a], hand[b], c)
+            if (three.distinct().size == 3 && Melds.of(three) != null) return move("lay") { put("cards", codes(three)) }
+        }
+        public.getValue("melds").jsonArray.forEachIndexed { i, meld ->
+            val fits = hand.firstOrNull { Melds.add(meld.cards(), listOf(it)) != null } ?: return@forEachIndexed
+            return move("add") { put("meld", i); put("cards", codes(listOf(fits))) }
+        }
+        return move("discard") { put("card", hand.maxBy { it.value }.code) }
+    }
+
+    /** Rolls, keeps the first die and rolls again, then takes whatever scores the most. */
+    private fun highFive(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("player") != me) return null
+        val kept = public.getValue("kept").jsonArray
+        return when (public.getValue("rolls").jsonPrimitive.int) {
+            0 -> move("roll") { put("keep", JsonArray(emptyList())); put("rolls", 0) }
+            1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }); put("rolls", 1) }
+            else -> move("score") { put("box", private.view("choices").maxBy { it.value.jsonPrimitive.int }.key) }
+        }
+    }
+
+    /** Whoever's asked first always sees it. Now and then nobody does, so the card goes. */
+    private fun doubleTake(public: JsonObject, private: JsonObject): JsonObject? {
+        val turned = public.getValue("turned").jsonPrimitive.int
+        if (public.text("phase") != "find" || turned % 5 == 0) return null
+        return move("spot") {
+            put("turned", turned)
+            put("picture", private.getValue("card").jsonArray.first { it in public.getValue("up").jsonArray })
         }
     }
 

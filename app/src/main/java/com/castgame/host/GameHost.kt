@@ -73,6 +73,8 @@ class GameHost private constructor(context: Context) {
     private val _tv = MutableStateFlow<String?>(null)
     /** The latest message for the TV. After hosting stops it's the "idle" message, so the TV goes back to its splash. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
+    /** The same, for a TV that's only just connected. */
+    fun tvNow(): String? = server?.tvNow() ?: _tv.value
 
     private val _company = MutableStateFlow(false)
     /** True while anyone but the host is connected. */

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Double Take: two cards of pictures, with the same star on both. -->
+<rect width="120" height="120" fill="#F2A70C"/>
+<g transform="rotate(-8 60 60)">
+<g fill="#855901"><circle cx="39" cy="43" r="27"/><circle cx="80" cy="82" r="27"/></g>
+<g fill="#F1EDE4"><circle cx="39" cy="39" r="27"/><circle cx="80" cy="78" r="27"/></g>
+<g fill="#F2C744" stroke="#F2C744" stroke-width="4" stroke-linejoin="round"><path d="M48.3 35.8L49.6 41.9L55.5 44.3L50.0 47.5L49.6 53.8L44.9 49.6L38.7 51.1L41.3 45.3L37.9 40.0L44.2 40.6z"/><path d="M68.8 62.1L73.3 66.4L79.5 65.2L76.7 70.8L79.9 76.3L73.6 75.5L69.4 80.1L68.3 73.9L62.5 71.3L68.1 68.3z"/></g>
+<g fill="#17181C"><circle cx="28" cy="33" r="6.5"/><path d="M45 18L53 29H37z" stroke="#17181C" stroke-width="4" stroke-linejoin="round" transform="translate(0 1)"/><rect x="84" y="80" width="13" height="13" rx="3" transform="rotate(20 90 86)"/><circle cx="90" cy="65" r="5"/></g>
+</g></svg>

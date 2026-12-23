@@ -141,6 +141,9 @@ export function h(spec, ...rest) {
   return el;
 }
 
+/** The time by the host's clock, which is what everything in a game goes by. */
+export const hostNow = (state) => Date.now() + state.clockOffset;
+
 /** Seconds left until a host-clock deadline, never negative. */
 export function secondsLeft(deadline, clockOffset) {
   return Math.max(0, Math.ceil((deadline - (Date.now() + clockOffset)) / 1000));

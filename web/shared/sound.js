@@ -12,6 +12,8 @@
 // the way broadcasters do it, TV speech is about -24 LUFS. The winner comes close to that, and
 // everything else stays under it.
 
+import { knocks } from './throw.js';
+
 // Few notes, from one chord, so any that overlap sound fine together.
 const [G3, D4, G4, B4, D5, G5] = [196.0, 293.66, 392.0, 493.88, 587.33, 783.99];
 
@@ -24,6 +26,9 @@ const KNOCK = 0.06;
 /** One hit: when (seconds), which note, how hard, and how long it rings. */
 const hit = (at, f, v, ring) => ({ at, f, v, ring });
 
+/** Dice on a table: a dry knock each time one lands, when the ones on the screen do (dice.js). */
+const clatter = (count) => knocks(count).map(({ at, die, hard }) => hit(at / 1000, [B4, G4, D5, G4, B4, D4][die % 6], hard, 0.016 + hard * 0.012));
+
 export const SOUNDS = {
   // Someone did something.
   join: { level: -28, hits: [hit(0, D5, 1, 0.22)] },
@@ -32,6 +37,17 @@ export const SOUNDS = {
   play: { level: -30, hits: [hit(0, G4, 1, 0.11)] },
   /** A play worth looking up for: the same note, then a jump up. */
   good: { level: -27, hits: [hit(0, G4, 0.7, 0.1), hit(0.09, D5, 1, 0.2)] },
+  /** Someone's been caught out, and has to stop. Low, twice: everything else either stays put or moves about higher up. */
+  wrong: { level: -24.5, hits: [hit(0, G3, 0.9, 0.08), hit(0.13, G3, 1, 0.2)] },
+  /** Dice being thrown, one for each number of them. It takes the place of `play`. */
+  roll1: { level: -30, hits: clatter(1) },
+  roll2: { level: -29, hits: clatter(2) },
+  roll3: { level: -28, hits: clatter(3) },
+  roll4: { level: -28, hits: clatter(4) },
+  roll5: { level: -28, hits: clatter(5) },
+  roll6: { level: -28, hits: clatter(6) },
+  /** Something put to one side, or picked up again. The lightest touch there is. */
+  keep: { level: -31, hits: [hit(0, B4, 1, 0.05)] },
   turn: { level: -36, hits: [hit(0, D4, 1, 0.07)] },
   /** On your own phone. High, as phone speakers can't do low notes. */
   nudge: { level: -26, hits: [hit(0, G5, 0.75, 0.09), hit(0.13, G5, 1, 0.18)] },

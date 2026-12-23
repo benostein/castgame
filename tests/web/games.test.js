@@ -1,12 +1,21 @@
 // What the room and the TV count on from every game's pages, then each game's own sums and wording.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
+import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
+import { dialColour, dialView, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
+import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
+import * as mistitled from '../../web/games/mistitled/common.js';
+import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
+import { whoWon } from '../../web/shared/ui.js';
+import { COLOURS, INK, layout } from '../../web/games/doubletake/card.js';
+import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
+import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
 import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
 import { loudest, SOUNDS } from '../../web/shared/sound.js';
 import lobbyTune from '../../web/tv/tune.js';
@@ -62,11 +71,117 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('sketchit', draw, { ...draw, correct: [{}], phase: 'reveal' }), ['good', 'end']);
   assert.deepEqual(await sounds('sketchit', { ...draw, phase: 'reveal' }, { turn: 1, phase: 'choose' }), ['turn']);
   assert.deepEqual(await sounds('sketchit', { turn: 0 }, { over: true }), ['win']);
+  const title = { phase: 'title', lap: 0, at: 0, ready: [] };
+  assert.deepEqual(await sounds('mistitled', null, { phase: 'draw', lap: 0, at: 0, ready: [] }), ['start']);
+  assert.deepEqual(await sounds('mistitled', title, { ...title, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('mistitled', title, { ...title, phase: 'vote' }), ['start']);
+  assert.deepEqual(await sounds('mistitled', { ...title, phase: 'vote' }, { ...title, phase: 'reveal' }), ['end']);
+  assert.deepEqual(await sounds('mistitled', { ...title, phase: 'reveal' }, { ...title, at: 1 }), ['start']);
+  assert.deepEqual(await sounds('mistitled', title, { over: true }), ['win']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
+  const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
+  assert.deepEqual(await sounds('rummy', null, cards), ['start']);
+  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, cards), [], 'one off the pack');
+  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, { ...cards, lastMove: { type: 'pile' } }), ['play'], 'one off the pile');
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a'], ['b']] }), ['good']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a', 'b']] }), ['play']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, lastMove: { type: 'discard' } }), ['play', 'turn']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, lastMove: { type: 'timeout' } }), ['end', 'turn']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, phase: 'reveal', out: 'a' }), ['good']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, phase: 'reveal', out: null }), ['end'], 'the pack ran out');
+  assert.deepEqual(await sounds('rummy', { ...cards, phase: 'reveal' }, { ...cards, index: 1 }), ['turn']);
+  assert.deepEqual(await sounds('rummy', { ...cards, phase: 'reveal' }, { ...cards, phase: 'over', over: true }), ['win']);
   assert.deepEqual(await sounds('countdown', null, { index: 0, phase: 'pick' }), ['start']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'reveal' }, { index: 1, phase: 'pick' }), ['turn']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
+  const guess = { turn: 0, phase: 'guess', ready: [] };
+  assert.deepEqual(await sounds('harmony', null, { turn: 0, phase: 'write', ready: [] }), ['start']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'write', ready: ['a', 'b'] }, guess), ['start']);
+  assert.deepEqual(await sounds('harmony', guess, { ...guess, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('harmony', guess, { ...guess }), [], 'someone moved a pin');
+  assert.deepEqual(await sounds('harmony', guess, { turn: 0, phase: 'reveal' }), ['end']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'reveal' }, { ...guess, turn: 1 }), ['start']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'reveal' }, { over: true }), ['win']);
+  assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: ['a', 'b'] }), ['win']);
+  assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: [] }), ['end'], 'they did not get there');
+  const ready = { turn: 0, phase: 'ready', cards: [] };
+  const talk = { ...ready, phase: 'describe' };
+  const after = (...hows) => ({ ...talk, cards: hows.map((how) => ({ how })) });
+  assert.deepEqual(await sounds('tonguetied', null, ready), ['start']);
+  assert.deepEqual(await sounds('tonguetied', ready, talk), ['start']);
+  assert.deepEqual(await sounds('tonguetied', talk, after('got')), ['good']);
+  assert.deepEqual(await sounds('tonguetied', after('got'), after('got', 'buzzed')), ['wrong']);
+  assert.deepEqual(await sounds('tonguetied', talk, after('passed')), ['play']);
+  // The next person's up straight away, with the turn that's just ended still showing.
+  const next = (...hows) => ({ ...ready, turn: 1, last: after(...hows) });
+  assert.deepEqual(await sounds('tonguetied', talk, next('unsolved')), ['end']);
+  assert.deepEqual(await sounds('tonguetied', talk, next('got')), ['good', 'end'], 'on the buzzer');
+  assert.deepEqual(await sounds('tonguetied', talk, { ...next('got'), turn: 0, phase: 'recap' }), ['good', 'end'], 'the last turn');
+  assert.deepEqual(await sounds('tonguetied', next('buzzed'), next('passed')), [], 'taken back');
+  assert.deepEqual(await sounds('tonguetied', next('got'), { ...next('got'), turn: 2 }), ['turn'], 'they were skipped');
+  assert.deepEqual(await sounds('tonguetied', talk, { over: true }), ['win']);
+});
+
+test('High Five is heard when the dice land and when a box is filled', async () => {
+  const play = (was, now) => sounds('highfive', was, now);
+  const rolled = { turn: 3, rolls: 1, dice: [1, 2, 3, 4, 6], kept: [] };
+  const scored = { type: 'score', box: 'ones', points: 3, extra: 0, bonus: 0 };
+  assert.deepEqual(await play(null, { turn: 0, rolls: 0 }), ['start']);
+  assert.deepEqual(await play({ turn: 3, rolls: 0 }, rolled), ['roll5']);
+  assert.deepEqual(await play(rolled, { ...rolled, kept: [1] }), ['keep']);
+  assert.deepEqual(await play(rolled, { ...rolled }), [], 'something else about the room');
+  assert.deepEqual(await play(rolled, { turn: 3, rolls: 2, dice: [4, 4, 4, 4, 4], kept: [0, 1] }), ['roll3', 'good']);
+  const next = (last) => play(rolled, { turn: 4, rolls: 0, last: { ...scored, ...last } });
+  assert.deepEqual(await next(), ['play']);
+  assert.deepEqual(await next({ bonus: 35 }), ['good']);
+  assert.deepEqual(await next({ box: 'five', points: 50 }), ['good']);
+  assert.deepEqual(await next({ box: 'five', points: 0 }), ['play']);
+  assert.deepEqual(await next({ type: 'timeout' }), ['end']);
+  assert.deepEqual(await next({ type: 'skipped', box: null }), []);
+  assert.deepEqual(await play(rolled, { ...rolled, rolls: 0, over: true }), ['win'], 'stopped by the host');
+});
+
+test("High Five's last box stays up before what's next", async () => {
+  const { cues } = await import(new URL('highfive/tv.js', folder));
+  const { resultAt } = await import(new URL('highfive/player.js', folder));
+  const sides = [{ players: ['a'] }, { players: ['b'] }];
+  const p = { sides, turn: 4, rolls: 0, last: { at: 1000 }, over: false };
+  assert.deepEqual(cues(p), [['turn', 1000 + HOLD_MS]]);
+  assert.deepEqual(cues({ ...p, rolls: 1 }), [], "whoever's next didn't wait");
+  assert.deepEqual(cues({ ...p, turn: 0, last: null }), [], 'nobody has been yet');
+  const over = { ...p, turn: 26, over: true };
+  assert.deepEqual(cues(over), [['win', 1000 + HOLD_MS]]);
+  assert.equal(resultAt(over), 1000 + HOLD_MS, 'phones say who won when the TV does');
+  assert.deepEqual(cues({ ...p, over: true }), [], 'the host stopped it');
+  assert.equal(resultAt({ ...p, over: true }), 0);
+});
+
+test('High Five knows which dice were thrown', () => {
+  assert.equal(BOXES.length, 13);
+  assert.deepEqual(thrown({ dice: [1, 2, 3, 4, 5], kept: [1, 3] }), [0, 2, 4]);
+  assert.equal(isHighFive([2, 2, 2, 2, 2]), true);
+  assert.equal(isHighFive([2, 2, 2, 2, 3]), false);
+  assert.equal(isHighFive([]), false);
+});
+
+test('High Five knows how long until your turn', () => {
+  const alone = { turn: 4, sides: [{ players: ['a'] }, { players: ['b'] }, { players: ['c'] }] };
+  assert.deepEqual(['b', 'c', 'a'].map((id) => turnsUntil(alone, id)), [0, 1, 2]);
+  // a, d, b, d, c, d, a...
+  const teams = { turn: 1, sides: [{ players: ['a', 'b', 'c'] }, { players: ['d'] }] };
+  assert.deepEqual(['d', 'b', 'c', 'a'].map((id) => turnsUntil(teams, id)), [0, 1, 3, 5]);
+  assert.equal(turnsUntil({ ...alone, turn: 38 }, 'a'), null, "they've had their last");
+});
+
+test('Double Take is heard when a card turns up, is taken or goes', async () => {
+  const find = { phase: 'find', turned: 1 };
+  assert.deepEqual(await sounds('doubletake', { phase: 'ready', turned: 0 }, find), ['start']);
+  assert.deepEqual(await sounds('doubletake', find, find), [], 'a wrong tap');
+  assert.deepEqual(await sounds('doubletake', find, { phase: 'taken', turned: 1, taken: {} }), ['good']);
+  assert.deepEqual(await sounds('doubletake', find, { phase: 'taken', turned: 1, taken: null }), ['end']);
+  assert.deepEqual(await sounds('doubletake', { phase: 'taken', turned: 1 }, { phase: 'find', turned: 2 }), ['play']);
+  assert.deepEqual(await sounds('doubletake', { phase: 'taken' }, { phase: 'over', over: true }), ['win']);
 });
 
 test('Countdown can be heard turning things over', async () => {
@@ -81,24 +196,57 @@ test('Countdown can be heard turning things over', async () => {
   assert.deepEqual(deal.map(([name]) => name), [...Array(6).fill('play'), 'good']);
 });
 
+test('Mistitled goes through who was fooled, then the real title, before any points', async () => {
+  const { cues } = await import(new URL('mistitled/tv.js', folder));
+  const at = (age, more = {}) => ({
+    you: 'a', clockOffset: 0,
+    room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] },
+    public: {
+      phase: 'reveal', time: 30_000, deadline: Date.now() + 30_000 - age, steps: [2, 0], real: 0, knew: ['b'],
+      titles: [{ text: 'Real', by: [], votes: ['a'] }, { text: 'Fake', by: ['a'], votes: [] }, { text: 'Fooled', by: ['b'], votes: ['c'] }],
+      players: [{ id: 'a', score: 100, gain: 100 }, { id: 'b', score: 50, gain: 0 }], ...more,
+    },
+  });
+  const p = at(0).public;
+  assert.deepEqual(cues(p).map(([name, when]) => [name, when - (p.deadline - p.time)]), [['play', 1500], ['good', 5500]]);
+  assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
+  assert.deepEqual([0, 1600, 5600].map((age) => mistitled.stepsShown(at(age))), [0, 1, 2]);
+  assert.deepEqual(mistitled.standings(at(9000)).map((e) => [e.id, e.score, e.gain]), [['b', 50, 0], ['a', 0, 0]]);
+  assert.deepEqual(mistitled.standings(at(10_600)).map((e) => [e.id, e.score, e.gain]), [['a', 100, 100], ['b', 50, 0]]);
+  assert.deepEqual(mistitled.foundBy(p), ['a', 'b'], 'picking it or typing it');
+});
+
 const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
 const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
 
 test('music only plays while the clock is running', async () => {
-  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play']]) {
+  for (const [id, phase] of [
+    ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
+    ['tonguetied', 'describe'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+  ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
     assert.equal(music({ phase, paused: true }).on, false, id);
     assert.equal(music({ phase: 'reveal', paused: false }).on, false, id);
   }
-  const { music } = await import(new URL('crosstiles/tv.js', folder));
-  assert.equal(music({ timer: 60, deadline: 1, paused: false }).on, true);
-  assert.equal(music({ timer: 60, deadline: null, paused: true }).on, false);
-  assert.equal(music({ timer: 0, deadline: null, paused: false }), null, 'turns aren\'t timed');
+  for (const id of ['crosstiles', 'rummy', 'highfive']) {
+    const { music } = await import(new URL(`${id}/tv.js`, folder));
+    const phase = 'play';
+    assert.equal(music({ phase, timer: 60, deadline: 1, paused: false }).on, true, id);
+    assert.equal(music({ phase, timer: 60, deadline: null, paused: true }).on, false, id);
+    assert.equal(music({ phase, timer: 0, deadline: null, paused: false }), null, `${id}: turns aren't timed`);
+  }
+  const take = await import(new URL('doubletake/tv.js', folder));
+  assert.equal(take.music({ phase: 'taken', paused: false }).on, true, 'on through to the next card');
+  assert.equal(take.music({ phase: 'find', paused: true }).on, false);
+  assert.equal(take.music({ phase: 'ready', paused: false }).on, false);
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
-  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]]]) {
+  for (const [id, lengths] of [
+    ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90]],
+    ['mistitled', [25, 45, 60, 90, 120]],
+  ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {
       const { parts, beat } = arrange(tune, seconds);
@@ -110,7 +258,7 @@ test('tunes that end with the clock fill it exactly, at close to their own speed
 
 test('every note in every tune can be played, in its own part and under the winner', async () => {
   const winner = 10 ** (SOUNDS.win.level / 20);
-  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'crosstiles', 'sketchit', 'tileheist'].map(tuneOf))]) {
+  for (const tune of [lobbyTune, ...await Promise.all(games.map(tuneOf))]) {
     for (const [name, { beats: long, lines }] of Object.entries(tune.parts)) {
       for (const line of lines) {
         for (const [at, note] of hits(line, long)) {
@@ -154,6 +302,19 @@ test('Countdown says who won a round', () => {
   assert.equal(roundResult(reveal(0, { answers: [] })), 'Nobody answered');
 });
 
+test('Rummy folds long runs before it shrinks the cards', () => {
+  const run = ['AS1', '2S1', '3S1', '4S1', '5S1', '6S1'];
+  const set = ['7S1', '7H1', '7D1'];
+  assert.deepEqual(arrangeTable([run, set]), { size: 6.4, melds: [run, set] });
+  const crowded = arrangeTable([run, run, run, ...Array(9).fill(set)]);
+  assert.deepEqual(crowded.melds[0], ['AS1', null, '6S1']);
+  assert.ok(crowded.size >= 3.4 && crowded.size < 6.4);
+  for (const [people, cards] of [[1, 11], [3, 8], [5, 8], [6, 8]]) {
+    assert.ok(arrangeHands(Array(people).fill(Array(cards).fill('AS1'))).size >= 3.4, `${people} people left with ${cards}`);
+  }
+  assert.deepEqual(folded(['4H1', '5H1', '?1', '7H1', '8H1']).length, 5, 'a joker is there to be taken');
+});
+
 test('Sketch It counts letters, not gaps', () => {
   assert.equal(letterCount("___ ____-_'_"), 9);
 });
@@ -166,4 +327,139 @@ test('Tile Heist says which side won, whether or not it\'s a team', () => {
   assert.equal(title(null, [1], ['a', 'c'], ['b', 'd']), 'Bob & Di win');
   assert.equal(title('d', [0, 1], ['a', 'c'], ['b', 'd']), 'You & Bob and Ann & Cy tie');
   assert.equal(title('a', [], ['a'], ['b']), 'Nobody scored');
+});
+
+/** Harmony on the TV, part-way through a reveal: Bob gave the clue, Ann was spot on and Cy was well off. */
+const ringing = (age, more = {}) => ({
+  clockOffset: 0, room: { players: [['a', 'Ann'], ['b', 'Bob'], ['c', 'Cy']].map(([id, name], colour) => ({ id, name, colour })) },
+  public: {
+    phase: 'reveal', time: 9000, deadline: Date.now() + 9000 - age, giver: 'b', top: 'Up', bottom: 'Down', spot: 40, points: 5,
+    pins: [{ id: 'a', at: 41, points: 5 }, { id: 'c', at: 55, points: 1 }],
+    players: [{ id: 'a', score: 10 }, { id: 'b', score: 15 }, { id: 'c', score: 9 }], ...more,
+  },
+});
+/** The same with everyone sharing a dial, which they left at 46. */
+const sharing = (more) => ({ pins: undefined, dial: 46, points: 3, sides: [{ players: ['a', 'b', 'c'], score: 16 }], target: 12, ...more });
+
+test('Harmony shows the guesses, then the spot, then the points', async () => {
+  const shows = (age, more) => { const { spot, pins } = dialView(ringing(age, more)); return [pins.length, spot]; };
+  assert.deepEqual(shows(0), [0, null]);
+  assert.deepEqual(shows(1000), [2, null]);
+  assert.deepEqual(shows(2300), [2, 40], 'on its way there');
+  assert.ok(dialView(ringing(2700)).wind > 1400);
+  assert.equal(dialView(ringing(4300)).wind, 0);
+  assert.deepEqual(shows(0, { deadline: null }), [2, 40], 'paused: nothing left to wait for');
+  const scores = (age, more) => harmonyScores(ringing(age, more)).map((e) => [e.id ?? e.players.join(''), e.score, e.gain]);
+  assert.deepEqual(scores(3000), [['b', 10, 0], ['c', 8, 0], ['a', 5, 0]]);
+  assert.deepEqual(scores(5100), [['b', 15, 5], ['a', 10, 5], ['c', 9, 1]]);
+  const { cues } = await import(new URL('harmony/tv.js', folder));
+  const heard = (more) => { const p = ringing(0, more).public; return cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]); };
+  assert.deepEqual(heard(), [['play', 700], ['good', 4200]]);
+  assert.deepEqual(heard({ points: 1 }), [['play', 700], ['play', 4200]], 'nobody was close');
+  assert.deepEqual(heard({ pins: [], points: 0 }), [['play', 4200]]);
+  assert.deepEqual(heard(sharing()), [['good', 4200]]);
+  assert.deepEqual(cues(ringing(0, { deadline: null }).public), [], 'paused');
+});
+
+test("Harmony's dial shows a guess where it was left", () => {
+  const view = (more, you) => { const { at, rest, names } = dialView({ ...ringing(4300, more), you }); return [at, rest, names]; };
+  assert.deepEqual(view(), [null, null, true], 'on the TV it goes to the spot, with everyone round it');
+  assert.deepEqual(view({}, 'a'), [41, null, false], 'on your phone it stays with yours');
+  assert.deepEqual(view({}, 'b'), [null, null, false], 'and the clue giver has none');
+  for (const you of [undefined, 'a', 'b']) assert.deepEqual(view(sharing(), you), [46, 50, false]);
+  assert.deepEqual(view(sharing({ dial: 0 })), [0, 50, false]);
+  assert.deepEqual(view(sharing({ dial: undefined })), [null, 50, false], 'nobody touched it');
+
+  const state = ringing(0, sharing());
+  assert.equal(dialColour(state, 'a'), '', "everyone's");
+  assert.equal(dialColour(ringing(0), 'c'), 'seat-2', 'your own');
+  const teams = ringing(0, sharing({ target: undefined, sides: [{ players: ['c'] }, { players: ['a', 'b'] }] }));
+  assert.equal(dialColour(teams, 'c'), 'seat-0', "the clue giver's team's");
+  assert.deepEqual(harmonyScores(ringing(5100, sharing())).map((e) => [e.score, e.gain]), [[16, 3]]);
+  assert.deepEqual(harmonyScores(ringing(3000, sharing())).map((e) => [e.score, e.gain]), [[13, 0]]);
+});
+
+test('playing Harmony together, everyone wins or nobody does', () => {
+  const title = (more) => { const state = ringing(0, { over: true, ...more }); return whoWon(state, harmonyScores(state)); };
+  assert.equal(title(sharing({ winners: ['a', 'b', 'c'] })), 'Everyone wins');
+  assert.equal(title(sharing({ winners: [] })), 'Not this time');
+  assert.equal(title(sharing({ winners: ['a', 'b'], sides: [{ players: ['a', 'b'], score: 16 }] })), 'You both win');
+  assert.equal(title({ winners: ['b'] }), 'Bob wins');
+  assert.equal(title({ sides: [{ players: ['a', 'b'] }, { players: ['c'] }], winners: ['a', 'b'] }), 'Ann & Bob win');
+});
+
+test('the zones on a dial are the same either side', () => {
+  assert.deepEqual([40, 43, 44, 49, 50, 57, 58, 37, 31, 22].map((at) => zoneAt(ZONES, at, 40)), [0, 0, 1, 1, 2, 2, -1, 0, 1, -1]);
+});
+
+test('names round a dial never overlap and stay by their marks', () => {
+  assert.deepEqual(spread([], 10, 0, 100), []);
+  assert.deepEqual(spread([80, 20], 10, 0, 100), [80, 20], 'plenty of room');
+  assert.deepEqual(spread([50, 50], 10, 0, 100), [45, 55], 'shared out either side');
+  assert.deepEqual(spread([0, 0, 0], 10, 0, 100), [0, 10, 20], 'kept in the room there is');
+  assert.deepEqual(spread([100, 99], 10, 0, 100), [100, 90]);
+  for (const crowd of [Array(8).fill(97), [1, 2, 3, 50, 51, 52, 98, 99], [30, 10, 31, 12, 90, 11, 29, 9]]) {
+    const places = spread(crowd, 11, 0, 100).sort((a, b) => a - b);
+    assert.ok(places[0] >= 0 && places[7] <= 100.001, `${places}`);
+    assert.ok(places.every((at, i) => !i || at - places[i - 1] >= 10.999), `${places}`);
+  }
+});
+
+test('a finger turns the dial to where it is, and past the end is the end', () => {
+  assert.equal(turnedTo(0, -1), 50, 'straight up');
+  assert.equal(turnedTo(-1, 1), 0);
+  assert.equal(turnedTo(1, 1), 100);
+  assert.equal(turnedTo(-1, 0), 17);
+  assert.equal(turnedTo(-0.1, 1), 0, 'in the gap, nearer the start');
+  assert.equal(turnedTo(0.1, 1), 100);
+});
+
+test('Tongue Tied adds up a turn', () => {
+  const cards = [{ how: 'got', by: 'b' }, { how: 'passed' }, { how: 'got', by: 'c' }, { how: 'buzzed', by: 'd', said: 'sand' }, { how: 'unsolved' }];
+  assert.equal(tally(cards), '2 right, 1 slip');
+  assert.equal(tally([]), 'none right');
+  assert.deepEqual([...gains({ describer: 'a', cards })], [['a', 1], ['b', 1], ['c', 1]]);
+  assert.deepEqual([...gains({ describer: 'b', cards: [], last: { describer: 'a', cards } })], [['a', 1], ['b', 1], ['c', 1]], 'still there while the next person gets ready');
+  assert.deepEqual([...gains({ describer: 'a', cards: [{ how: 'got' }] })], [['a', 1]], 'in teams nobody says who');
+  const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] }, public: { describer: 'a' } };
+  assert.deepEqual([cards[0], cards[3], { how: 'got' }].map((card) => whatHappened(state, 'a', card)), ['You got it', 'Ann said “sand”', '']);
+});
+
+/** How far apart two colours are in brightness, the way WCAG counts it: 1 for the same, 21 for black and white. */
+function contrast(a, b) {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const [dim, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dim + 0.05);
+}
+
+test('Double Take\'s pictures stand out from the card, and the lines on them from the colours', () => {
+  const card = readFileSync(new URL('../../web/shared/tokens.css', import.meta.url), 'utf8').match(/--tile: (#\w{6});/)[1];
+  assert.ok(contrast(INK, card) > 7, 'every picture has an ink outline');
+  for (const [name, colour] of Object.entries(COLOURS)) {
+    assert.ok(contrast(INK, colour) > 4.5, `ink on ${name}`);
+    assert.ok(contrast(card, colour) > 1.3, `${name} on the card`);
+  }
+  assert.equal(new Set(PICTURES.map(([name]) => name)).size, PICTURES.length);
+  for (const [name, colour, areas, blank, lines] of PICTURES) {
+    assert.ok(COLOURS[colour] && areas && lines, name);
+    // A browser stops drawing at the first thing it can't read, and says nothing.
+    for (const d of [areas, blank, lines]) assert.doesNotMatch(d, /[a-z],|[^\d\s,.a-z-]/i, name);
+  }
+});
+
+test('Double Take\'s pictures never touch each other or the edge, and are all big enough to tap', () => {
+  for (const many of [6, 8]) {
+    for (let card = 0; card < 300; card++) {
+      const pictures = Array.from({ length: many }, (_, i) => (card * 31 + i * (7 + (card % 11))) % 57);
+      const spots = layout(pictures);
+      spots.forEach((a, i) => {
+        assert.ok(Math.hypot(a.x, a.y) + a.r < 0.97, `${pictures} is off the edge`);
+        // On a card 340 across, which is a small phone.
+        assert.ok(a.r * 1.86 * 170 > 64, `${a.r} is too small for a finger`);
+        for (const b of spots.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) - 0.01, `${pictures} overlap`);
+      });
+    }
+  }
 });

@@ -166,7 +166,7 @@ class CountdownTest {
         // A second tap, or one that crossed with the time running out, mustn't skip the answers as well.
         assertTrue(s.skip(50_300))
         assertEquals(Phase.REVEAL, s.state.phase)
-        assertTrue(s.skip(50_000 + Countdown.LATE_SKIP_MS))
+        assertTrue(s.skip(50_000 + Clock.LATE_SKIP_MS))
         assertEquals(1, s.state.index)
     }
 
@@ -540,7 +540,7 @@ class CountdownTest {
         val started = s.nextDeadline()!! - Countdown.PICK_MS
         assertTrue(s.skip(started + 300))
         assertEquals(Phase.PICK to "", s.state.phase to s.state.letters)
-        assertTrue(s.skip(started + Countdown.LATE_SKIP_MS))
+        assertTrue(s.skip(started + Clock.LATE_SKIP_MS))
         assertEquals(Phase.THINK, s.state.phase)
     }
 

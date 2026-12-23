@@ -1,0 +1,36 @@
+/* Dice (dice.js). Everything's in em, and one die is 1em. Margins rather than gap, for old Chromecasts. */
+
+/* Over whatever's below them, as that's where they're thrown from. */
+.dice { position: relative; z-index: 1; display: flex; justify-content: center; }
+.die { position: relative; flex: none; width: 1em; height: 1em; min-height: 0; margin: 0 0.1em; padding: 0; border: 0; border-radius: 0.2em; background: none; font-size: inherit; }
+/* It's always opaque: a die you can't tap is still a die. */
+.die:disabled { color: inherit; }
+
+/* Where it goes: all there is until it's rolled, and what's left behind when it's picked up. */
+.die .place { position: absolute; top: 0.02em; right: 0.02em; bottom: 0.02em; left: 0.02em; border-radius: 0.2em; background: var(--surface); }
+
+.die .hold, .die .face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+/* Over every empty place, not only its own. */
+.die .hold { z-index: 1; }
+.die .face { border-radius: 0.2em; background-color: var(--tile); --pip: var(--tile-ink) 0.095em, transparent 0.107em; }
+.die.blank .face { visibility: hidden; }
+/* Drawn while it's in the air (cube.js), with room to turn. */
+.die canvas { display: none; position: absolute; top: -0.25em; left: -0.25em; width: 1.5em; height: 1.5em; will-change: transform; }
+.die.flying canvas { display: block; }
+.die.flying .face { visibility: hidden; }
+
+/* Pips are painted on, so a die is one thing to draw rather than seven. */
+.f1 { background-image: radial-gradient(circle at 50% 50%, var(--pip)); }
+.f2 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f3 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 50% 50%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f4 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 27%, var(--pip)), radial-gradient(circle at 27% 73%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f5 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 27%, var(--pip)), radial-gradient(circle at 50% 50%, var(--pip)), radial-gradient(circle at 27% 73%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f6 { background-image: radial-gradient(circle at 27% 25%, var(--pip)), radial-gradient(circle at 73% 25%, var(--pip)), radial-gradient(circle at 27% 50%, var(--pip)), radial-gradient(circle at 73% 50%, var(--pip)), radial-gradient(circle at 27% 75%, var(--pip)), radial-gradient(circle at 73% 75%, var(--pip)); }
+
+/* Staying put: ringed, with a gap so it shows on the cream. Close in, so two together don't touch. */
+.die::after { content: ""; position: absolute; top: -0.075em; right: -0.075em; bottom: -0.075em; left: -0.075em; border: 0.05em solid var(--ring, var(--seat)); border-radius: 0.27em; opacity: 0; transform: scale(0.94); pointer-events: none; transition: opacity 120ms ease-out, transform 180ms var(--ease-out); }
+.die.kept::after { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .die::after { transform: none; transition: opacity 120ms ease-out; }
+}

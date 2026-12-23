@@ -6,11 +6,14 @@
 // Each screen is built once per round and then updated in place: rebuilding would lose the word
 // someone is half-way through whenever anyone else keeps theirs.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, listNames, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
+import {
+  createScreens, createStatusBar, createWarning, finalScores, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, nextRoundLabel, playerOf, say,
+  scoreList, watchingLine,
+} from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
-import { actionButton, iconButton, say, setEnabled } from './controls.js';
+import { actionButton, iconButton, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
 import { createSums } from './sums.js';
 
@@ -22,8 +25,7 @@ const MOST_TRIES = 3;
 
 export function mount(root, api) {
   let state = null;
-  let screen = null;   // { key, update(), tick?() }
-  let ticker = 0;
+  let again = 0;   // timer
 
   loadStyle();
   const bar = createStatusBar();
@@ -33,8 +35,8 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const inGame = () => pub().players.some((p) => p.id === state.you);
-  const isHost = () => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
+  const inGame = () => isPlaying(state);
+  const isHost = () => hosting(state);
 
   function mode() {
     const p = pub();
@@ -51,37 +53,13 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!pub()) return;
-    draw();
-    // Left running between updates: starting it again on each one would hold up the word that's sent
-    // at zero, just when everyone else's are arriving.
-    if (!pub().deadline) {
-      clearInterval(ticker);
-      ticker = 0;
-    } else if (!ticker) {
-      ticker = setInterval(tick, 200);
-    }
-  }
-
-  function draw() {
-    const key = `${mode()}:${pub().index}`;
-    if (screen?.key !== key) {
-      const changed = Boolean(screen);
-      main.replaceChildren();
-      main.scrollTop = 0;
-      screen = { key, ...SCREENS[mode()]() };
-      if (mode() === 'pick' || mode() === 'choose') api.nudge();
-      // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      else if (changed && mode() === pub().round) navigator.vibrate?.(60);
-    }
-    screen.update();
-    renderTop();
+    screens.update(pub());
+    // An answer that got lost goes again, but not until it's had time to arrive, and there may be no more news by then.
+    clearTimeout(again);
+    again = setTimeout(() => screens.update(pub()), RESEND_MS + 50);
   }
 
   function tick() {
-    // The reveal opens up part-way through, with nothing new from the host.
-    if (screen.key !== `${mode()}:${pub().index}`) return draw();
-    screen.tick?.();
-    renderTop();
     const p = pub();
     if (p.phase === 'think' && inGame() && !priv().out) warn(state, p.index);
   }
@@ -102,10 +80,10 @@ export function mount(root, api) {
       if (!a || p.round === 'conundrum') return h('span.said');
       const cls = a.points ? '.won' : '';
       if (p.round === 'numbers') return h(`span.said${cls}`, `${a.value} \u00b7 ${describeAway(a.away)}`);
-      return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.cd-unseen', ' not a word'));
+      return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.unseen', ' not a word'));
     };
     return scoreList(state, standings(state), {
-      extra: answers && ((entry) => [said(entry.id), h('span.gain', entry.gain ? `+${entry.gain}` : '')]),
+      extra: answers && ((entry) => said(entry.id)),
     });
   }
 
@@ -130,9 +108,9 @@ export function mount(root, api) {
   }
 
   /** For the host, when someone's taking ages over their word or has wandered off. */
-  const hurry = () => h('div.cd-next', h('button.primary', { onclick: () => api.room({ t: 'skip' }) }, 'Show the answers'));
+  const hurry = () => h('div.cd-next', moveOnButton(api, 'Show the answers'));
 
-  const SCREENS = {
+  const BUILDERS = {
     /** Your turn to choose the letters or numbers. */
     pick() {
       if (pub().round === 'numbers') {
@@ -185,7 +163,7 @@ export function mount(root, api) {
 
     letters() {
       const found = h('div.cd-found');
-      const spoken = h('p.cd-unseen', { role: 'status' });
+      const spoken = h('p.unseen', { role: 'status' });
       const keep = actionButton('button.primary', 'Keep', keepWord);
       let order = [];     // the host's list, newest first, so the one just kept is always in sight
       let waiting = [];   // kept here, but the host hasn't said it has them
@@ -379,14 +357,9 @@ export function mount(root, api) {
 
     result() {
       const box = h('div.cd-screen.cd-result');
-      const next = h('button.primary', { onclick: () => api.room({ t: 'skip' }) });
+      const next = moveOnButton(api);
       main.append(box);
-      // It goes on by itself in the end, so the host can see how long there is.
-      function tick() {
-        const p = pub();
-        const left = p.deadline ? ` (${secondsLeft(p.deadline, state.clockOffset)})` : '';
-        next.textContent = (p.index + 1 < p.rounds ? 'Next round' : 'See who won') + left;
-      }
+      const tick = () => { next.textContent = nextRoundLabel(state); };
       return {
         tick,
         update() {
@@ -402,16 +375,26 @@ export function mount(root, api) {
 
     /** What happens next is up to the room, in the strip under this. */
     over() {
-      const box = h('div.cd-screen');
-      main.append(box);
-      return { update() { fill(box, hero(h('p.cd-big.cd-won', resultTitle(namesFor(state, pub().winners)))), scoreboard()); } };
+      return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
+
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    part: () => pub().index,
+    each: renderTop,
+    began(name, was) {
+      if (name === 'pick' || name === 'choose') api.nudge();
+      // Everyone starts together, and the TV has a sound for that, so phones only buzz.
+      else if (was && name === pub().round) navigator.vibrate?.(60);
+    },
+  });
 
   return {
     update,
     unmount() {
-      clearInterval(ticker);
+      clearTimeout(again);
+      screens.stop();
       state = null;
       root.replaceChildren();
     },

@@ -1,4 +1,4 @@
-package com.castgame.engine.sketchit
+package com.castgame.engine.words
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

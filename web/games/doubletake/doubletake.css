@@ -1,0 +1,106 @@
+/* Double Take: the card, then the phone, then the TV. The TV part sticks to margins rather than flex gap,
+   because old Chromecasts run old browsers. */
+
+/* ---------- The card ---------- */
+
+/* As wide as whatever it's in. The padding keeps it round without aspect-ratio. */
+.dt-card { position: relative; width: 100%; border-radius: 50%; background: var(--tile); }
+.dt-card::before { content: ""; display: block; padding-top: 100%; }
+.dt-picture { position: absolute; display: block; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; transition: opacity 200ms ease-out; }
+.dt-turn, .dt-picture svg { display: block; width: 100%; height: 100%; }
+
+/* The match, ringed in the colour of whoever got it. The rest fade back but stay readable. */
+.dt-picture::before { content: ""; position: absolute; top: -4%; left: -4%; width: 108%; height: 108%; border-radius: 50%; border: 0 solid var(--tile-ink); opacity: 0; }
+.dt-card.ringed .dt-picture { opacity: 0.22; }
+.dt-card.ringed .dt-picture.match { opacity: 1; }
+.dt-card.ringed .dt-picture.match::before { opacity: 1; background: var(--seat, #fff); border-width: var(--line, 4px); animation: dt-ring 300ms var(--ease-out); }
+.dt-picture.match .dt-turn { position: relative; }
+
+@keyframes dt-ring {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* How it's played. */
+.dt-demo { display: flex; justify-content: center; text-align: center; }
+.dt-demo > div { --seat: #f2c744; }
+.dt-demo .match::before { animation-delay: 900ms !important; animation-fill-mode: backwards !important; }
+.dt-demo .dt-picture:not(.match) { animation: dt-fade 300ms 900ms ease-out backwards; }
+@keyframes dt-fade { from { opacity: 1; } }
+
+/* ---------- Phone ---------- */
+
+.dt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.dt-player > * { flex-shrink: 0; }
+
+.dt-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; text-align: center; }
+.dt-with { margin: 0; font-size: 17px; color: var(--text-2); }
+.dt-with b { display: block; font-size: 28px; font-weight: 600; color: var(--seat, var(--text)); }
+.dt-with span { display: block; margin-top: 4px; }
+.dt-player .dt-demo { --line: 3px; width: 100%; }
+.dt-player .dt-demo > div { width: 44%; max-width: 200px; margin: 0 6px; }
+.dt-player .dt-demo p { margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
+.dt-how { max-width: 17em; margin: 0; font-size: 20px; font-weight: 500; }
+.dt-how span { display: block; margin-top: 10px; font-size: 15px; font-weight: 400; color: var(--text-2); }
+.dt-countdown { font-size: 72px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* The card is as wide as the phone, unless that would push what's under it off a short one. */
+.dt-frame { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
+.dt-player .dt-frame .dt-card { max-width: calc(100vh - 260px); max-width: calc(100dvh - 220px); touch-action: none; transition: background-color 150ms ease-out; }
+/* Yours now: it comes in from the TV's direction, ready to play from the first frame. */
+.dt-player .dt-card.new { animation: dt-win 300ms var(--ease-out); }
+/* Out until the next card. The one that was wrong stays lit, as a finger can land between two. */
+.dt-player .dt-card.out { background: #55534f; }
+.dt-player .dt-card.out .dt-picture { opacity: 0.35; }
+.dt-player .dt-card.out .dt-picture.wrong { opacity: 1; }
+.dt-player .dt-card.out .dt-picture.wrong::before { opacity: 1; background: var(--tile); border: 3px solid var(--danger); }
+.dt-player .dt-picture.wrong .dt-turn { position: relative; }
+.dt-player button.dt-picture { cursor: pointer; transition: opacity 200ms ease-out, transform 120ms var(--ease-out); -webkit-tap-highlight-color: transparent; }
+.dt-player button.dt-picture:active { transform: scale(0.96); }
+.dt-picture.wrong { animation: dt-shake 350ms ease-out; }
+
+.dt-note { height: 84px; padding: 4px 16px 0; text-align: center; font-size: 17px; color: var(--text-2); }
+.dt-note b { display: block; font-size: 22px; font-weight: 600; color: var(--seat, var(--text)); }
+.dt-note b.bad { color: var(--danger); }
+.dt-note span { display: block; margin-top: 4px; }
+
+.dt-over { padding: 0 16px; }
+
+@keyframes dt-win {
+  from { transform: translateY(-25%) scale(0.8) rotate(-8deg); }
+}
+@keyframes dt-shake {
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+/* ---------- TV ---------- */
+
+/* The board goes over the scores, so a card can land on one. The z-index here keeps that inside the game,
+   under the join code. */
+.dt-tv { --line: 1vh; position: relative; z-index: 0; height: 100%; }
+.dt-tv-board { z-index: 1; }
+/* A pile: the edges of up to two more cards show under the one in play, until it's the last. */
+.dt-tv-board .dt-card, .dt-pile { position: absolute; top: 0; left: 1vh; width: 88vh; }
+.dt-tv-board .dt-card { will-change: transform; }
+.dt-pile { height: 88vh; border-radius: 50%; }
+.dt-pile[data-left="1"] { box-shadow: 0 1vh 0 #bdb7aa; }
+.dt-pile[data-left="2"] { box-shadow: 0 1vh 0 #bdb7aa, 0 2vh 0 #8f8a80; }
+/* It's got an edge of its own while it's over another. */
+.dt-tv-board .dt-card + .dt-card { box-shadow: 0 0 0 0.5vh #bdb7aa; }
+.dt-landed { animation: dt-land 350ms var(--ease-out); transform-origin: 100% 50%; }
+
+.dt-tv-ready { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dt-tv-ready .dt-demo > div { width: 42vh; margin: 0 1.5vh; }
+.dt-tv-ready .dt-demo p { margin: 2vh 0 0; font-size: var(--tv-text); color: var(--text-2); }
+.dt-tv-ready > p { margin: 4vh 0 0; font-size: var(--tv-heading); font-weight: 500; }
+.dt-tv-ready > p span { display: block; margin-top: 1.4vh; font-size: var(--tv-text); font-weight: 400; color: var(--text-2); }
+.dt-tv-countdown { margin-top: 2.4vh; font-size: 13vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+@keyframes dt-land {
+  40% { transform: scale(1.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-card, .dt-card.ringed .dt-picture.match::before, .dt-demo .dt-picture, .dt-picture.wrong, .dt-landed { animation: none !important; }
+}

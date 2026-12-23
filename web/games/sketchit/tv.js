@@ -3,16 +3,15 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { createClockBar, createScoreRows, playerOf, podium, teamName } from '../../shared/ui.js';
-import { blanksWidth, guessers, loadStyle, refill, renderBlanks, standings } from './common.js';
+import { createClockBar, createScoreRows, playerOf, podium, refill, scoreEntries, standings, teamName, wordSize } from '../../shared/ui.js';
+import { blanksWidth, guessers, loadStyle, renderBlanks } from './common.js';
 import tune from './tune.js';
 
 // The word is on one line, so it's smaller when it's long. In vh.
-const WORD_WIDTH = 64;
+const WORD_WIDTH = 66;
+const BLANKS_WIDTH = 64;
 const BLANKS_MOST = 6.4;
 const ANSWER_MOST = 7.5;
-/** About how wide a capital is, in em, on the generous side. */
-const CAPITAL = 0.68;
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -70,12 +69,8 @@ export function mount(root) {
     const p = state.public;
     const gains = new Map((p.correct || []).map((c) => [c.id, c.points]));
     if (p.drawer && p.drawerPoints) gains.set(p.drawer, p.drawerPoints);
-    scores.update(state, standings(p).map((e) => {
-      const ids = e.players || [e.id];
-      // What they just got, shown while the drawing is on and through the reveal.
-      const gain = ids.reduce((sum, id) => sum + (gains.get(id) || 0), 0);
-      return { ids, score: e.score, note: gain ? `+${gain}` : '', got: p.correct?.some((c) => ids.includes(c.id)) };
-    }));
+    // What they just got is there while the drawing is on and through the reveal.
+    scores.update(state, scoreEntries(p, gains, (ids) => ({ got: p.correct?.some((c) => ids.includes(c.id)) })));
   }
 
   /** Who got it, once the word's out. The ticks say who if it was a few of them. */
@@ -94,18 +89,17 @@ export function mount(root) {
     who.replaceChildren(h('span.name', drawer.name),
       p.phase === 'choose' ? ' is choosing' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
     // Only one team can guess, so say which.
-    guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} guessing` : '';
+    guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} ${guessers(p).length > 1 ? 'are' : 'is'} guessing` : '';
 
     // Skipped before there was a word, there's nothing to show for it.
     const reveal = p.phase === 'reveal' && Boolean(p.word);
     word.className = `si-tv-word${reveal ? ' reveal' : ''}`;
     if (reveal) {
-      const size = Math.min(ANSWER_MOST, WORD_WIDTH / (p.word.length * CAPITAL));
       refill(word, h('div.si-label', p.skipped ? 'Skipped' : 'It was'),
-        h('div.si-answer', { style: `font-size: ${size}vh` }, p.word), h('div.si-tv-got', whoGotIt()));
+        h('div.si-answer', { style: `font-size: ${wordSize(p.word, WORD_WIDTH, ANSWER_MOST)}` }, p.word), h('div.si-tv-got', whoGotIt()));
     } else if (p.phase === 'draw') {
       renderBlanks(blanks, p.blanks);
-      blanks.style.fontSize = `${Math.min(BLANKS_MOST, WORD_WIDTH / blanksWidth(p.blanks))}vh`;
+      blanks.style.fontSize = `${Math.min(BLANKS_MOST, BLANKS_WIDTH / blanksWidth(p.blanks))}vh`;
       if (!word.contains(blanks)) word.replaceChildren(blanks);
     } else {
       word.replaceChildren();

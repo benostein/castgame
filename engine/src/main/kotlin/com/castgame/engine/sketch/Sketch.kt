@@ -1,8 +1,12 @@
 package com.castgame.engine.sketch
 
+import com.castgame.engine.ActionResult
+import com.castgame.engine.GARBLED
+import com.castgame.engine.string
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.intOrNull
@@ -32,6 +36,9 @@ object Sketch {
     const val MAX_POINTS = 2000
     const val MAX_STROKE_POINTS = 1000
     const val MAX_STROKE_MS = 60_000
+
+    /** The kinds of action the pad sends. [Drawing.edit] takes them. */
+    val EDITS = setOf("stroke", "undo", "clear")
 
     private const val HEADER = 3
 
@@ -73,6 +80,21 @@ data class Drawing(val strokes: List<List<Int>> = emptyList()) {
     }
 
     fun undo(): Drawing = Drawing(strokes.dropLast(1))
+
+    /** Does what the pad has sent, one of [Sketch.EDITS], and hands the drawing it makes to [keep]. */
+    fun edit(action: JsonObject, keep: (Drawing) -> Unit): ActionResult {
+        val edited = when (action.string("type")) {
+            "stroke" -> {
+                val stroke = Sketch.parseStroke(action["s"]) ?: return ActionResult.Rejected(GARBLED)
+                add(stroke) ?: return ActionResult.Rejected("The page is full. Undo or clear to draw more.")
+            }
+            "undo" -> undo()
+            "clear" -> Drawing()
+            else -> return ActionResult.Rejected(GARBLED)
+        }
+        keep(edited)
+        return ActionResult.Ok
+    }
 
     fun toJson(): JsonArray = buildJsonArray {
         for (stroke in strokes) add(buildJsonArray { stroke.forEach { add(JsonPrimitive(it)) } })

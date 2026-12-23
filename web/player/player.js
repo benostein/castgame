@@ -7,7 +7,7 @@
 // Around a game, every phone has the same bar along the top and, once it's over, the same strip
 // along the bottom saying what happens next. Only what the host can do in them differs.
 
-import { connect, fill, h } from '../shared/client.js';
+import { connect, fill, h, hostNow } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
@@ -19,9 +19,10 @@ const toastEl = document.getElementById('toast');
 const sheet = document.getElementById('sheet');
 
 let state = null;
-let game = null;       // { key, view } for the mounted game module
+let game = null;       // { key, view, resultAt } for the mounted game module
 let gameLoading = null;  // key of the game being loaded
 let toastTimer = 0;
+let afterwards = 0;      // the timer for a result the TV hasn't got to yet
 let screen = '';         // the screen showing now, so only a change of screen animates
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let seen = null;         // ids of players already drawn, so only someone new slides in
@@ -438,6 +439,7 @@ const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.
 const loadGame = (id) => import(`../games/${id}/player.js`);
 
 function unmountGame() {
+  clearTimeout(afterwards);
   game?.view.unmount?.();
   game = null;
 }
@@ -478,7 +480,7 @@ function renderGame() {
         sounds.play('nudge');
       },
     });
-    game = { key, view };
+    game = { key, view, resultAt: module.resultAt };
     renderAroundGame();
     view.update(state);
   }).catch((e) => {
@@ -516,7 +518,11 @@ function renderAroundGame() {
   if (!skip.hidden) skip.textContent = `Skip ${gone.name}`;
   more.hidden = !isHost || over;
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
-  renderAfter(after, over, isHost);
+  // Some games let the TV finish first, so what's next doesn't say it's over before the result does.
+  clearTimeout(afterwards);
+  const wait = over && game ? (game.resultAt?.(state.public) ?? 0) - hostNow(state) : 0;
+  if (wait > 0) afterwards = setTimeout(renderAroundGame, wait);
+  renderAfter(after, over && wait <= 0, isHost);
 }
 
 /** What's next: up to the host, so everyone else is told they're waiting for that. */
@@ -529,8 +535,8 @@ function renderAfter(after, over, isHost) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-/** Who the game is waiting for, unless it's this player: the game itself has a way for them to move on. */
-const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn && p.id !== state.you);
+/** Who the game is waiting for, which can be the host. */
+const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn);
 
 // One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
@@ -623,7 +629,7 @@ function renderMenu() {
     onclick: () => client.send({ t: 'audio', [plays]: state[plays] === false }),
   }, label, h('span.track'));
   fillSheet(picked().name,
-    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
+    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),

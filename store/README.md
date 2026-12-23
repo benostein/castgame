@@ -22,7 +22,7 @@ npm run states       # plays the moments again, into states/ (needs the JDK, lik
 
 | To change | Edit |
 | --- | --- |
-| Headlines, sublines, slide order, what's shown | `config.js` > `slides`, `foldables` |
+| Headlines, sublines, slide order, what's shown | `config.js` > `slides`, `foldables`, and `spares` for slides only the README has |
 | What's hidden or enlarged on a page | `config.js`, a page's `css` |
 | Backgrounds and highlight colours | `config.js` > `looks` |
 | What's typed, tapped or traced on a phone | `config.js`, a phone's `act` (listed in `src/feed.js`) |
@@ -40,7 +40,7 @@ The QR code on the joining slide goes to the Play listing, in case somebody scan
 
 ## Drawings
 
-`drawings/` has the Sketch It pictures as strokes, in the format from `web/shared/sketch/sketch.js`. To use your own, draw it in Sketch It at `/dev/` on the dev server, copy the strokes from the message log into the file, then run `npm run states`.
+`drawings/` has the Sketch It and Mistitled pictures as strokes, in the format from `web/shared/sketch/sketch.js`. To use your own, draw it in Sketch It at `/dev/` on the dev server, copy the strokes from the message log into the file, then run `npm run states`.
 
 ## Foldable screenshots
 
@@ -50,7 +50,7 @@ Play asks for 3 to 8: one of the unfolded screen at 1:1, one unfolded at 4:3, an
 | --- | --- | --- |
 | `fold-01-games-night.png` | Unfolded 1:1 (required) | Unfolded |
 | `fold-02-scan-to-join.png` | Unfolded 4:3 (required) | Unfolded |
-| `fold-03-four-games.png` | Extra, 3:4 | Unfolded |
+| `fold-03-games.png` | Extra, 3:4 | Unfolded |
 | `fold-04-tile-heist.png` | Folded outer screen 10:16 (required) | Folded |
 | `fold-05-sketch-it.png` | Extra, 16:10 | Unfolded |
 
@@ -58,11 +58,11 @@ The device is sized like a Galaxy Z Fold (`FOLD_DP` in `src/app-ui.js`), and the
 
 ## Play's rules
 
-2 to 8 phone screenshots, each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
+2 to 8 phone screenshots (there are 8, so any more go in `spares`), each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
 
 ## README images
 
 `npm run render:readme` writes two images to `docs/images/` for the top-level README. Run it again after changing a slide they show.
 
 - `banner.png` (1280 x 640) also suits the repo's social preview (GitHub > Settings > Social preview).
-- `screenshots.png` is the slides listed in `readme.strip`, see-through around them so it works in light and dark mode.
+- `screenshots.png` is the slides listed in `readme.strip`, one for each game, see-through around them so it works in light and dark mode.

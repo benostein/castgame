@@ -13,10 +13,10 @@
 // always what this screen shows.
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
+import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createWarning, nameFor, namesFor, playerOf, points, ranked, reducedMotion, replay, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
-import { createDrag } from './drag.js';
+import { createWarning, finalScores, isPlaying, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
+import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
 import { createZoom } from './zoom.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -64,7 +64,7 @@ export function mount(root, api) {
   const pub = () => state.public;
   const player = (id) => playerOf(state, id);
   const nameOf = (id) => nameFor(state, id);
-  const inGame = () => pub().players.some((p) => p.id === state.you);
+  const inGame = () => isPlaying(state);
   const myTurn = () => !pub().over && pub().turn === state.you;
 
   function update(next) {
@@ -245,7 +245,8 @@ export function mount(root, api) {
         el: h(`div.ct.ct-drag-tile${blank ? '.blank' : ''}`,
           h('span.letter', letter),
           !blank && letter && h('span.value', String(pub().values[letter]))),
-        size,
+        width: size,
+        height: size,
       };
     },
 
@@ -373,21 +374,12 @@ export function mount(root, api) {
   }
 
   function shuffle() {
-    const before = new Map([...rackTiles].map(([id, el]) => [id, el.getBoundingClientRect().left]));
     for (let i = slots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [slots[i], slots[j]] = [slots[j], slots[i]];
     }
-    render();
-    // Slide each tile from where it was to where it is now, so you can see the rack mix.
-    if (reducedMotion()) return;
-    for (const [id, el] of rackTiles) {
-      const dx = (before.get(id) ?? 0) - el.getBoundingClientRect().left;
-      if (dx && el.animate) {
-        el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }],
-          { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
-      }
-    }
+    // So you can see the rack mix.
+    slide(rackTiles.values(), render);
   }
 
   function startSwap() {
@@ -547,8 +539,7 @@ export function mount(root, api) {
       return;
     }
     overlay.replaceChildren(h('div.ct-sheet',
-      h('h2', resultTitle(namesFor(state, p.winners))),
-      scoreList(state, ranked(p.players), {
+      finalScores(state, ranked(p.players), {
         extra: ({ adjustment }) => (adjustment ? h('span.adjust', `${signed(adjustment)} for tiles left`) : null),
       }),
       h('button.quiet', { onclick: () => { resultsDismissed = true; showResults(false); } }, 'See the board')));

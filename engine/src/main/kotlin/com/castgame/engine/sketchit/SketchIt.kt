@@ -7,14 +7,20 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Rota
 import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
 import com.castgame.engine.sketch.Drawing
 import com.castgame.engine.sketch.Sketch
+import com.castgame.engine.score
 import com.castgame.engine.string
-import com.castgame.engine.withTheMost
+import com.castgame.engine.typed
+import com.castgame.engine.words.Guesses
+import com.castgame.engine.words.Levels
+import com.castgame.engine.words.Match
+import com.castgame.engine.words.fresh
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -44,7 +50,7 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
     // Two works: you take turns drawing for each other. More is livelier.
     override val players = 2..8
 
-    override val options = listOf(WORDS, GUESSES, TIME, LAPS, TEAMS)
+    override val options = listOf(Levels.OPTION, GUESSES, TIME, LAPS, TEAMS)
 
     override fun create(
         players: List<PlayerId>,
@@ -59,7 +65,7 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
             drawSeconds = TIME.of(options),
             laps = LAPS.of(options),
             aloud = GUESSES.of(options) == ALOUD,
-            level = WORDS.of(options),
+            level = Levels.OPTION.of(options),
             scores = players.associateWith { 0 },
             teams = if (sides.any { it.size > 1 }) sides.shuffled(rng) else emptyList(),
         )
@@ -70,12 +76,8 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
         SketchItSession(Json.decodeFromString(SketchState.serializer(), snapshot), words, rng)
 
     companion object {
-        const val LEVEL_EASY = "easy"
-        const val LEVEL_MIXED = "mixed"
-        const val LEVEL_HARD = "hard"
         private const val ALOUD = "aloud"
 
-        val WORDS = GameOption("words", "Words", LEVEL_MIXED, LEVEL_EASY to "Easy", LEVEL_MIXED to "Mixed", LEVEL_HARD to "Hard")
         val GUESSES = GameOption("guessing", "Guesses", "typed", "typed" to "Typed", ALOUD to "Out loud")
 
         /** Seconds to draw. */
@@ -160,15 +162,9 @@ class SketchItSession internal constructor(
     var state: SketchState = state
         private set
 
-    /** Whoever's turn it is, with those they're drawing with: in teams, the two take turns. */
-    private val drawing: List<PlayerId> get() = if (state.teams.isEmpty()) state.order else state.teams[state.turn % state.teams.size]
-    private val drawer: PlayerId
-        get() = drawing[(if (state.teams.isEmpty()) state.turn else state.turn / state.teams.size) % drawing.size]
-    private val guessers: List<PlayerId> get() = drawing - drawer
-
-    /** Teams get the same number of drawings, so in a smaller one people come round again sooner. */
-    private val turns: Int
-        get() = state.laps * if (state.teams.isEmpty()) state.order.size else state.teams.size * state.teams.maxOf { it.size }
+    private val rota = Rota(state.order, state.teams, state.laps)
+    private val drawer: PlayerId get() = rota.person(state.turn)
+    private val guessers: List<PlayerId> get() = rota.group(state.turn) - drawer
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
@@ -177,14 +173,7 @@ class SketchItSession internal constructor(
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 
     override val winners: List<PlayerId>
-        get() {
-            if (!isOver || !hasScores) return emptyList()
-            if (state.teams.isEmpty()) return state.order.withTheMost(state.scores)
-            val most = state.teams.maxOf(::teamScore)
-            return state.teams.filter { teamScore(it) == most }.flatten()
-        }
-
-    private fun teamScore(team: List<PlayerId>): Int = team.sumOf(state.scores::getValue)
+        get() = if (isOver && hasScores) rota.ahead(state.scores) else emptyList()
 
     /** How long the current phase lasts in all, in ms. */
     private val phaseMs: Long
@@ -247,7 +236,7 @@ class SketchItSession internal constructor(
         val type = action.string("type")
         val open = state.phase == Phase.DRAW
         when (type) {
-            "choose", "stroke", "undo", "clear", "award", "giveUp" -> {
+            "choose", in Sketch.EDITS, "award", "giveUp" -> {
                 if (player != drawer) return ActionResult.Rejected("It's not your turn to draw")
                 if (type == "choose") return choose(action, now)
                 if (!open) return ActionResult.Rejected("Not now")
@@ -260,20 +249,7 @@ class SketchItSession internal constructor(
             else -> return ActionResult.Rejected(GARBLED)
         }
         return when (type) {
-            "stroke" -> {
-                val stroke = Sketch.parseStroke(action["s"]) ?: return ActionResult.Rejected(GARBLED)
-                val added = state.drawing.add(stroke) ?: return ActionResult.Rejected("The page is full. Undo or clear to draw more.")
-                state = state.copy(drawing = added)
-                ActionResult.Ok
-            }
-            "undo" -> {
-                state = state.copy(drawing = state.drawing.undo())
-                ActionResult.Ok
-            }
-            "clear" -> {
-                state = state.copy(drawing = Drawing())
-                ActionResult.Ok
-            }
+            in Sketch.EDITS -> state.drawing.edit(action) { state = state.copy(drawing = it) }
             "award" -> award(action, now)
             // Nobody's getting it, and there's no need to sit out the clock. Anyone who did keeps their points.
             "giveUp" -> {
@@ -295,7 +271,7 @@ class SketchItSession internal constructor(
     private fun guess(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (state.aloud) return ActionResult.Rejected("Say your guess out loud")
         if (state.correct.any { it.player == player }) return ActionResult.Rejected("You've already got it")
-        val text = cleanGuess(action.string("text") ?: "") ?: return ActionResult.Rejected("Type a guess")
+        val text = typed(action.string("text"), SketchIt.MAX_GUESS_LENGTH) ?: return ActionResult.Rejected("Type a guess")
         return when (Guesses.match(text, state.word!!)) {
             Match.RIGHT -> {
                 val share = (state.clock.left(now).toDouble() / phaseMs).coerceIn(0.0, 1.0)
@@ -335,7 +311,7 @@ class SketchItSession internal constructor(
     }
 
     internal fun startTurn(turn: Int, now: Long) {
-        if (turn >= turns) return finish(now)
+        if (turn >= rota.turns) return finish(now)
         val offered = offer()
         state = state.copy(
             turn = turn,
@@ -371,16 +347,14 @@ class SketchItSession internal constructor(
     /** Three words for the drawer to choose from: easy ones, harder ones, or one of each. */
     private fun offer(): List<String> {
         val levels = when (state.level) {
-            SketchIt.LEVEL_EASY -> listOf(words.easy, words.easy, words.easy)
-            SketchIt.LEVEL_HARD -> listOf(words.medium, words.hard, words.hard)
+            Levels.EASY -> listOf(words.easy, words.easy, words.easy)
+            Levels.HARD -> listOf(words.medium, words.hard, words.hard)
             else -> listOf(words.easy, words.medium, words.hard)
         }
         val picked = mutableListOf<String>()
         for (pool in levels) {
-            // Once a level's words have all been offered, they can come round again.
-            val fresh = pool.filter { it !in state.used && it !in picked }
-            val choice = fresh.ifEmpty { pool.filter { it !in picked } }
-            if (choice.isNotEmpty()) picked += choice.random(rng)
+            val left = pool.filter { it !in picked }
+            if (left.isNotEmpty()) picked += left.fresh(rng) { it in state.used }
         }
         return picked
     }
@@ -395,7 +369,7 @@ class SketchItSession internal constructor(
         val s = state
         put("phase", s.phase.name.lowercase())
         put("turn", s.turn)
-        put("turns", turns)
+        put("turns", rota.turns)
         put("drawer", if (isOver) JsonNull else JsonPrimitive(drawer))
         put("aloud", s.aloud)
         putClock(s.clock, phaseMs)
@@ -421,7 +395,7 @@ class SketchItSession internal constructor(
         }
         // Shaped as Tile Heist's are. Left out if there aren't any.
         if (s.teams.isNotEmpty()) putJsonArray("sides") {
-            for (team in s.teams) add(buildJsonObject { putStrings("players", team); put("score", teamScore(team)) })
+            for (team in s.teams) add(buildJsonObject { putStrings("players", team); put("score", team.score(s.scores)) })
         }
         put("over", isOver)
         if (isOver) {
@@ -439,12 +413,6 @@ class SketchItSession internal constructor(
             put("got", s.correct.any { it.player == player })
         }
     }
-
-    private fun cleanGuess(text: String): String? {
-        val clean = text.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
-        val end = clean.offsetByCodePoints(0, minOf(SketchIt.MAX_GUESS_LENGTH, clean.codePointCount(0, clean.length)))
-        return clean.substring(0, end).trim().ifEmpty { null }
-    }
 }
 
 /** Words to draw, by level. */
@@ -454,30 +422,17 @@ class SketchWords(val easy: List<String>, val medium: List<String>, val hard: Li
     }
 
     companion object {
-        /** Reads the words.txt format: a word per line under [easy], [medium] and [hard]; # starts a comment. */
-        fun parse(text: String): SketchWords {
-            val levels = HashMap<String, MutableList<String>>()
-            var level: String? = null
-            for (raw in text.lineSequence()) {
-                val line = raw.substringBefore('#').trim()
-                if (line.isEmpty()) continue
-                if (line.startsWith("[") && line.endsWith("]")) {
-                    level = line.substring(1, line.length - 1)
-                    continue
-                }
-                levels.getOrPut(level ?: error("Word before a [level]: $line")) { mutableListOf() } += line.lowercase()
-            }
-            return SketchWords(levels["easy"].orEmpty(), levels["medium"].orEmpty(), levels["hard"].orEmpty())
+        /** Reads the words.txt format: a word per line under [easy], [medium] and [hard]. */
+        fun parse(text: String): SketchWords = of(Levels.parse(text))
+
+        internal fun of(levels: Map<String, List<String>>): SketchWords {
+            fun words(level: String) = levels[level].orEmpty().map { it.lowercase() }
+            return SketchWords(words("easy"), words("medium"), words("hard"))
         }
     }
 }
 
 /** The words shipped with the app, written for Sketch It. */
 object BundledSketchWords {
-    private const val RESOURCE = "/sketchit/words.txt"
-
-    fun load(): SketchWords {
-        val stream = BundledSketchWords::class.java.getResourceAsStream(RESOURCE) ?: error("Word list missing: $RESOURCE")
-        return SketchWords.parse(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-    }
+    fun load(): SketchWords = SketchWords.of(Levels.load("/sketchit/words.txt"))
 }

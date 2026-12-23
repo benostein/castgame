@@ -93,8 +93,8 @@ export function cues(p) {
   }
   // The conundrum has nothing to build up to.
   if (p.phase !== 'reveal' || p.round === 'conundrum') return [];
-  const { answers, result } = revealTimes(p);
-  return [...answers.map((at) => ['play', at]), ...(p.answers.some((a) => a.points) ? [['good', result]] : [])];
+  const { each, result } = revealTimes(p);
+  return [...each.map((at) => ['play', at]), ...(p.answers.some((a) => a.points) ? [['good', result]] : [])];
 }
 
 export const tickTo = (p) => (p.phase === 'think' ? p.deadline : null);

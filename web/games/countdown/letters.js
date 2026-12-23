@@ -23,7 +23,7 @@ export function createSpeller(letters, onChange) {
     return button;
   });
   const rack = h('div.cd-rack', keys);
-  const spelt = h('p.cd-unseen', { role: 'status' });
+  const spelt = h('p.unseen', { role: 'status' });
   const el = h('div.cd-speller', h('div.cd-tray', places), spelt, rack);
 
   function render(fresh = -1) {

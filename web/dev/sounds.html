@@ -36,8 +36,13 @@
   <script type="module">
     import clock from '../games/countdown/tune.js';
     import waltz from '../games/crosstiles/tune.js';
+    import harmony from '../games/harmony/tune.js';
+    import swing from '../games/rummy/tune.js';
+    import stroll from '../games/highfive/tune.js';
+    import take from '../games/doubletake/tune.js';
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
+    import tongue from '../games/tonguetied/tune.js';
     import { arrange, createMusic } from '../shared/music.js';
     import { createSounds } from '../shared/sound.js';
     import lobby from '../tv/tune.js';
@@ -60,16 +65,20 @@
 
     const GROUPS = [
       ['Someone did something', [
-        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer', 'play'],
-        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it. Countdown: the target, and who won the round', 'good'],
+        ['Play', 'An ordinary move: a word, a guess, a card. Something new turning up on the TV', 'play'],
+        ['Good play', 'One worth looking up for: all seven tiles, a steal, a right guess, the best answer', 'good'],
+        ['Caught out', 'Tongue Tied: a slip. One low note, twice, with the tune dropping back', 'wrong'],
+        ['Dice', 'Five of them, thrown. One, two, three and four sound thinner', 'roll5'],
+        ['One die', 'Thrown on its own', 'roll1'],
+        ['Kept', 'A die put to one side, or picked up again', 'keep'],
         ['Joined', 'In the room, or while the code is up beside a game', 'join'],
         ['Game picked', 'On the join screen: one low knock, with the tune dropping back', 'pick'],
-        ['Next turn', "Any game but Tile Heist: low and very quiet", 'turn'],
+        ['Next turn', 'Games with turns: low and very quiet', 'turn'],
         ['Your turn', 'On your phone only: one note, twice', 'nudge'],
       ]],
       ['The whole room: up to begin, down to end', [
         ['Start', 'Any game, and each time the clock starts', 'start'],
-        ['End', "Time's up, or Sketch It's word", 'end'],
+        ['End', "Time's up, or a card or word that nobody got", 'end'],
         ['Winner', 'Start, with one more step', 'win'],
         ['Tick', 'Last five seconds, leading into End', 'tick'],
       ]],
@@ -125,7 +134,13 @@
       ['Tile Heist, the end', 'The last fifteen seconds', heistTune, 180, 15],
       ['Sketch It, 60s', 'Easy going until the end', sketch, 60],
       ['Sketch It, the end', 'The last eighteen seconds', sketch, 80, 18],
+      ['Tongue Tied, 60s', 'Out of the way of the talking', tongue, 60],
+      ['Tongue Tied, the end', 'The last sixteen seconds', tongue, 60, 16],
       ['Crosstiles', 'Round and round, when turns are timed', waltz],
+      ['Harmony', 'Round and round, until everyone is done', harmony],
+      ['Rummy', 'Round and round, when turns are timed', swing],
+      ['High Five', 'Round and round, when turns are timed', stroll],
+      ['Double Take', 'Round and round, until the last card', take],
       ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
 
@@ -141,6 +156,10 @@
       ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
       ['Sketch It', 'One drawing, sped up', [[0, "Cat's go", 'turn'], [2.5, 'Cat picks a word', 'start'], [5, 'Bob guesses wrong', 'play'], [6.2, 'Dev guesses wrong', 'play'], [8, 'Another letter', 'play'], [9.5, 'Bob got it', 'good'], [12, 'Dev got it', 'good'], [13.2, 'Ann got it', 'good'], [13.8, 'The word', 'end']]],
       ['Countdown', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
+      ['Harmony', 'One clue, sped up', [[0, 'The clue', 'start'], [2, 'Ann is in', 'play'], [3.4, 'Bob is in', 'play'], [5, 'Everyone is in', 'end'], [5.7, 'The guesses', 'play'], [9.2, 'The zones', 'good']]],
+      ['Tongue Tied', 'Part of a turn, over its tune', [[0, 'Ann starts', 'start'], [4, 'Bob got it', 'good'], [7, 'Ann passes', 'play'], [10, 'Ann said “sand”', 'wrong'], [13.5, 'Bob got it', 'good']], tongue],
+      ['High Five', 'Two turns, over the tune', [[0, 'Ann rolls', 'roll5'], [2.6, 'Ann keeps one', 'keep'], [3.1, 'And another', 'keep'], [4.9, 'Ann rolls again', 'roll3'], [7.4, 'Ann keeps a third', 'keep'], [8.4, 'And again', 'roll2'], [9.4, 'Five the same', 'good'], [12, 'Ann scores it', 'good'], [14.2, "Bob's turn", 'turn'], [17, 'Bob rolls', 'roll5'], [21, 'Bob takes Chance', 'play'], [23.2, "Ann's turn", 'turn']], stroll],
+      ['Double Take', 'A few cards, over the tune', [[0, 'The first card', 'start'], [3.2, 'Ann got it', 'good'], [5, 'Next card', 'play'], [7.4, 'Bob got it', 'good'], [9.2, 'Next card', 'play'], [14, 'Cat got it', 'good'], [15.8, 'Winner', 'win']], take],
       ['Crosstiles, out of time', 'A timed turn that runs out', [...ticks(0), [5, "Time's up", 'end'], [5.9, "Bob's turn", 'turn']]],
       ['Picking a game', 'Over the tune, which drops back for it', [[0, 'The join screen'], [5, 'A game is picked', 'pick'], [8, 'Another one instead', 'pick'], [10, 'Choosing who plays']], lobby],
       ['People arriving', 'Four people, then a game', [[0, 'Ann', 'join'], [1.8, 'Bob', 'join'], [2.5, 'Cat', 'join'], [4.6, 'Dev', 'join'], [7, 'A game starts', 'start']]],
@@ -156,7 +175,7 @@
         for (const [at, text, id] of events) {
           timers.push(setTimeout(() => {
             if (id) sounds.play(id);
-            if (id === 'pick') music.dip();
+            if (id === 'pick' || id === 'wrong') music.dip();
             now.textContent = text;
           }, at * 1000 + 150));
         }

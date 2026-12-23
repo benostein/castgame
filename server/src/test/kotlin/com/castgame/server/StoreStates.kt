@@ -18,13 +18,35 @@ import com.castgame.engine.crosstiles.CrosstilesState
 import com.castgame.engine.crosstiles.Layout
 import com.castgame.engine.crosstiles.Rack
 import com.castgame.engine.crosstiles.emptyBoard
+import com.castgame.engine.harmony.BundledLines
+import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.harmony.HarmonyState
+import com.castgame.engine.harmony.Line
+import com.castgame.engine.mistitled.BundledPrompts
+import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.mistitled.MistitledState
+import com.castgame.engine.mistitled.Page
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Rummy
+import com.castgame.engine.rummy.RummyState
+import com.castgame.engine.highfive.Box
+import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.highfive.HighFiveState
+import com.castgame.engine.doubletake.DoubleTake
+import com.castgame.engine.doubletake.DoubleTakeSession
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tileheist.TileHeistState
+import com.castgame.engine.tonguetied.BundledCards
+import com.castgame.engine.tonguetied.Outcome
+import com.castgame.engine.tonguetied.Played
+import com.castgame.engine.tonguetied.TongueState
+import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.BundledDefinitions
 import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Levels
 import com.castgame.engine.words.Tiles
 import java.io.File
 import kotlin.random.Random
@@ -39,8 +61,13 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
+import com.castgame.engine.harmony.Card as HarmonyCard
+import com.castgame.engine.harmony.Phase as HarmonyPhase
+import com.castgame.engine.mistitled.Phase as MistitledPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
+import com.castgame.engine.tonguetied.Card as TongueCard
+import com.castgame.engine.tonguetied.Phase as TonguePhase
 
 /**
  * Writes the moments shown in the Play Store images to store/states/ (see store/README.md):
@@ -72,8 +99,14 @@ private class StoreStates(private val store: File) {
         crosstiles()
         sketchBalloon()
         sketchSnail()
+        mistitled()
         tileHeist()
         countdown()
+        harmony()
+        tongueTied()
+        rummy()
+        highFive()
+        doubleTake()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -148,7 +181,7 @@ private class StoreStates(private val store: File) {
             drawSeconds = 80,
             laps = 1,
             aloud = false,
-            level = SketchIt.LEVEL_MIXED,
+            level = Levels.MIXED,
             scores = order.associate { id(it) to (scores[it] ?: 0) },
             turn = turn,
             phase = SketchPhase.DRAW,
@@ -166,6 +199,33 @@ private class StoreStates(private val store: File) {
     }
 
     private fun Table.guess(who: String, text: String) = act(who, buildJsonObject { put("type", "guess"); put("text", text) })
+
+    /** Dad's snail again, this time with everyone's idea of what it's called. */
+    private fun mistitled() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val prompts = BundledPrompts.load()
+        val order = listOf("Dad", "Gran", "Priya", "Leo", "Maya").map(table::id)
+        val snail = prompts.single { it.text == "a snail late for work" }
+        val pages = order.zip(prompts.filter { it != snail }).associate { (id, prompt) -> id to Page(prompt) } + (table.id("Dad") to Page(snail))
+        val state = MistitledState(
+            order = order,
+            drawMs = 90_000,
+            laps = 1,
+            scores = order.associateWith { 0 },
+            phase = MistitledPhase.DRAW,
+            pages = pages,
+            clock = Clock.start(table.now, 90_000),
+        )
+        table.start(Mistitled(prompts), Json.encodeToString(MistitledState.serializer(), state))
+        // Dad's goes up first, so nobody sees that the others drew the same.
+        for (who in listOf("Dad", "Gran", "Priya", "Leo", "Maya")) table.draw(who, "snail")
+        table.pass(91_000)
+        for ((who, title) in listOf("Gran" to "the escaped cinnamon bun", "Leo" to "grandad on the motorway", "Priya" to "moving house, slowly", "Maya" to "first place, probably")) {
+            table.act(who, buildJsonObject { put("type", "title"); put("text", title) })
+        }
+        table.pass(8_000)
+        table.save("mistitled")
+    }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */
     private fun tileHeist() {
@@ -234,6 +294,131 @@ private class StoreStates(private val store: File) {
         table.save("countdown")
     }
 
+    /** Gran's clue, just after the zones have come up. They were close. */
+    private fun harmony() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val order = listOf("Leo", "Maya", "Gran", "Dad").map(table::id)
+        val card = HarmonyCard(Line("Breakfast", "Punishment"), spare = null, spot = 62, clue = "Cold baked beans")
+        val state = HarmonyState(
+            order = order,
+            guessMs = 60_000,
+            laps = 2,
+            scores = mapOf("Leo" to 5, "Maya" to 3, "Gran" to 0, "Dad" to 0).mapKeys { table.id(it.key) },
+            sides = listOf(order),
+            phase = HarmonyPhase.GUESS,
+            cards = List(order.size * 2) { card },
+            turn = 2,
+            clock = Clock.start(table.now, 60_000),
+        )
+        table.start(Harmony(BundledLines.load()), Json.encodeToString(HarmonyState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "pin"); put("at", 55) })
+        for (who in listOf("Maya", "Dad", "Leo")) table.act(who, buildJsonObject { put("type", "lock"); put("at", 55) })
+        table.pass(6_000)
+        table.save("harmony")
+    }
+
+    /** Maya's turn, with Gran guessing. She's three up, and Dad has just caught her out. */
+    private fun tongueTied() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val cards = BundledCards.load()
+        fun card(word: String): TongueCard = (cards.easy + cards.hard).first { it.word == word }
+        val order = listOf("Dad", "Maya", "Leo", "Gran").map(table::id)
+        val done = listOf("lighthouse", "pancake", "hedgehog").map { Played(card(it), Outcome.GOT) }
+        val snowman = card("snowman")
+        val state = TongueState(
+            order = order,
+            seconds = 60,
+            laps = 1,
+            level = Levels.MIXED,
+            // Dad's team got four on the first turn. Maya's three are in hers already.
+            scores = mapOf("Dad" to 4, "Maya" to 3, "Leo" to 0, "Gran" to 0).mapKeys { table.id(it.key) },
+            teams = listOf(listOf("Dad", "Leo"), listOf("Maya", "Gran")).map { it.map(table::id) },
+            turn = 1,
+            phase = TonguePhase.DESCRIBE,
+            card = snowman,
+            played = done,
+            used = (done.map { it.card } + snowman).map { it.word }.toSet(),
+            clock = Clock.start(table.now, 34_000),
+        )
+        table.start(TongueTied(cards), Json.encodeToString(TongueState.serializer(), state))
+        table.pass(6_000)
+        table.act("Dad", buildJsonObject { put("type", "buzz"); put("n", done.size); put("i", snowman.all.indexOf("carrot")) })
+        table.pass(1_000)
+        table.save("tonguetied")
+    }
+
+    /** Maya's turn, with a run of clubs to lay and the last diamond for the queens. */
+    private fun rummy() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        fun cards(text: String) = text.split(" ").map { Card("${it}1") }
+        val melds = listOf("5H 6H 7H 8H", "QS QH QC", "AS 2S 3S", "TH TC TS", "3D 4D 5D 6D 7D").map(::cards)
+        val hands = mapOf("Leo" to "JS KD 2H", "Maya" to "7C 8C 9C QD KH", "Dad" to "4S 4C JD 9S", "Gran" to "8D 8S").mapValues { cards(it.value) }
+        val pile = cards("2C KS JH")
+        val used = (melds + hands.values + listOf(pile)).flatten()
+        check(used.toSet().size == used.size) { "A card is in two places" }
+        val order = listOf("Leo", "Maya", "Dad", "Gran")
+        val state = RummyState(
+            order = order.map(table::id),
+            rounds = 3,
+            jokers = false,
+            timerSeconds = 0,
+            scores = mapOf("Leo" to 31, "Maya" to 0, "Dad" to 0, "Gran" to 0).mapKeys { table.id(it.key) },
+            index = 1,
+            pack = (Card.packs(1, jokers = false) - used.toSet()).shuffled(Random(2)),
+            pile = pile,
+            hands = hands.mapKeys { table.id(it.key) },
+            melds = melds,
+            turn = 1,
+            moves = 40,
+        )
+        table.start(Rummy(), Json.encodeToString(RummyState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "draw"); put("from", "pile") })
+        table.save("rummy")
+    }
+
+    /** Maya has three sixes and two rolls to find more. */
+    private fun highFive() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val cards = mapOf(
+            "Dad" to mapOf(Box.THREES to 9, Box.SIXES to 18, Box.FULL_HOUSE to 25, Box.CHANCE to 22, Box.ONES to 2, Box.SMALL_STRAIGHT to 30),
+            "Leo" to mapOf(Box.TWOS to 6, Box.FIVES to 15, Box.THREE_ALIKE to 23, Box.HIGH_FIVE to 0, Box.CHANCE to 19, Box.SMALL_STRAIGHT to 30),
+            "Maya" to mapOf(Box.FOURS to 12, Box.FIVES to 20, Box.ONES to 3, Box.FULL_HOUSE to 25, Box.LARGE_STRAIGHT to 40),
+            "Gran" to mapOf(Box.HIGH_FIVE to 50, Box.THREES to 9, Box.FOURS to 8, Box.CHANCE to 24, Box.TWOS to 4),
+        )
+        val state = HighFiveState(
+            sides = cards.keys.map { listOf(table.id(it)) },
+            cards = cards.values.toList(),
+            extras = cards.map { 0 },
+            turn = 5 * cards.size + 2,
+            dice = listOf(6, 2, 6, 3, 6),
+            rolls = 1,
+        )
+        table.start(HighFive(), Json.encodeToString(HighFiveState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "keep"); putJsonArray("keep") { listOf(0, 2, 4).forEach { add(JsonPrimitive(it)) } } })
+        table.save("highfive")
+    }
+
+    /** Nine cards in, with everyone looking for the next. */
+    private fun doubleTake() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val players = listOf("Maya", "Dad", "Gran", "Leo").map(table::id)
+        val game = DoubleTake()
+        table.start(game, game.create(players, JsonObject(emptyMap()), Random(12), table.now).snapshot())
+        table.pass(6_000)
+        for (who in listOf("Leo", "Maya", "Gran", "Maya", "Dad", "Leo", "Maya", "Gran", "Leo")) {
+            table.pass(3_000)
+            val s = table.playing(game) as DoubleTakeSession
+            table.act(who, buildJsonObject {
+                put("type", "spot")
+                put("turned", s.state.turned)
+                put("picture", s.state.held.getValue(table.id(who)).first { it in s.state.up!! })
+            })
+            table.pass(1_800)
+        }
+        table.pass(1_000)
+        table.save("doubletake")
+    }
+
     /** A word on the Crosstiles board. */
     private class Lay(val word: String, val r: Int, val c: Int, val down: Boolean = false) {
         /** The squares that still need a tile, and which. */
@@ -286,6 +471,9 @@ private class StoreStates(private val store: File) {
         private fun send(who: String, type: String) = send(who, buildJsonObject { put("t", type) })
 
         fun act(who: String, action: JsonObject) = send(who, buildJsonObject { put("t", "act"); put("a", action) })
+
+        /** A copy of the game as it stands, for working out a move. */
+        fun playing(game: GameDefinition): GameSession = game.restore(room.session!!.snapshot(), Random(1))
 
         fun start(game: GameDefinition, from: String) {
             games.getValue(game.id).from = from

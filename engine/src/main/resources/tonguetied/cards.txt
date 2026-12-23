@@ -1,0 +1,312 @@
+# Cards for Tongue Tied, all our own. One per line under a [level] heading: the word, then the four that
+# are off limits while describing it. Those are the ones you'd reach for first.
+# Easy is things children know. Hard can be ideas and phrases. Lower case. CardsTest checks the rest.
+
+[easy]
+lighthouse: sea, lamp, tower, ship
+umbrella: rain, wet, hold, open
+snowman: carrot, cold, winter, build
+penguin: bird, ice, waddle, black
+toothbrush: clean, mouth, paste, morning
+bicycle: wheels, ride, pedal, helmet
+pancake: flip, flour, lemon, breakfast
+kite: wind, string, fly, sky
+hedgehog: spikes, garden, animal, curl
+pirate: ship, treasure, parrot, eye patch
+rainbow: colours, sky, sun, arch
+castle: king, moat, knight, stone
+sandwich: bread, lunch, filling, slice
+spider: web, legs, eight, fly
+giraffe: neck, tall, africa, spots
+pillow: bed, head, sleep, soft
+dentist: teeth, chair, drill, mouth
+octopus: legs, eight, sea, ink
+caterpillar: butterfly, leaf, crawl, cocoon
+birthday: cake, party, age, presents
+trampoline: jump, bounce, garden, springs
+library: books, quiet, borrow, read
+volcano: lava, erupt, mountain, hot
+wellies: boots, puddle, feet, rain
+scarecrow: field, birds, farmer, straw
+ice lolly: cold, stick, summer, lick
+robot: metal, machine, computer, human
+camel: hump, desert, ride, sand
+firework: bang, sky, bonfire, rocket
+postman: letters, deliver, van, door
+seesaw: playground, up, down, balance
+hamster: wheel, cage, pet, cheeks
+sunglasses: eyes, bright, wear, dark
+picnic: blanket, food, outside, basket
+dinosaur: extinct, fossil, big, roar
+fridge: cold, kitchen, food, milk
+moustache: hair, lip, face, shave
+bath: water, bubbles, wash, duck
+crocodile: teeth, river, snap, green
+zebra: stripes, horse, black, crossing
+swing: push, park, chain, seat
+teapot: pour, spout, brew, cup
+ghost: haunted, scary, sheet, dead
+kangaroo: jump, pouch, australia, joey
+helicopter: fly, blades, pilot, land
+strawberry: red, fruit, cream, jam
+bus stop: wait, ride, driver, queue
+magician: trick, rabbit, wand, hat
+sock: foot, shoe, pair, wool
+snail: shell, slow, slug, slime
+popcorn: cinema, film, salty, pop
+ladder: climb, rungs, wall, up
+wedding: bride, marry, dress, ring
+mermaid: tail, fish, sea, half
+passport: travel, photo, airport, country
+haircut: scissors, short, barber, trim
+frog: jump, green, pond, tadpole
+jigsaw: puzzle, pieces, picture, fit
+candle: wax, light, flame, blow
+elephant: trunk, big, grey, tusks
+bookworm: read, love, pages, eat
+goalkeeper: football, save, gloves, net
+lawnmower: grass, cut, garden, push
+fire engine: red, hose, siren, ladder
+mirror: look, reflection, glass, yourself
+balloon: air, party, burst, float
+monkey: banana, tree, swing, ape
+beehive: honey, buzz, insects, sting
+toaster: bread, brown, kitchen, pop
+tortoise: slow, shell, hare, turtle
+sleeping bag: camp, tent, zip, warm
+handcuffs: police, arrest, wrists, lock
+owl: night, wise, hoot, bird
+pyjamas: bed, wear, sleep, night
+roundabout: traffic, circle, cars, playground
+yo-yo: string, up, down, toy
+bagpipes: scotland, blow, kilt, music
+shadow: sun, dark, follow, ground
+wheelbarrow: garden, push, one, dig
+nest: bird, eggs, tree, twigs
+squirrel: nuts, tail, tree, red
+escalator: stairs, moving, shop, up
+jellyfish: sting, sea, wobble, beach
+crisps: potato, packet, salt, crunch
+torch: light, battery, dark, shine
+unicorn: horn, horse, magic, white
+hiccups: breath, cure, noise, water
+nurse: hospital, doctor, sick, uniform
+wasp: sting, yellow, bee, summer
+hide and seek: count, find, game, behind
+gloves: hands, fingers, warm, wear
+sandcastle: beach, bucket, spade, build
+cowboy: hat, horse, west, lasso
+fishing: rod, catch, river, bait
+sneeze: nose, bless, cold, tissue
+drum: sticks, hit, beat, loud
+compass: north, direction, lost, needle
+parrot: talk, bird, repeat, pirate
+custard: yellow, pudding, crumble, pour
+curtains: window, close, draw, light
+swimming pool: water, dive, lanes, wet
+astronaut: space, moon, rocket, float
+conker: tree, string, autumn, smash
+gingerbread: biscuit, man, spice, bake
+taxi: driver, car, pay, black
+chimney: smoke, roof, santa, fire
+marshmallow: toast, soft, pink, fire
+vampire: blood, bat, fangs, garlic
+earring: jewellery, wear, pierce, lobe
+bridge: river, cross, road, water
+puppet: strings, hand, show, pull
+mushroom: grow, toadstool, fungus, pizza
+alarm clock: wake, morning, ring, time
+whale: big, sea, blue, mammal
+ice skating: rink, slide, blades, cold
+hot chocolate: drink, mug, cocoa, warm
+magnet: metal, stick, fridge, pull
+broccoli: green, vegetable, tree, eat
+tent: camp, poles, sleep, outside
+clown: circus, funny, nose, red
+bandage: cut, wrap, hurt, blood
+dragon: fire, breathe, wings, knight
+key: lock, door, open, turn
+rocking horse: toy, wooden, ride, back
+spaghetti: pasta, long, bolognese, italy
+thunder: lightning, storm, loud, sky
+ostrich: bird, sand, egg, run
+pencil case: school, zip, pens, rubber
+detective: clue, crime, solve, police
+quicksand: sink, stuck, slow, beach
+glue: stick, paper, craft, paste
+raincoat: wet, wear, hood, weather
+football: kick, goal, team, pitch
+pumpkin: orange, halloween, carve, soup
+lifeguard: swim, save, beach, pool
+sausage: meat, sizzle, barbecue, roll
+cactus: desert, spikes, plant, water
+windmill: blades, turn, flour, holland
+guitar: strings, strum, music, band
+telescope: stars, look, far, planet
+babysitter: child, parents, evening, look after
+doughnut: hole, jam, sugar, ring
+tug of war: rope, pull, teams, strong
+photograph: camera, picture, smile, take
+seagull: chips, bird, beach, steal
+treehouse: climb, wood, garden, den
+scissors: cut, paper, sharp, blades
+sunburn: red, skin, cream, hot
+skeleton: bones, body, halloween, skull
+milkshake: drink, straw, ice cream, thick
+hairdryer: wet, blow, hot, air
+car wash: dirty, clean, soap, brushes
+tooth fairy: coin, pillow, lose, night
+
+[hard]
+déjà vu: before, feeling, again, happened
+queue: line, wait, people, stand
+procrastination: later, delay, work, put off
+gossip: talk, secret, people, rumour
+small talk: weather, chat, stranger, polite
+hangover: drink, head, morning, alcohol
+bargain: cheap, price, sale, deal
+nostalgia: past, memory, remember, old
+white lie: truth, small, tell, honest
+traffic jam: cars, stuck, road, slow
+awkward silence: quiet, talk, nobody, conversation
+jet lag: fly, tired, time zone, plane
+stage fright: nervous, audience, perform, scared
+second-hand: used, charity, new, buy
+blind date: meet, romantic, stranger, dinner
+insurance: pay, accident, car, claim
+gravity: fall, newton, apple, down
+sarcasm: joke, mean, opposite, tone
+deadline: time, finish, late, work
+elevenses: morning, tea, biscuit, snack
+rush hour: busy, traffic, work, train
+bank holiday: monday, work, day off, may
+cliffhanger: end, episode, next, suspense
+sibling rivalry: brother, sister, fight, jealous
+leftovers: food, dinner, fridge, reheat
+pet peeve: annoy, hate, irritate, habit
+superstition: luck, ladder, black cat, thirteen
+time travel: past, future, machine, back
+mid-life crisis: age, sports car, forty, old
+karma: comes around, deserve, bad, good
+autopilot: plane, fly, automatic, thinking
+spoiler: end, film, tell, ruin
+photobomb: picture, behind, background, camera
+wild goose chase: search, bird, pointless, find
+bucket list: die, things, before, do
+power cut: electricity, candles, dark, lights
+poker face: cards, expression, bluff, emotion
+camouflage: hide, army, blend, green
+loophole: law, rule, avoid, tax
+black sheep: family, wool, odd, different
+peer pressure: friends, force, teenager, join in
+souvenir: holiday, gift, shop, remember
+placebo: pill, fake, medicine, trial
+stalemate: chess, draw, stuck, win
+catchphrase: say, famous, comedian, always
+cold feet: wedding, nervous, back out, toes
+neighbourhood watch: street, burglar, police, crime
+tip of the tongue: remember, word, forget, nearly
+road rage: angry, driver, car, shout
+self-checkout: supermarket, till, scan, bagging area
+comfort zone: safe, step, outside, easy
+comeback: return, reply, again, witty
+burnout: tired, work, stress, exhausted
+housewarming: party, move, new, gift
+beginner's luck: first, win, never, new
+optimist: glass, half full, positive, hope
+pessimist: glass, half empty, negative, worst
+eavesdrop: listen, secret, overhear, conversation
+hibernation: winter, sleep, bear, animal
+inflation: prices, money, up, cost
+evolution: darwin, monkey, change, species
+password: secret, login, forget, computer
+bluff: cards, pretend, lie, call
+folklore: story, old, tradition, tale
+backseat driver: car, annoying, tell, passenger
+fashionably late: party, arrive, time, early
+elbow grease: hard work, scrub, clean, effort
+red tape: rules, paperwork, government, colour
+guilty pleasure: enjoy, secret, embarrassed, like
+goosebumps: skin, cold, hair, scared
+sleepwalking: night, bed, dream, awake
+ventriloquist: dummy, voice, lips, puppet
+hypochondriac: ill, doctor, worry, symptoms
+understudy: actor, theatre, replace, part
+ransom: kidnap, money, pay, note
+mirage: desert, water, see, heat
+wishful thinking: hope, want, true, unlikely
+sixth sense: feeling, ghost, film, five
+growing pains: child, legs, tall, hurt
+skeleton staff: few, work, bones, people
+spring cleaning: house, tidy, season, dust
+treadmill: run, gym, machine, walk
+subtitles: film, read, words, foreign
+apprentice: learn, trade, job, young
+jinx: same time, luck, say, curse
+encore: more, concert, again, band
+ultimatum: choice, demand, last, or else
+brainstorm: ideas, think, meeting, group
+whistleblower: secret, report, company, leak
+smorgasbord: buffet, food, choice, sweden
+bottleneck: narrow, slow, traffic, wine
+silver lining: cloud, good, bad, positive
+flash mob: dance, public, crowd, surprise
+mother tongue: language, first, speak, born
+crocodile tears: cry, fake, sad, pretend
+double entendre: meaning, rude, two, joke
+marathon: run, long, london, miles
+allergy: nuts, sneeze, reaction, hay fever
+compromise: agree, both, middle, meet
+hindsight: past, wonderful, look back, know
+eureka: bath, shout, discover, idea
+stowaway: ship, hide, ticket, travel
+earworm: song, stuck, head, catchy
+speed bump: road, slow, car, hump
+vertigo: heights, dizzy, scared, fall
+last orders: pub, bell, bar, drink
+fine print: small, contract, read, terms
+prank: joke, april, trick, funny
+snooze button: alarm, sleep, minutes, morning
+impulse buy: shop, plan, till, spend
+moral high ground: right, better, argument, superior
+fair-weather friend: only, good times, mate, loyal
+rite of passage: adult, grow, ceremony, age
+oxymoron: opposite, words, contradict, phrase
+quarantine: isolate, ill, days, home
+heirloom: family, pass down, old, jewellery
+landlord: rent, flat, pub, owner
+tradition: always, christmas, years, family
+plot twist: story, surprise, end, unexpected
+sweet tooth: sugar, like, cake, chocolate
+gatecrash: party, invite, uninvited, turn up
+scapegoat: blame, fault, animal, else
+daylight robbery: expensive, steal, price, rip-off
+butterflies: stomach, nervous, wings, insect
+dress code: wear, clothes, smart, rule
+elephant in the room: ignore, obvious, mention, big
+food coma: eat, full, sleepy, sunday
+piggyback: carry, ride, shoulders, child
+charades: mime, act, game, film
+cabin fever: inside, stuck, bored, mad
+overdraft: bank, money, account, owe
+tongue-twister: say, fast, she sells, difficult
+rain check: another time, cancel, postpone, weather
+nightcap: drink, bed, before, hat
+doppelganger: look, same, twin, double
+false alarm: fire, real, bell, mistake
+curfew: home, time, night, parents
+bandwagon: jump, popular, trend, join
+pins and needles: leg, numb, tingle, sew
+runner-up: second, win, lose, silver
+monopoly: only, company, market, control
+panic buying: toilet roll, shop, shelves, stock
+photographic memory: remember, everything, picture, forget
+stiff upper lip: british, emotion, cry, mouth
+kerfuffle: fuss, noise, argument, bother
+wanderlust: travel, explore, world, holiday
+etiquette: manners, polite, rules, table
+serendipity: luck, chance, happy, accident
+hair of the dog: drink, morning, cure, pet
+pot luck: bring, dish, chance, dinner
+lost property: find, office, umbrella, train
+fly on the wall: watch, documentary, listen, insect

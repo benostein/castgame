@@ -1,8 +1,13 @@
 package com.castgame.engine
 
+import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.harmony.Line
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchWords
 import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tonguetied.Card
+import com.castgame.engine.tonguetied.Cards
+import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonElement
@@ -18,7 +23,12 @@ import org.junit.Test
 
 /** Teams in the room, whichever game they're for. */
 class TeamsTest {
-    private val games = listOf(TileHeist(Lexicon(listOf("CAT"))), SketchIt(SketchWords(listOf("cat", "dog", "sun"), listOf("pirate"), listOf("echo"))))
+    private val games = listOf(
+        TileHeist(Lexicon(listOf("CAT"))),
+        SketchIt(SketchWords(listOf("cat", "dog", "sun"), listOf("pirate"), listOf("echo"))),
+        Harmony(listOf(Line("Up", "Down"), Line("Hot", "Cold"))),
+        TongueTied(Cards(listOf(Card("cat", listOf("pet"))), listOf(Card("echo", listOf("sound"))))),
+    )
     private val room = Room("token", "hostkey", games, Random(3))
     private val host = seat("Host")
 
@@ -118,5 +128,65 @@ class TeamsTest {
         assertEquals("Put at least 2 people on each team", send("t" to "start"))
         assertNull(put(a, 0))
         assertNull(send("t" to "start"))
+    }
+
+    @Test
+    fun everyoneCanBeOnOneSide() {
+        fun setup() = room.tvState().getValue("room").jsonObject
+        fun ways() = setup().getValue("setup").jsonArray.map { it.jsonObject }.first { it.getValue("key").jsonPrimitive.content == "teams" }
+            .getValue("choices").jsonArray.map { it.jsonArray[0].jsonPrimitive.content }
+        fun way() = setup().getValue("options").jsonObject.getValue("teams").jsonPrimitive.content
+        fun sides() = room.tvState().getValue("public").jsonObject["sides"]?.jsonArray?.map { it.jsonObject.getValue("players").jsonArray.size }
+        seat("Ann")
+        send("t" to "pick", "game" to "harmony")
+        assertFalse("two can only play together", "teams" in choices())
+        seat("Bob")
+        assertEquals(listOf("together", "solo"), ways())
+        val c = seat("Cy")
+        assertEquals(listOf("together", "two", "solo"), ways())
+        assertEquals("together", way())
+        assertNull("no teams to sort out", room.teams())
+        teamsOn()
+        assertEquals(2, room.teams()!!.size)
+
+        // Someone drops out, and there aren't enough for teams any more.
+        room.handle(host, buildJsonObject { put("t", "seat"); put("id", c); put("playing", false) }, 0)
+        assertEquals("together", way())
+        assertNull(room.teams())
+        assertNull(send("t" to "start"))
+        assertEquals(listOf(3), sides())
+        send("t" to "end")
+
+        send("t" to "pick", "game" to "harmony")
+        room.handle(host, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "solo") }) }, 0)
+        send("t" to "start")
+        assertNull(sides())
+    }
+
+    @Test
+    fun someGamesAreInTeamsUnlessTheHostSaysOtherwise() {
+        val (a, b) = listOf("Ann", "Bob").map(::seat)
+        send("t" to "pick", "game" to "tonguetied")
+        assertNull("three can't make two pairs", room.teams())
+        val c = seat("Cy")
+        assertEquals(listOf(listOf(host, b), listOf(a, c)), room.teams())
+        room.handle(host, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "solo") }) }, 0)
+        assertNull(room.teams())
+        // And it's remembered for the next time.
+        send("t" to "unpick")
+        send("t" to "pick", "game" to "tonguetied")
+        assertNull(room.teams())
+    }
+
+    @Test
+    fun teamsTakeTurnsAndGetTheSameNumber() {
+        val order = Rota(listOf("a", "b", "c", "d", "e"), listOf(listOf("a", "b", "c"), listOf("d", "e")), laps = 1)
+        assertEquals(6, order.turns)
+        assertEquals("adbecd", (0 until 6).joinToString("") { order.person(it) })
+        val solo = Rota(listOf("a", "b", "c"), emptyList(), laps = 2)
+        assertEquals(6, solo.turns)
+        assertEquals("abcabc", (0 until 6).joinToString("") { solo.person(it) })
+        val scores = mapOf("a" to 5, "b" to -4, "c" to 0, "d" to 1, "e" to 1)
+        assertEquals("a team has what its people have between them", listOf("d", "e"), order.ahead(scores))
     }
 }

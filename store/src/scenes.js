@@ -30,7 +30,7 @@
     ].join(''),
 
     // The games, off the shelf in the app.
-    games: (s) => at('left:36px; top:266px', bit(s, s.games, { width: 468 })),
+    games: (s) => at('left:90px; top:250px', bit(s, s.games, { width: 360 })),
 
     // Just the phone, as big as it goes.
     phone: (s) => at('left:32px; top:216px', phone(on(s, { tall: 690, ...s.phone }), { width: 476 })),
@@ -47,11 +47,17 @@
       at('left:36px; top:458px', bit(s, s.letters, { width: 468 })),
     ].join(''),
 
-    // The board running off the edges and fading out behind a rack of tiles.
+    // The board running off the edges, with a rack of tiles in front. It fades out behind them unless `fade` is false.
     board: (s) => [
       at('left:-60px; top:236px; transform:rotate(-7deg)', bit(s, s.board, { width: 760 })),
-      at(`left:0; right:0; bottom:0; height:290px; background:linear-gradient(transparent, ${S.looks[s.look].bg} 52%)`, ''),
-      at('left:28px; bottom:56px', `<div class="lifted">${bit(s, s.rack, { width: 484 })}</div>`),
+      s.fade === false ? '' : at(`left:0; right:0; bottom:0; height:290px; background:linear-gradient(transparent, ${S.looks[s.look].bg} 52%)`, ''),
+      at('left:28px; bottom:56px', `<div class="lifted" style="filter:drop-shadow(0 7px 0 ${S.looks[s.look].shadow})">${bit(s, s.rack, { width: 484 })}</div>`),
+    ].join(''),
+
+    // A card from the TV and one from a phone, big enough to play.
+    pair: (s) => [
+      at('left:20px; top:226px', bit(s, s.tvs, { width: 400 })),
+      at('right:20px; top:592px', bit(s, s.phones, { width: 340 })),
     ].join(''),
 
     // Everyone's names.

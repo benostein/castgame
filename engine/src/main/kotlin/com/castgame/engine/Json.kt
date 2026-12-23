@@ -27,6 +27,13 @@ internal fun JsonObjectBuilder.putStrings(key: String, values: Iterable<String>)
     putJsonArray(key) { values.forEach { add(it) } }
 }
 
+/** What someone typed on one line, cut to [most] characters, or null if there's nothing in it. */
+internal fun typed(text: String?, most: Int): String? {
+    val clean = text.orEmpty().filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
+    val end = clean.offsetByCodePoints(0, minOf(most, clean.codePointCount(0, clean.length)))
+    return clean.substring(0, end).trim().ifEmpty { null }
+}
+
 /** Whoever has the most, in the order given. More than one if it's a tie. */
 internal fun List<PlayerId>.withTheMost(scores: Map<PlayerId, Int>): List<PlayerId> {
     val most = maxOfOrNull(scores::getValue)

@@ -1,4 +1,4 @@
-// Dragging tiles with a finger or a mouse. A press only turns into a drag once it has moved a
+// Dragging tiles or cards with a finger or a mouse. A press only turns into a drag once it has moved a
 // few pixels, so taps still work as taps. Once it's a drag the pointer is captured by `root`,
 // which outlives every re-render, so the tiles can be redrawn under the finger mid-drag.
 //
@@ -14,7 +14,7 @@ const LIFT = 40;
  * handlers:
  *   pick(target)        -> a source to drag, or null if a press there shouldn't drag
  *   start(source)
- *   ghost(source)       -> { el, size }: what follows the finger, and its width in px
+ *   ghost(source)       -> { el, width, height }: what follows the finger, and its size in px
  *   move(point)         -> how much to scale the ghost by
  *   frame(point)        -> true if it scrolled something, so the target needs working out again
  *   drop(point)
@@ -22,7 +22,7 @@ const LIFT = 40;
  */
 export function createDrag(root, handlers) {
   let press = null;    // {id, x, y, source, touch}
-  let active = null;   // {id, holder, face, size, lift, x, y, raf}
+  let active = null;   // {id, holder, face, width, height, lift, x, y, raf}
   let blockClickUntil = 0;
 
   const point = () => ({ x: active.x, y: active.y, gx: active.x, gy: active.y - active.lift });
@@ -52,14 +52,14 @@ export function createDrag(root, handlers) {
     press = null;
     try { root.setPointerCapture(e.pointerId); } catch (_) { /* the pointer has already gone */ }
     handlers.start(source);
-    const { el, size } = handlers.ghost(source);
+    const { el, width, height } = handlers.ghost(source);
     const holder = document.createElement('div');
-    holder.className = 'ct-drag';
-    holder.style.width = `${size}px`;
-    holder.style.height = `${size}px`;
+    holder.className = 'drag-holder';
+    holder.style.width = `${width}px`;
+    holder.style.height = `${height}px`;
     holder.append(el);
     document.body.append(holder);
-    active = { id: e.pointerId, holder, face: el, size, lift: touch ? LIFT : 0, x: e.clientX, y: e.clientY, raf: 0 };
+    active = { id: e.pointerId, holder, face: el, width, height, lift: touch ? LIFT : 0, x: e.clientX, y: e.clientY, raf: 0 };
     place();
     const loop = () => {
       if (!active) return;
@@ -73,8 +73,7 @@ export function createDrag(root, handlers) {
     const p = point();
     const scale = handlers.move(p) ?? 1;
     if (!active) return;
-    const half = active.size / 2;
-    active.holder.style.transform = `translate3d(${p.gx - half}px, ${p.gy - half}px, 0)`;
+    active.holder.style.transform = `translate3d(${p.gx - active.width / 2}px, ${p.gy - active.height / 2}px, 0)`;
     active.face.style.transform = `scale(${scale})`;
   }
 

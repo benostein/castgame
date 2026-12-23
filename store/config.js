@@ -9,7 +9,7 @@ const JUST_THE_CODE = '#lobby-hint, #lobby-players, #lobby-next, #lobby-last { d
 
 window.STORE = {
   // Slide backgrounds. `bg` is any CSS background; `text`, `sub` and `em` colour the headline, subline and
-  // *emphasised* words. `glow` is the light the TV throws. The games' colours are from docs/game-icons.md.
+  // *emphasised* words. `glow` is the light the TV throws, and `shadow` is under a piece in front. The games' colours are from docs/game-icons.md.
   looks: {
     night: {
       bg: 'radial-gradient(120% 70% at 50% 62%, #10296B 0%, #0A1738 60%, #070F26 100%)',
@@ -20,10 +20,16 @@ window.STORE = {
       bg: 'radial-gradient(110% 60% at 50% 75%, #437BFF 0%, #2D6BFF 50%, #1F5AEA 100%)',
       text: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', em: '#FFDD6B',
     },
-    crosstiles: { bg: '#02985F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    crosstiles: { bg: '#02985F', shadow: '#00502F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    mistitled: { bg: '#03A8E6', text: '#17181C', sub: '#17181C', em: '#17181C' },
     tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    harmony: { bg: '#F36F08', text: '#17181C', sub: '#17181C', em: '#17181C' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    rummy: { bg: '#50AF0B', shadow: '#2D650B', text: '#17181C', sub: '#17181C', em: '#17181C' },
+    highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -57,13 +63,18 @@ window.STORE = {
       phone: { act: [{ type: ['.join input', 'Gran'] }] },
     },
     {
-      id: '03-four-games',
+      id: '03-games',
       look: 'night',
-      title: 'Four games\n*to choose from*',
+      title: 'Ten games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      games: { name: 'Maya', pick: '.shelf', css: '.count { display: none !important; }' },
+      // Rows of three and two, so ten of them fit and none is left on its own.
+      games: {
+        name: 'Maya', pick: '.shelf',
+        css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(6, 1fr) !important; gap: 14px 14px !important; }
+          .game-card { grid-column: span 2; } .game-card:nth-child(5n + 4) { grid-column: 2 / span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
+      },
     },
     {
       id: '04-tile-heist',
@@ -133,6 +144,31 @@ window.STORE = {
     },
   ],
 
+  // More of the same that the store has no room for, as Play takes eight at most. For the README's row.
+  spares: [
+    {
+      id: 'rummy',
+      look: 'rummy',
+      title: 'Lay sets and runs\n*on the TV*',
+      sub: 'Only you can see the cards on your phone.',
+      scene: 'board',
+      state: 'rummy',
+      board: { pick: '.rm-tv-table', css: '.rm-tv-piles { display: none !important; }' },
+      fade: false,
+      rack: { name: 'Maya', pick: '.rm-hand' },
+    },
+    {
+      id: 'double-take',
+      look: 'doubletake',
+      title: 'One picture\n*is on both*',
+      sub: 'Be the first to spot it and the card\'s yours.',
+      scene: 'pair',
+      state: 'doubletake',
+      tvs: { pick: '.dt-tv-board .dt-card' },
+      phones: { name: 'Maya', pick: '.dt-frame .dt-card' },
+    },
+  ],
+
   // Foldable screenshots, rendered to out/foldable/. Same looks and moments as the phone slides.
   // `size` picks an entry in `sizes`; Play needs one 1:1 and one 4:3 of the unfolded screen, and one 10:16
   // of the outer (folded) screen. Others can be 4:3, 3:4, 16:10, 10:16, 1:1, 16:9 or 9:16.
@@ -141,8 +177,8 @@ window.STORE = {
     { id: 'fold-01-games-night', from: '01-games-night', size: 'foldSquare', scene: 'foldTogether' },
     { id: 'fold-02-scan-to-join', from: '02-scan-to-join', size: 'foldWide', scene: 'foldTogether' },
     {
-      id: 'fold-03-four-games', from: '03-four-games', size: 'foldPortrait', scene: 'foldOpen',
-      state: 'lobby', phone: { name: 'Maya', css: '.shelf ~ *, .count { display: none !important; }' },
+      id: 'fold-03-games', from: '03-games', size: 'foldPortrait', scene: 'foldOpen',
+      state: 'lobby', phone: { name: 'Maya', css: '.brand, .shelf ~ *, .count { display: none !important; } h1 { margin-top: 20px !important; }' },
     },
     { id: 'fold-04-tile-heist', from: '04-tile-heist', size: 'foldTall', scene: 'foldShut' },
     { id: 'fold-05-sketch-it', from: '06-sketch-it', size: 'foldLandscape', scene: 'foldBeside', phone: { name: 'Dad', css: JUST_THE_PAD } },
@@ -175,14 +211,17 @@ window.STORE = {
       tv: { css: JUST_THE_CLOCK },
       phone: { name: 'Maya', css: JUST_THE_PAD },
     },
-    // Slides side by side, one for each game in the order the README lists them. Transparent around them, to suit
+    // Slides side by side, one for each game that has one, in the order the README lists them. Transparent around them, to suit
     // light and dark mode.
-    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown'], shrink: 0.6, gap: 24, scale: 1.25 },
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
   // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
-  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown' },
+  tv: {
+    crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
+    tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
+  },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
   sizes: {

@@ -116,9 +116,6 @@ class Countdown(
         /** The next round starts by itself this long after the points go up. The host can go sooner. */
         internal const val REST_MS = 30_000L
 
-        /** A skip this soon after a phase starts was meant for the one that had just ended by itself. */
-        internal const val LATE_SKIP_MS = 1_000L
-
         internal const val MIN_WORD = 2
 
         /** More than anyone finds in a round. */
@@ -279,8 +276,7 @@ class CountdownSession internal constructor(
         return true
     }
 
-    private fun justStarted(now: Long): Boolean =
-        state.clock.deadline?.let { now - (it - phaseMs) < Countdown.LATE_SKIP_MS } ?: false
+    private fun justStarted(now: Long): Boolean = state.clock.justStarted(now, phaseMs)
 
     override fun snapshot(): String = Json.encodeToString(CountdownState.serializer(), state)
 

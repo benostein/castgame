@@ -2,11 +2,21 @@ package com.castgame.engine
 
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
+import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Melds
+import com.castgame.engine.highfive.Box
+import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.highfive.Scoring
+import com.castgame.engine.doubletake.Deck
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tonguetied.TongueTied
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -41,6 +51,16 @@ class SameOnThePagesTest {
     }
 
     @Test
+    fun melds() {
+        for (example in shared("melds.json")) {
+            fun cards(key: String) = example.jsonObject[key]?.jsonPrimitive?.contentOrNull?.split(" ")?.filter { it.isNotEmpty() }?.map(::Card)
+            val more = cards("cards").orEmpty()
+            val result = cards("of")?.let(Melds::of) ?: cards("add")?.let { Melds.add(it, more) } ?: cards("swap")?.let { Melds.swap(it, more.single()) }
+            assertEquals("$example", cards("gives"), result)
+        }
+    }
+
+    @Test
     fun strokes() {
         for (example in shared("strokes.json")) assertNotNull("$example", Sketch.parseStroke(example.jsonObject["stroke"]))
         val sketch = "shared/sketch/sketch.js"
@@ -62,14 +82,51 @@ class SameOnThePagesTest {
         assertTrue("The target is still spinning when the clock starts", landed <= Countdown.DEAL_MS - Countdown.DEALT_MS)
     }
 
+    @Test
+    fun harmonysDialAndReveal() {
+        assertEquals(Harmony.LENGTH.toLong(), constant("games/harmony/dial.js", "LENGTH"))
+        assertEquals(Harmony.MAX_CLUE.toLong(), constant("games/harmony/player.js", "MAX_CLUE"))
+        assertEquals("a spot is always on a mark", (Harmony.LENGTH / Harmony.MARK).toLong(), constant("games/harmony/dial.js", "TICKS"))
+        val zones = Harmony.ZONES.joinToString { (reach, points) -> "[$reach, $points]" }
+        assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())
+        val points = constant("games/harmony/common.js", "POINTS_MS")
+        assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
+    }
+
+    @Test
+    fun mistitledsTimings() {
+        val common = "games/mistitled/common.js"
+        assertEquals(Mistitled.LEAD_MS, constant(common, "LEAD_MS"))
+        assertEquals(Mistitled.REVEAL_EACH_MS, constant(common, "TITLE_MS"))
+        assertEquals(Mistitled.SETTLE_MS, constant(common, "SETTLE_MS"))
+        assertEquals(Mistitled.MAX_TITLE_LENGTH.toLong(), constant("games/mistitled/player.js", "MAX_TITLE"))
+    }
+
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */
     @Test
     fun musicFitsEveryLength() {
-        for ((game, time) in listOf("countdown" to Countdown.TIME, "sketchit" to SketchIt.TIME)) {
+        fun lengths(option: GameOption<Int>) = option.choices.map { (seconds) -> seconds.int }
+        // Voting and making up titles have clocks of their own.
+        val mistitled = listOf(Mistitled.VOTE_MS, Mistitled.TITLE_MS).map { (it / 1000).toInt() } + lengths(Mistitled.TIME)
+        for ((game, times) in listOf(
+            "countdown" to lengths(Countdown.TIME),
+            "sketchit" to lengths(SketchIt.TIME),
+            "tonguetied" to lengths(TongueTied.TIME),
+            "mistitled" to mistitled,
+        )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
-            assertEquals(game, time.choices.map { (seconds) -> seconds.int }, arranged)
+            assertEquals(game, times, arranged)
         }
+    }
+
+    @Test
+    fun highFivesCard() {
+        val common = "games/highfive/common.js"
+        val boxes = Regex("""^  \['(\w+)', '""", RegexOption.MULTILINE).findAll(File(root, "web/$common").readText()).map { it.groupValues[1] }.toList()
+        assertEquals(Box.entries.map { it.key }, boxes)
+        assertEquals(HighFive.ROLLS.toLong(), constant(common, "ROLLS"))
+        assertEquals(Scoring.BONUS_FROM.toLong(), constant(common, "BONUS_FROM"))
     }
 
     /** The browser tests have a stand-in for the app, so a method missing from the real one would only show on a phone. */
@@ -79,6 +136,12 @@ class SameOnThePagesTest {
         val app = names("@JavascriptInterface fun (\\w+)", "app/src/main/java/com/castgame/MainActivity.kt")
         assertTrue("No bridge in MainActivity.kt", app.isNotEmpty())
         assertEquals(app, names("bridge\\??\\.(\\w+)\\(", "web/player/app.js"))
+    }
+
+    @Test
+    fun picturesForEveryCard() {
+        val pictures = Regex("""^  \['""", RegexOption.MULTILINE).findAll(File(root, "web/games/doubletake/pictures.js").readText())
+        assertEquals(Deck.PICTURES, pictures.count())
     }
 
     @Test

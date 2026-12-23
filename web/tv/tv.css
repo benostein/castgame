@@ -120,6 +120,8 @@ html, body { overflow: hidden; }
 /* Who won and everyone's scores. Eight people fit, even with a long title. */
 .final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .final .title { font-size: 8vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
+.final .total { font-size: 36vh; font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.final .needed { font-size: var(--tv-heading); color: var(--text-2); }
 .podium { width: 90vh; margin-top: 4vh; }
 .podium > div { display: flex; align-items: center; margin-bottom: 1vh; padding: 1.2vh 3vh; border-radius: 2vh; background: var(--surface); font-size: 4.2vh; animation: podium-in 500ms var(--ease-out) backwards; }
 .podium > .won { background: var(--surface-3); }
@@ -138,6 +140,8 @@ html, body { overflow: hidden; }
 /* "Ann is drawing". A long name gives way to the rest of it. */
 .tv-heading { display: flex; margin-bottom: 2.6vh; font-size: var(--tv-heading); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; white-space: pre; }
 .tv-heading .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--seat); }
+/* A new turn, say. Everything else beside the board stays still. */
+.tv-heading.fresh { animation: tv-in 420ms var(--ease-out); }
 .tv-heading.over { display: block; font-size: var(--tv-title); letter-spacing: -0.02em; white-space: normal; }
 
 /* The time left over a bar that empties. */
@@ -167,7 +171,11 @@ html, body { overflow: hidden; }
 .tv-score .won:empty, .tv-score .note:empty { display: none; }
 .tv-score .won .icon { display: block; width: 1.15em; height: 1.15em; margin-right: 0.25em; color: inherit; stroke-width: 2; }
 .tv-score .note { font-size: var(--tv-small); font-weight: 600; color: var(--text-2); }
-.tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tv-score .note.up { color: var(--good); }
+.tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }
+.tv-score .points.pop { animation: score-up 600ms var(--ease-out); }
+/* "+14" rising off a score that just went up, in the scorer's colour. */
+.tv-score .gain { position: absolute; right: 2.4vh; top: 50%; margin-top: -2.2vh; font-weight: 600; color: var(--seat); pointer-events: none; opacity: 0; animation: gain 1600ms var(--ease-out); }
 
 /* What just happened, newest first. One that doesn't fit wraps into a second column, off the side, so
    none is ever cut through the middle. */
@@ -175,9 +183,24 @@ html, body { overflow: hidden; }
 .tv-latest > * { flex: none; width: 100%; margin-bottom: 0.8vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-latest b { font-weight: 600; color: var(--seat, var(--text)); }
 
+@keyframes score-up {
+  0% { transform: none; }
+  35% { transform: scale(1.18); }
+  100% { transform: none; }
+}
+@keyframes gain {
+  0% { opacity: 0; transform: translate(-6vh, 0); }
+  15% { opacity: 1; transform: translate(-6vh, -1vh); }
+  70% { opacity: 1; transform: translate(-6vh, -4vh); }
+  100% { opacity: 0; transform: translate(-6vh, -5vh); }
+}
 @keyframes tick-in {
   from { transform: scale(0.4); opacity: 0; }
   to { transform: none; opacity: 1; }
+}
+@keyframes tv-in {
+  from { opacity: 0; transform: translateY(1.6vh); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes podium-in {
   from { transform: translateY(2vh); opacity: 0; }
@@ -185,7 +208,7 @@ html, body { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium > div, .tv-score.got > .icon { animation: none; }
+  .podium > div, .tv-score.got > .icon, .tv-heading.fresh, .tv-score .points.pop, .tv-score .gain { animation: none; }
   .tv-score { transition: none; }
   #invite, #invite.up, #invite > *, #invite.up > * { transform: none; }
   #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }

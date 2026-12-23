@@ -1,6 +1,6 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
-import { fill, formatTime, h, secondsLeft } from './client.js';
+import { fill, formatTime, h, hostNow, secondsLeft } from './client.js';
 import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
@@ -15,6 +15,12 @@ export function addStyle({ href }, onLoad) {
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/** Changes a message only when it's different, so a screen reader isn't told the same thing again and again. */
+export function say(el, ...content) {
+  const text = content.map((c) => (typeof c === 'string' ? c : c.textContent)).join('');
+  if (el.textContent !== text) fill(el, ...content);
+}
+
 /** Restarts a one-shot CSS animation on an element that's already on screen. */
 export function replay(el, cls) {
   el.classList.remove(cls);
@@ -22,9 +28,54 @@ export function replay(el, cls) {
   el.classList.add(cls);
 }
 
+/**
+ * Like `fill`, except that whatever's there already and hasn't changed stays where it is. A game
+ * can update many times a second, and an element put back in the page plays its entrance again.
+ */
+export function refill(el, ...children) {
+  let at = el.firstChild;
+  const dropUntil = (end) => { while (at !== end) { const gone = at; at = at.nextSibling; gone.remove(); } };
+  for (const child of children.flat().filter(Boolean)) {
+    let same = at;
+    while (same && !same.isEqualNode(child)) same = same.nextSibling;
+    if (same) {
+      dropUntil(same);
+      at = same.nextSibling;
+    } else {
+      el.insertBefore(child, at);
+    }
+  }
+  dropUntil(null);
+}
+
+const SLIDE = { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
+const sliding = new WeakMap();   // element -> its slide, so another one can take over part-way
+
+/** Makes a `change` that moves `els` about, like sorting a hand, and slides each from where it was to where it is now. */
+export function slide(els, change) {
+  const before = [...els].map((el) => [el, el.getBoundingClientRect()]);
+  for (const [el] of before) sliding.get(el)?.cancel();
+  change();
+  if (reducedMotion()) return;
+  for (const [el, was] of before) {
+    const is = el.getBoundingClientRect();
+    const [x, y] = [was.left - is.left, was.top - is.top];
+    if ((!x && !y) || !el.animate) continue;
+    // One that's lifted, because it's picked, stays lifted all the way.
+    const own = getComputedStyle(el).transform;
+    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], SLIDE));
+  }
+}
+
 // ---------- People and scores ----------
 
 export const playerOf = (state, id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+
+/** Whether whoever's reading is in this game, rather than watching it. For games with a list of `players`. */
+export const isPlaying = (state) => state.public.players.some((p) => p.id === state.you);
+
+/** Whether whoever's reading is the host. */
+export const isHost = (state) => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
 
 /** Their name, or "You" for whoever's reading. The TV isn't anyone, so it always gets the name. */
 export const nameFor = (state, id) => (id === state.you ? 'You' : playerOf(state, id).name);
@@ -45,8 +96,27 @@ export const teamColour = (state, ids) => playerOf(state, ids[0]).colour;
 export const ranked = (list, score = (it) => it.score) =>
   list.map((it, i) => ({ ...it, i })).sort((a, b) => score(b) - score(a) || a.i - b.i);
 
+/** Everyone playing with `id`: the rest of their team or, if there aren't any, everyone else. */
+export function playingWith(pub, id) {
+  const team = pub.sides?.find((side) => side.players.includes(id));
+  return (team ? team.players : pub.players.map((p) => p.id)).filter((other) => other !== id);
+}
+
+/** Everyone's scores, or the teams' if there are any, best first. */
+export const standings = (pub) => ranked(pub.sides || pub.players);
+
+/**
+ * The same, for a game whose scores have what a round made (`gain`) in them from the start of its reveal.
+ * They're as they were until it's been `shown`, and once the game's over it's old news.
+ */
+export const standingsWhen = (shown, pub) => ranked((pub.sides || pub.players).map((entry) => (
+  { ...entry, gain: shown && !pub.over ? entry.gain : 0, score: shown ? entry.score : entry.score - entry.gain })));
+
 /** A score for display. They can go below zero, so this has a proper minus sign. */
 export const points = (n) => (n < 0 ? `−${-n}` : String(n));
+
+/** What a score has just gone up or down by: "+5", "−3", or '' if it hasn't. */
+export const signed = (n) => (n ? `${n > 0 ? '+' : ''}${points(n)}` : '');
 
 /** A trophy and how many games they've won in this room, or null if none yet. */
 export function winsTag(player) {
@@ -77,6 +147,22 @@ export function winnersTitle(state, winners) {
   return resultTitle(names, names[0] === 'You' || sorted[0]?.length > 1);
 }
 
+/**
+ * What a get ready screen opens with: who you're with and who you're up against, if there are teams.
+ * `colour` is your side's, or missing if there's nobody to be with. Needs `sides` in the public view.
+ */
+export function lineUp(state) {
+  const { sides } = state.public;
+  const mine = sides.find((side) => side.players.includes(state.you));
+  if (!mine || !sides.some((side) => side.players.length > 1)) return { title: 'Get ready', against: '' };
+  const mates = mine.players.filter((id) => id !== state.you).map((id) => playerOf(state, id).name);
+  return {
+    title: mates.length ? `You're with ${joinNames(mates)}` : "You're on your own",
+    against: `against ${teamName(state, sides.find((side) => side !== mine).players)}`,
+    colour: teamColour(state, mine.players),
+  };
+}
+
 /** "Last game: Ann won Crosstiles", or '' if there hasn't been one. `you` is who's reading. */
 export function lastGameLine(room, you) {
   if (!room.last) return '';
@@ -92,9 +178,10 @@ const peopleIn = (entry) => entry.players || [entry.id];
 /**
  * Everyone's scores on a phone, one to a row. `entries` are {id, score}, or {players: [ids], score} for
  * a team, in the order to show them. `extra(entry)` can add something between the name and the score,
- * and `text(score)` say it differently.
+ * and `text(score)` say it differently. If any of them has a `gain`, there's a column for it.
  */
 export function scoreList(state, entries, { extra, text = points } = {}) {
+  const gains = entries.some((entry) => entry.gain);
   return h('ul.scores', entries.map((entry) => {
     const ids = peopleIn(entry);
     return h(`li.seat-${teamColour(state, ids)}${ids.includes(state.you) ? '.you' : ''}`,
@@ -102,15 +189,52 @@ export function scoreList(state, entries, { extra, text = points } = {}) {
       // A team is one row for several people, so there's no one count to show.
       state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])),
       extra?.(entry),
+      gains && h('span.gain', signed(entry.gain)),
       h('span.points', text(entry.score)));
   }));
 }
 
-/** Who won and everyone's scores, filling the TV. `entries` as in scoreList. */
+const wonBy = (state, entry) => peopleIn(entry).some((id) => state.public.winners.includes(id));
+
+const pointsWord = (n) => (n === 1 ? 'point' : 'points');
+
+/** Everyone was on the same side, so there's a score but nobody won. */
+const isTogether = (entries) => entries.length === 1;
+
+/**
+ * Who won a game that's over, as a heading, or how they did if they all played together: against a `target`
+ * in the public view, or only for what they got. `entries` as in scoreList.
+ */
+export function whoWon(state, entries) {
+  if (!isTogether(entries)) return winnersTitle(state, entries.filter((entry) => wonBy(state, entry)).map(peopleIn));
+  const [{ score, ...side }] = entries;
+  const ids = peopleIn(side);
+  if (!state.public.target) return `${teamName(state, ids)} got ${points(score)} ${pointsWord(score)}`;
+  if (!state.public.winners.length) return 'Not this time';
+  return ids.length > 2 ? 'Everyone wins' : 'You both win';
+}
+
+const needed = ({ target }) => `You needed ${target}`;
+
+/** The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList. */
+export function finalScores(state, entries, options) {
+  return h('div.result', h('h2', whoWon(state, entries)),
+    !isTogether(entries) ? scoreList(state, entries, options)
+      : state.public.target && h('p', h('b', points(entries[0].score)), needed(state.public)));
+}
+
+/** Who won and everyone's scores, filling the TV, or the one score if they played together. `entries` as in scoreList. */
 export function podium(state, entries) {
-  const won = (entry) => peopleIn(entry).some((id) => state.public.winners.includes(id));
+  if (isTogether(entries)) {
+    const [{ score, ...side }] = entries;
+    const total = h('div.total', points(score));
+    return state.public.target
+      ? [h('div.title', whoWon(state, entries)), total, h('div.needed', needed(state.public))]
+      : [total, h('div.title', `${pointsWord(score)} for ${teamName(state, peopleIn(side))}`)];
+  }
+  const won = (entry) => wonBy(state, entry);
   return [
-    h('div.title', winnersTitle(state, entries.filter(won).map(peopleIn))),
+    h('div.title', whoWon(state, entries)),
     h('div.podium', entries.map((entry, i) => {
       const ids = peopleIn(entry);
       return h(`div.seat-${teamColour(state, ids)}${won(entry) ? '.won' : ''}`, { style: `animation-delay: ${i * 120}ms` },
@@ -130,19 +254,31 @@ const SCORE_ROW_MOST = 8.4;
  * Everyone's scores on the TV, beside a board. Rows are built once per line-up and then moved, so they
  * slide when someone overtakes. `update` takes them in the order to show them:
  *   ids     whose row it is: one person, or a team
- *   score
- *   note    something short after the name, like what they just got
+ *   score   left out if it isn't theirs alone
+ *   gain    what they've just made, after the name
+ *   note    something else short to go there
  *   active  it's their turn
  *   got     a tick where the dot was
  *   won     they've won the game
+ * With `gains`, what a score goes up by floats off it. For games where that's one big moment at a time.
  */
-export function createScoreRows() {
+export function createScoreRows({ gains = false } = {}) {
   const el = h('div.tv-scores');
   const rows = new Map();   // the people in it -> its element
+  const shown = new Map();  // the same -> the score it last had
   const keyOf = (ids) => ids.join('+');
   let lineUp = '';
+
+  function gained(row, by) {
+    replay(row.querySelector('.points'), 'pop');
+    const gain = h('span.gain', signed(by));
+    row.append(gain);
+    setTimeout(() => gain.remove(), 1700);
+  }
+
   return {
     el,
+    /** The row for `ids`, to send something to. */
     row: (ids) => rows.get(keyOf(ids)),
     update(state, entries) {
       const key = entries.map((entry) => keyOf(entry.ids)).sort().join();
@@ -156,7 +292,7 @@ export function createScoreRows() {
       }
       const pitch = Math.min(SCORE_ROW_MOST, SCORES_MOST / entries.length);
       el.style.height = `${pitch * entries.length}vh`;
-      entries.forEach(({ ids, score, note = '', active, got, won }, place) => {
+      entries.forEach(({ ids, score, gain, note = '', active, got, won }, place) => {
         const row = rows.get(keyOf(ids));
         const away = ids.every((id) => playerOf(state, id).connected === false);
         row.className = `tv-score seat-${teamColour(state, ids)}${active ? ' active' : ''}${got ? ' got' : ''}${won ? ' won' : ''}${away ? ' away' : ''}`;
@@ -166,12 +302,34 @@ export function createScoreRows() {
         name.textContent = teamName(state, ids);
         // A team is one row for several people, so there's no one count to show.
         fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
-        extra.textContent = note;
-        total.textContent = points(score);
+        extra.className = `note${gain > 0 ? ' up' : ''}`;
+        extra.textContent = signed(gain) || note;
+        total.textContent = score == null ? '' : points(score);
+        const was = shown.get(keyOf(ids));
+        shown.set(keyOf(ids), score);
+        if (gains && was != null && score > was) gained(row, score - was);
       });
     },
   };
 }
+
+/**
+ * What `createScoreRows` takes, best first, with what each of them has just gained or lost. `gained` is
+ * id -> points, and `more(ids)` adds anything else to a row.
+ */
+export function scoreEntries(pub, gained, more) {
+  return standings(pub).map((entry) => {
+    const ids = peopleIn(entry);
+    const gain = ids.reduce((sum, id) => sum + (gained.get(id) || 0), 0);
+    return { ids, score: entry.score, gain, ...more(ids) };
+  });
+}
+
+// About how wide a capital is, in em, on the generous side.
+const CAPITAL = 0.7;
+
+/** A font size, in vh, that keeps a word on one line `width` vh long. No bigger than `most`. */
+export const wordSize = (word, width, most) => `${Math.min(most, width / (word.length * CAPITAL))}vh`;
 
 /** What someone who isn't in this game is told. */
 export function watchingLine(state) {
@@ -197,6 +355,63 @@ export function optionRow(label, list, value, canEdit, onPick) {
       : h('span.value', list.find(([choice]) => choice === value)?.[1] ?? ''));
 }
 
+// ---------- Screens ----------
+
+/**
+ * A game's screens on a phone, when it goes in turns or rounds. Each is built once and then updated in place:
+ * rebuilding would swap a button under someone's thumb, or close the keyboard.
+ *
+ * `builders` has a function for each, which adds to `el` and returns {update(), tick()?, destroy()?}. Then:
+ *   mode()            which one it should be now
+ *   part()            which turn or round it's for: a new one is built afresh
+ *   each()            after every update, and as time passes: the line along the top
+ *   began(name, was)  a new one's up. `was` is the name of the one before, or undefined for the first
+ *   tick()            while a clock's running
+ * Time passing can be enough for a new screen, as when the TV gets to the end of a reveal.
+ */
+export function createScreens(el, builders, { mode, part, each, began, tick }) {
+  let screen = null;
+  let ticker = 0;
+  function stopClock() {
+    clearInterval(ticker);
+    ticker = 0;
+  }
+  const isNew = () => screen?.key !== `${mode()}:${part()}`;
+  function draw() {
+    if (isNew()) {
+      const [name, was] = [mode(), screen?.name];
+      screen?.destroy?.();
+      el.replaceChildren();
+      el.scrollTop = 0;
+      screen = { key: `${name}:${part()}`, name, ...builders[name]() };
+      began?.(name, was);
+    }
+    screen.update();
+    each();
+  }
+  function pass() {
+    if (isNew()) return draw();
+    screen.tick?.();
+    each();
+    tick?.();
+  }
+  return {
+    update({ deadline }) {
+      draw();
+      // Left running between updates. Starting again on each would hold up whatever's sent at zero, just when
+      // everyone else's are arriving.
+      if (!deadline) stopClock();
+      else if (!ticker) ticker = setInterval(pass, 200);
+    },
+    /** What the builder of the one that's up gave back. */
+    now: () => screen,
+    stop() {
+      stopClock();
+      screen?.destroy?.();
+    },
+  };
+}
+
 // ---------- Time ----------
 
 /** When to start worrying. */
@@ -204,7 +419,10 @@ const LOW_SECONDS = 10;
 
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>
-  (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+  (state.public.deadline ? Math.max(0, state.public.deadline - hostNow(state)) : 0);
+
+/** How long this phase has been going, in ms, to show things one after another. A paused one has nothing left to wait for. */
+export const phaseAge = (state) => (state.public.deadline ? state.public.time - msLeft(state) : Infinity);
 
 /**
  * The line along the top of a game on a phone: what's going on, and the time left. `say` can take a
@@ -266,7 +484,54 @@ export function createClockBar() {
   };
 }
 
-// ---------- Buttons ----------
+/**
+ * A reveal the TV goes through by itself: a beat, then one thing at a time, then another beat before the
+ * points go up. The game's Kotlin leaves the same time for each. `count` is how many things there are.
+ */
+export function timedReveal({ lead, each, settle }) {
+  return {
+    /** How many the TV has got to. */
+    shown: (state, count) => Math.max(0, Math.min(count, Math.floor((phaseAge(state) - lead) / each) + 1)),
+    /** True once it's been through them all. Until then nobody's phone or score should give it away. */
+    done: (state, count) => phaseAge(state) >= lead + count * each + settle,
+    /** When it gets to each one and then to the result, by the host's clock. */
+    times(p, count) {
+      const first = p.deadline - p.time + lead;
+      return { each: Array.from({ length: count }, (_, i) => first + i * each), result: first + count * each + settle };
+    },
+  };
+}
+
+// ---------- Typing and buttons ----------
+
+/**
+ * A box to type an answer in, with a button. `act(text)` gets what's in it, tidied, and never nothing.
+ * createAnswerBox(...) -> { el, input }
+ */
+export function createAnswerBox({ label, placeholder, button, most, attrs, act }) {
+  const input = h('input', {
+    type: 'text', maxlength: most, placeholder, 'aria-label': label,
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send', ...attrs,
+  });
+  const el = h('form.answer-box', {
+    onsubmit(e) {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text) act(text);
+    },
+  }, input, h('button.primary', { type: 'submit' }, button));
+  return { el, input };
+}
+
+/** The host's button for moving everyone on, when `skip` in the game's Kotlin takes it without a name. */
+export const moveOnButton = (api, label = '') => h('button.primary', { onclick: () => api.room({ t: 'skip' }) }, label);
+
+/** "Next round (12)": it goes on by itself in the end, so the host can see how long there is. */
+export const countingDown = (state, label) =>
+  (state.public.deadline ? `${label} (${secondsLeft(state.public.deadline, state.clockOffset)})` : label);
+
+/** The same for a game of `rounds`, with `index` for which one this is. */
+export const nextRoundLabel = (state) => countingDown(state, state.public.index + 1 < state.public.rounds ? 'Next round' : 'See who won');
 
 const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses

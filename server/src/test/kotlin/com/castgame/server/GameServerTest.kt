@@ -3,6 +3,8 @@ package com.castgame.server
 import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameSession
 import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.mistitled.BundledPrompts
+import com.castgame.engine.mistitled.Mistitled
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -17,6 +19,7 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -44,8 +47,8 @@ class GameServerTest {
     private val client = HttpClient { install(WebSockets) }
     private val servers = mutableListOf<GameServer>()
 
-    private fun server() = GameServer(
-        games = listOf(Crosstiles(words = { true })),
+    private fun server(game: GameDefinition = Crosstiles(words = { true })) = GameServer(
+        games = listOf(game),
         web = { path -> files[path]?.byteInputStream() },
         store = store,
     ).also { it.start(preferredPort = 18765); servers += it }
@@ -124,6 +127,40 @@ class GameServerTest {
         assertTrue(tv.contains("\"lastMove\""))
         assertFalse(tv.contains("\"rack\""))
         assertFalse(tv.contains(host.secret))
+    }
+
+    /** With eight people drawing at once, sending everyone everything each time would be a lot for a phone. */
+    @Test
+    fun nobodyIsSentWhatTheyAlreadyHave() = runBlocking {
+        val server = server(Mistitled(BundledPrompts.load()))
+        val host = join(server, "Ben", host = true)
+        val ann = join(server, "Ann")
+        val cy = join(server, "Cy")
+        host.socket.send(Frame.Text("""{"t":"pick","game":"mistitled"}"""))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        listOf(host, ann, cy).forEach { seat -> seat.socket.state { it.phase() == "game" } }
+        fun JsonObject.lines() = getValue("private").jsonObject.getValue("page").jsonArray.size
+        val tv = server.tv.value
+
+        // Only Ann's screen has anything new on it.
+        ann.socket.send(Frame.Text("""{"t":"act","a":{"type":"stroke","s":[0,1,200,100,100,50,50]}}"""))
+        assertEquals(1, ann.socket.next("state").lines())
+        assertEquals(tv, server.tv.value)
+        // One that's only just connected sets its clock by it, so it needs the time it is now.
+        fun JsonObject.now() = getValue("now").jsonPrimitive.content.toLong()
+        delay(20)
+        val (old, fresh) = listOf(tv!!, server.tvNow()!!).map { Json.parseToJsonElement(it).jsonObject }
+        assertTrue(fresh.now() > old.now())
+        assertEquals(old - "now", fresh - "now")
+
+        // Somebody who comes back gets it all, though it's what they had before.
+        val again = join(server, "Ann", secret = ann.secret)
+        assertEquals(1, again.socket.next("state").lines())
+
+        // The next thing the others hear is that Ann's done.
+        ann.socket.send(Frame.Text("""{"t":"act","a":{"type":"done","on":true}}"""))
+        val heard = cy.socket.next("state").getValue("public").jsonObject
+        assertEquals(listOf(ann.id), heard.getValue("ready").jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test
