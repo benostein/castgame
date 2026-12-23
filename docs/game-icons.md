@@ -6,7 +6,7 @@ Every game has a `web/games/<id>/icon.svg`. They sit side by side on the shelf, 
 
 ## Colours
 
-Each game takes one background nobody else is using ✓. They're all equally light, and none looks duller than the rest. Blue is missing on purpose: it's the app's own colour, for the logo and for buttons. Sky and violet are as near to it as a game gets.
+Each game takes one background nobody else is using ✓. They should all look as bright and clean as each other. Blue is missing on purpose: it's the app's own colour, for the logo and for buttons. Sky and violet are as near to it as a game gets.
 
 | Background | Colour | Shadow |
 |---|---|---|
@@ -15,13 +15,15 @@ Each game takes one background nobody else is using ✓. They're all equally lig
 | Violet | `#8A65DC` | `#483376` |
 | Teal | `#03919D` | `#004C53` |
 | Pink | `#CB4985` | `#6D2345` |
-| Orange | `#C16302` | `#673200` |
+| Orange | `#F36F08` | `#904008` |
 | Magenta | `#B254B9` | `#5E2A62` |
 | Sky | `#028FB9` | `#004963` |
-| Olive | `#6C8E03` | `#374A01` |
-| Mustard | `#9C7C03` | `#524001` |
+| Leaf | `#50AF0B` | `#2D650B` |
+| Amber | `#F2A70C` | `#855901` |
 
-They're all at the same settings: OKLCH lightness 0.6 and chroma 0.175 for the background, 0.38 and 0.11 for its shadow. Only the hue changes, and there's a gap of about 25 degrees between any two, or they look like the same colour on a phone. That leaves no room for an eleventh, so it would have to differ in lightness, for a reason. Where sRGB can't reach that chroma, take the most it has. Green and teal are already there, so don't bring the others down to match: next to a green that's as strong as it gets, a coral at the same chroma looks washed out.
+Most are at the same settings: OKLCH lightness 0.6 and chroma 0.175 for the background, 0.38 and 0.11 for its shadow. **Anything between coral and green has to be lighter**, and as strong as sRGB goes, as orange, yellow and lime turn to brown and olive when they're dark: orange is 0.69, leaf 0.67 and amber 0.78, with shadows 0.22 to 0.28 darker. Go by eye rather than the numbers.
+
+There's a gap of about 20 degrees of hue between any two, or they look like the same colour on a phone. That leaves no room for an eleventh, so it would have to differ in lightness. Where sRGB can't reach that chroma, take the most it has. Green and teal are already there, so don't bring the others down to match: next to a green that's as strong as it gets, a coral at the same chroma looks washed out.
 
 The pieces use these and nothing else ✓:
 
@@ -31,7 +33,7 @@ The pieces use these and nothing else ✓:
 | Ink | `#17181C` | Marks on the pieces, and whatever holds or wears one: a rack, a mask |
 | Yellow | `#F2C744` | The one piece to look at |
 
-Yellow gets lost on mustard, so that's for an icon whose yellow is on top of another piece.
+Yellow gets lost on amber, so that's for an icon whose yellow is on top of another piece. White does too, on all three light ones, so their store slides have ink text.
 
 ## Drawing
 

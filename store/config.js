@@ -24,12 +24,12 @@ window.STORE = {
     sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     mistitled: { bg: '#028FB9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
-    harmony: { bg: '#C16302', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    harmony: { bg: '#F36F08', text: '#17181C', sub: '#17181C', em: '#17181C' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
-    rummy: { bg: '#6C8E03', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    rummy: { bg: '#50AF0B', text: '#17181C', sub: '#17181C', em: '#17181C' },
     highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
-    doubletake: { bg: '#9C7C03', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.

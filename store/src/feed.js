@@ -83,8 +83,9 @@
 
   /** Resolves once the page shows its state and any acting is done. index.html waits for it. */
   window.storeReady = (async () => {
-    await state;
-    await find(!tv ? '#app[class]:not(.screen-message):not(:empty)' : '#game:not(.hidden) > *, #lobby:not(.hidden)');
+    const inGame = (await state)?.room?.phase === 'game';
+    // A phone shows its bar before the game has loaded, which takes a while with every slide loading at once.
+    await find(!tv ? (inGame ? '.stage > *' : '#app[class]:not(.screen-message):not(:empty)') : '#game:not(.hidden) > *, #lobby:not(.hidden)');
     const extra = document.createElement('style');
     // Nothing moving, or a piece could be measured part-way through.
     extra.textContent = `*, *::before, *::after { transition: none !important; animation: none !important; } ${params.get('css') || ''}`;
