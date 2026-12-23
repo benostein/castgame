@@ -43,13 +43,13 @@
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
     import tongue from '../games/tonguetied/tune.js';
-    import { arrange, createMusic } from '../shared/music.js';
-    import { createSounds } from '../shared/sound.js';
+    import { arrange } from '../shared/music.js';
+    import { createMusic, createSounds } from '../shared/speaker.js';
     import lobby from '../tv/tune.js';
 
     const sounds = createSounds();
-    sounds.wake();
-    const music = createMusic(sounds);
+    sounds.prepare();
+    const music = createMusic();
 
     const now = document.getElementById('now');
     let timers = [];

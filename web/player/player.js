@@ -27,7 +27,7 @@ let screen = '';         // the screen showing now, so only a change of screen a
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
-const sounds = createSounds({ ambient: true });
+const sounds = createSounds();
 
 const client = connect({
   onState(next) {

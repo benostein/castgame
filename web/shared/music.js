@@ -12,8 +12,8 @@
 //             the seconds there are to fill, which parts fill them. The beat then stretches a
 //             little, so the last part finishes exactly on time
 //
-// Each part is mixed into one piece of audio before it's due. However busy a tune gets, an old
-// Chromecast only ever has two or three things to play at once.
+// The whole tune is mixed into one track before it's played (mix, and speaker.js has the playing). However
+// busy a tune gets, an old Chromecast only ever has the one thing to play.
 //
 // A tune only says what's played. How it's played is the same for all of them: where everyone sits
 // (PLACES), the room they're in (addHall in sound.js), and the small differences between one note and the next (touch).
@@ -215,15 +215,13 @@ export function perform(tune, name, beat, touch = true) {
   });
 }
 
-/** Makes a part a little at a time, and returns it: the samples for each ear. They run past its end, by however long the last notes ring. */
-function* making(tune, name, beat, made, { sides = true, hall = true, touch = true } = {}) {
-  const played = [];
-  for (const [who, note, seconds, when, force, side] of perform(tune, name, beat, touch)) {
+/** A part: the samples for each ear. They run past its end, by however long the last notes ring. */
+export function renderPart(tune, name, beat, made = new Map(), { sides = true, hall = true, touch = true } = {}) {
+  const played = perform(tune, name, beat, touch).map(([who, note, seconds, when, force, side]) => {
     const samples = [voice(made, who, note, seconds), HELD[who] && sides ? voice(made, who, note, seconds, 1) : null];
     const angle = ((sides ? side : 0) + 1) * Math.PI / 4;
-    played.push({ who, from: Math.round(when * RATE), samples, gains: [Math.cos(angle), Math.sin(angle)].map((v) => v * Math.SQRT2 * force), force });
-    yield;
-  }
+    return { who, from: Math.round(when * RATE), samples, gains: [Math.cos(angle), Math.sin(angle)].map((v) => v * Math.SQRT2 * force), force };
+  });
   const length = Math.max(Math.ceil(tune.parts[name].beats * beat * RATE), ...played.map((p) => p.from + p.samples[0].length)) + (hall ? RATE : RATE / 20);
   const ears = [new Float32Array(length), new Float32Array(length)];
   const sent = hall && new Float32Array(length);
@@ -234,22 +232,12 @@ function* making(tune, name, beat, made, { sides = true, hall = true, touch = tr
     });
     const share = PLACES[who][1] * force;
     if (hall) for (let i = 0; i < one.length; i++) sent[from + i] += one[i] * share;
-    yield;
   }
-  for (const ear of ears) { addRoom(ear, RATE); yield; }
-  if (hall) yield* addHall(ears, sent, RATE);
+  for (const ear of ears) addRoom(ear, RATE);
+  if (hall) addHall(ears, sent, RATE);
   const end = RATE / 20;
   for (const ear of ears) for (let i = 0; i < length; i++) ear[i] *= tune.gain * Math.min(1, (length - 1 - i) / end);
   return ears;
-}
-
-/** The whole of a part at once: [left, right]. */
-export function renderPart(tune, name, beat, made = new Map(), how = {}) {
-  const work = making(tune, name, beat, made, how);
-  for (;;) {
-    const { done, value } = work.next();
-    if (done) return value;
-  }
 }
 
 /** Which parts to play, and how long a beat is. With `seconds`, for a tune with an ending, they fill it exactly. */
@@ -259,170 +247,59 @@ export function arrange(tune, seconds) {
   return { parts, beat: seconds / parts.reduce((sum, name) => sum + tune.parts[name].beats, 0) };
 }
 
-const AHEAD = 1.5;        // seconds. A part is lined up this long before it's due
-const SLICE_MS = 8;       // how long to work at making them before letting the page draw
-const REST_MS = 12;
-const CHECK_MS = 250;
-const FADE = 0.35;
-const SAME_MS = 1000;
-const FINISHED_MS = 400;  // the end of the clock and the news of it can be this far apart
-
-/** Plays tunes through the same output as the sounds, one at a time. */
-export function createMusic(sounds) {
-  let on = true;
-  let wanted = null;     // what should be playing: see play()
-  let current = null;    // what is
-  let timer = 0;
-  let ready = null;      // the parts of the last tune asked for: { tune, beat, parts, buffers, made }
-
-  /** The same one still. When it ends is worked out afresh from every message, so it wobbles a little. */
-  const same = (a, b) => a.tune === b.tune && Math.abs((a.until || 0) - (b.until || 0)) < SAME_MS;
-
-  function stop(fade = FADE) {
-    if (!current) return;
-    const { out, context, sources } = current;
-    current = null;
-    const now = context.currentTime;
-    const level = out.gain.value;
-    out.gain.cancelScheduledValues(now);
-    out.gain.setValueAtTime(level, now);
-    out.gain.linearRampToValueAtTime(0, now + fade);
-    sources.forEach((s) => s.stop(now + fade));
+/** Samples as a WAV file holds them: left and right in turn, 16 bits each. */
+export function toWav([left, right], from = 0) {
+  const out = new Int16Array((left.length - from) * 2);
+  for (let i = 0; i < out.length; i += 2) {
+    out[i] = Math.max(-1, Math.min(1, left[from + i / 2])) * 32767;
+    out[i + 1] = Math.max(-1, Math.min(1, right[from + i / 2])) * 32767;
   }
+  return out;
+}
 
-  /**
-   * Makes every part, a few notes at a time. All at once would freeze an old Chromecast for a second
-   * or more, just as a round starts.
-   */
-  function prepare(context, { tune, time }) {
-    const { parts, beat } = time ? arrange(tune, time / 1000) : { parts: Object.keys(tune.parts), beat: tune.beat };
-    if (ready?.tune === tune && Math.abs(ready.beat - beat) < 1e-6) return;
-    const mine = { tune, beat, buffers: new Map(), made: new Map() };
-    ready = mine;
-    const work = (function* () {
-      for (const name of new Set(parts)) {
-        if (!mine.buffers.has(name)) mine.buffers.set(name, filled(context, yield* making(tune, name, beat, mine.made)));
-        yield;
+/**
+ * The parts one after another, each still ringing as the next comes in: { opening, body }, as toWav has them.
+ * One that `ends` is all in `body`, with room for the last notes. Otherwise `body` is made to go straight
+ * round again, so it starts with the last notes of the time before. The first time there wasn't one, so
+ * `opening` is what to play in place of the start of it.
+ */
+export function mix(tune, parts, beat, ends) {
+  const starts = [];
+  let total = 0;
+  for (const name of parts) {
+    starts.push(Math.round(total * beat * RATE));
+    total += tune.parts[name].beats;
+  }
+  const length = Math.round(total * beat * RATE);
+  // One part at a time, wherever it comes, so there's never more than one of them in memory.
+  const made = new Map();
+  const body = new Int16Array(length * 2);
+  let over = new Int16Array(0);
+  for (const name of new Set(parts)) {
+    const samples = toWav(renderPart(tune, name, beat, made));
+    parts.forEach((other, n) => {
+      if (other !== name) return;
+      const from = starts[n] * 2;
+      const past = from + samples.length - body.length;
+      if (past > over.length) {
+        const longer = new Int16Array(past);
+        longer.set(over);
+        over = longer;
       }
-      mine.made.clear();
-    })();
-    const slice = () => {
-      if (ready !== mine) return;
-      for (const end = performance.now() + SLICE_MS; performance.now() < end;) if (work.next().done) return;
-      setTimeout(slice, REST_MS);
-    };
-    slice();
-  }
-
-  function begin(context) {
-    const { tune, time, until } = wanted;
-    prepare(context, wanted);
-    // Working from when it ends means someone who turns it on half-way, or a TV that connects late,
-    // comes in at the right place.
-    const from = context.currentTime + (until ? (until - time - Date.now()) / 1000 : 0.1);
-    const out = context.createGain();
-    out.connect(context.destination);
-    if (wanted.fade) {
-      out.gain.setValueAtTime(0, context.currentTime);
-      out.gain.linearRampToValueAtTime(1, context.currentTime + wanted.fade);
-    }
-    current = { ...wanted, ...arrange(tune, time / 1000), context, out, next: 0, due: from, sources: new Set(), ready };
-  }
-
-  function filled(context, ears) {
-    const made = context.createBuffer(2, ears[0].length, RATE);
-    ears.forEach((ear, side) => made.getChannelData(side).set(ear));
-    return made;
-  }
-
-  /** A part, made there and then if it isn't ready. */
-  function buffer(context, { tune, beat, buffers, made }, name) {
-    if (!buffers.has(name)) buffers.set(name, filled(context, renderPart(tune, name, beat, made)));
-    return buffers.get(name);
-  }
-
-  function step() {
-    const { context } = sounds;
-    if (!on || !wanted || !context) return;
-    // Its time stands still while it's asleep, so what was lined up would come out late.
-    if (context.state !== 'running') return stop(0);
-    if (!current) begin(context);
-    const c = current;
-    while (c.due < context.currentTime + AHEAD) {
-      if (c.next === c.parts.length) {
-        if (c.until) return;
-        c.next = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const at = from + i;
+        if (at < body.length) body[at] += samples[i]; else over[at - body.length] += samples[i];
       }
-      const name = c.parts[c.next];
-      // One that goes round and round has no time to keep to, so it waits until this part's been made.
-      if (!c.until && !c.ready.buffers.has(name)) {
-        c.due = Math.max(c.due, context.currentTime + 0.1);
-        return;
-      }
-      c.next++;
-      const at = c.due;
-      c.due += c.tune.parts[name].beats * c.beat;
-      // Already over, if it's come in part-way.
-      if (c.due <= context.currentTime) continue;
-      const source = context.createBufferSource();
-      source.buffer = buffer(context, c.ready, name);
-      source.connect(c.out);
-      const missed = Math.max(0, context.currentTime - at);
-      if (missed > 0.05) {
-        c.out.gain.setValueAtTime(0, context.currentTime);
-        c.out.gain.linearRampToValueAtTime(1, context.currentTime + FADE);
-      }
-      source.start(Math.max(at, context.currentTime), missed);
-      c.sources.add(source);
-      source.onended = () => c.sources.delete(source);
-    }
+    });
   }
-
-  const api = {
-    /** Gets one ready that'll be wanted soon: {tune}, and `time` if it's known by now. */
-    prepare(next) {
-      if (on && sounds.context) prepare(sounds.context, next);
-    },
-    /** The host's "Music" switch. */
-    enable(value) {
-      if (on === value) return;
-      on = value;
-      if (on) step(); else stop();
-    },
-    /**
-     * What should be playing from now on: {tune}, or for one with an ending {tune, time, until},
-     * where it lasts `time` ms and finishes at `until` on this device's clock. Null for silence.
-     * With `fade`, it takes that many seconds to come in.
-     * Asking for what's already playing leaves it be.
-     */
-    play(next) {
-      if (current && !(next && same(current, next))) {
-        // One that's played to its end is left to ring.
-        if (api.finished()) current = null; else stop();
-      }
-      wanted = next;
-      clearInterval(timer);
-      if (!wanted) return;
-      timer = setInterval(step, CHECK_MS);
-      step();
-    },
-    /** Drops back for a moment, so a sound can be heard over it. */
-    dip() {
-      if (!current) return;
-      const { gain } = current.out;
-      const now = current.context.currentTime;
-      const level = gain.value;
-      const low = Math.min(level, 0.45);
-      gain.cancelScheduledValues(now);
-      gain.setValueAtTime(level, now);
-      gain.linearRampToValueAtTime(low, now + 0.04);
-      gain.setValueAtTime(low, now + 0.2);
-      gain.linearRampToValueAtTime(1, now + 0.8);
-    },
-    /** True while a tune with an ending can be heard. It says when time's nearly up, so nothing else has to. */
-    counting: () => Boolean(current?.until),
-    /** True once that tune has reached its end. */
-    finished: () => Boolean(current?.until) && Date.now() > current.until - FINISHED_MS,
-  };
-  return api;
+  if (ends) {
+    const whole = new Int16Array(body.length + over.length);
+    whole.set(body);
+    whole.set(over, body.length);
+    return { opening: new Int16Array(0), body: whole };
+  }
+  over = over.subarray(0, body.length);
+  const opening = body.slice(0, over.length);
+  for (let i = 0; i < over.length; i++) body[i] += over[i];
+  return { opening, body };
 }

@@ -18,8 +18,7 @@
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
 import { fill, h, hostNow } from '../shared/client.js';
-import { createMusic } from '../shared/music.js';
-import { createSounds } from '../shared/sound.js';
+import { createMusic, createSounds } from '../shared/speaker.js';
 import { lastGameLine, winsTag } from '../shared/ui.js';
 import lobbyTune from './tune.js';
 
@@ -70,9 +69,8 @@ const GAME_MUSIC_MS = 10 * 60_000;
 /** It's back this long after a game ends, once the winner has had their moment. */
 const RESULT_MS = 5000;
 const sounds = createSounds();
-sounds.wake();
 sounds.prepare();
-const music = createMusic(sounds);
+const music = createMusic();
 let lobbyWas = '';      // who was on the join screen or the result, and what was picked. Empty during a game
 let lobbyStart = 0;     // timers
 let lobbyQuiet = 0;
@@ -131,6 +129,7 @@ function handle(msg) {
     heard = state;
     due.forEach(clearTimeout);
     lobbyMusic();
+    if (state.room.phase === 'setup') makeAhead(state.room);
     renderRoom();
   }
 }
@@ -160,6 +159,12 @@ function lobbyMusic(after = 0) {
   if (!after) return music.play({ tune: lobbyTune });
   music.prepare({ tune: lobbyTune });
   lobbyStart = setTimeout(() => music.play({ tune: lobbyTune, fade: 2 }), after);
+}
+
+/** An old Chromecast takes ten seconds or more to make a tune, so it starts as soon as it's known which one. */
+async function makeAhead({ game: id, options }) {
+  const tune = await import(`../games/${id}/tune.js`).catch(() => null);
+  if (tune && state?.room.phase === 'setup' && state.room.game === id) music.prepare({ tune: tune.default, time: options?.time * 1000 });
 }
 
 /** What the game wants playing. Returns the sounds it makes a second time over: it starts and ends with the clock. */

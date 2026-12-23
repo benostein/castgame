@@ -132,10 +132,10 @@ const KEEPS = 0.72;   // how much of the top is left each time round
 const HALL = 0.32;
 
 /**
- * Adds the room to both ears, from `sent`, and stops for breath every so often. There's nothing bright in
- * it, so it's worked out for every other sample and the ones between are filled in, in half the time.
+ * Adds the room to both ears, from `sent`. There's nothing bright in it, so it's worked out for every other
+ * sample and the ones between are filled in, in half the time.
  */
-export function* addHall([left, right], sent, rate) {
+export function addHall([left, right], sent, rate) {
   const size = rate / 24000;
   const same = (share) => 1 - (1 - share) ** (1 / size);   // the same filter, whatever the rate
   const [keeps, low] = [same(KEEPS), same(0.08)];
@@ -177,7 +177,6 @@ export function* addHall([left, right], sent, rate) {
     right[i + 2] += r;
     wasL = l;
     wasR = r;
-    if (i % 8192 === 8190) yield;
   }
 }
 
@@ -207,26 +206,29 @@ export function render(name, rate = 48000) {
   const sent = out.map((v) => v * ROOMY);
   addRoom(out, rate);
   const ears = [out, out.slice()];
-  if (hall) for (const breath of addHall(ears, sent, rate)) void breath;
+  if (hall) addHall(ears, sent, rate);
   const gain = 10 ** (level / 20) / Math.max(...ears.map((ear) => loudest(ear, rate)));
   const end = Math.round(rate * 0.05);
   for (const ear of ears) for (let i = 0; i < ear.length; i++) ear[i] *= gain * Math.min(1, (ear.length - 1 - i) / end);
   return ears;
 }
 
-const SAME_SOUND_MS = 120;
+/** Several people at once would otherwise stack up into one loud hit. */
+export const SAME_SOUND_MS = 120;
+
+/** Nobody hits a bar exactly as hard twice, and an exact repeat is what gets tiring. */
+export const force = () => 1 - Math.random() * 0.2;
 
 /**
- * Plays sounds on this page. Browsers keep a page quiet until it's been tapped, so every tap
- * makes sure it's awake: iPhones also put it back to sleep after a call or a spell in the background.
- *
- * With `ambient`, iPhones treat it as background sound: the silent switch mutes it, and it isn't
- * meant to stop someone's music. For phones, not the TV.
+ * Plays sounds on a phone. The TV has its own way (speaker.js). Browsers keep a page quiet until it's been
+ * tapped, so every tap makes sure it's awake: iPhones also put it back to sleep after a call or a spell in
+ * the background. iPhones treat it as background sound: the silent switch mutes it, and it isn't meant to
+ * stop someone's music.
  */
-export function createSounds({ ambient = false } = {}) {
+export function createSounds() {
   const Context = window.AudioContext || window.webkitAudioContext;
   const buffers = new Map();   // sound name -> AudioBuffer
-  const last = new Map();      // sound name -> when it was last due, in ms
+  const last = new Map();      // sound name -> when it last played, in ms
   let context = null;
   let on = true;
 
@@ -234,7 +236,7 @@ export function createSounds({ ambient = false } = {}) {
     if (!Context) return;
     if (!context) {
       try {
-        if (ambient && navigator.audioSession) navigator.audioSession.type = 'ambient';
+        if (navigator.audioSession) navigator.audioSession.type = 'ambient';
         context = new Context();
       } catch {
         return;   // no sound card, or too many pages using it: the game's fine without
@@ -255,38 +257,22 @@ export function createSounds({ ambient = false } = {}) {
   }
 
   return {
-    wake,
-    /** What everything here plays through, once there is one. The music shares it. */
-    get context() { return context; },
-    /** Works every sound out ahead of time, in small steps, so the first one isn't late on a slow TV. */
-    prepare() {
-      const names = Object.keys(SOUNDS);
-      const next = () => {
-        if (!context || !names.length) return;
-        buffer(names.shift());
-        setTimeout(next, 50);
-      };
-      next();
-    },
     /** The host's "Sound effects" switch. */
     enable(value) { on = value; },
-    /** Plays a sound now, or `after` seconds from now. */
-    play(name, after = 0) {
+    play(name) {
       if (!on || !context) return;
       // Asleep. Better to miss this one than have it turn up late.
       if (context.state !== 'running') return wake();
-      // Several people at once would otherwise stack up into one loud hit.
-      const due = performance.now() + after * 1000;
-      if (Math.abs(due - (last.get(name) ?? -Infinity)) < SAME_SOUND_MS) return;
-      last.set(name, due);
+      const now = performance.now();
+      if (now - (last.get(name) ?? -Infinity) < SAME_SOUND_MS) return;
+      last.set(name, now);
       const source = context.createBufferSource();
       source.buffer = buffer(name);
-      // Nobody hits a bar exactly as hard twice, and an exact repeat is what gets tiring.
-      const force = context.createGain();
-      force.gain.value = 1 - Math.random() * 0.2;
-      source.connect(force);
-      force.connect(context.destination);
-      source.start(context.currentTime + after);
+      const gain = context.createGain();
+      gain.gain.value = force();
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.start();
     },
   };
 }

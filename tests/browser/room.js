@@ -58,21 +58,22 @@ function standInForApp(status) {
 }
 
 /**
- * Runs in every frame before its page does. Keeps a note of the music the TV plays: each part as it's lined
- * up, with when the first beat of it was or will be, and when it was cut short. Only music has 24000 samples
- * a second (RATE in music.js).
+ * Runs in every frame before its page does. Keeps a note of the music the TV plays: when it starts, whether
+ * that's part-way in, and when it's cut short.
  */
 function listenIn() {
   window.heard = [];
-  const { start, stop } = AudioBufferSourceNode.prototype;
-  const note = (what) => window.heard.push(what);
-  AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0) {
-    if (this.buffer.sampleRate === 24000) note({ from: when - offset, joined: offset > 0.05 });
-    return start.call(this, when, offset);
+  const { play, pause } = HTMLMediaElement.prototype;
+  const music = (el) => el.dataset.kind === 'music';
+  HTMLMediaElement.prototype.play = function () {
+    const at = this.currentTime;
+    const playing = play.call(this);
+    if (music(this)) playing.then(() => window.heard.push({ from: Date.now(), joined: at > 0.05 }), () => {});
+    return playing;
   };
-  AudioBufferSourceNode.prototype.stop = function (when) {
-    if (this.buffer.sampleRate === 24000) note({ cut: true });
-    return stop.call(this, when);
+  HTMLMediaElement.prototype.pause = function () {
+    if (music(this) && !this.paused) window.heard.push({ cut: true });
+    return pause.call(this);
   };
 }
 

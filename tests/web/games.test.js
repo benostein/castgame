@@ -16,7 +16,7 @@ import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
-import { arrange, hits, perform, pitch, RATE, renderPart } from '../../web/shared/music.js';
+import { arrange, hits, mix, perform, pitch, RATE, renderPart } from '../../web/shared/music.js';
 import { loudest, SOUNDS } from '../../web/shared/sound.js';
 import lobbyTune from '../../web/tv/tune.js';
 
@@ -273,6 +273,26 @@ test('every note in every tune can be played, in its own part and under the winn
         assert.ok(level > 0.01 && level < winner * 1.1, `${name} is at ${20 * Math.log10(level)} dB in ear ${ear}`);
       }
     }
+  }
+});
+
+test('a whole tune fits on one track, and one that goes round has no gap or jump where it joins', async () => {
+  for (const [id, tune] of [['the join screen', lobbyTune], ...await Promise.all(games.map(async (game) => [game, await tuneOf(game)]))]) {
+    const ends = typeof tune.order === 'function';
+    const { parts, beat } = arrange(tune, 60);
+    const { opening, body } = mix(tune, parts, beat, ends);
+    const length = Math.round(beats(tune, parts) * beat * RATE) * 2;
+    if (ends) assert.ok(body.length > length && !opening.length, `${id} rings on after its end`);
+    else {
+      assert.equal(body.length, length, id);
+      assert.ok(opening.length > 0 && opening.length < length, id);
+      // The first time round is the same as any other, less what's still ringing from the time before.
+      assert.ok(opening.some((v, i) => v !== body[i]), id);
+      assert.ok(Math.abs(body[opening.length - 2] - opening[opening.length - 2]) < 40, `${id} jumps after its opening`);
+      assert.ok(Math.abs(body[0] - body[length - 2]) < 1500, `${id} jumps by ${body[0] - body[length - 2]}`);
+    }
+    // Any louder and adding the parts together could go off the end of what 16 bits hold.
+    assert.ok(body.reduce((most, v) => Math.max(most, Math.abs(v)), 0) < 32767 * 0.9, id);
   }
 });
 
