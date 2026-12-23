@@ -65,6 +65,8 @@ const LATE_MS = 150;
 const MAKE_WAY_MS = (TICKS + 1) * 1000;
 /** The join screen goes quiet once nothing has happened there for this long. Someone may have just left it on. */
 const LOBBY_MUSIC_MS = 5 * 60_000;
+/** So does a game with no clock. Longer, as someone may be having a good think. */
+const GAME_MUSIC_MS = 10 * 60_000;
 /** It's back this long after a game ends, once the winner has had their moment. */
 const RESULT_MS = 5000;
 const sounds = createSounds();
@@ -176,7 +178,7 @@ function gameMusic(now) {
     const deadline = module.tickTo?.(now);
     const clear = deadline ? deadline - MAKE_WAY_MS - hostNow(state) : Infinity;
     if (clear <= 0) wants = { ...wants, on: false };
-    else if (deadline) due.push(setTimeout(() => music.play(null), clear));
+    else due.push(setTimeout(() => music.play(null), deadline ? clear : GAME_MUSIC_MS));
   }
   if (wants && !wants.on) music.prepare(wants);
   // Times come from the host's clock, and it plays by this one.

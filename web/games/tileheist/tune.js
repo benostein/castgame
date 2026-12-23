@@ -9,18 +9,24 @@ const chordsB = [[1, 'E4 C5', 0.2], [3, 'E4 C5', 0.2], [5, 'D#4 A4', 0.2], [6.5,
 const tuneA = [[0.5, 'B4'], [1, 'E5'], [1.5, 'D5'], [2.5, 'B4'], [4.5, 'A4'], [5, 'Bb4'], [5.5, 'B4', 1.2]];
 const tuneB = [[0.5, 'C5'], [1, 'E5'], [1.5, 'D5'], [2.5, 'C5'], [4.5, 'B4'], [5, 'A4'], [5.5, 'F#4', 1.2]];
 
+const darkA = [[0, 'E3 B3', 7.7]];
+const darkB = [[0, 'A3 E4', 3.8], [4, 'B3 D#4', 3.8]];
+const glintA = [[3.5, 'G5'], [7.5, 'E6']];
+const glintB = [[3.5, 'A5'], [7.5, 'D#6']];
+
 const tick = ['tick', 0.34, 'x...'];
 const tock = ['tock', 0.3, '..x.'];
 const hats = ['hat', 0.3, 'x.ox'];
+const shaker = ['shaker', 0.2, 'o.xo'];
 const blocks = ['block', 0.3, '......x...x.....'];
 
 /** Each step has everything from the one before. */
-const steps = (bass, chords, tune) => [
+const steps = (bass, chords, tune, dark, glint) => [
   [['bass', 0.6, bass], tick],
   [['bass', 0.6, bass], tick, tock, ['pluck', 0.3, chords]],
-  [['bass', 0.65, bass], tick, tock, ['pluck', 0.36, chords], blocks, hats],
-  [['bass', 0.7, bass], tick, tock, ['pluck', 0.36, chords], blocks, hats, ['bar', 0.42, tune]],
-  [['bass', 0.8, bass], tick, tock, ['pluck', 0.4, chords], blocks, hats, ['bar', 0.5, tune], ['brass', 0.1, chords], ['kick', 0.5, 'x...']],
+  [['bass', 0.65, bass], tick, tock, ['pluck', 0.36, chords], blocks, hats, shaker, ['glow', 0.2, dark]],
+  [['bass', 0.7, bass], tick, tock, ['pluck', 0.36, chords], blocks, hats, shaker, ['glow', 0.22, dark], ['bar', 0.42, tune], ['bell', 0.22, glint], ['kick', 0.3, 'x.......']],
+  [['bass', 0.8, bass], tick, tock, ['pluck', 0.4, chords], blocks, hats, shaker, ['glow', 0.24, dark], ['bar', 0.5, tune], ['bell', 0.25, glint], ['brass', 0.1, chords], ['kick', 0.5, 'x...']],
 ];
 
 const parts = {
@@ -36,7 +42,7 @@ const parts = {
   },
 };
 ['a', 'b'].forEach((half, i) => {
-  steps(...[[bassA, chordsA, tuneA], [bassB, chordsB, tuneB]][i]).forEach((lines, step) => { parts[`${half}${step + 1}`] = { beats: 8, lines }; });
+  steps(...[[bassA, chordsA, tuneA, darkA, glintA], [bassB, chordsB, tuneB, darkB, glintB]][i]).forEach((lines, step) => { parts[`${half}${step + 1}`] = { beats: 8, lines }; });
 });
 
 /** Four bars at a time, climbing a step every so often. In a long game it drops back now and then, for a rest. */
@@ -54,4 +60,4 @@ function order(seconds) {
   return [...out, ...(pairs % 2 ? ['a5'] : []), 'end'];
 }
 
-export default { gain: 0.056, beat: 0.5, parts, order };
+export default { gain: 0.052, beat: 0.5, parts, order };

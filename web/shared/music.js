@@ -5,6 +5,7 @@
 //
 //   { gain, beat, parts: { name: { beats, lines: [[voice, how hard, notes], ...] } }, order }
 //     beat    seconds
+//     bar     3 for a waltz
 //     notes   [[beat, 'E3 G3 C4', how long in beats], ...], or for drums a string with a character
 //             for each quarter of a beat: x a hit, o a softer one, . nothing. It repeats to fill the part
 //     order   the parts to play, over and over. A function if the tune has an ending instead: given
@@ -13,8 +14,11 @@
 //
 // Each part is mixed into one piece of audio before it's due. However busy a tune gets, an old
 // Chromecast only ever has two or three things to play at once.
+//
+// A tune only says what's played. How it's played is the same for all of them: where everyone sits
+// (PLACES), the room they're in (addHall in sound.js), and the small differences between one note and the next (touch).
 
-import { addRoom, createNoise, resonate, strike } from './sound.js';
+import { addHall, addRoom, createNoise, resonate, strike } from './sound.js';
 
 /** Plenty for these instruments, and half the work and memory of the usual 48000. */
 export const RATE = 24000;
@@ -30,19 +34,22 @@ export function pitch(name) {
 
 /** Notes that last as long as they're held. [partials, seconds to start, seconds to stop] */
 const HELD = {
+  /** Warmer than the pad, to go under a tune without being noticed. */
+  glow: [[1, 0.2, 0.07], 0.35, 0.6],
   brass: [[1, 0.62, 0.42, 0.26, 0.15, 0.08, 0.04], 0.03, 0.09],
   pad: [[1, 0.3, 0.12, 0.04], 0.5, 0.7],
   /** The same, but it grows until it stops. */
   swell: [[1, 0.35, 0.2, 0.08], 0.02, 0.35],
 };
 
-function hold(voice, f, seconds) {
+function hold(voice, f, seconds, ear) {
   const [partials, attack, release] = HELD[voice];
   const out = new Float32Array(Math.ceil((seconds + release) * RATE));
   partials.forEach((amp, i) => {
     const n = i + 1;
     // Two of each, a hair apart, is what makes it sound like more than one player.
-    for (const off of [0.9985, 1.0015]) if (f * n < RATE * 0.45) resonate(out, f * n * off, amp / 3, 1e6, RATE);
+    // The right ear gets another two, or it would all come from the middle.
+    for (const off of ear ? [0.9972, 1.0008] : [0.9985, 1.0015]) if (f * n < RATE * 0.45) resonate(out, f * n * off, amp / 3, 1e6, RATE);
   });
   for (let i = 0; i < out.length; i++) {
     const t = i / RATE;
@@ -68,13 +75,24 @@ function bass(f, seconds) {
   return out;
 }
 
+/** A small bell: high, soft and slow to fade. For a note or two in the gaps, up where nothing else is. */
+function bell(f) {
+  const out = new Float32Array(Math.ceil(2.6 * RATE));
+  for (const [times, amp, ring] of [[1, 0.8, 0.5], [2.76, 0.1, 0.16], [5.4, 0.03, 0.05]]) if (f * times < RATE * 0.45) resonate(out, f * times, amp, ring, RATE);
+  const start = 0.004 * RATE;
+  for (let i = 0; i < start; i++) out[i] *= i / start;
+  return out;
+}
+
 const NOTE_VOICES = {
   bar: (f, seconds) => bar(f, Math.min(0.42, 0.2 * (523 / f) ** 0.5) * (seconds > 1 ? 1.7 : 1)),
   pluck: (f) => bar(f, Math.min(0.2, 0.1 * (523 / f) ** 0.5)),
   bass,
-  brass: (f, seconds) => hold('brass', f, seconds),
-  pad: (f, seconds) => hold('pad', f, seconds),
-  swell: (f, seconds) => hold('swell', f, seconds),
+  bell,
+  brass: (f, seconds, ear) => hold('brass', f, seconds, ear),
+  glow: (f, seconds, ear) => hold('glow', f, seconds, ear),
+  pad: (f, seconds, ear) => hold('pad', f, seconds, ear),
+  swell: (f, seconds, ear) => hold('swell', f, seconds, ear),
 };
 
 /** Wood and noise: [pitch, how much, how long it rings] for each, then the noise the same way, with how bright. */
@@ -101,14 +119,25 @@ const DRUMS = {
   hat: () => drum([], [0.3, 0.016, 1]),
   snare: () => drum([[195, 0.35, 0.03]], [0.4, 0.045, 0.6]),
   tom: () => drum([[118, 0.9, 0.09], [190, 0.3, 0.05]], [0.12, 0.01, 0.1]),
+  /** A big one, left to ring. Most of it's above the note, as TV speakers can't do the note itself. */
+  boom: () => drum([[65.4, 0.8, 0.5], [98, 0.85, 0.42], [130.8, 0.75, 0.36], [156, 0.4, 0.26], [196, 0.35, 0.2]], [0.5, 0.02, 0.05]),
   kick: () => drum([[78, 1, 0.09], [150, 0.5, 0.04]], [0.15, 0.006, 0.1]),
   crash: () => drum([], [0.3, 0.28, 0.9]),
 };
 
+/** Seeds in a shaker: they take a moment to land, where a hat is all at once. */
+function shake() {
+  const out = drum([], [1, 0.03, 0.9]);
+  const start = 0.018 * RATE;
+  for (let i = 0; i < start; i++) out[i] *= i / start;
+  return out;
+}
+DRUMS.shaker = shake;
+
 /** The samples for one note, kept in `made` for the next time it comes up. */
-function voice(made, name, note, seconds) {
-  const key = `${name} ${note} ${seconds.toFixed(3)}`;
-  if (!made.has(key)) made.set(key, note ? NOTE_VOICES[name](pitch(note), seconds) : DRUMS[name]());
+function voice(made, name, note, seconds, ear = 0) {
+  const key = `${name} ${note} ${seconds.toFixed(3)} ${ear}`;
+  if (!made.has(key)) made.set(key, note ? NOTE_VOICES[name](pitch(note), seconds, ear) : DRUMS[name]());
   return made.get(key);
 }
 
@@ -126,16 +155,101 @@ export function hits(line, beats) {
   return out;
 }
 
-/** A part's samples. They run past its end, by however long the last notes ring. */
-export function renderPart(tune, name, beat, made = new Map()) {
+/**
+ * Where everyone sits, from -1 on the left to 1 on the right, and how much of them comes back off the walls.
+ * The tune and anything low stay in the middle. Held notes are on both sides at once.
+ */
+const PLACES = {
+  bar: [0, 0.5], pluck: [-0.4, 0.5], bell: [0.45, 0.9], bass: [0, 0.06],
+  pad: [0, 0.6], glow: [0, 0.6], swell: [0, 0.8], brass: [0, 0.5],
+  tick: [-0.4, 0.25], tock: [0.4, 0.25], block: [0.35, 0.5], hat: [0.5, 0.2], shaker: [-0.5, 0.2],
+  snare: [0.12, 0.4], tom: [-0.2, 0.4], kick: [0, 0.06], boom: [0, 0.6], crash: [-0.3, 0.5],
+};
+/** How far apart the notes of a chord are, from the lowest on the left to the highest on the right. */
+const FAN = 0.3;
+
+const LOW = Math.log2(130);
+const ROLLED = ['bar', 'pluck'];
+const STEADY = ['tick', 'tock'];   // a clock doesn't wander
+const LATE = 0.004;                // seconds
+const ROLL = 0.006;                // seconds later for each octave up, so a chord goes from the bottom
+
+/**
+ * Everything in a part as it's played: [voice, note, seconds, when, how hard, where]. With `touch`, notes
+ * are a hair early or late, never quite as hard as the last, and lean on the beat and on the high notes,
+ * the way people do. It comes out the same every time.
+ */
+export function perform(tune, name, beat, touch = true) {
   const { beats, lines } = tune.parts[name];
-  const played = lines.flatMap((line) => hits(line, beats)
-    .map(([at, note, long, force]) => ({ from: Math.round(at * beat * RATE), force, samples: voice(made, line[0], note, long * beat) })));
-  const out = new Float32Array(Math.max(Math.ceil(beats * beat * RATE), ...played.map((p) => p.from + p.samples.length)) + RATE / 20);
-  for (const { from, force, samples } of played) for (let i = 0; i < samples.length; i++) out[from + i] += samples[i] * force;
-  addRoom(out, RATE);
-  for (let i = 0; i < out.length; i++) out[i] *= tune.gain;
-  return out;
+  const random = createNoise();
+  for (let i = 0; i < name.length + name.charCodeAt(0); i++) random();
+  // Everyone's early or late together. Apart, two playing the same note would cancel each other out.
+  const slips = new Map();
+  const slip = (at) => {
+    if (!slips.has(at)) slips.set(at, random() * LATE);
+    return slips.get(at);
+  };
+  const leads = lines.some(([who]) => who === 'bar');
+  return lines.flatMap((line) => {
+    const [who] = line;
+    const all = hits(line, beats);
+    const heights = all.map(([, note]) => (note ? Math.log2(pitch(note)) : 0));
+    const middle = heights.reduce((sum, v) => sum + v, 0) / heights.length;
+    return all.map(([at, note, long, force], i) => {
+      const chord = note ? all.filter(([when]) => when === at).map(([, other]) => pitch(other)).sort((a, b) => a - b) : [];
+      const place = chord.indexOf(note && pitch(note));
+      let side = PLACES[who][0];
+      // With no bar to play it, the plucks have the tune.
+      if (who === 'pluck' && chord.length === 1 && !leads) side = 0;
+      if (chord.length > 1) side += FAN * (place / (chord.length - 1) - 0.5);
+      let when = at * beat;
+      let hard = force;
+      if (touch && STEADY.includes(who)) hard *= 1 + random() * 0.05;
+      else if (touch) {
+        when = Math.max(0, when + slip(at) + (ROLLED.includes(who) ? Math.max(0, heights[i] - LOW) * ROLL : 0));
+        const weight = at % (tune.bar === 3 ? 3 : 2) === 0 ? 1.12 : at % 1 === 0 ? 1.06 : 0.95;
+        hard *= weight * (1 + random() * 0.09) * (note ? 1 + 0.2 * Math.max(-1, Math.min(1, heights[i] - middle)) : 1);
+      }
+      return [who, note, long * beat, when, hard, side];
+    });
+  });
+}
+
+/** Makes a part a little at a time, and returns it: the samples for each ear. They run past its end, by however long the last notes ring. */
+function* making(tune, name, beat, made, { sides = true, hall = true, touch = true } = {}) {
+  const played = [];
+  for (const [who, note, seconds, when, force, side] of perform(tune, name, beat, touch)) {
+    const samples = [voice(made, who, note, seconds), HELD[who] && sides ? voice(made, who, note, seconds, 1) : null];
+    const angle = ((sides ? side : 0) + 1) * Math.PI / 4;
+    played.push({ who, from: Math.round(when * RATE), samples, gains: [Math.cos(angle), Math.sin(angle)].map((v) => v * Math.SQRT2 * force), force });
+    yield;
+  }
+  const length = Math.max(Math.ceil(tune.parts[name].beats * beat * RATE), ...played.map((p) => p.from + p.samples[0].length)) + (hall ? RATE : RATE / 20);
+  const ears = [new Float32Array(length), new Float32Array(length)];
+  const sent = hall && new Float32Array(length);
+  for (const { who, from, samples: [one, other], gains, force } of played) {
+    ears.forEach((ear, n) => {
+      const samples = n && other ? other : one;
+      for (let i = 0; i < samples.length; i++) ear[from + i] += samples[i] * gains[n];
+    });
+    const share = PLACES[who][1] * force;
+    if (hall) for (let i = 0; i < one.length; i++) sent[from + i] += one[i] * share;
+    yield;
+  }
+  for (const ear of ears) { addRoom(ear, RATE); yield; }
+  if (hall) yield* addHall(ears, sent, RATE);
+  const end = RATE / 20;
+  for (const ear of ears) for (let i = 0; i < length; i++) ear[i] *= tune.gain * Math.min(1, (length - 1 - i) / end);
+  return ears;
+}
+
+/** The whole of a part at once: [left, right]. */
+export function renderPart(tune, name, beat, made = new Map(), how = {}) {
+  const work = making(tune, name, beat, made, how);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
 }
 
 /** Which parts to play, and how long a beat is. With `seconds`, for a tune with an ending, they fill it exactly. */
@@ -187,13 +301,7 @@ export function createMusic(sounds) {
     ready = mine;
     const work = (function* () {
       for (const name of new Set(parts)) {
-        for (const line of tune.parts[name].lines) {
-          for (const [, note, long] of hits(line, tune.parts[name].beats)) {
-            voice(mine.made, line[0], note, long * beat);
-            yield;
-          }
-        }
-        buffer(context, mine, name);
+        if (!mine.buffers.has(name)) mine.buffers.set(name, filled(context, yield* making(tune, name, beat, mine.made)));
         yield;
       }
       mine.made.clear();
@@ -221,13 +329,15 @@ export function createMusic(sounds) {
     current = { ...wanted, ...arrange(tune, time / 1000), context, out, next: 0, due: from, sources: new Set(), ready };
   }
 
-  function buffer(context, { tune, beat, buffers, made: notes }, name) {
-    if (!buffers.has(name)) {
-      const samples = renderPart(tune, name, beat, notes);
-      const made = context.createBuffer(1, samples.length, RATE);
-      made.getChannelData(0).set(samples);
-      buffers.set(name, made);
-    }
+  function filled(context, ears) {
+    const made = context.createBuffer(2, ears[0].length, RATE);
+    ears.forEach((ear, side) => made.getChannelData(side).set(ear));
+    return made;
+  }
+
+  /** A part, made there and then if it isn't ready. */
+  function buffer(context, { tune, beat, buffers, made }, name) {
+    if (!buffers.has(name)) buffers.set(name, filled(context, renderPart(tune, name, beat, made)));
     return buffers.get(name);
   }
 

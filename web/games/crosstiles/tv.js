@@ -22,8 +22,8 @@ export function sounds(was, now) {
 /** Only heard by someone who takes nearly all of their turn. */
 export const tickTo = (p) => (p.over ? null : p.deadline);
 
-/** Only when turns are timed. It carries on from one to the next, as starting again each time would grate. */
-export const music = (p) => (p.timer ? { tune, on: Boolean(p.deadline) && !p.paused } : null);
+/** All the way through, timed or not. It carries on from one turn to the next, as starting again each time would grate. */
+export const music = (p) => ({ tune, on: !p.paused && (!p.timer || Boolean(p.deadline)) });
 
 /** Drops words off the end of a meaning until it fits in the lines it has. Some are long, and there may be less room than usual. */
 function shorten(el) {
