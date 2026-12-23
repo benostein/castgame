@@ -608,7 +608,7 @@ const tests = {
     await tv.getByText('Write your clues').waitFor();
     await tv.getByText('6 to win').waitFor();
 
-    // One dial, which can be swapped once. The spot stays where it is. A clue that gives it away says why.
+    // One dial, which can be swapped once, for one pointing somewhere else. A clue that gives it away says why.
     const write = async (name, text) => {
       await phones[name].getByLabel('Your clue').fill(text);
       await phones[name].getByRole('button', { name: 'Done' }).click();
@@ -622,12 +622,16 @@ const tests = {
     await room.until(async () => await dialSize() < roomy * 0.8, 'a smaller dial');
     await squeeze('');
     await room.until(async () => await dialSize() === roomy, 'the dial as it was');
-    assert.equal(await phones.Gus.locator('.dial .zone-0').count(), 4, 'three marks and what they are worth');
+    const knobAt = async (where) => Number((await where.locator('.dial-knob').getAttribute('transform')).match(/[\d.]+/)[0]);
+    const points = (where, at) => room.until(async () => Math.abs(await knobAt(where) - (135 + at * 2.7)) < 1, `the knob to point to ${at}`);
+    assert.equal(await phones.Gus.locator('.dial [class*="zone-"]').count(), 0, 'what a guess is worth can wait');
     const { top, spot } = room.secret('Gus');
+    await points(phones.Gus, spot);
     await phones.Gus.getByLabel('Your clue').fill('Half a clue');
     await phones.Gus.getByRole('button', { name: 'Swap for another' }).click();
     await room.until(() => room.secret('Gus').top !== top, 'the other dial');
-    assert.equal(room.secret('Gus').spot, spot);
+    assert.notEqual(room.secret('Gus').spot, spot);
+    await points(phones.Gus, room.secret('Gus').spot);
     await phones.Gus.getByText(room.secret('Gus').top, { exact: true }).waitFor();
     assert.equal(await phones.Gus.getByRole('button', { name: 'Swap for another' }).isVisible(), false);
     assert.equal(await phones.Gus.getByLabel('Your clue').inputValue(), '');
@@ -648,8 +652,7 @@ const tests = {
     const [a, b] = Object.keys(phones).filter((n) => n !== giver);
     await tv.getByText(now().public.clue).waitFor();
     // Nothing to give away on a dial nobody has turned. Only the clue giver sees the zones.
-    const knobAt = async (where) => Number((await where.locator('.dial-knob').getAttribute('transform')).match(/[\d.]+/)[0]);
-    for (const page of [tv, phones[a], phones[b], phones[giver]]) assert.equal(await knobAt(page), 270, 'straight up');
+    for (const page of [tv, phones[a], phones[b], phones[giver]]) await points(page, 50);
     const zones = (where) => where.locator('.dial-ticks .zone-0').count();
     assert.deepEqual([await zones(phones[giver]), await zones(phones[a]), await zones(tv)], [3, 0, 0]);
     assert.equal(await phones[a].getByRole('button', { name: 'Turn the dial' }).isDisabled(), true);
@@ -701,7 +704,15 @@ const tests = {
     for (const name of [a, giver]) await phones[name].locator('.hm-result', { hasText: '+3' }).waitFor();
     await room.sleep(600);
     await room.shot('harmony-reveal', { tv, giver: phones[giver], guesser: phones[a] });
+    // The same dial goes on to the next clue: the zones go, and it turns back to the middle without moving.
+    const middle = () => tv.locator('.dial-knob').evaluate((el) => { const { left, top, width, height } = el.getBoundingClientRect(); return [left + width / 2, top + height / 2].map(Math.round); });
+    const was = await middle();
+    await tv.locator('.dial').evaluate((el) => { el.wasHere = true; });
     await room.until(() => now().public.turn === 1 && now().public.phase === 'guess', 'the next clue', 15_000);
+    await points(tv, 50);
+    assert.ok(await tv.locator('.dial').evaluate((el) => el.wasHere));
+    assert.deepEqual(await middle(), was);
+    await room.until(async () => await tv.locator('.dial [class*="zone-"]').count() === 0, 'the zones to go');
     await endGame(room, 'harmony', 'Not this time');
   },
 
@@ -793,6 +804,7 @@ const tests = {
     await phones[a].getByRole('button', { name: 'Locked in' }).waitFor();
     assert.equal(await phones[a].locator('.dial.free').count(), 0);
     await tv.locator('.tv-score.got', { hasText: a }).waitFor();
+    assert.equal(await tv.locator('.dial.blank').count(), 1, "the TV's dial points nowhere, as nobody's is up there");
     await room.shot('harmony-solo-guess', { tv, giver: phones[giver], locked: phones[a], other: phones[b] });
     await phones[b].getByRole('button', { name: 'Lock it in' }).click();
     await tv.locator('.dial-tags div', { hasText: a }).waitFor();
@@ -803,6 +815,7 @@ const tests = {
     // An ordinary name is there in full.
     assert.ok(await tv.locator('.dial-tags div').evaluateAll((tags) => tags.every((tag) => tag.scrollWidth <= tag.clientWidth)));
     await wordsUnderTheEnds(tv);
+    assert.equal(await tv.locator('.dial.blank').count(), 0, 'now it points to the spot');
     await phones[giver].getByText('for your clue').waitFor();
     assert.equal(await phones[giver].locator('.hm-result b').textContent(), '+5', 'as much as whoever was closest');
     await room.sleep(600);

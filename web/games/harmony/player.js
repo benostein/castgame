@@ -3,14 +3,15 @@
 // dial, which moves on all their phones. Whoever wrote the clue, people who aren't playing and the team that
 // isn't guessing see the dial but can't turn it.
 //
-// Each screen is built once and then updated in place, so nothing's lost while someone types or drags.
+// Each screen is built once and then updated in place, so nothing's lost while someone types or drags. All the
+// writing is one screen and all the guessing another, so the dial turns from one clue to the next.
 
 import { fill, h, hostNow } from '../../shared/client.js';
 import {
   createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, nameFor, playerOf, refill, signed,
   teamName, twoTap, watchingLine,
 } from '../../shared/ui.js';
-import { dialColour, dialView, guessers, loadStyle, pointsOut, standings, together, ZONES } from './common.js';
+import { dialColour, dialView, guessers, loadStyle, pointsOut, sayClue, standings, tint, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 
 /** As in Harmony.kt. */
@@ -18,6 +19,7 @@ const MAX_CLUE = 30;
 
 export function mount(root, api) {
   let state = null;
+  let arriving = true;   // it was already going when this page opened
 
   const bar = createStatusBar();
   const warn = createWarning();
@@ -34,18 +36,19 @@ export function mount(root, api) {
   function mode() {
     const p = pub();
     if (p.phase === 'write') return priv().spot == null ? 'waiting' : 'write';
-    if (p.phase === 'guess') return guessing() ? 'guess' : 'watch';
-    return p.phase;
+    return p.phase === 'over' ? 'over' : 'play';
   }
 
   function update(next) {
     state = next;
     if (!state.public) return;
     screens.update(pub());
+    arriving = false;
   }
 
   function tick() {
-    if (['write', 'guess'].includes(mode()) && !pub().ready.includes(state.you)) warn(state, `${pub().phase}:${pub().turn}`);
+    const { phase } = pub();
+    if ((mode() === 'write' || (phase === 'guess' && guessing())) && !pub().ready.includes(state.you)) warn(state, `${phase}:${pub().turn}`);
   }
 
   function renderTop() {
@@ -58,14 +61,12 @@ export function mount(root, api) {
     bar.time(state, { timed: p.phase !== 'reveal' });
   }
 
-  const clueLine = () => h('h2.hm-clue', pub().clue);
-  /** It's the same colour all through a clue. */
-  const colour = (dial, cls) => { if (cls) dial.el.classList.add(cls); return dial; };
-
   const BUILDERS = {
-    /** A dial with the spot on it, and a box for the clue. */
+    /** A dial pointing to the spot, and a box for the clue. The points can wait: they're about the guesses. */
     write() {
-      const dial = createDial({ zones: ZONES });
+      const dial = createDial();
+      const hint = h('p.hint', "Write a clue that belongs where it's pointing. Only you can see this.");
+      let written = priv().written;
       const { el: form, input } = createAnswerBox({
         label: 'Your clue', placeholder: 'Type a clue', button: 'Done', most: MAX_CLUE,
         attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done' },
@@ -81,17 +82,22 @@ export function mount(root, api) {
         },
       }, 'Swap for another');
       input.addEventListener('input', () => { problem.textContent = ''; });
-      main.append(
-        // Once they've done one, they know.
-        priv().written ? '' : h('p.hint', "Write a clue that belongs where it's pointing. Only you can see this."),
-        dial.el, problem, form, swap);
+      main.append(hint, dial.el, problem, form, swap);
       return {
         fit: dial.fit,
         destroy: dial.stop,
         update() {
           const { top, bottom, spot, canSwap } = priv();
-          dial.show({ top, bottom, spot });
-          // Its room stays, so the dial doesn't jump.
+          if (priv().written !== written) {
+            written = priv().written;
+            input.value = '';
+            problem.textContent = '';
+            // The keyboard goes, as the next thing to do is look at the dial.
+            input.blur();
+          }
+          dial.show({ top, bottom, at: spot, swing: true });
+          // Once they've done one, they know. Their room stays, so the dial doesn't jump.
+          hint.style.visibility = written ? 'hidden' : '';
           swap.style.visibility = canSwap ? '' : 'hidden';
         },
         error(message) { problem.textContent = message; return true; },
@@ -114,15 +120,20 @@ export function mount(root, api) {
       };
     },
 
-    guess() {
+    /** A clue on the dial, from everyone turning it to what that was worth, then the next one. */
+    play() {
+      const clue = h('h2.hm-clue');
       const shared = Boolean(pub().sides);
-      const alone = guessers(pub()).length === 1;
-      const dial = colour(createDial({
+      const dial = createDial({
         label: 'Where the clue belongs', live: shared, zones: ZONES,
-        onPlace(at, held) { api.send(shared ? { type: 'pin', at, held } : { type: 'pin', at }); draw(); },
-      }), dialColour(state, state.you));
+        onPlace(at, held) { api.send(shared ? { type: 'pin', at, held } : { type: 'pin', at }); drawLock(); },
+      });
       const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', at: dial.at() }) });
-      main.append(clueLine(), dial.el, lock);
+      const note = h('p.hint');
+      const result = h('div.hm-result');
+      const foot = h('div.hm-foot', lock, note, result);
+      main.append(clue, dial.el, foot);
+      let buzzed = null;
 
       /** Whoever else has hold of it. */
       function other() {
@@ -130,9 +141,12 @@ export function mount(root, api) {
         // If their phone drops, it's only held until then.
         return holder && holder !== state.you && hostNow(state) < heldUntil ? playerOf(state, holder).name : null;
       }
-      function draw() {
+      const turning = () => pub().phase === 'guess' && guessing();
+
+      function drawLock() {
         const ready = pub().ready.includes(state.you);
         const busy = other();
+        const alone = guessers(pub()).length === 1;
         const left = guessers(pub()).filter((id) => !pub().ready.includes(id));
         // Your own stays put once it's locked. A shared one can always be turned, and then nobody's agreed to it.
         dial.setFree(shared ? !busy : !ready);
@@ -142,46 +156,45 @@ export function mount(root, api) {
           : !ready ? (shared && !alone ? 'Ready' : 'Lock it in')
           : shared ? `Waiting for ${listNames(left.map((id) => nameFor(state, id)))}` : 'Locked in';
       }
-      return {
-        fit: dial.fit,
-        destroy: dial.stop,
-        tick: draw,
-        update() {
-          const { top, bottom } = pub();
-          dial.show({ top, bottom, rest: 50, at: shared ? pub().dial : priv().at });
-          draw();
-        },
-        // They both reached for it at once, and can see who got it.
-        error: () => Boolean(shared && other()),
-      };
-    },
 
-    /** The clue giver, who can see the spot, and anyone who isn't guessing this time. */
-    watch() {
-      const dial = colour(createDial({ zones: ZONES }), dialColour(state));
-      const note = h('p.hint');
-      main.append(clueLine(), dial.el, note);
-      return {
-        fit: dial.fit,
-        destroy: dial.stop,
-        update() {
-          dial.show({ ...dialView(state), spot: priv().secret ?? null, wind: 0 });
-          note.textContent = pub().giver === state.you ? "Keep a straight face. They'll be watching you."
-            : inGame() ? `Only ${teamName(state, guessers(pub()))} can guess this one` : watchingLine(state);
-        },
-      };
-    },
-
-    reveal() {
-      const dial = colour(createDial({ zones: ZONES }), dialColour(state, state.you));
-      const result = h('div.hm-result');
-      main.append(clueLine(), dial.el, result);
-      function update() {
-        dial.show(dialView(state));
-        if (pointsOut(state)) refill(result, outcome());
+      function look() {
+        const p = pub();
+        if (turning()) return { top: p.top, bottom: p.bottom, rest: 50, at: shared ? p.dial : priv().at };
+        // The clue giver has known all along where it is, so there's nothing for them to wait for.
+        if (p.giver === state.you) return { ...dialView(state), spot: p.spot ?? priv().secret ?? null, wind: 0 };
+        return dialView(state);
       }
-      // It goes on as time passes, not as messages arrive.
-      return { fit: dial.fit, destroy: dial.stop, update, tick: update };
+
+      function update() {
+        const p = pub();
+        const revealing = p.phase === 'reveal';
+        sayClue(clue, p.clue);
+        tint(dial, dialColour(state, guessing() ? state.you : null));
+        dial.offer(turning());
+        dial.show(look());
+        lock.hidden = !turning();
+        note.hidden = revealing || turning();
+        result.hidden = !revealing;
+        if (turning()) drawLock();
+        else if (revealing) refill(result, pointsOut(state) ? outcome() : []);
+        else {
+          note.textContent = p.giver === state.you ? "Keep a straight face. They'll be watching you."
+            : inGame() ? `Only ${teamName(state, guessers(p))} can guess this one` : watchingLine(state);
+        }
+        // Everyone starts together, and the TV has a sound for that, so phones only buzz.
+        const go = turning() ? p.turn : null;
+        if (go != null && go !== buzzed && !arriving) navigator.vibrate?.(60);
+        buzzed = go;
+      }
+      return {
+        fit: dial.fit,
+        destroy: dial.stop,
+        update,
+        // It goes on as time passes, not as messages arrive.
+        tick() { if (pub().phase === 'reveal') update(); else if (turning()) drawLock(); },
+        // They both reached for it at once, and can see who got it.
+        error: () => Boolean(shared && turning() && other()),
+      };
     },
 
     over() {
@@ -205,11 +218,8 @@ export function mount(root, api) {
 
   const screens = createScreens(main, BUILDERS, {
     mode, tick,
-    // A second clue is a new screen, even though it's the same one.
-    part: () => `${pub().turn}:${priv().written ?? ''}`,
+    part: () => '',
     each: renderTop,
-    // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-    began(name, was) { if (was && name === 'guess') navigator.vibrate?.(60); },
   });
 
   return {
