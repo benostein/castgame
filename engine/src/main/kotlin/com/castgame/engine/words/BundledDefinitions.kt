@@ -3,8 +3,8 @@ package com.castgame.engine.words
 import java.util.zip.GZIPInputStream
 
 /**
- * One-line meanings for the TV, from WordNet (licence in resources/words/WORDNET-LICENSE.txt).
- * Built by tools/build_definitions.py. Covers about 100,000 of the playable words; the rest
+ * One-line meanings for the TV, from WordNet (licence in resources/words/WORDNET-LICENSE.txt) and tools/meanings.txt.
+ * Built by tools/build_definitions.py. Covers about 105,000 of the playable words; the rest
  * have nothing to show.
  *
  * The file is kept as the bytes it was read as and searched in place. As a map of strings it

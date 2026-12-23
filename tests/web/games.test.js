@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
+import { fits } from '../../web/games/rummy/cards.js';
 import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
@@ -340,7 +341,14 @@ test('Countdown says who won a round', () => {
 test('Rummy folds long runs before it shrinks the cards', () => {
   const run = ['AS1', '2S1', '3S1', '4S1', '5S1', '6S1'];
   const set = ['7S1', '7H1', '7D1'];
-  assert.deepEqual(arrangeTable([run, set]), { size: 6.4, melds: [run, set] });
+  const roomy = arrangeTable([set, set]);
+  assert.equal(roomy.size, 8.4);
+  const some = arrangeTable([run, set, set, set, set]);
+  assert.deepEqual(some.melds[0], run);
+  assert.ok(some.size >= 6.3 && some.size < 8.4);
+  const long = [...'A23456789TJQK'].map((rank) => `${rank}S1`);
+  assert.deepEqual(arrangeTable([long]).melds, [['AS1', null, 'KS1']], "a run that's wider than the table");
+  assert.equal(fits(6.4, [long], { width: 90, height: 67 }), false);
   const crowded = arrangeTable([run, run, run, ...Array(9).fill(set)]);
   assert.deepEqual(crowded.melds[0], ['AS1', null, '6S1']);
   assert.ok(crowded.size >= 3.4 && crowded.size < 6.4);

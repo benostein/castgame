@@ -122,6 +122,10 @@
 .th-frame { display: flex; justify-content: center; }
 .th-player .th-board { touch-action: none; }
 
+/* Once it's over the grid is only to look at, so a finger on it can scroll. */
+.th-result { padding: 0 16px; }
+.th-result:not([hidden]) ~ .th-frame .th-board { touch-action: auto; }
+
 .th-under { height: 60px; padding: 0 12px; display: flex; align-items: center; justify-content: center; }
 .th-buttons { width: 100%; display: flex; }
 .th-buttons button { flex: 1; min-height: 48px; }

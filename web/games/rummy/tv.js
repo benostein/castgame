@@ -1,20 +1,18 @@
 // Rummy on the TV: the melds with the pack and the pile under them, whose turn it is, and how many cards
-// everyone has left. Between rounds, what they were left holding.
+// everyone has left. Until there's a meld, the pack and the pile are big and in the middle. Between rounds,
+// what they were left holding.
 
 import { fill, h } from '../../shared/client.js';
-import { createClockBar, createScoreRows, playerOf, podium, replay, standings } from '../../shared/ui.js';
-import { cardBack, cardFace, cardName, loadStyle } from './cards.js';
+import { createClockBar, createScoreRows, playerOf, podium, reducedMotion, replay, standings } from '../../shared/ui.js';
+import { cardBack, cardFace, cardName, fits, loadStyle, TALL, widthOf } from './cards.js';
 import { isJoker } from './melds.js';
 import tune from './tune.js';
 
-// Cards on the table, in vh. Everything about one goes by the size of its number, as in rummy.css.
-const LARGEST = 6.4;
+// Cards on the table, by the size of the number on them, in vh.
+const LARGEST = 8.4;
+const USUAL = 6.4;     // long runs fold up before the cards get smaller than this
 const SMALLEST = 3.4;   // --tv-small
 const STEP = 0.2;
-const WIDE = 2.3;
-const TALL = 3.1;
-const SHOWING = 1.35;   // of a card with another on top of it
-const GAP = 0.45;       // between melds, both ways
 const TABLE = { width: 90, height: 67 };
 
 // What people were left with, in vh: how much of the screen each has for their name, and between two columns.
@@ -51,28 +49,14 @@ export const music = (p) => ({ tune, on: p.phase === 'play' && !p.paused && (!p.
 /** What to draw of a meld: its cards, with null where some are folded away. A joker always shows, as it's there to be taken. */
 export const folded = (meld) => (meld.length > FOLD_OVER && !meld.some(isJoker) ? [meld[0], null, meld[meld.length - 1]] : meld);
 
-const widthOf = (meld) => WIDE + (meld.length - 1) * SHOWING;
-
-/** Whether these all fit on the table with cards this size. */
-function fitsAt(size, melds) {
-  let rows = 1;
-  let used = 0;
-  for (const meld of melds) {
-    const width = (widthOf(meld) + GAP) * size;
-    if (used + width > TABLE.width + GAP * size) { rows++; used = 0; }
-    used += width;
-  }
-  return rows * (TALL + GAP) * size <= TABLE.height + GAP * size;
-}
-
-/** The biggest the cards can be, and what's shown of each meld. Long runs fold up before anything gets smaller. */
+/** The biggest the cards can be, and what's shown of each meld. Long runs only fold up once the table's crowded. */
 export function arrangeTable(melds) {
-  if (fitsAt(LARGEST, melds)) return { size: LARGEST, melds };
+  for (let size = LARGEST; size > USUAL - STEP / 2; size -= STEP) if (fits(size, melds, TABLE)) return { size, melds };
   const short = melds.map(folded);
-  let size = LARGEST;
-  while (size > SMALLEST && !fitsAt(size, short)) size -= STEP;
+  let size = USUAL;
+  while (size > SMALLEST && !fits(size, short, TABLE)) size -= STEP;
   size = Math.max(size, SMALLEST);
-  return { size, melds: fitsAt(size, melds) ? melds : short };
+  return { size, melds: fits(size, melds, TABLE) ? melds : short };
 }
 
 /** How to lay out what `hands` were left with: down the screen, in two columns if there are a lot, and as big as fits. */
@@ -80,7 +64,7 @@ export function arrangeHands(hands) {
   const columns = hands.length > 3 ? 2 : 1;
   const width = (90 - COLUMN_GAP * (columns - 1)) / columns;
   const tall = (90 / Math.ceil(hands.length / columns) - NAME_ROOM) / TALL;
-  return { width, size: Math.min(LARGEST, tall, width / Math.max(...hands.map(widthOf))) };
+  return { width, size: Math.min(USUAL, tall, width / Math.max(...hands.map(widthOf))) };
 }
 
 export function mount(root) {
@@ -124,6 +108,18 @@ export function mount(root) {
     const first = pile.dataset.top === undefined;
     pile.dataset.top = String(top);
     fill(pile, top && cardFace(top, first ? 'span' : 'span.fresh'));
+  }
+
+  /** The first meld of a round sends the pack and the pile down out of its way. */
+  function makeRoom(playing) {
+    const bare = playing && !state.public.melds.length;
+    if (bare === board.classList.contains('bare')) return;
+    const was = piles.getBoundingClientRect();
+    board.classList.toggle('bare', bare);
+    if (bare || !playing || !piles.animate || reducedMotion()) return;
+    const is = piles.getBoundingClientRect();
+    const up = was.top + was.height / 2 - (is.top + is.height / 2);
+    piles.animate([{ transform: `translateY(${up}px) scale(${was.height / is.height})` }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
   }
 
   /** What everyone was caught with, and what it was worth to whoever went out. */
@@ -207,6 +203,7 @@ export function mount(root) {
       if (p.over) return fill(final, podium(state, standings(p)));
       const playing = p.phase === 'play';
       piles.hidden = !playing;
+      makeRoom(playing);
       if (playing) {
         renderTable();
         renderPile();

@@ -65,8 +65,11 @@ export function refill(el, ...children) {
 const SLIDE = { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
 const sliding = new WeakMap();   // element -> its slide, so another one can take over part-way
 
+/** Quicker, for making way for something that's being dragged. */
+export const MAKE_WAY = { duration: 160, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+
 /** Makes a `change` that moves `els` about, like sorting a hand, and slides each from where it was to where it is now. */
-export function slide(els, change) {
+export function slide(els, change, how = SLIDE) {
   const before = [...els].map((el) => [el, el.getBoundingClientRect()]);
   for (const [el] of before) sliding.get(el)?.cancel();
   change();
@@ -77,7 +80,7 @@ export function slide(els, change) {
     if ((!x && !y) || !el.animate) continue;
     // One that's lifted, because it's picked, stays lifted all the way.
     const own = getComputedStyle(el).transform;
-    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], SLIDE));
+    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], how));
   }
 }
 
@@ -230,9 +233,13 @@ export function whoWon(state, entries) {
 
 const needed = ({ target }) => `You needed ${target}`;
 
-/** The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList. */
-export function finalScores(state, entries, options) {
-  return h('div.result', h('h2', whoWon(state, entries)),
+/**
+ * The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList, and a
+ * `title` for a game that has its own way of saying who won. A game with a board to look back over keeps it
+ * underneath.
+ */
+export function finalScores(state, entries, { title = whoWon(state, entries), ...options } = {}) {
+  return h('div.result', h('h2', title),
     !isTogether(entries) ? scoreList(state, entries, options)
       : state.public.target && h('p', h('b', points(entries[0].score)), needed(state.public)));
 }
@@ -429,7 +436,7 @@ export function createScreens(el, builders, { mode, part, each, began, tick }) {
 // ---------- Time ----------
 
 /** When to start worrying. */
-const LOW_SECONDS = 10;
+export const LOW_SECONDS = 10;
 
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>
