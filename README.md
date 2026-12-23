@@ -48,11 +48,11 @@ Then `./gradlew installDebug` with the phone connected over USB.
 
 ## Word list
 
-ENABLE, plus the British spellings in 12dicts' 2of4brif list, the newer words in its 3of6game list, and a few of our own that none of them have, like OK. The lists are in the public domain. `tools/build_words.py` builds the bundled list from them. It isn't the official Scrabble dictionary, which is copyrighted.
+ENABLE, plus the British spellings in 12dicts' 2of4brif list, the newer words in its 3of6game list, the everyday words in [SCOWL](https://wordlist.aspell.net), and some of our own that none of them have, like OK. SCOWL is copyright Kevin Atkinson, used under its licence (`engine/src/main/resources/words/SCOWL-LICENSE.txt`), and the others are in the public domain. `tools/build_words.py` builds the bundled list from them. It isn't the official Scrabble dictionary, which is copyrighted.
 
 Countdown's conundrums are the nine-letter words in 2of4brif that have a meaning and no anagrams, less some that aren't for family play. `tools/build_conundrums.py` builds that list.
 
-The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 172,000 playable words have one.
+The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them, along with some of our own from `tools/meanings.txt`. About 105,000 of the 174,000 playable words have one.
 
 ## Pictures
 

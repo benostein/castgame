@@ -8,14 +8,14 @@
 //   then tap rack tiles to lay them from the cursor. Tap a laid tile, or its empty slot in the
 //   rack, to take it back.
 // Pinch to zoom and drag the board to move round it, or use the button (zoom.js).
-// Each change is sent as {type:"place"} so the TV shows tiles as they go down and the host
-// replies with what the move would score. Play sends the tiles again, so what's played is
-// always what this screen shows.
+// Each change is sent as {type:"place"}, and the host replies with what the move would score.
+// Nobody else sees it until it's played, but the host needs it in case time runs out. Play sends
+// the tiles again, so what's played is always what this screen shows.
 
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createWarning, finalScores, isPlaying, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
+import { createWarning, finalScores, isPlaying, LOW_SECONDS, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
 import { createZoom } from './zoom.js';
 
@@ -44,11 +44,12 @@ export function mount(root, api) {
   const scores = h('div.ct-scores');
   const boardWrap = h('div.ct-board-wrap', board.el);
   const zoom = h('button.ct-zoom', { onclick: toggleZoom });
+  const hurry = h('div.ct-hurry', { hidden: true });
   const info = h('div.ct-info', { role: 'status' });
   const rack = h('div.ct-rack');
   const actions = h('div.ct-actions');
   const overlay = h('div.ct-overlay', { hidden: true });
-  const shell = h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions);
+  const shell = h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, hurry, overlay), info, rack, actions);
   root.append(shell);
 
   const view = createZoom(boardWrap, board.el, {
@@ -79,14 +80,14 @@ export function mount(root, api) {
       cursor = null;
       swapping = null;
       view.out();
-      placed = myTurn() ? adopt(pub().pending) : [];
+      placed = myTurn() ? adopt(state.private?.pending || []) : [];
       api.closeSheet();   // the letter picker
       if (!first && myTurn()) api.nudge();
     }
     placed = placed.filter((p) => slots.some((s) => s.id === p.slot));
     render();
     clearInterval(ticker);
-    if (pub().deadline && !pub().over) ticker = setInterval(tick, 500);
+    if (pub().deadline && !pub().over) ticker = setInterval(tick, 250);
   }
 
   /** Keeps the player's own tile order while the rack's contents change underneath. */
@@ -426,9 +427,21 @@ export function mount(root, api) {
     const timer = scores.querySelector('.timer');
     const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
     timer.textContent = p.paused ? 'Paused' : left == null ? '' : formatTime(left);
-    timer.classList.toggle('low', left != null && left <= 10);
+    const low = left != null && left <= LOW_SECONDS;
+    timer.classList.toggle('low', low);
+    // On your own turn you're looking at your tiles, not the corner, so that's where the last few seconds go.
+    timer.classList.toggle('moved', low && myTurn());
+    renderHurry(low && myTurn() ? left : null);
     const [count, label] = tilesLeft(p.bag);
     scores.querySelector('.left').replaceChildren(h('b', String(count)), ` ${label}`);
+  }
+
+  function renderHurry(left) {
+    hurry.hidden = left == null;
+    const text = left == null ? '' : left ? `${left} ${left === 1 ? 'second' : 'seconds'} left` : "Time's up";
+    if (hurry.textContent === text) return;
+    hurry.textContent = text;
+    if (text) replay(hurry, 'beat');
   }
 
   function renderInfo() {
@@ -552,7 +565,7 @@ export function mount(root, api) {
     const mover = p.lastMove ? player(p.lastMove.player).colour : null;
     // A tile being dragged is in your hand, not on the board.
     const mine = drag ? placed.filter((t) => t.slot !== drag.slot) : placed;
-    board.update(p, { pending: myTurn() ? mine : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
+    board.update(p, { pending: mine, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
     view.fit();
     renderScores();
     // Once it's over the room says what's next down here instead.
