@@ -45,4 +45,4 @@ Yellow gets lost on mustard, so that's for an icon whose yellow is on top of ano
 
 ## Before you finish
 
-Start from a copy of an existing icon. Then look at the new one on the shelf next to the others, and at 76px on the setup screen.
+Start from a copy of an existing icon. Then find it a place in `BundledGames.kt` where no game beside, above or below it is a similar colour (the shelf has two columns), and look at it there and at 76px on the setup screen.

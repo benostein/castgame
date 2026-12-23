@@ -204,23 +204,21 @@ private class StoreStates(private val store: File) {
     private fun mistitled() {
         val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
         val prompts = BundledPrompts.load()
-        val order = listOf("Gran", "Dad", "Priya", "Leo", "Maya").map(table::id)
+        val order = listOf("Dad", "Gran", "Priya", "Leo", "Maya").map(table::id)
         val snail = prompts.single { it.text == "a snail late for work" }
-        // Dad draws it for real once it's going. The others' are never seen.
         val pages = order.zip(prompts.filter { it != snail }).associate { (id, prompt) -> id to Page(prompt) } + (table.id("Dad") to Page(snail))
         val state = MistitledState(
             order = order,
             drawMs = 90_000,
             laps = 1,
-            scores = mapOf("Gran" to 150, "Priya" to 125, "Leo" to 100, "Maya" to 200, "Dad" to 50).mapKeys { table.id(it.key) },
+            scores = order.associateWith { 0 },
             phase = MistitledPhase.DRAW,
             pages = pages,
             clock = Clock.start(table.now, 90_000),
         )
         table.start(Mistitled(prompts), Json.encodeToString(MistitledState.serializer(), state))
-        table.draw("Dad", "snail")
-        table.act("Dad", buildJsonObject { put("type", "done"); put("on", true) })
-        // Nobody else has drawn anything, so his is the only one to go up.
+        // Dad's goes up first, so nobody sees that the others drew the same.
+        for (who in listOf("Dad", "Gran", "Priya", "Leo", "Maya")) table.draw(who, "snail")
         table.pass(91_000)
         for ((who, title) in listOf("Gran" to "the escaped cinnamon bun", "Leo" to "grandad on the motorway", "Priya" to "moving house, slowly", "Maya" to "first place, probably")) {
             table.act(who, buildJsonObject { put("type", "title"); put("text", title) })

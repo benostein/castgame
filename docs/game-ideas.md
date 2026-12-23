@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. Three of the first four were word games, so the biggest gaps are bluffing, trivia, cards, dice and co-op. Double Take was 57 here.
+Games we could add. There's now one each of drawing, bluffing, describing, cards, dice and spotting, so the biggest gaps are trivia and hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Countdown, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
@@ -12,9 +12,8 @@ In the order worth building:
 2. **Odd One Out (2)**: tiny to build, and gets people talking to each other.
 3. **Doodle Telephone (19)**: probably the biggest laugh here, and the drawing kit exists.
 4. **Short Fuse (32)**: loud, quick and needs only the word list.
-5. **Liar's Dice (3)**: hidden dice on phones and bids on the TV suit the setup perfectly.
-6. **On the Dial (11)**: works for any age, with very little to read.
-7. **Lowest Card (44)**: everyone plays at once, and it gets us a card kit for the rest.
+5. **Liar's Dice (3)**: hidden dice on phones and bids on the TV suit the setup perfectly, and the dice exist.
+6. **Lowest Card (44)**: everyone plays at once, and Rummy has already drawn the cards.
 
 ## Bluffing and hidden roles
 
@@ -35,7 +34,6 @@ In the order worth building:
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
-| 11 | On the Dial | One clue to place a hidden point between, say, "hot" and "cold" | Wavelength | 2-8, teams | S |
 | 12 | One Word Each | Everyone writes a clue for one guesser, and matching clues cancel. Co-op | Just One | 3-8 | S |
 | 13 | In Order | Secret numbers, described by theme, put in order together. Co-op | Ito | 3-8 | S |
 | 14 | Follow the Herd | Score by giving the same answer as most people | Herd Mentality | 4-8 | S |
@@ -47,7 +45,6 @@ In the order worth building:
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
-| 18 | Fake Titles | Draw something odd, others invent titles, find the real one | Drawful | 3-8 | M |
 | 19 | Doodle Telephone | Draw, caption, draw, caption, then the TV replays the chain | Telestrations | 4-8 | M |
 | 20 | One Line Each | Shared drawing, one stroke each, but one person doesn't know the subject | A Fake Artist Goes to New York | 4-8 | M |
 | 21 | Mixed-Up Monsters | Head, body and legs by three people who can't see the rest | Exquisite corpse | 3-8 | S |
@@ -70,7 +67,6 @@ In the order worth building:
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
 | 30 | Secret Words | Two teams, one-word clues to find your words on a grid | Codenames | 4-8, teams | M |
-| 31 | Say It Without Saying It | Describe a word without the banned ones | Taboo | 4-8, teams | S |
 | 32 | Short Fuse | Type a word containing "ENT" before it goes bang | BombParty | 2-8 | S |
 | 33 | Five Letters | Race to crack the same word, with the TV showing colours only | Wordle | 2-8 | S |
 | 34 | Charades | The word goes to one phone, the TV keeps time and score | Traditional | 4-8, teams | S |
@@ -81,7 +77,7 @@ In the order worth building:
 
 ## Cards
 
-The first one costs extra, as it needs shared cards and a hand to hold them in. After that they get cheaper.
+Rummy has the cards and a hand to hold them in. The next one moves them to `shared/`.
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
@@ -89,7 +85,6 @@ The first one costs extra, as it needs shared cards and a hand to hold them in. 
 | 40 | Knockout Whist | Win a trick or you're out, one card fewer each round | Traditional | 2-7 | M |
 | 41 | President | Get rid of your cards first, and ranks carry over | Traditional | 3-8 | M |
 | 42 | Hearts | Avoid the hearts and the queen of spades | Traditional | 3-5 | M |
-| 43 | Rummy | Build sets and runs | Traditional | 2-6 | M |
 | 44 | Lowest Card | Everyone picks a card at once, and the sixth in a row takes the lot | 6 nimmt! | 2-8 | S |
 | 45 | Pass It On | Pick one, pass the hand on, collect sets | Sushi Go | 2-5 | M |
 | 46 | Backwards Hands | You see everyone's cards but your own. Co-op | Hanabi | 2-5 | M |
@@ -99,7 +94,6 @@ The first one costs extra, as it needs shared cards and a hand to hold them in. 
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
-| 48 | Five Dice | Roll, keep, fill in your score sheet | Yahtzee, Yacht | 2-8 | S |
 | 49 | Push Your Luck | Keep rolling or bank it | Farkle | 2-8 | S |
 | 50 | Ludo | Good with small children | Traditional | 2-4 | M |
 | 51 | Corner to Corner | Fit your shapes in, touching only at corners | Blokus | 2-4 | M |

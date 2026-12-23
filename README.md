@@ -8,18 +8,18 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 
 ## Games
 
-<img src="docs/images/screenshots.png" alt="Screenshots of four of the games: Crosstiles, Sketch It, Tile Heist and Countdown" width="100%">
+<img src="docs/images/screenshots.png" alt="Screenshots of six of the games: Crosstiles, Sketch It, Tile Heist, Countdown, Rummy and Double Take" width="100%">
 
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
-- **Mistitled** - everyone draws something odd, each from their own secret prompt, then the drawings go up on the TV one at a time without their titles. 3 to 8 players. Make up a title that could pass for the real one, then try to spot the real one among everyone else's. The artist picks the fake they like best.
-- **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
 - **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
+- **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
+- **Mistitled** - everyone draws something odd, each from their own secret prompt, then the drawings go up on the TV one at a time without their titles. 3 to 8 players. Make up a title that could pass for the real one, then try to spot the real one among everyone else's. The artist picks the fake they like best.
 - **Harmony** - there's a secret spot on a dial between two opposites, like "Breakfast" and "Punishment". Write a clue that belongs right there, and everyone else talks it over and turns the dial to where they think it is. The nearer you get, the more you score. 2 to 8 players: all together for a target, in two teams, or everyone for themselves with a dial each.
 - **Tongue Tied** - describe a word out loud without saying it, or any of the four you'd reach for first, while your side guesses. 2 to 8 players: two teams, everyone for themselves, or just the two of you playing for a joint score. The other side has the same card on their phones, and taps the word if you slip up. About 300 cards, all written for the game.
 - **Rummy** - collect sets and runs, and be the first to get rid of your cards. 2 to 6 players, over 1, 3 or 5 rounds. What's been laid is on the TV and your hand is on your phone. Whoever goes out scores what everyone else is holding. Jokers and a turn timer are optional.
-- **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
 - **Double Take** - there's a card of pictures on the TV and another on your phone, with exactly one picture on both. 2 to 8 players, on your own or in two teams. The first to spot theirs takes the card. No reading needed, so small children can play.
+- **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
 
 ## In this repo
 
