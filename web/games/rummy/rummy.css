@@ -1,7 +1,7 @@
 /* Rummy: the cards, then the phone, then the TV. The TV part sticks to margins rather than flex gap,
    because old Chromecasts run old browsers. */
 
-/* Everything about a card goes by the size of its number. tv.js has the same sizes, to work out what fits. */
+/* Everything about a card goes by the size of its number. cards.js has the same sizes, to work out what fits. */
 .rm-card {
   position: relative;
   flex: none;
@@ -24,6 +24,8 @@
 .rm-card .pip { position: absolute; right: 0.2em; bottom: 0.2em; width: 1.15em; height: 1.15em; }
 .rm-card.joker .suit { width: 0.95em; height: 0.95em; margin-top: 0.05em; }
 .rm-card.joker { background: #f2c744; }
+/* Where there'd be one */
+.rm-card.none { background: var(--surface-3); }
 /* A plain back, with a border like the ones on real cards */
 .rm-card.back { background: #2b4fa8; box-shadow: inset 0 0 0 0.16em var(--tile); }
 
@@ -43,29 +45,31 @@
 .rm-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .rm-play { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
 
-.rm-table { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; margin: 0 -6px; padding: 6px; border-radius: var(--radius-m); font-size: 17px; transition: background-color 150ms ease-out; }
+.rm-table { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; margin: 0 -6px; padding: 6px 0 0 6px; border-radius: var(--radius-m); transition: background-color 150ms ease-out; }
 .rm-table.over { background: var(--surface-2); }
-.rm-table .rm-meld { margin: 0 10px 10px 0; min-height: 0; padding: 0; border-radius: 6px; background: none; font-size: inherit; }
+.rm-table .rm-meld { margin: 0 0.45em 0.45em 0; min-height: 0; padding: 0; border-radius: 0.32em; background: none; font-size: inherit; }
 /* Somewhere the cards you've picked would go */
 .rm-table .rm-meld.fits { box-shadow: 0 0 0 3px var(--accent); }
 .rm-table .rm-meld.over { box-shadow: 0 0 0 4px var(--accent-soft); }
 
-.rm-piles { flex: none; display: flex; justify-content: center; padding: 10px 0 14px; font-size: 22px; }
-.rm-pile { width: 2.3em; height: 3.1em; min-height: 0; margin-left: 14px; padding: 0; border-radius: 0.32em; background: var(--surface); text-align: left; }
-.rm-piles > * { font-size: 22px; }
-.rm-piles > .ready { box-shadow: 0 0 0 3px var(--accent); }
-.rm-piles > .back.ready { box-shadow: inset 0 0 0 0.16em var(--tile), 0 0 0 3px var(--accent); }
-.rm-pile.over { box-shadow: 0 0 0 4px var(--accent-soft); }
-
-.rm-hand { flex: none; position: relative; display: grid; justify-content: center; gap: 6px; padding-top: 8px; }
-.rm-hand .rm-card { width: 100%; height: 66px; border-radius: 7px; font-size: 20px; touch-action: none; -webkit-touch-callout: none; transition: transform 150ms var(--ease-out), box-shadow 150ms ease-out; }
+/* Always as tall as two rows, bigger on a bigger phone, so nothing above it moves as cards come and go. */
+.rm-hand { flex: none; position: relative; display: grid; --widest: 55px; align-content: end; justify-content: center; gap: 6px; height: 162px; padding-top: 8px; }
+@media (min-height: 640px) { .rm-hand { --widest: 65px; height: 190px; } }
+@media (min-height: 760px) { .rm-hand { --widest: 74px; height: 214px; } }
+/* The padding is what keeps them the shape of a card, whatever width they get. Old phones have no aspect-ratio. */
+.rm-hand .rm-card { width: 100%; height: 0; padding: 0 0 134.8%; border-radius: 7px; font-size: 20px; touch-action: none; -webkit-touch-callout: none; transition: transform 150ms var(--ease-out), box-shadow 150ms ease-out; }
 .rm-hand .rm-card .corner { left: 2px; top: 5px; }
 .rm-hand .rm-card .pip { right: 4px; bottom: 4px; width: 20px; height: 20px; }
+/* The one you've just taken. A dot rather than a colour, as a joker has its own. */
+.rm-hand .new::after { content: ""; position: absolute; top: 6px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+/* So many that they're too small for both */
+.rm-hand.many .rm-card { font-size: 19px; }
+.rm-hand.many .pip { display: none; }
 .rm-hand .picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
 .rm-hand .dealt { animation: rm-deal 300ms var(--ease-out) backwards; }
 /* The space a card left when you picked it up */
 .rm-hand .lifted { background: var(--surface-2); box-shadow: none; transform: none; transition: none; }
-.rm-hand .lifted > * { visibility: hidden; }
+.rm-hand .lifted > *, .rm-hand .lifted::after { visibility: hidden; }
 @keyframes rm-deal {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: none; }
@@ -73,10 +77,18 @@
 
 .rm-dragged { position: relative; width: 100%; height: 100%; }
 .rm-dragged .rm-card { width: 100%; height: 100%; border-radius: 7px; font-size: 20px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+@media (min-height: 640px) { .rm-hand .rm-card, .rm-dragged .rm-card { font-size: 23px; } }
 .rm-dragged .more { position: absolute; top: -10px; right: -10px; min-width: 26px; padding: 5px 6px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; line-height: 16px; text-align: center; }
 
-.rm-actions { flex: none; display: grid; grid-template-columns: 0.7fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+/* The pack and the pile, or Lay down and Discard: the same two places, so a card goes back where it came from. */
+.rm-actions { flex: none; display: grid; grid-template-columns: 64px 1fr 1fr; gap: 8px; margin-top: 12px; }
+.rm-actions.watching { grid-template-columns: 1fr 1fr; }
 .rm-actions button { padding: 0 6px; }
+.rm-pack, .rm-pile { display: flex; align-items: center; justify-content: center; height: 64px; border-radius: var(--radius-m); font-weight: 500; }
+div.rm-pack, div.rm-pile { background: var(--surface-2); color: var(--text-2); }
+.rm-pack > .rm-card, .rm-pile > .rm-card { margin-right: 12px; font-size: 16px; text-align: left; }
+.rm-actions .ready { box-shadow: inset 0 0 0 3px var(--accent); }
+.rm-actions .over { box-shadow: 0 0 0 3px var(--accent-soft); }
 
 .rm-watching { flex: none; margin: 8px 0; color: var(--text-2); font-size: 16px; text-align: center; text-wrap: balance; }
 
@@ -88,12 +100,17 @@
 
 .rm-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .rm-tv-board { display: flex; flex-direction: column; }
-.rm-tv-table { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; margin-right: -2vh; }
+.rm-tv-table { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; margin-right: -4vh; }
 .rm-tv .rm-tv-table .rm-meld { margin: 0 0.45em 0.45em 0; }
 .rm-tv .rm-card.fold { width: 2em; padding: 0.9em 0.9em 0 0; text-align: center; }
 
 .rm-tv-piles { flex: none; display: flex; justify-content: center; font-size: 6.4vh; }
 .rm-tv-pile { width: 2.3em; height: 3.1em; margin-left: 3vh; border-radius: 0.32em; background: var(--surface); }
+
+/* Nothing laid yet, so these are what there is to look at. */
+.rm-tv-board.bare { justify-content: center; }
+.rm-tv-board.bare .rm-tv-table { display: none; }
+.rm-tv-board.bare .rm-tv-piles { font-size: 12vh; }
 
 .rm-tv-left { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: space-between; }
 .rm-tv-left > div { flex: none; margin-bottom: 2.4vh; animation: podium-in 500ms var(--ease-out) backwards; }

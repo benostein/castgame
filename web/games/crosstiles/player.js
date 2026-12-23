@@ -320,6 +320,8 @@ export function mount(root, api) {
       drag = null;
       if (state) render();
     },
+
+    home: ({ slot }) => (placed.some((p) => p.slot === slot) ? null : rackTiles.get(slot)),
   });
 
   const inside = (box, x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;

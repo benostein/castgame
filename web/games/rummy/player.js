@@ -1,20 +1,29 @@
-// Rummy on a phone: the melds on the table, the pack and the pile, and your hand. People who aren't in
-// this game get the table.
+// Rummy on a phone: the melds on the table, your hand, and two big buttons under it. They're the pack and
+// the pile, then once you've taken a card they're for laying down and discarding. People who aren't in this
+// game get the table.
 //
 // A turn is taking a card, laying whatever you like, then discarding. Two ways to do it that mix freely:
 // - Tap cards to pick them out, then a button, or a meld they'd fit on.
-// - Drag a card to the pile, a meld or the table. Dragging it along your hand moves it, on anyone's turn.
+// - Drag a card to a button, a meld or the table. Dragging it along your hand moves it, on anyone's turn.
 // What's picked out goes with it if the card is one of them.
 
 import { fill, h } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, finalScores, isHost, isPlaying, moveOnButton, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine } from '../../shared/ui.js';
-import { cardBack, cardFace, cardName, loadStyle, roundResult, sorted } from './cards.js';
+import { createStatusBar, createWarning, finalScores, isHost, isPlaying, MAKE_WAY, moveOnButton, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine } from '../../shared/ui.js';
+import { cardBack, cardFace, cardName, fits as fitsOn, loadStyle, roundResult, sorted } from './cards.js';
 import { addTo, meldOf, swapInto } from './melds.js';
 
-// More than this and a hand takes two rows, to leave each card wide enough to tap.
-const ONE_ROW = 8;
+// A hand is always two rows, so nothing above it moves as it grows. This many still go in one.
+const ONE_ROW = 4;
+const MANY = 7;           // across, and they only have room for the number and the suit
+// The size of the number on the cards on the table, in px: as big as fits.
+const LARGEST = 27;
+const SMALLEST = 15;
+// A tap this soon after the two buttons change what they do was meant for what they did before.
+const SETTLE_MS = 400;
+// Holding a card this near the top or bottom of a table that scrolls moves it along.
+const EDGE = 30;
 
 export function mount(root, api) {
   let state = null;
@@ -24,7 +33,9 @@ export function mount(root, api) {
   let order = 'suit';      // how Sort last left them
   let round = -1;
   let moveSeen = -1;
+  let taken = null;        // the card they've just got, to show which it is
   let drag = null;         // { card, cards, over } while one's in the air. `over` is 'hand', 'pile', 'table' or which meld
+  let leaving = null;      // one that's been dropped somewhere it can go, until the host's phone says so
   let tableRound = null;   // whose melds are on the table
   const faces = new Map(); // card -> its button in the hand, kept so they can move and deal in
 
@@ -32,19 +43,21 @@ export function mount(root, api) {
   const bar = createStatusBar();
   const warn = createWarning();
   const table = h('div.rm-table');
-  const piles = h('div.rm-piles');
-  let pack = null;   // these two are buttons, unless you're watching
-  let pile = null;
+  let pack = null;         // the two big buttons, or just pictures if you're watching. This one's for laying down too
+  let pile = null;         // and this one for discarding
+  let acting = null;       // whether they're for laying and discarding now
+  let changed = -Infinity; // when that last changed
+  let topSeen;             // what was on the pile
   const mine = h('div.rm-hand');
   const watching = h('p.rm-watching');
   const sort = h('button.tool', { onclick: sortHand }, icon('sort'), h('span', 'Sort'));
-  const discard = h('button.primary', { onclick: () => discardCards([...picked]) }, 'Discard');
-  const lay = h('button.primary', { onclick: () => layCards([...picked]) }, 'Lay down');
-  const actions = h('div.rm-actions', sort, discard, lay);
-  const play = h('div.rm-play', table, piles, mine, watching, actions);
+  const actions = h('div.rm-actions', sort);
+  const play = h('div.rm-play', table, mine, watching, actions);
   const result = h('div.rm-result', { hidden: true });
   const next = moveOnButton(api);
   root.append(h('div.rm.rm-player', bar.el, play, result));
+  const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTable) : null;
+  resizer?.observe(table);
 
   const pub = () => state.public;
   const inGame = () => isPlaying(state);
@@ -59,9 +72,11 @@ export function mount(root, api) {
     if (p.move !== moveSeen) {
       const mounted = moveSeen !== -1;
       moveSeen = p.move;
+      taken = null;
       api.closeSheet();
       if (mounted && myTurn()) api.nudge();
     }
+    leaving = null;
     keepOrder(state.private?.hand || []);
     render();
     clearInterval(ticker);
@@ -77,7 +92,9 @@ export function mount(root, api) {
       hand = sorted(cards, order);
       return;
     }
-    hand = [...hand.filter((card) => cards.includes(card)), ...cards.filter((card) => !hand.includes(card))];
+    const added = cards.filter((card) => !hand.includes(card));
+    if (added.length) [taken] = added;
+    hand = [...hand.filter((card) => cards.includes(card)), ...added];
     picked = new Set([...picked].filter((card) => cards.includes(card)));
   }
 
@@ -91,8 +108,13 @@ export function mount(root, api) {
 
   function draw(from) {
     if (!myTurn()) return api.toast(notYet());
-    if (pub().drawn) return from === 'pile' && picked.size ? discardCards([...picked]) : api.toast("You've already taken a card");
     api.send({ type: 'draw', from });
+  }
+
+  /** If they dropped a card to do this, it doesn't go back to their hand while it's on its way. */
+  function send(action) {
+    if (drag) leaving = drag.card;
+    api.send(action);
   }
 
   function whyNotDiscard(cards) {
@@ -104,7 +126,7 @@ export function mount(root, api) {
   function discardCards(cards) {
     const why = whyNotDiscard(cards);
     if (why) return api.toast(why);
-    api.send({ type: 'discard', card: cards[0] });
+    send({ type: 'discard', card: cards[0] });
   }
 
   function whyNotLay(cards) {
@@ -116,7 +138,7 @@ export function mount(root, api) {
   function layCards(cards) {
     const why = whyNotLay(cards);
     if (why) return api.toast(why);
-    api.send({ type: 'lay', cards });
+    send({ type: 'lay', cards });
   }
 
   const canAdd = (at, cards) => Boolean(addTo(pub().melds[at], cards));
@@ -126,8 +148,8 @@ export function mount(root, api) {
   function addCards(at, cards) {
     if (notYet()) return api.toast(notYet());
     if (!cards.length) return api.toast('Tap the cards you want to add first');
-    const add = () => api.send({ type: 'add', meld: at, cards });
-    const swap = () => api.send({ type: 'swap', meld: at, card: cards[0] });
+    const add = () => send({ type: 'add', meld: at, cards });
+    const swap = () => send({ type: 'swap', meld: at, card: cards[0] });
     if (canAdd(at, cards) && canSwap(at, cards)) {
       const choose = (act) => () => { api.closeSheet(); act(); };
       return api.sheet('Add it or take the joker?',
@@ -145,8 +167,9 @@ export function mount(root, api) {
     render();
   }
 
+  /** Puts them back in order if they're out of it, say with a new one on the end. Otherwise it's the other order. */
   function sortHand() {
-    order = order === 'suit' ? 'rank' : 'suit';
+    if (hand.join() === sorted(hand, order).join()) order = order === 'suit' ? 'rank' : 'suit';
     hand = sorted(hand, order);
     slide(faces.values(), render);
   }
@@ -175,19 +198,28 @@ export function mount(root, api) {
     },
     move({ x, y, gx, gy }) {
       if (!drag) return 1;
-      // Your hand goes by the finger, since the card floats above it. Everything else goes by the card.
+      // Your hand and what's under it go by the finger, since the card floats above it. The table goes by the card.
       drag.over = null;
       if (within(mine, x, y, 6)) {
         drag.over = 'hand';
         moveTo(x, y);
-      } else if (within(pile, gx, gy, 8)) {
+      } else if (within(pile, x, y, 8)) {
         drag.over = 'pile';
+      } else if (within(pack, x, y, 8)) {
+        drag.over = 'table';
       } else if (within(table, gx, gy)) {
         const at = [...table.children].findIndex((el) => within(el, gx, gy, 4));
         drag.over = at >= 0 ? at : 'table';
       }
       light();
       return 1.06;
+    },
+    frame({ gx, gy }) {
+      if (!within(table, gx, gy)) return false;
+      const { top, bottom } = table.getBoundingClientRect();
+      const was = table.scrollTop;
+      if (gy - top < EDGE) table.scrollTop -= 5; else if (bottom - gy < EDGE) table.scrollTop += 5;
+      return table.scrollTop !== was;
     },
     drop() {
       const { over, cards } = drag;
@@ -199,6 +231,7 @@ export function mount(root, api) {
       drag = null;
       if (state) render();
     },
+    home: ({ card }) => (leaving === card ? null : faces.get(card)),
   });
 
   /** The card in the air takes the nearest place in the hand. */
@@ -214,7 +247,7 @@ export function mount(root, api) {
     if (from < 0 || from === to) return;
     hand.splice(from, 1);
     hand.splice(to, 0, drag.card);
-    renderHand();
+    slide([...faces].filter(([card]) => card !== drag.card).map(([, el]) => el), renderHand, MAKE_WAY);
   }
 
   // ---------- Drawing ----------
@@ -227,6 +260,7 @@ export function mount(root, api) {
       el.classList.toggle('over', drag?.over === at && fits(at, cards));
     });
     table.classList.toggle('over', drag?.over === 'table' && !whyNotLay(cards));
+    pack.classList.toggle('over', drag?.over === 'table' && !whyNotLay(cards));
     pile.classList.toggle('over', drag?.over === 'pile' && !whyNotDiscard(cards));
   }
 
@@ -249,40 +283,42 @@ export function mount(root, api) {
       el.setAttribute('aria-label', meld.map(cardName).join(', '));
       fill(el, meld.map((card) => cardFace(card, first || before.includes(card) ? 'span' : 'span.fresh')));
     });
+    fitTable();
   }
 
-  function renderPiles() {
-    const { pile: top } = pub();
-    const taking = myTurn() && !pub().drawn;
-    if (!pack) {
-      const own = inGame();
-      pack = own ? cardBack('button', { 'aria-label': 'Take the top card of the pack', onclick: () => draw('pack') }) : cardBack();
-      pile = own ? h('button.rm-pile', { onclick: () => draw('pile') }) : h('div.rm-pile', { role: 'img' });
-      piles.append(pack, pile);
-    }
-    pack.classList.toggle('ready', taking);
-    pile.classList.toggle('ready', taking);
-    if (pile.dataset.top === String(top)) return;
-    pile.dataset.top = String(top);
-    pile.setAttribute('aria-label', top ? `The pile: ${cardName(top)}` : 'The pile, empty');
-    fill(pile, top && cardFace(top));
+  /** The cards on the table are as big as there's room for. Past that, it scrolls. */
+  function fitTable() {
+    const { melds } = state?.public || {};
+    if (!melds || !table.clientHeight) return;
+    // Less the padding, and the gap after the last one each way.
+    const room = { width: table.clientWidth - 18, height: table.clientHeight - 18 };
+    let size = LARGEST;
+    while (size > SMALLEST && !fitsOn(size, melds, room)) size--;
+    table.style.fontSize = `${size}px`;
   }
 
   /** Cards keep their buttons between updates, so only a new one deals in. */
   function renderHand() {
-    mine.style.gridTemplateColumns = `repeat(${hand.length > ONE_ROW ? Math.ceil(hand.length / 2) : Math.max(hand.length, 1)}, minmax(0, 60px))`;
+    // With a space for the card they'll take, so the others don't change size when it comes.
+    const spaces = hand.length + (canPlay() ? 0 : 1);
+    const across = Math.max(Math.ceil(spaces / 2), Math.min(spaces, ONE_ROW));
+    mine.style.gridTemplateColumns = `repeat(${across}, minmax(0, var(--widest)))`;
+    mine.classList.toggle('many', across >= MANY);
     let fresh = 0;
     const els = hand.map((card) => {
       let el = faces.get(card);
       if (!el) {
-        el = cardFace(card, 'button.dealt', { 'data-card': card, 'aria-label': cardName(card), onclick: () => tapCard(card) });
+        el = cardFace(card, 'button.dealt', { 'data-card': card, onclick: () => tapCard(card) });
         el.style.animationDelay = `${fresh++ * 35}ms`;
         // The deal holds the transform while it runs. Let go after, so picking it can lift it.
         el.addEventListener('animationend', () => { el.classList.remove('dealt'); el.style.animationDelay = ''; }, { once: true });
         faces.set(card, el);
       }
+      const isNew = canPlay() && card === taken;
+      el.classList.toggle('new', isNew);
+      el.setAttribute('aria-label', `${cardName(card)}${isNew ? ', just taken' : ''}`);
       el.classList.toggle('picked', picked.has(card));
-      el.classList.toggle('lifted', drag?.card === card);
+      el.classList.toggle('lifted', drag?.card === card || leaving === card);
       el.setAttribute('aria-pressed', String(picked.has(card)));
       return el;
     });
@@ -291,19 +327,57 @@ export function mount(root, api) {
     while (mine.children.length > els.length) mine.lastChild.remove();
   }
 
-  /** They look disabled when they wouldn't do anything, but say why when they're tapped. */
+  /**
+   * The two big buttons. They're the same two all through, so whoever's on one with a keyboard stays there.
+   * They look disabled when they wouldn't do anything, but say why when they're tapped.
+   */
   function renderActions() {
-    const cards = [...picked];
-    for (const [el, why] of [[discard, whyNotDiscard(cards)], [lay, whyNotLay(cards)]]) {
-      if (why) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
+    const playing = canPlay();
+    if (!pack) {
+      const button = (cls, act) => {
+        if (!inGame()) return h(`div.${cls}`, { role: 'img' });
+        return h(`button.${cls}`, { onclick: () => { if (performance.now() - changed > SETTLE_MS) act([...picked]); } });
+      };
+      pack = button('rm-pack', (cards) => (canPlay() ? layCards(cards) : draw('pack')));
+      pile = button('rm-pile', (cards) => (canPlay() ? discardCards(cards) : draw('pile')));
+      actions.append(pack, pile);
     }
+    if (acting !== playing) {
+      if (acting !== null) changed = performance.now();
+      acting = playing;
+      fill(pack, playing ? 'Lay down' : [cardBack(), h('span', 'Pack')]);
+      if (playing) pack.removeAttribute('aria-label'); else pack.setAttribute('aria-label', inGame() ? 'Take the top card of the pack' : 'The pack');
+      delete pile.dataset.top;
+    }
+    renderPile();
+    const cards = drag ? drag.cards : [...picked];
+    for (const [el, why] of [[pack, whyNotLay(cards)], [pile, whyNotDiscard(cards)]]) {
+      el.classList.toggle('primary', playing);
+      el.classList.toggle('ready', myTurn() && !playing);
+      if (playing ? why : !myTurn()) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
+    }
+  }
+
+  function renderPile() {
+    const { pile: top, lastMove } = pub();
+    if (pile.dataset.top === String(top)) return;
+    // Not one that was under the card somebody took.
+    const landed = topSeen !== undefined && topSeen !== top && !['pack', 'pile'].includes(lastMove?.type);
+    topSeen = top;
+    pile.dataset.top = String(top);
+    if (canPlay()) {
+      pile.removeAttribute('aria-label');
+      return fill(pile, 'Discard');
+    }
+    pile.setAttribute('aria-label', top ? `The pile: ${cardName(top)}` : 'The pile, empty');
+    fill(pile, top ? cardFace(top, landed ? 'span.fresh' : 'span') : h('span.rm-card.none'), h('span', 'Pile'));
   }
 
   function say() {
     const p = pub();
     if (p.phase !== 'play') return bar.say('');
     if (!myTurn()) return bar.say(`${playerOf(state, p.turn).name}'s turn`, playerOf(state, p.turn).colour);
-    bar.say(p.drawn ? 'Discard a card to finish' : 'Your turn. Take a card', playerOf(state, state.you).colour);
+    bar.say(p.drawn ? 'Lay what you can, then discard' : 'Your turn. Take a card', playerOf(state, state.you).colour);
   }
 
   function tick() {
@@ -328,11 +402,11 @@ export function mount(root, api) {
     bar.el.hidden = !playing;
     if (playing) {
       const own = inGame();
-      mine.hidden = actions.hidden = !own;
+      mine.hidden = sort.hidden = !own;
+      actions.classList.toggle('watching', !own);
       watching.hidden = own;
       if (!own) watching.textContent = watchingLine(state);
       renderTable();
-      renderPiles();
       renderHand();
       renderActions();
       light();
@@ -345,10 +419,16 @@ export function mount(root, api) {
 
   return {
     update,
+    /** Turned down, so what was dropped is still theirs. The message goes in the usual place. */
+    showError() {
+      if (leaving && state) { leaving = null; render(); }
+      return false;
+    },
     unmount() {
       clearInterval(ticker);
       state = null;
       dragger.destroy();
+      resizer?.disconnect();
       root.replaceChildren();
     },
   };

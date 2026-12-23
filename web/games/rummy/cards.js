@@ -18,6 +18,12 @@ const FACES = { 1: ['A', 'ace'], 11: ['J', 'jack'], 12: ['Q', 'queen'], 13: ['K'
 // In a hand, so the two reds aren't side by side.
 const HAND_SUITS = 'SHCD';
 
+// Everything about a card goes by the size of its number, as in rummy.css. These are in em.
+export const TALL = 3.1;
+const WIDE = 2.3;
+const SHOWING = 1.35;   // of a card with another on top of it
+const GAP = 0.45;       // between melds, both ways
+
 const NS = 'http://www.w3.org/2000/svg';
 
 export const loadStyle = (onLoad) => addStyle(new URL('./rummy.css', import.meta.url), onLoad);
@@ -47,6 +53,21 @@ export function cardFace(card, spec = 'span', attrs) {
 
 /** The pack, face down. */
 export const cardBack = (spec = 'span', attrs) => h(`${spec}.rm-card.back`, attrs);
+
+export const widthOf = (meld) => WIDE + (meld.length - 1) * SHOWING;
+
+/** Whether these all fit on a table with cards this size. `size`, `width` and `height` are in the same units. */
+export function fits(size, melds, { width, height }) {
+  let rows = 1;
+  let used = 0;
+  for (const meld of melds) {
+    const wide = widthOf(meld) * size;
+    if (wide > width) return false;
+    if (used + wide > width) { rows++; used = 0; }
+    used += wide + GAP * size;
+  }
+  return rows * (TALL + GAP) * size <= height + GAP * size;
+}
 
 /** A hand put in order, with the same suit or the same rank together. Jokers go last. */
 export function sorted(cards, by) {
