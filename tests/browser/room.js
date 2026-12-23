@@ -197,8 +197,9 @@ export async function openRoom(t, guests = 2, app = null) {
       const before = heard.length;
       await phones[name].evaluate((m) => window.castgameDev.send(m), msg);
       await until(() => heard.includes(text, before), `the server to get ${text}`);
-      // Only the people who'd see a difference are told, the TV last, and there may not be one.
-      for (let i = 0; i < 6 && newest() === rev; i++) await page.waitForTimeout(50);
+      // Only the people who'd see a difference are told, the TV last, and there may not be one. A busy machine can
+      // take a while over it, so where a test needs what's changed it's best to wait for that.
+      for (let i = 0; i < 40 && newest() === rev; i++) await page.waitForTimeout(50);
       await page.waitForTimeout(50);
     },
     act(name, a) { return this.send(name, { t: 'act', a }); },

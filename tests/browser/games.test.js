@@ -527,7 +527,9 @@ const tests = {
     for (let turn = 4; turn < 26; turn++) {
       const who = roller();
       await room.act(who, { type: 'roll', keep: [], rolls: 0 });
+      await room.until(() => room.secret(who).choices, 'the boxes to choose from');
       await room.act(who, { type: 'score', box: Object.keys(room.secret(who).choices)[0] });
+      await room.until(() => now().public.over || now().public.turn > turn, 'the turn to pass');
     }
     assert.equal(now().public.over, true);
     const again = phones.Host.getByRole('button', { name: 'Play again' });
