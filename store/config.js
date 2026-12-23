@@ -22,6 +22,7 @@ window.STORE = {
     },
     crosstiles: { bg: '#02985F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    mistitled: { bg: '#028FB9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     harmony: { bg: '#C16302', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
@@ -184,7 +185,7 @@ window.STORE = {
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
   // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
-  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony', tonguetied: 'tonguetied' },
+  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony', tonguetied: 'tonguetied', mistitled: 'mistitled' },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
   sizes: {

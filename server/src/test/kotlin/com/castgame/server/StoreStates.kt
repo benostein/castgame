@@ -22,6 +22,10 @@ import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.HarmonyState
 import com.castgame.engine.harmony.Line
+import com.castgame.engine.mistitled.BundledPrompts
+import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.mistitled.MistitledState
+import com.castgame.engine.mistitled.Page
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -51,6 +55,7 @@ import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
 import com.castgame.engine.harmony.Card as HarmonyCard
 import com.castgame.engine.harmony.Phase as HarmonyPhase
+import com.castgame.engine.mistitled.Phase as MistitledPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
 import com.castgame.engine.tonguetied.Card as TongueCard
@@ -86,6 +91,7 @@ private class StoreStates(private val store: File) {
         crosstiles()
         sketchBalloon()
         sketchSnail()
+        mistitled()
         tileHeist()
         countdown()
         harmony()
@@ -182,6 +188,35 @@ private class StoreStates(private val store: File) {
     }
 
     private fun Table.guess(who: String, text: String) = act(who, buildJsonObject { put("type", "guess"); put("text", text) })
+
+    /** Dad's snail again, this time with everyone's idea of what it's called. */
+    private fun mistitled() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val prompts = BundledPrompts.load()
+        val order = listOf("Gran", "Dad", "Priya", "Leo", "Maya").map(table::id)
+        val snail = prompts.single { it.text == "a snail late for work" }
+        // Dad draws it for real once it's going. The others' are never seen.
+        val pages = order.zip(prompts.filter { it != snail }).associate { (id, prompt) -> id to Page(prompt) } + (table.id("Dad") to Page(snail))
+        val state = MistitledState(
+            order = order,
+            drawMs = 90_000,
+            laps = 1,
+            scores = mapOf("Gran" to 150, "Priya" to 125, "Leo" to 100, "Maya" to 200, "Dad" to 50).mapKeys { table.id(it.key) },
+            phase = MistitledPhase.DRAW,
+            pages = pages,
+            clock = Clock.start(table.now, 90_000),
+        )
+        table.start(Mistitled(prompts), Json.encodeToString(MistitledState.serializer(), state))
+        table.draw("Dad", "snail")
+        table.act("Dad", buildJsonObject { put("type", "done"); put("on", true) })
+        // Nobody else has drawn anything, so his is the only one to go up.
+        table.pass(91_000)
+        for ((who, title) in listOf("Gran" to "the escaped cinnamon bun", "Leo" to "grandad on the motorway", "Priya" to "moving house, slowly", "Maya" to "first place, probably")) {
+            table.act(who, buildJsonObject { put("type", "title"); put("text", title) })
+        }
+        table.pass(8_000)
+        table.save("mistitled")
+    }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */
     private fun tileHeist() {

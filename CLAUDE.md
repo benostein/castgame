@@ -36,7 +36,7 @@ Host WebView   --ws-->
 - `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `sound.js` (see Sounds), `music.js` (see Music) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js`, `tv.js` and, if it has music, `tune.js`.
 - `store/` - builds the Play Store images. They show the real pages from `web/`, fed moments the engine made (`StoreStates.kt` in the server's tests), so re-render after a visible change, and run `npm run states` first if rules or views changed. `store/config.js` hides and picks out parts of pages by class name. See `store/README.md`.
 
-State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now`, `sounds` and `music` to both, and `joinUrl` and `showCode` to the TV's. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
+State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now`, `sounds` and `music` to both, and `joinUrl` and `showCode` to the TV's. Nobody is sent a state that only differs from their last by its time and revision, so when everyone draws at once each line goes to one phone. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
 
 The TV page updates by itself (every merge to main) and the app doesn't, so either can be older than the other. Each TV message carries `v` (`TV_VERSION` in `GameServer.kt`, `VERSION` in `web/tv/tv.js`), and on a mismatch the TV says what to update. Bump both when a change to the public view would make an older TV page or app show something wrong; adding a field doesn't need it.
 
@@ -99,6 +99,14 @@ Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table
 Draw-and-guess, our own version: none of Pictionary's name, board, cards or rules. The words are ours, in `engine/src/main/resources/sketchit/words.txt` under `[easy]`, `[medium]` and `[hard]`. `Guesses.kt` decides right, close (told only to the guesser, kept off the TV) and wrong. The word only goes in the drawer's `privateView` until the reveal. The whole public view, drawing included, goes to the TV in one Cast message (64 KB at most); `SketchItTest` checks a full page stays under that.
 
 In teams the two take turns to draw and only the drawer's own team guesses. The first right guess ends the drawing, and the points are the team's. Both teams get the same number of drawings, so in a smaller team people draw more often.
+
+## Mistitled
+
+Drawing and bluffing, our own version: no other game's name, prompts, wording or look. `DRAW`, where everyone draws at once, then `TITLE` -> `VOTE` -> `REVEAL` for each drawing. Only the drawing that's up is in the public view, as everyone's at once wouldn't fit in a Cast message. Whoever draws nothing is left out.
+
+The prompts are ours, in `engine/src/main/resources/mistitled/prompts.txt`: `prompt | spare | spare`, where a spare is a made-up title for when people haven't written enough. The prompt is the real title, so nothing about how it's set out may give it away: `Ballot.tidy` gives every title the same capitals and no full stop, and prompts can't have anything in them that needs a capital. Somebody who types the real title has found it, and sits out the vote. `Ballot.kt` knows nothing about drawings, so another bluffing game could use it: move it out when one does.
+
+As in Countdown, `scores` include the drawing's points from the start of the reveal, and screens hold them back until the TV has been through the titles (`revealed` in `common.js`).
 
 ## Tile Heist
 

@@ -14,21 +14,20 @@ const SERVER = join(root, 'server/build/install/server/bin/server');
 // One at a time: two looking for a free port at once would both find the same one.
 let starting = Promise.resolve();
 const serve = () => {
-  const mine = starting.then(() => startServer().catch((e) => {
-    // Another checkout's tests can still get to the port first. The next one along will be free.
-    if (!/Address already in use/.test(e.message)) throw e;
-    return startServer();
-  }));
+  const mine = starting.then(() => startServer());
   starting = mine.catch(() => {});
   return mine;
 };
 
-/** Starts a server with an empty room and gives back the address of its dev page. */
-async function startServer() {
+/**
+ * Starts a server with an empty room and gives back the address of its dev page. Tests in another copy of
+ * the repo can take the port it had just found free, so then it has another go.
+ */
+async function startServer(tries = 5) {
   const dir = mkdtempSync(join(tmpdir(), 'castgame-'));
   const server = spawn(SERVER, { cwd: root, env: { ...process.env, CASTGAME_DEV_DIR: dir } });
   const stop = () => { server.kill(); rmSync(dir, { recursive: true, force: true }); };
-  const url = await new Promise((done, fail) => {
+  const starts = new Promise((done, fail) => {
     let out = '';
     const read = (chunk) => {
       out += chunk;
@@ -40,6 +39,14 @@ async function startServer() {
     server.on('error', fail);
     server.on('close', () => fail(new Error(`The dev server stopped. Has it been built?\n${out}`)));
   });
+  let url;
+  try {
+    url = await starts;
+  } catch (e) {
+    stop();
+    if (tries > 1 && /Address already in use/.test(e.message)) return startServer(tries - 1);
+    throw e;
+  }
   return { url, stop };
 }
 

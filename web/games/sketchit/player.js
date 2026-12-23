@@ -9,7 +9,8 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap, watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap,
+  watchingLine,
 } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
 
@@ -228,21 +229,16 @@ export function mount(root, api) {
     let input = null;
     let got = null;
     if (kind === 'guess') {
-      input = h('input', {
-        type: 'text', maxlength: 40, placeholder: 'Type a guess', 'aria-label': 'Your guess',
-        autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send',
-      });
-      const form = h('form.si-guess', {
-        onsubmit: (e) => {
-          e.preventDefault();
-          const text = input.value.trim();
-          if (!text) return;
+      const box = createAnswerBox({
+        label: 'Your guess', placeholder: 'Type a guess', button: 'Guess', most: 40,
+        act(text) {
           api.send({ type: 'guess', text });
           input.value = '';
         },
-      }, input, h('button.primary', { type: 'submit' }, 'Guess'));
+      });
+      input = box.input;
       got = h('div.si-got', { hidden: true });
-      bottom.append(form, got);
+      bottom.append(box.el, got);
     } else if (kind === 'shout') {
       bottom.append(h('p.si-shout', 'Shout out your guesses!'));
     } else {

@@ -53,6 +53,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -129,6 +130,12 @@ class GameServer(
     private var room: Room = runCatching { store?.load() }.getOrNull()?.let { Room.restore(it, games, clock(), rng) } ?: newRoom()
     private val connections = HashMap<PlayerId, MutableSet<DefaultWebSocketServerSession>>()
     private val tvSockets = HashSet<DefaultWebSocketServerSession>()
+
+    /**
+     * What each player, and [Trace.TV], was last sent. When everyone draws at once, each line only changes
+     * one person's screen, so the rest aren't sent the same thing again.
+     */
+    private val told = HashMap<PlayerId, Map<String, JsonElement>>()
 
     var port: Int = 0
         private set
@@ -316,6 +323,7 @@ class GameServer(
                         val joined = room.join(msg.string("name") ?: "", msg.string("secret"), msg.string("host"))
                         if (joined is JoinResult.Joined) {
                             connections.getOrPut(joined.player.id) { HashSet() } += this
+                            told -= joined.player.id
                             push(joined.player.id, buildJsonObject {
                                 put("t", "joined")
                                 put("id", joined.player.id)
@@ -405,11 +413,14 @@ class GameServer(
         while (each.hasNext()) {
             val (id, sockets) = each.next()
             if (id in seated) {
-                val text = complete(room.stateFor(id), now).toString()
+                val state = complete(room.stateFor(id), now)
+                if (!isNews(id, state)) continue
+                val text = state.toString()
                 trace?.message(inbound = false, who = id, text = text)
                 sockets.forEach { it.pushText(text) }
             } else {
                 each.remove()
+                told -= id
                 sockets.forEach { socket -> scope.launch { socket.refuse("You've been removed from the room", id) } }
             }
         }
@@ -425,10 +436,17 @@ class GameServer(
             "joinUrl" to JsonPrimitive(joinUrl),
             "showCode" to JsonPrimitive(_tvCode.value == TvCode.SHOWN),
         ))
+        if (!isNews(Trace.TV, state)) return
         val text = state.toString()
         _tv.value = text
         trace?.message(inbound = false, who = Trace.TV, text = text)
         tvSockets.forEach { it.pushText(text) }
+    }
+
+    /** False if [state] only differs from the last one [who] was sent by when it was sent. */
+    private fun isNews(who: String, state: JsonObject): Boolean {
+        val what = state - "rev" - "now"
+        return told.put(who, what) != what
     }
 
     private fun scheduleTimer(atLeast: Long = 0) {

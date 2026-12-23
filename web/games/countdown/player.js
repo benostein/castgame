@@ -6,9 +6,9 @@
 // Each screen is built once per round and then updated in place: rebuilding would lose the word
 // someone is half-way through whenever anyone else keeps theirs.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, listNames, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
+import { countingDown, createStatusBar, createWarning, listNames, moveOnButton, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, say, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
@@ -130,7 +130,7 @@ export function mount(root, api) {
   }
 
   /** For the host, when someone's taking ages over their word or has wandered off. */
-  const hurry = () => h('div.cd-next', h('button.primary', { onclick: () => api.room({ t: 'skip' }) }, 'Show the answers'));
+  const hurry = () => h('div.cd-next', moveOnButton(api, 'Show the answers'));
 
   const SCREENS = {
     /** Your turn to choose the letters or numbers. */
@@ -379,14 +379,9 @@ export function mount(root, api) {
 
     result() {
       const box = h('div.cd-screen.cd-result');
-      const next = h('button.primary', { onclick: () => api.room({ t: 'skip' }) });
+      const next = moveOnButton(api);
       main.append(box);
-      // It goes on by itself in the end, so the host can see how long there is.
-      function tick() {
-        const p = pub();
-        const left = p.deadline ? ` (${secondsLeft(p.deadline, state.clockOffset)})` : '';
-        next.textContent = (p.index + 1 < p.rounds ? 'Next round' : 'See who won') + left;
-      }
+      const tick = () => { next.textContent = countingDown(state, pub().index + 1 < pub().rounds ? 'Next round' : 'See who won'); };
       return {
         tick,
         update() {

@@ -370,7 +370,51 @@ export function createClockBar() {
   };
 }
 
-// ---------- Buttons ----------
+/**
+ * A reveal the TV goes through by itself: a beat, then one thing at a time, then another beat before the
+ * points go up. The game's Kotlin leaves the same time for each. `count` is how many things there are.
+ */
+export function timedReveal({ lead, each, settle }) {
+  return {
+    /** How many the TV has got to. */
+    shown: (state, count) => Math.max(0, Math.min(count, Math.floor((phaseAge(state) - lead) / each) + 1)),
+    /** True once it's been through them all. Until then nobody's phone or score should give it away. */
+    done: (state, count) => phaseAge(state) >= lead + count * each + settle,
+    /** When it gets to each one and then to the result, by the host's clock. */
+    times(p, count) {
+      const first = p.deadline - p.time + lead;
+      return { each: Array.from({ length: count }, (_, i) => first + i * each), result: first + count * each + settle };
+    },
+  };
+}
+
+// ---------- Typing and buttons ----------
+
+/**
+ * A box to type an answer in, with a button. `act(text)` gets what's in it, tidied, and never nothing.
+ * createAnswerBox(...) -> { el, input }
+ */
+export function createAnswerBox({ label, placeholder, button, most, attrs, act }) {
+  const input = h('input', {
+    type: 'text', maxlength: most, placeholder, 'aria-label': label,
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send', ...attrs,
+  });
+  const el = h('form.answer-box', {
+    onsubmit(e) {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (text) act(text);
+    },
+  }, input, h('button.primary', { type: 'submit' }, button));
+  return { el, input };
+}
+
+/** The host's button for moving everyone on, when `skip` in the game's Kotlin takes it without a name. */
+export const moveOnButton = (api, label = '') => h('button.primary', { onclick: () => api.room({ t: 'skip' }) }, label);
+
+/** "Next round (12)": it goes on by itself in the end, so the host can see how long there is. */
+export const countingDown = (state, label) =>
+  (state.public.deadline ? `${label} (${secondsLeft(state.public.deadline, state.clockOffset)})` : label);
 
 const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses

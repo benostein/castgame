@@ -16,7 +16,10 @@ import com.castgame.engine.sketch.Drawing
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.score
 import com.castgame.engine.string
+import com.castgame.engine.typed
+import com.castgame.engine.words.Guesses
 import com.castgame.engine.words.Levels
+import com.castgame.engine.words.Match
 import com.castgame.engine.words.fresh
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -233,7 +236,7 @@ class SketchItSession internal constructor(
         val type = action.string("type")
         val open = state.phase == Phase.DRAW
         when (type) {
-            "choose", "stroke", "undo", "clear", "award", "giveUp" -> {
+            "choose", in Sketch.EDITS, "award", "giveUp" -> {
                 if (player != drawer) return ActionResult.Rejected("It's not your turn to draw")
                 if (type == "choose") return choose(action, now)
                 if (!open) return ActionResult.Rejected("Not now")
@@ -246,20 +249,7 @@ class SketchItSession internal constructor(
             else -> return ActionResult.Rejected(GARBLED)
         }
         return when (type) {
-            "stroke" -> {
-                val stroke = Sketch.parseStroke(action["s"]) ?: return ActionResult.Rejected(GARBLED)
-                val added = state.drawing.add(stroke) ?: return ActionResult.Rejected("The page is full. Undo or clear to draw more.")
-                state = state.copy(drawing = added)
-                ActionResult.Ok
-            }
-            "undo" -> {
-                state = state.copy(drawing = state.drawing.undo())
-                ActionResult.Ok
-            }
-            "clear" -> {
-                state = state.copy(drawing = Drawing())
-                ActionResult.Ok
-            }
+            in Sketch.EDITS -> state.drawing.edit(action) { state = state.copy(drawing = it) }
             "award" -> award(action, now)
             // Nobody's getting it, and there's no need to sit out the clock. Anyone who did keeps their points.
             "giveUp" -> {
@@ -281,7 +271,7 @@ class SketchItSession internal constructor(
     private fun guess(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (state.aloud) return ActionResult.Rejected("Say your guess out loud")
         if (state.correct.any { it.player == player }) return ActionResult.Rejected("You've already got it")
-        val text = cleanGuess(action.string("text") ?: "") ?: return ActionResult.Rejected("Type a guess")
+        val text = typed(action.string("text"), SketchIt.MAX_GUESS_LENGTH) ?: return ActionResult.Rejected("Type a guess")
         return when (Guesses.match(text, state.word!!)) {
             Match.RIGHT -> {
                 val share = (state.clock.left(now).toDouble() / phaseMs).coerceIn(0.0, 1.0)
@@ -422,12 +412,6 @@ class SketchItSession internal constructor(
         } else {
             put("got", s.correct.any { it.player == player })
         }
-    }
-
-    private fun cleanGuess(text: String): String? {
-        val clean = text.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
-        val end = clean.offsetByCodePoints(0, minOf(SketchIt.MAX_GUESS_LENGTH, clean.codePointCount(0, clean.length)))
-        return clean.substring(0, end).trim().ifEmpty { null }
     }
 }
 

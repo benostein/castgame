@@ -1,6 +1,6 @@
-package com.castgame.engine.sketchit
+package com.castgame.engine.words
 
-/** How a typed guess compares with the word being drawn. */
+/** How a typed guess compares with the answer. */
 enum class Match {
     /** Right, allowing for case, "a"/"the", spaces, plurals and a slip of the thumb. */
     RIGHT,

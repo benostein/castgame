@@ -197,6 +197,95 @@ const tests = {
     assert.equal(await phones[mate].locator('.scores li').count(), 2, 'a row for each team');
   },
 
+  async mistitled(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('mistitled');
+    await room.start();
+    const everyone = Object.keys(phones);
+    const button = (name, label) => phones[name].getByRole('button', { name: label, exact: true });
+
+    // Everyone draws at once. What one person draws is nobody else's business yet.
+    const drawLine = async (name, y) => {
+      const lines = () => room.secret(name).page.length;
+      const before = lines();
+      const pad = await phones[name].locator('.sk-pad').boundingBox();
+      await room.page.mouse.move(pad.x + 60, pad.y + y);
+      await room.page.mouse.down();
+      await room.page.mouse.move(pad.x + 200, pad.y + y + 100, { steps: 6 });
+      await room.page.mouse.up();
+      await room.until(() => lines() === before + 1, `${name}'s line`);
+    };
+    assert.equal(await button('Host', 'Done').isDisabled(), true, 'nothing drawn yet');
+    for (const name of everyone) await drawLine(name, 40);
+    assert.equal(new Set(everyone.map((name) => room.secret(name).prompt)).size, 3);
+    assert.equal(now().public.strokes, undefined);
+
+    // Being done can be taken back, and the drawing doesn't move for either.
+    const top = async () => Math.round((await phones.Host.locator('.sk-pad').boundingBox()).y);
+    const drawingTop = async (name) => Math.round((await phones[name].locator('.sk-page').boundingBox()).y);
+    const before = await top();
+    const prompts = Object.fromEntries(everyone.map((name) => [name, room.secret(name).prompt]));
+    await button('Host', 'Done').click();
+    await tv.locator('.mt-tv-pages .ready').waitFor();
+    await room.shot('mistitled-draw');
+    assert.equal(await top(), before);
+    await button('Host', 'Go on without them').click();
+    assert.equal(now().public.phase, 'draw', 'the first tap only asks');
+    await button('Host', 'Draw some more').click();
+    await button('Host', 'Done').waitFor();
+    await drawLine('Host', 90);
+    for (const name of everyone) await button(name, 'Done').click();
+    await room.until(() => now().public.phase === 'title', 'the first drawing to go up');
+
+    const artist = names[now().public.artist];
+    const [a, b] = everyone.filter((name) => name !== artist);
+    const title = async (name, text) => {
+      await phones[name].getByLabel('Your title').fill(text);
+      await button(name, 'Send').click();
+    };
+    await phones[artist].getByText('making up a title for it').waitFor();
+    await title(a, 'my first idea');
+    await button(a, 'Change it').click();
+    const typing = await drawingTop(a);
+    await title(a, 'a fish with a plan');
+    await phones[a].getByText('a fish with a plan').waitFor();
+    assert.equal(await drawingTop(a), typing, 'the drawing stays put once a title is in');
+    await tv.locator('.tv-score.got').waitFor();
+    assert.equal(await tv.getByText('a fish with a plan').count(), 0, 'nobody sees it yet');
+    await room.shot('mistitled-title', { tv, artist: phones[artist], a: phones[a], b: phones[b] });
+    await title(b, 'The Saddest Trumpet');
+
+    // Four titles, all set out alike, and nobody's offered their own.
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    const texts = now().public.titles.map((t) => t.text);
+    assert.equal(texts.length, 4);
+    assert.equal(await phones[a].locator('.mt-title').count(), 3);
+    assert.equal(await phones[a].getByRole('button', { name: 'A fish with a plan' }).count(), 0);
+    assert.equal(await phones[artist].locator('.mt-title').count(), 2, 'the ones that were made up');
+    await phones[a].getByRole('button', { name: 'The saddest trumpet' }).click();
+    await phones[artist].getByRole('button', { name: 'A fish with a plan' }).click();
+    await room.shot('mistitled-vote', { tv, artist: phones[artist], a: phones[a], b: phones[b] });
+    const real = texts.find((text) => text.toLowerCase() === prompts[artist]);
+    await phones[b].getByRole('button', { name: real, exact: true }).click();
+
+    // The TV goes through it first: who was fooled, then the real one on the label.
+    await phones[a].getByText('Look at the TV').waitFor();
+    await tv.getByText('Made up by').waitFor();
+    await room.shot('mistitled-fooled', { tv });
+    await tv.getByText('Found by').waitFor();
+    assert.equal(await tv.getByText(real).count(), 1, 'said once');
+    await room.shot('mistitled-real', { tv });
+    await tv.locator('.mt-tv-label.on').waitFor();
+    assert.equal(await tv.locator('.mt-tv-label').textContent(), real);
+    await phones[b].getByText(`You fooled ${a}`).waitFor();
+    await phones[a].getByText(`${artist} liked yours best`).waitFor();
+    assert.deepEqual(Object.fromEntries(now().public.players.map((p) => [names[p.id], p.score])), { [a]: 50, [b]: 150, [artist]: 25 });
+    await room.shot('mistitled-result', { tv, artist: phones[artist], a: phones[a], host: phones.Host });
+    await phones.Host.getByRole('button', { name: /^Next drawing/ }).click();
+    await room.until(() => now().public.at === 1, 'the next drawing');
+    await endGame(room, 'mistitled', `${b} wins`);
+  },
+
   async tileheist(room) {
     const { phones, now } = room;
     await room.pick('tileheist');
@@ -922,6 +1011,44 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       }, cards);
       assert.deepEqual(spilt, []);
     }
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Its busiest screens come later than the one above looks at.
+  test('eight long titles fit beside a drawing', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    const { now, names, tv } = room;
+    const everyone = Object.keys(room.phones);
+    for (const [i, name] of everyone.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    await room.pick('mistitled');
+    await room.start();
+    const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a });
+    for (const name of everyone) {
+      await act(name, { type: 'stroke', s: [1, 2, 200, 200, 200, 500, 500] });
+      await act(name, { type: 'done', on: true });
+    }
+    await room.until(() => now().public.phase === 'title', 'the first drawing');
+    const artist = names[now().public.artist];
+    const others = everyone.filter((name) => name !== artist);
+    for (const [i, name] of others.entries()) await act(name, { type: 'title', text: `${'Wombats making marmalade with warm mums'} ${i}`.slice(-40) });
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    assert.equal(now().public.titles.length, 8);
+    await room.shot('mistitled-full-vote', { tv, phone: room.phones[others[0]] });
+    const cut = await tv.locator('.mt-tv-titles > div').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    assert.deepEqual(cut, []);
+
+    // Everybody falls for the same one.
+    const first = await room.secret(others[0]).mine;
+    const second = await room.secret(others[1]).mine;
+    for (const name of others) await act(name, { type: 'vote', i: name === others[0] ? second : first });
+    await act(artist, { type: 'favourite', i: first });
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await room.until(async () => await tv.locator('.mt-tv-names').first().locator('.name').count() === 6, 'the one that fooled six');
+    await room.shot('mistitled-full-fooled', { tv });
+    await tv.getByText('Nobody found it').waitFor();
+    await room.shot('mistitled-full-real', { tv });
+    await tv.locator('.mt-tv-liked').waitFor();
+    await room.shot('mistitled-full-told', { tv });
     assert.deepEqual(room.errors, []);
   });
 

@@ -39,6 +39,7 @@ class GameRulesTest {
     private val bots = mapOf(
         "crosstiles" to Bot { me, public, private -> crosstiles(me, public, private) },
         "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
+        "mistitled" to Bot { me, public, private -> mistitled(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
         "harmony" to Bot { me, public, private -> harmony(me, public, private) },
@@ -222,6 +223,27 @@ class GameRulesTest {
         }
     }
     private var answer = ""   // shouted across the room
+
+    /** Draws a line, makes up a title and votes for the first that isn't its own. The artist likes the first it can. */
+    private fun mistitled(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val artist = public.text("artist") == me
+        val ready = public["ready"]?.jsonArray?.any { it.jsonPrimitive.content == me } == true
+        if (ready) return null
+        return when (public.text("phase")) {
+            "draw" -> if (private.getValue("page").jsonArray.isEmpty()) {
+                move("stroke") { put("s", buildJsonArray { listOf(0, 1, 200, 100, 100, 50, 50).forEach { add(it) } }) }
+            } else {
+                move("done") { put("on", true) }
+            }
+            "title" -> if (artist) null else move("title") { put("text", "a title from $me") }
+            "vote" -> when {
+                private["picked"] != JsonNull -> null
+                artist -> private.getValue("likes").jsonArray.firstOrNull()?.let { like -> move("favourite") { put("i", like) } }
+                else -> move("vote") { put("i", if (private.getValue("mine") == JsonPrimitive(0)) 1 else 0) }
+            }
+            else -> null
+        }
+    }
 
     /** Three-letter words, the first few there are. */
     private fun tileHeist(public: JsonObject): JsonObject? {

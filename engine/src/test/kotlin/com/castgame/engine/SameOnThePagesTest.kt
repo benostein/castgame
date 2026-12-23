@@ -3,6 +3,7 @@ package com.castgame.engine
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -76,13 +77,30 @@ class SameOnThePagesTest {
         assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
     }
 
+    @Test
+    fun mistitledsTimings() {
+        val common = "games/mistitled/common.js"
+        assertEquals(Mistitled.LEAD_MS, constant(common, "LEAD_MS"))
+        assertEquals(Mistitled.REVEAL_EACH_MS, constant(common, "TITLE_MS"))
+        assertEquals(Mistitled.SETTLE_MS, constant(common, "SETTLE_MS"))
+        assertEquals(Mistitled.MAX_TITLE_LENGTH.toLong(), constant("games/mistitled/player.js", "MAX_TITLE"))
+    }
+
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */
     @Test
     fun musicFitsEveryLength() {
-        for ((game, time) in listOf("countdown" to Countdown.TIME, "sketchit" to SketchIt.TIME, "tonguetied" to TongueTied.TIME)) {
+        fun lengths(option: GameOption<Int>) = option.choices.map { (seconds) -> seconds.int }
+        // Voting and making up titles have clocks of their own.
+        val mistitled = listOf(Mistitled.VOTE_MS, Mistitled.TITLE_MS).map { (it / 1000).toInt() } + lengths(Mistitled.TIME)
+        for ((game, times) in listOf(
+            "countdown" to lengths(Countdown.TIME),
+            "sketchit" to lengths(SketchIt.TIME),
+            "tonguetied" to lengths(TongueTied.TIME),
+            "mistitled" to mistitled,
+        )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
-            assertEquals(game, time.choices.map { (seconds) -> seconds.int }, arranged)
+            assertEquals(game, times, arranged)
         }
     }
 

@@ -1,0 +1,106 @@
+/* Mistitled: the phone, then the TV. The TV part sticks to margins rather than flex gap and positions with
+   top/left, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.mt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.mt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; overflow-y: auto; }
+.mt-player p { margin: 0; }
+.mt-main > h2 { flex: none; margin: 12px 4px 10px; font-size: 20px; color: var(--text); }
+.mt-hint { font-size: 15px; color: var(--text-2); }
+.mt-label { font-size: 13px; color: var(--text-2); }
+.mt-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
+.mt-prompt { flex: none; padding: 2px 4px 10px; font-size: 22px; font-weight: 600; }
+.mt-capital::first-letter { text-transform: uppercase; }
+.mt-pad, .mt-view { flex: 1; min-height: 0; }
+.mt-view { min-height: 140px; }
+/* There's a list to fit under this one. */
+.mt-view.small { flex: 1 0 140px; max-height: 32vh; }
+.mt-foot { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+/* As tall while you're typing as after you've sent it, so the drawing stays where it is. */
+.mt-foot.steady { min-height: 122px; }
+/* The tools keep their place once you're done, for the same reason, with who's left over them. */
+.mt-tools { position: relative; flex: none; }
+.mt-tools + .mt-foot button { min-height: 56px; }
+.mt-tools.off > .sk-tools { visibility: hidden; }
+.mt-tools > .mt-waiting { position: absolute; left: 0; right: 0; bottom: 0; }
+.mt-own { padding: 0 4px; }
+.mt-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
+.mt-row button { flex: none; }
+.mt-kept:not(.mt-hint) { font-size: 18px; font-weight: 500; }
+.mt-waiting { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
+.mt-waiting button { flex: none; margin-right: -12px; }
+.mt-centre { text-align: center; }
+.mt-centre .mt-waiting { justify-content: center; }
+
+.mt-titles { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.mt-title { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }
+.mt-title .icon { margin-left: 10px; stroke-width: 3; opacity: 0; }
+.mt-title.on { background: var(--accent); color: var(--on-accent); }
+.mt-title.on .icon { opacity: 1; }
+
+.mt-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
+.mt-screen.mt-centre { justify-content: center; }
+.mt-screen .scores { margin-top: 8px; }
+.mt-screen .mt-foot { margin-top: auto; }
+.mt-gain { margin-left: auto; padding-left: 10px; color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mt-gain + .points { margin-left: 0; min-width: 48px; }
+
+/* ---------- TV ---------- */
+
+.mt-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.mt-tv p { margin: 0; font-size: var(--tv-text); color: var(--text-2); }
+
+/* A blank page each, while everyone draws. It turns to paper once they're done. */
+.mt-tv-wall { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
+.mt-tv-pages { display: flex; flex-wrap: wrap; justify-content: center; }
+.mt-tv-pages > div { width: 38vh; margin: 1vh 0.6vh 0; text-align: center; }
+.mt-tv-page { width: 21vh; height: 21vh; margin: 0 auto; border-radius: 2.4vh; background: var(--surface-2); display: flex; align-items: center; justify-content: center; transition: background-color 300ms ease-out; }
+.mt-tv-page .icon { width: 10vh; height: 10vh; color: #178a57; stroke-width: 3; opacity: 0; transform: scale(0.8); transition: opacity 200ms ease-out, transform 300ms var(--ease-out); }
+.mt-tv-pages .ready .mt-tv-page { background: var(--tile); }
+.mt-tv-pages .ready .icon { opacity: 1; transform: none; }
+.mt-tv-pages .name { margin-top: 1vh; font-size: var(--tv-text); color: var(--seat); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-tv-pages .away .name { color: var(--text-3); }
+/* Four or fewer have the wall to themselves. */
+.mt-tv-pages.of-few { margin-top: 8vh; }
+.mt-tv-pages.of-few .mt-tv-page { width: 34vh; height: 34vh; }
+
+/* The drawing, and its label. Smaller than other games' boards, so a title fits on a line beside it. */
+.mt-tv .tv-board { width: 70vh; }
+.mt-tv-canvas { width: 70vh; height: 70vh; }
+.mt-tv .sk-page { border-radius: 2.4vh; }
+/* Dark until there's something on it, so an empty one doesn't outshine the drawing. */
+.mt-tv-label { width: 70vh; height: 15vh; margin-top: 3vh; padding: 0 3vh; border-radius: 2.4vh; background: var(--surface); color: var(--tile-ink); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 5vh; font-weight: 600; line-height: 1.15; text-wrap: balance; transition: background-color 300ms ease-out; }
+.mt-tv-label.on { background: var(--tile); }
+
+.mt-tv-titles > div { height: 7.2vh; margin-bottom: 1vh; padding: 0 2.2vh; border-radius: 1.4vh; background: var(--surface-2); font-size: var(--tv-text); line-height: 7.2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: mt-in 300ms var(--ease-out) backwards; }
+
+.mt-tv-titles > .long { font-size: var(--tv-small); }
+
+/* Going through them one at a time */
+.mt-tv-step { padding-top: 6vh; animation: mt-in 300ms var(--ease-out); }
+.mt-tv-said { font-size: 7vh; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
+.mt-tv-said.long { font-size: 5.6vh; }
+.mt-tv-step p { margin-top: 3.4vh; }
+.mt-tv-step p:first-child { margin: 0 0 1vh; }
+.mt-tv-step.real .mt-tv-said { color: var(--good); }
+.mt-tv-names { display: flex; flex-wrap: wrap; margin-top: 1vh; }
+.mt-tv-names > span { display: flex; align-items: center; max-width: 100%; margin: 0 3vh 0.6vh 0; font-size: 4.4vh; font-weight: 500; }
+.mt-tv-names .dot { flex: none; width: 2vh; height: 2vh; margin-right: 1.2vh; border-radius: 50%; background: var(--seat); }
+.mt-tv-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Two to a row, so everyone fits even if they all fell for it. */
+.mt-tv-names.many > span { width: 47%; margin-right: 3%; font-size: var(--tv-text); }
+
+.mt-tv .tv-score .note { color: var(--good); }
+.mt-tv-liked { margin-top: 4vh; }
+.mt-tv-liked .mt-tv-said { margin-top: 0.6vh; font-size: 4.8vh; }
+
+@keyframes mt-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-tv-titles > div, .mt-tv-step { animation: none; }
+  .mt-tv-page, .mt-tv-page .icon, .mt-tv-label { transition: none; }
+}

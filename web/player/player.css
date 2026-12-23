@@ -330,6 +330,11 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 .scores .wins { margin-left: 10px; }
 .scores .points { flex: none; min-width: 34px; margin-left: auto; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* An answer to type, and the button for it */
+.answer-box { display: flex; gap: 8px; }
+.answer-box input { flex: 1; min-width: 0; }
+.answer-box button { min-height: 56px; }
+
 #banner {
   display: flex;
   align-items: center;

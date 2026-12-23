@@ -40,7 +40,7 @@ The QR code on the joining slide goes to the Play listing, in case somebody scan
 
 ## Drawings
 
-`drawings/` has the Sketch It pictures as strokes, in the format from `web/shared/sketch/sketch.js`. To use your own, draw it in Sketch It at `/dev/` on the dev server, copy the strokes from the message log into the file, then run `npm run states`.
+`drawings/` has the Sketch It and Mistitled pictures as strokes, in the format from `web/shared/sketch/sketch.js`. To use your own, draw it in Sketch It at `/dev/` on the dev server, copy the strokes from the message log into the file, then run `npm run states`.
 
 ## Foldable screenshots
 

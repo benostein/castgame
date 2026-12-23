@@ -15,6 +15,7 @@ import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
 import com.castgame.engine.score
 import com.castgame.engine.string
+import com.castgame.engine.typed
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -300,7 +301,7 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     private fun write(at: Int, action: JsonObject, now: Long): ActionResult {
         val card = state.cards[at]
-        val clue = clean(action.string("text") ?: "") ?: return ActionResult.Rejected("Write a clue")
+        val clue = typed(action.string("text"), Harmony.MAX_CLUE) ?: return ActionResult.Rejected("Write a clue")
         Harmony.problemWith(clue, card.line)?.let { return ActionResult.Rejected(it) }
         setCard(at, card.copy(clue = clue))
         if (outstanding.isEmpty()) moveOn(now)
@@ -443,11 +444,5 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
             if (player == giver) put("secret", card.spot)
             state.pins[player]?.let { put("at", it) }
         }
-    }
-
-    private fun clean(text: String): String? {
-        val clean = text.filter { !it.isISOControl() }.trim().replace(Regex("\\s+"), " ")
-        val end = clean.offsetByCodePoints(0, minOf(Harmony.MAX_CLUE, clean.codePointCount(0, clean.length)))
-        return clean.substring(0, end).trim().ifEmpty { null }
     }
 }
