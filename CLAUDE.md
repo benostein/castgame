@@ -18,7 +18,7 @@ python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown'
 
 `/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline, show the join code over a game and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
 
-The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. The pages are read from disk each time, but Kotlin changes need a restart; `/dev/` says so when the server is older than the code. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/sounds.html` plays every sound and tune, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
+The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. The pages are read from disk each time, but Kotlin changes need a restart; `/dev/` says so when the server is older than the code. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/dice.html` does the same for the dice; `/dev/sounds.html` plays every sound and tune, alone and as they'd come in a game. `web/dev/` isn't bundled into the APK.
 
 ## Architecture
 
@@ -145,6 +145,14 @@ Two people play together: one side, one score, nobody listening, so the describe
 A card taken off the pile is private from then on, so `lastMove` only says that it was taken and `tv.js` remembers what was on top. Someone skipped or out of time after taking a card has that one discarded. The round ends with nobody scoring if the pack runs out a third time (`TURN_OVERS`).
 
 Sizes on the TV go by the size of a card's number (`WIDE`, `TALL` and `SHOWING` in `tv.js`, the same as in `rummy.css`; change both together). When the table gets crowded, long runs show only their two ends before the cards get any smaller. Runs with a joker in them stay whole, as it's there to be taken.
+
+## High Five
+
+Yahtzee's rules, which grew out of Yacht, a public domain game. Yahtzee is somebody's trademark, so don't use the name anywhere people see. `Scoring.kt` has what dice are worth and which boxes they can go in, and only the engine works that out: whoever's rolling gets `choices` in their `privateView`, so the pages never score anything. A High Five after the first is worth 100 more if the first one scored, and has to go in its own number, then the bottom half, then anywhere for nothing.
+
+People roll one at a time. In teams there's a card for each team and its people take turns to roll for it. Every side gets 13 turns, missed ones included. When time runs out or the host skips someone who's rolled, they get the best box they could; if they haven't, or nothing scores, a box stays empty.
+
+The dice are thrown and bounced by `web/shared/throw.js` and drawn in the air by `cube.js`, on canvas as CSS can't make a cube with round edges. `throw.js` also times the knocks in `sound.js`, so what's heard matches what's seen. Hold back anything that gives away how they landed until `onLanded`. A phone only shows the dice on its player's own turn. The rest of the time it's how long until their go, over their card laid out to read, so nothing looks like it wants tapping. When a box is filled the TV keeps it up for a moment (`HOLD_MS`) before the next person's card, unless they've already rolled. Phones wait for the last one too, so nobody's told who won before the TV has shown it. A roll leaves at least five seconds on the clock (`AFTER_ROLL_MS`), so time can't run out with the dice in the air. It also says how many rolls the phone had seen, so a second tap on slow Wi-Fi doesn't use up another.
 
 ## Sounds
 

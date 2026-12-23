@@ -47,6 +47,7 @@ class GameRulesTest {
         "harmony" to Bot { me, public, private -> harmony(me, public, private) },
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
+        "highfive" to Bot { me, public, private -> highFive(me, public, private) },
     )
 
     @Test
@@ -358,6 +359,17 @@ class GameRulesTest {
             return move("add") { put("meld", i); put("cards", codes(listOf(fits))) }
         }
         return move("discard") { put("card", hand.maxBy { it.value }.code) }
+    }
+
+    /** Rolls, keeps the first die and rolls again, then takes whatever scores the most. */
+    private fun highFive(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("player") != me) return null
+        val kept = public.getValue("kept").jsonArray
+        return when (public.getValue("rolls").jsonPrimitive.int) {
+            0 -> move("roll") { put("keep", JsonArray(emptyList())); put("rolls", 0) }
+            1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }); put("rolls", 1) }
+            else -> move("score") { put("box", private.view("choices").maxBy { it.value.jsonPrimitive.int }.key) }
+        }
     }
 
     private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }

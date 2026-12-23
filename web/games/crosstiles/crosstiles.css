@@ -306,22 +306,6 @@
 .ct-tv .tile { animation-duration: 240ms; }
 .ct-tv .tile .value { font-size: calc(2.3 * var(--u)); opacity: 0.8; }
 
-.ct-tv .points { transform-origin: right center; }
-.ct-tv .points.pop { animation: score-pop 600ms var(--ease-out); }
-/* "+14" rising off a score that just went up, in the scorer's colour. */
-.ct-tv .gain {
-  position: absolute;
-  right: 2.4vh;
-  top: 50%;
-  margin-top: -2.2vh;
-  font-size: var(--tv-text);
-  font-weight: 600;
-  color: var(--seat);
-  pointer-events: none;
-  opacity: 0;
-  animation: gain 1600ms var(--ease-out);
-}
-
 .ct-tv-move.fresh .what, .ct-tv-move.fresh .definition { animation: tv-in 420ms var(--ease-out) both; }
 .ct-tv-move.fresh .words span { animation: tv-in 420ms var(--ease-out) both; }
 .ct-tv-move.fresh .definition { animation-delay: 400ms; }
@@ -331,14 +315,7 @@
 /* Two lines of it is plenty. */
 .ct-tv-move .definition { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tv-small); white-space: normal; }
 
-@keyframes gain {
-  0% { opacity: 0; transform: translate(-6vh, 0); }
-  15% { opacity: 1; transform: translate(-6vh, -1vh); }
-  70% { opacity: 1; transform: translate(-6vh, -4vh); }
-  100% { opacity: 0; transform: translate(-6vh, -5vh); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-move.fresh *, .gain { animation: none; }
+  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-move.fresh * { animation: none; }
   .ct-board-wrap.easing .board { transition: none; }
 }

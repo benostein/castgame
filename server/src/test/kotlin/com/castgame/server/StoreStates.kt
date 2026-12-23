@@ -29,6 +29,9 @@ import com.castgame.engine.mistitled.Page
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.rummy.RummyState
+import com.castgame.engine.highfive.Box
+import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.highfive.HighFiveState
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -100,6 +103,7 @@ private class StoreStates(private val store: File) {
         harmony()
         tongueTied()
         rummy()
+        highFive()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -369,6 +373,28 @@ private class StoreStates(private val store: File) {
         table.start(Rummy(), Json.encodeToString(RummyState.serializer(), state))
         table.act("Maya", buildJsonObject { put("type", "draw"); put("from", "pile") })
         table.save("rummy")
+    }
+
+    /** Maya has three sixes and two rolls to find more. */
+    private fun highFive() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val cards = mapOf(
+            "Dad" to mapOf(Box.THREES to 9, Box.SIXES to 18, Box.FULL_HOUSE to 25, Box.CHANCE to 22, Box.ONES to 2, Box.SMALL_STRAIGHT to 30),
+            "Leo" to mapOf(Box.TWOS to 6, Box.FIVES to 15, Box.THREE_ALIKE to 23, Box.HIGH_FIVE to 0, Box.CHANCE to 19, Box.SMALL_STRAIGHT to 30),
+            "Maya" to mapOf(Box.FOURS to 12, Box.FIVES to 20, Box.ONES to 3, Box.FULL_HOUSE to 25, Box.LARGE_STRAIGHT to 40),
+            "Gran" to mapOf(Box.HIGH_FIVE to 50, Box.THREES to 9, Box.FOURS to 8, Box.CHANCE to 24, Box.TWOS to 4),
+        )
+        val state = HighFiveState(
+            sides = cards.keys.map { listOf(table.id(it)) },
+            cards = cards.values.toList(),
+            extras = cards.map { 0 },
+            turn = 5 * cards.size + 2,
+            dice = listOf(6, 2, 6, 3, 6),
+            rolls = 1,
+        )
+        table.start(HighFive(), Json.encodeToString(HighFiveState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "keep"); putJsonArray("keep") { listOf(0, 2, 4).forEach { add(JsonPrimitive(it)) } } })
+        table.save("highfive")
     }
 
     /** A word on the Crosstiles board. */

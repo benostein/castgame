@@ -170,7 +170,10 @@ html, body { overflow: hidden; }
 .tv-score .won:empty, .tv-score .note:empty { display: none; }
 .tv-score .won .icon { display: block; width: 1.15em; height: 1.15em; margin-right: 0.25em; color: inherit; stroke-width: 2; }
 .tv-score .note { font-size: var(--tv-small); font-weight: 600; color: var(--text-2); }
-.tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }
+.tv-score .points.pop { animation: score-up 600ms var(--ease-out); }
+/* "+14" rising off a score that just went up, in the scorer's colour. */
+.tv-score .gain { position: absolute; right: 2.4vh; top: 50%; margin-top: -2.2vh; font-weight: 600; color: var(--seat); pointer-events: none; opacity: 0; animation: gain 1600ms var(--ease-out); }
 
 /* What just happened, newest first. One that doesn't fit wraps into a second column, off the side, so
    none is ever cut through the middle. */
@@ -178,6 +181,17 @@ html, body { overflow: hidden; }
 .tv-latest > * { flex: none; width: 100%; margin-bottom: 0.8vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-latest b { font-weight: 600; color: var(--seat, var(--text)); }
 
+@keyframes score-up {
+  0% { transform: none; }
+  35% { transform: scale(1.18); }
+  100% { transform: none; }
+}
+@keyframes gain {
+  0% { opacity: 0; transform: translate(-6vh, 0); }
+  15% { opacity: 1; transform: translate(-6vh, -1vh); }
+  70% { opacity: 1; transform: translate(-6vh, -4vh); }
+  100% { opacity: 0; transform: translate(-6vh, -5vh); }
+}
 @keyframes tick-in {
   from { transform: scale(0.4); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -192,7 +206,7 @@ html, body { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium > div, .tv-score.got > .icon, .tv-heading.fresh { animation: none; }
+  .podium > div, .tv-score.got > .icon, .tv-heading.fresh, .tv-score .points.pop, .tv-score .gain { animation: none; }
   .tv-score { transition: none; }
   #invite, #invite.up, #invite > *, #invite.up > * { transform: none; }
   #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }

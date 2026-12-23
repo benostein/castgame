@@ -1,6 +1,6 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
-import { fill, formatTime, h, secondsLeft } from './client.js';
+import { fill, formatTime, h, hostNow, secondsLeft } from './client.js';
 import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
@@ -14,6 +14,12 @@ export function addStyle({ href }, onLoad) {
 }
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/** Changes a message only when it's different, so a screen reader isn't told the same thing again and again. */
+export function say(el, ...content) {
+  const text = content.map((c) => (typeof c === 'string' ? c : c.textContent)).join('');
+  if (el.textContent !== text) fill(el, ...content);
+}
 
 /** Restarts a one-shot CSS animation on an element that's already on screen. */
 export function replay(el, cls) {
@@ -209,15 +215,24 @@ const SCORE_ROW_MOST = 8.4;
  *   active  it's their turn
  *   got     a tick where the dot was
  *   won     they've won the game
+ * With `gains`, what a score goes up by floats off it. For games where that's one big moment at a time.
  */
-export function createScoreRows() {
+export function createScoreRows({ gains = false } = {}) {
   const el = h('div.tv-scores');
   const rows = new Map();   // the people in it -> its element
+  const shown = new Map();  // the same -> the score it last had
   const keyOf = (ids) => ids.join('+');
   let lineUp = '';
+
+  function gained(row, by) {
+    replay(row.querySelector('.points'), 'pop');
+    const gain = h('span.gain', `+${by}`);
+    row.append(gain);
+    setTimeout(() => gain.remove(), 1700);
+  }
+
   return {
     el,
-    row: (ids) => rows.get(keyOf(ids)),
     update(state, entries) {
       const key = entries.map((entry) => keyOf(entry.ids)).sort().join();
       if (key !== lineUp) {
@@ -242,6 +257,9 @@ export function createScoreRows() {
         fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
         extra.textContent = note;
         total.textContent = score == null ? '' : points(score);
+        const was = shown.get(keyOf(ids));
+        shown.set(keyOf(ids), score);
+        if (gains && was != null && score > was) gained(row, score - was);
       });
     },
   };
@@ -330,7 +348,7 @@ const LOW_SECONDS = 10;
 
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>
-  (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+  (state.public.deadline ? Math.max(0, state.public.deadline - hostNow(state)) : 0);
 
 /** How long this phase has been going, in ms, to show things one after another. A paused one has nothing left to wait for. */
 export const phaseAge = (state) => (state.public.deadline ? state.public.time - msLeft(state) : Infinity);

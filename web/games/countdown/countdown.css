@@ -24,9 +24,6 @@
 
 /* ---------- Phone ---------- */
 
-/* For screen readers only */
-.cd-unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
 /* One for every letter tapped, so it's quick and barely moves. */
 .cd-player .cd-tile.fresh { animation: cd-press 140ms var(--ease-out); }
 @keyframes cd-press { from { opacity: 0.6; transform: scale(0.95); } }

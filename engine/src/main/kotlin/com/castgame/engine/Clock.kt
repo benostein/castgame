@@ -29,6 +29,9 @@ data class Clock(
         else -> this
     }
 
+    /** With at least [ms] to go, if it's running. */
+    fun atLeast(ms: Long, now: Long): Clock = if (deadline != null && deadline < now + ms) Clock(deadline = now + ms) else this
+
     companion object {
         /** The least time left when a clock starts again, unless the whole phase is shorter. */
         const val MIN_RESUME_MS = 15_000L

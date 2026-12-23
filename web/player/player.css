@@ -54,6 +54,9 @@ button[aria-disabled="true"] { background: var(--button, var(--surface-2)); colo
 button.tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--text-2); }
 button.tool:not(:disabled):not([aria-disabled="true"]) .icon { color: var(--text); }
 button.quiet { background: none; color: var(--text-2); min-height: 44px; padding: 0 12px; font-size: 14px; }
+/* For screen readers only */
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* A two-tap button waiting for its second tap. */
 button.armed:not(.primary) { color: var(--danger); }
 
