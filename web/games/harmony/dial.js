@@ -228,7 +228,7 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     // Always enough for two lines at each end, so the dial is the same size for every clue.
     // Round the outside there's what each zone is worth and then, if there are any, the names.
     const over = em * (view.names ? 2 : 1.2);
-    const under = endLine * 2 + em * 0.5;
+    const under = endLine * 2 + em * 0.85;
     const r = Math.max(20, Math.min(width / 2 - em * (view.names ? 6.3 : 1.2), (height - over - under) / (1 + DROP)));
     const cx = width / 2;
     const cy = (height - over - under - r * (1 + DROP)) / 2 + over + r;
@@ -250,7 +250,7 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
       }
       const out = Math.min(most - wide / 2, Math.max(em * 0.3 + wide / 2, down));
       end.style.left = `${cx + (i ? 1 : -1) * out}px`;
-      end.style.top = `${cy + r * DROP + em * 0.35}px`;
+      end.style.top = `${cy + r * DROP + em * 0.7}px`;
     });
     drawZones();
     drawPins();
