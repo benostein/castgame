@@ -79,6 +79,11 @@ class Crosstiles(
     override fun restore(snapshot: String, rng: Random): GameSession =
         CrosstilesSession(Json.decodeFromString(CrosstilesState.serializer(), snapshot), words, definitions, rng)
 
+    override fun prepare() {
+        words.prepare()
+        definitions.prepare()
+    }
+
     companion object {
         /** Seconds per turn, or 0 for no limit. */
         val TIMER = GameOption("timer", "Turn timer", 0, 0 to "Off", 60 to "1 min", 120 to "2 min", 180 to "3 min")

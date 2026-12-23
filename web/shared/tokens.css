@@ -4,7 +4,7 @@
 @font-face {
   font-family: "CastGame Sans";
   /* The Chromecast has Google Sans built in; the bundled copy (OFL) covers phones. */
-  src: local("Google Sans"), local("GoogleSans-Regular"), url("fonts/GoogleSans.ttf") format("truetype");
+  src: local("Google Sans"), local("GoogleSans-Regular"), url("fonts/GoogleSans.woff2") format("woff2");
   font-weight: 400 700;
   font-display: swap;
 }

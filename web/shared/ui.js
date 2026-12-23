@@ -5,12 +5,26 @@ import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
 export function addStyle({ href }, onLoad) {
-  if ([...document.styleSheets].some((sheet) => sheet.href === href)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
+  let link = [...document.querySelectorAll('link[rel="stylesheet"]')].find((el) => el.href === href);
+  if (link?.sheet) return;
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    // Out of the way, so the next to ask for it has another go.
+    link.addEventListener('error', () => link.remove());
+    document.head.append(link);
+  }
   if (onLoad) link.addEventListener('load', onLoad);
-  document.head.append(link);
+}
+
+/**
+ * Fetches a game while the host is still setting it up, so it's there the moment it starts. `page` is
+ * 'player' or 'tv'. If it can't be had, starting the game will say so.
+ */
+export function getReady(id, page) {
+  import(`../games/${id}/${page}.js`).catch(() => {});
+  addStyle(new URL(`../games/${id}/${id}.css`, import.meta.url));
 }
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);

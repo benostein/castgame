@@ -15,9 +15,15 @@ object BundledDefinitions {
     private const val TAB = '\t'.code.toByte()
     private const val NEWLINE = '\n'.code.toByte()
 
-    fun load(): Definitions {
-        val stream = BundledDefinitions::class.java.getResourceAsStream(RESOURCE) ?: error("Definitions missing: $RESOURCE")
-        return Lookup(GZIPInputStream(stream).use { it.readBytes() })
+    /** Like the words, they're only read once one is wanted. */
+    fun load(): Definitions = object : Definitions {
+        private val lookup by lazy {
+            val stream = BundledDefinitions::class.java.getResourceAsStream(RESOURCE) ?: error("Definitions missing: $RESOURCE")
+            Lookup(GZIPInputStream(stream).use { it.readBytes() })
+        }
+
+        override fun define(word: String) = lookup.define(word)
+        override fun prepare() { lookup }
     }
 
     /** Sorted lines of "WORD<tab>meaning", or "WORD<tab>=BASE" for plurals, past tenses and the like. */

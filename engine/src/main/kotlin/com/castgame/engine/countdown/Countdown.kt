@@ -72,6 +72,11 @@ class Countdown(
     override fun restore(snapshot: String, rng: Random): GameSession =
         CountdownSession(Json.decodeFromString(CountdownState.serializer(), snapshot), words, definitions, rng)
 
+    override fun prepare() {
+        words.prepare()
+        definitions.prepare()
+    }
+
     companion object {
         /** L is letters, N is numbers, C is the conundrum. */
         private val LENGTHS = mapOf("short" to "LNC", "normal" to "LLNLLNC", "long" to "LLNLLNLLNC")

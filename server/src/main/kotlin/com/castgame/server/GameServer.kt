@@ -44,6 +44,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,6 +129,12 @@ class GameServer(
     private var engine: EmbeddedServer<*, *>? = null
     private var timer: Job? = null
 
+    /** The room has changed since it was last saved. Only touched with [lock] held. */
+    private var unsaved = false
+    /** Wakes [keepSaving]. Any number of changes while it's busy wake it once. */
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+    private var saver: Job? = null
+
     private var room: Room = runCatching { store?.load() }.getOrNull()?.let { Room.restore(it, games, clock(), rng) } ?: newRoom()
     private val connections = HashMap<PlayerId, MutableSet<DefaultWebSocketServerSession>>()
     private val tvSockets = HashSet<DefaultWebSocketServerSession>()
@@ -175,6 +183,9 @@ class GameServer(
     /** How long the code stays up by itself, and how long after somebody has used it. Tests are in more of a hurry. */
     internal var codeFor = 60.seconds
     internal var codeAfterJoin = 15.seconds
+
+    /** The least time between saves. A crash can lose this much of a game, but no more. */
+    internal var saveEvery = 1.seconds
 
     private val _tv = MutableStateFlow<String?>(null)
 
@@ -241,6 +252,7 @@ class GameServer(
                 }
             }
         }.also { it.start(wait = false) }
+        saver = scope.launch { keepSaving() }
         scope.launch { lock.withLock { publishTv(); scheduleTimer() } }
     }
 
@@ -265,6 +277,9 @@ class GameServer(
             timer?.cancel()
             _tv.value = IDLE
         }
+        // Not in the middle of a save, and then whatever it hadn't got to yet.
+        saver?.cancelAndJoin()
+        save()
         engine?.stop(gracePeriodMillis = 200, timeoutMillis = 1000)
         engine = null
         scope.cancel()
@@ -406,13 +421,36 @@ class GameServer(
         }
     }
 
-    /** Call with [lock] held after the room changes: tells everyone, saves, and resets the timer. */
+    /**
+     * Saves the room soon after it changes. With everyone drawing at once that's many times a second, and
+     * the whole room each time, so what's changed since the last save goes in one. Nobody's move waits for it.
+     */
+    private suspend fun keepSaving() {
+        for (change in changes) {
+            withContext(NonCancellable) { save() }
+            delay(saveEvery)
+        }
+    }
+
+    private suspend fun save() {
+        if (store == null) return
+        val snapshot = lock.withLock {
+            if (!unsaved) return
+            unsaved = false
+            room.snapshot()
+        }
+        // A full disk shouldn't stop the game; it just won't survive a restart.
+        withContext(Dispatchers.IO) { runCatching { store.save(snapshot) } }
+            .onFailure { System.err.println("GameServer: couldn't save the room: $it") }
+    }
+
+    /** Call with [lock] held after the room changes: tells everyone, saves soon, and resets the timer. */
     private fun changed() {
         _company.value = room.players.any { it.connected && !it.isHost }
         publishPlayers()
         publishTv()
-        // A full disk shouldn't stop the game; it just won't survive a restart.
-        runCatching { store?.save(room.snapshot()) }.onFailure { System.err.println("GameServer: couldn't save the room: $it") }
+        unsaved = true
+        changes.trySend(Unit)
         scheduleTimer()
     }
 

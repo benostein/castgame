@@ -11,7 +11,7 @@ import { connect, fill, h, hostNow } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
-import { choices, lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
+import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -391,8 +391,7 @@ function renderSetup() {
   );
   slidePills(options, g.id);
   slidePills(players, 'team');
-  // Fetched now so the game's there the moment it starts. If it can't be, starting it will say so.
-  loadGame(g.id).catch(() => {});
+  getReady(g.id, 'player');
 }
 
 // The picked option in a .choices row sits on a pill that slides over when the pick changes.
@@ -436,8 +435,6 @@ const movePill = (pill, from, to) =>
   pill.animate([pillFrame(from), pillFrame(to)], { duration: PILL_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
 const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.5;
 
-const loadGame = (id) => import(`../games/${id}/player.js`);
-
 function unmountGame() {
   clearTimeout(afterwards);
   game?.view.unmount?.();
@@ -458,7 +455,7 @@ function renderGame() {
   if (gameLoading === key) return;
   unmountGame();
   gameLoading = key;
-  loadGame(id).then((module) => {
+  import(`../games/${id}/player.js`).then((module) => {
     // Another game may have been started while this one was loading.
     if (gameLoading !== key) return;
     gameLoading = null;

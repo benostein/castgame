@@ -23,7 +23,7 @@ import com.castgame.engine.words.BundledWords
  * or one above the other. The app, the dev server and GameRulesTest all use this list.
  */
 object BundledGames {
-    /** Reads the word lists, so it takes a moment: call it off the main thread, and keep what it returns. */
+    /** Reads some files, so call it off the main thread, and keep what it returns. The big ones wait for [GameDefinition.prepare]. */
     fun load(): List<GameDefinition> {
         val words = BundledWords.load()
         val definitions = BundledDefinitions.load()

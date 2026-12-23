@@ -38,10 +38,11 @@ import org.junit.Test
 
 class GameServerTest {
     private val files = mapOf("player/index.html" to "<p>player</p>", "shared/client.js" to "export {}")
-    private var saved: String? = null
+    @Volatile private var saved: String? = null
+    @Volatile private var saves = 0
     private val store = object : RoomStore {
         override fun load() = saved
-        override fun save(snapshot: String) { saved = snapshot }
+        override fun save(snapshot: String) { saved = snapshot; saves++ }
         override fun clear() { saved = null }
     }
     private val client = HttpClient { install(WebSockets) }
@@ -272,6 +273,31 @@ class GameServerTest {
         val back = join(second, "", secret = guest.secret)
         assertEquals(guest.id, back.id)
         assertEquals("room", back.socket.state { true }.phase())
+    }
+
+    /** With everyone drawing at once, saving each line would keep a phone busy. */
+    @Test
+    fun savesABusyRoomNowAndThenAndMissesNothing() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        val ann = join(server, "Ann")
+        repeat(20) { i ->
+            ann.socket.send(Frame.Text("""{"t":"rename","name":"Ann $i"}"""))
+            host.socket.state { "Ann $i\"" in it.toString() }
+        }
+        assertTrue("saved $saves times", saves in 1..5)
+        // The last of it goes in on the way out.
+        server.stop()
+        assertTrue("Ann 19\"" in saved!!)
+    }
+
+    /** Nobody has to stop for it: it's saved by itself soon after. */
+    @Test
+    fun savesTheLastChangeWithoutBeingStopped() = runBlocking {
+        val server = server()
+        val host = join(server, "Ben", host = true)
+        listOf("Bea", "Bo").forEach { host.socket.send(Frame.Text("""{"t":"rename","name":"$it"}""")) }
+        withTimeout(5_000) { while (saved?.contains("\"Bo\"") != true) delay(20) }
     }
 
     @Test
