@@ -185,14 +185,21 @@ const tests = {
     };
     await room.shot('rummy-take', { tv, host: phone, guest: other });
 
-    // Buttons that can't do anything yet say why.
-    await button('Lay down').click({ force: true });
-    await says(phone, 'Take a card first');
-    await button('Discard', other).click({ force: true });
+    // The pack and the pile say whose turn it is, and nothing above the hand moves when a card comes.
+    await other.locator('.rm-pile').click({ force: true });
     await says(other, `It's ${first}'s turn`);
+    const handBox = () => phone.locator('.rm-hand').boundingBox();
+    const before = [await handBox(), (await phone.locator('.rm-hand .rm-card').first().boundingBox()).width];
 
-    await button('Take the top card of the pack').click();
+    // The second of two quick taps is on Lay down by then, and it's ignored.
+    await button('Take the top card of the pack').evaluate((el) => el.click());
+    await button('Lay down').waitFor();
+    await button('Lay down').evaluate((el) => el.click());
+    assert.equal(await phone.locator('#toast.visible').count(), 0);
     await phone.locator('.rm-hand .rm-card').nth(7).waitFor();
+    await room.sleep(450);
+    assert.deepEqual([await handBox(), (await phone.locator('.rm-hand .rm-card').first().boundingBox()).width], before);
+    assert.match(await phone.locator('.rm-hand .new').getAttribute('aria-label'), /, just taken$/);
     const meld = threeOf(room.secret(first).hand);
     await card(meld[0]).click();
     await button('Lay down').click({ force: true });
@@ -225,21 +232,27 @@ const tests = {
     await says(phone, 'You can only discard one card');
     await room.sleep(450);
     await card(second).click();
-    const { x, y } = await phone.locator('.rm-piles').boundingBox();
+    const { x, y, height } = await phone.locator('.rm-actions').boundingBox();
     const from = await card(left).boundingBox();
     await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await room.page.mouse.down();
-    await room.page.mouse.move(x + 20, y + 40, { steps: 8 });
+    await room.page.mouse.move(x + 20, y + height / 2, { steps: 8 });
     await room.page.mouse.up();
     await room.sleep(450);
     assert.equal(turn(), first, 'nothing was discarded');
+    assert.equal(await phone.locator('.drag-holder').count(), 0);
+    assert.equal(await card(left).evaluate((el) => getComputedStyle(el).opacity), '1', "it's back in the hand");
 
     // Sorting slides the cards, and a picked one stays lifted all the way.
+    // The new card goes in with the others first, without changing how they're sorted.
+    const ranks = () => phone.locator('.rm-hand .rm-card').evaluateAll((els) => els.map((el) => el.dataset.card));
     const ends = await phone.locator('.rm-hand').evaluate((hand) => {
       hand.parentElement.querySelector('.tool').click();
       return hand.querySelector('.picked').getAnimations().map((a) => a.effect.getKeyframes().slice(-1)[0].transform);
     });
     assert.ok(ends.every((to) => to !== 'none'), `a picked card ends up at ${ends}`);
+    const suits = (await ranks()).filter((c) => c[0] !== '?').map((c) => 'SHCD'.indexOf(c[1]));
+    assert.deepEqual(suits, [...suits].sort(), 'back in their suits');
     await room.sleep(400);
     await card(left).click();
 
@@ -1139,6 +1152,7 @@ async function fullTable({ tv, now, shot }) {
     mount(el).update({ ...state, clockOffset: 0 });
   }, { ...now(), public: crowded });
   await shot('rummy-full-table', { tv });
+  assert.equal(await tv.locator('#crowded .rm-tv-board.bare').count(), 0);
   const cutOff = await tv.locator('#crowded .rm-tv-table').evaluate((el) => {
     const { bottom, right } = el.getBoundingClientRect();
     return [...el.querySelectorAll('.rm-card')].filter((c) => c.getBoundingClientRect().bottom > bottom + 1 || c.getBoundingClientRect().right > right + 1).length;
