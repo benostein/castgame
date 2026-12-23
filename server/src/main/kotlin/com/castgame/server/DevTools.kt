@@ -11,7 +11,9 @@ import java.io.File
 import java.io.InputStream
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -26,6 +28,7 @@ import kotlinx.serialization.json.put
  * It talks to that page over /ws-dev (JSON text frames):
  *   out  {t:"hello", host, join, tv, seats}   paths for each screen, and the last seats kept
  *        {t:"msg", at, in, who, text}         a message to or from a player or the TV (see [Trace])
+ *        {t:"old"}                            this server's code has changed since it started, see [code]
  *   in   {t:"fresh"}                          throw the room away and start another
  *        {t:"keep", seats}                    remember who sits where, see [seats]
  *        {t:"code", on}                       show the join code over the game, as the app's invite sheet does
@@ -39,8 +42,15 @@ internal class DevTools(
      * address, so on another port or in another browser the same guests would join all over again.
      */
     private val seats: File,
+    /**
+     * Where the server's own code is. The pages are read from disk each time, but this only changes with a
+     * restart, so after a pull or an edit new pages can be asking an old server for things it's never heard of.
+     */
+    private val code: List<File>,
     private val onFresh: () -> Unit,
 ) : Trace {
+    private val started = System.currentTimeMillis()
+
     // Unlimited, so a busy moment can't drop messages from the log.
     private val watchers = ConcurrentHashMap.newKeySet<Channel<String>>()
 
@@ -71,6 +81,8 @@ internal class DevTools(
     /** Lets go of the pages watching, so the server can stop. They reconnect to the next one. */
     fun release() = watchers.forEach { it.close() }
 
+    private fun isOld() = code.any { dir -> dir.walk().any { it.isFile && it.lastModified() > started } }
+
     private fun Route.routes(server: GameServer) {
         webSocket("/ws-dev") {
             if (!InetAddress.getByName(call.request.local.remoteAddress).isLoopbackAddress) {
@@ -90,6 +102,10 @@ internal class DevTools(
                 for (entry in queue) outgoing.send(Frame.Text(entry))
                 close()
             }
+            val lookout = launch(Dispatchers.IO) {
+                while (!isOld()) delay(1_000)
+                queue.trySend("""{"t":"old"}""")
+            }
             try {
                 for (frame in incoming) {
                     val msg = (frame as? Frame.Text)?.readText()?.let { Json.parseToJsonElement(it).jsonObject } ?: continue
@@ -103,6 +119,7 @@ internal class DevTools(
                     }
                 }
             } finally {
+                lookout.cancel()
                 watchers -= queue
                 queue.close()
             }

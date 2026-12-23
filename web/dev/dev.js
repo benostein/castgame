@@ -309,14 +309,23 @@ function addRow({ at, who, colour, what, msg, problem, update }) {
 
 // --- Connection ---
 
+function say(text, old = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('old', old);
+}
+
 function follow() {
   socket = new WebSocket(`ws://${location.host}/ws-dev`);
   let answered = false;
   socket.onmessage = (event) => {
     const msg = JSON.parse(event.data);
     if (msg.t === 'msg') return onMessage(msg);
+    if (msg.t === 'old') {
+      say('The code has changed since this server started. Restart it, or things may not work.', true);
+      return;
+    }
     answered = true;
-    $('status').textContent = '';
+    say('');
     $('fresh').disabled = false;
     // Same room after a restart: the screens find their own way back.
     const same = hello?.join === msg.join;
@@ -329,10 +338,10 @@ function follow() {
   };
   socket.onclose = (event) => {
     if (event.code === 1008) {
-      $('status').textContent = 'This page only works on the computer running the server.';
+      say('This page only works on the computer running the server.');
       return;
     }
-    if (answered || !hello) $('status').textContent = 'Waiting for the server…';
+    if (answered || !hello) say('Waiting for the server…');
     setTimeout(follow, 500);
   };
 }
