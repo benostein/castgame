@@ -1,0 +1,350 @@
+# Our own meanings, for words WordNet doesn't know or gets wrong. build_definitions.py uses these first.
+# word, any forms it can't work out for itself: meaning
+# Keep them short enough for the TV, and as you'd say it to someone across the room.
+
+acai: a dark purple berry from the Amazon
+adware: software that keeps showing you adverts
+afro: a big, round hairstyle of tight curls
+animatronic: moved by motors to look alive, like a theme park dinosaur
+antivenom: a medicine that treats a poisonous bite or sting
+appaloosa: an American horse with a spotted coat
+artic: an articulated lorry
+autocorrect: software that fixes your spelling, whether you want it to or not
+babygro: an all-in-one stretchy outfit for a baby
+bagsy, bagsied: to claim something first by saying so
+bampot: a foolish or wild person, in Scotland
+bandmate: someone in the same band as you
+bao: a soft, steamed Chinese bun with a filling
+bassline: the low part that runs underneath a tune
+bento: a Japanese packed lunch, in a box with compartments
+bhuna: a curry cooked down until the sauce is thick and clings to the meat
+bibimbap: a Korean bowl of rice topped with vegetables, meat and an egg
+biccie: a biscuit
+bicep: the muscle at the front of your upper arm
+bickie: a biscuit
+bigshot: someone important, or who thinks they are
+biro: a ballpoint pen
+biscotti: hard Italian biscuits, good for dunking in coffee
+blagger: someone who talks their way into things
+blankie: a child's comfort blanket
+blockchain: a shared digital record that's very hard to tamper with
+bobblehead: a figure with a big head that wobbles on a spring
+bodger: someone who mends things badly
+bodyweight: how heavy you are
+bogof: buy one, get one free
+bolognese: a meat and tomato sauce for pasta
+boogieman, boogiemen: an imaginary monster used to frighten children
+brainbox: a very clever person
+brekkie: breakfast
+brekky: breakfast
+bromance: a close friendship between two men
+bulgogi: thin slices of marinated beef, grilled the Korean way
+burrata: a ball of mozzarella with a creamy middle
+buzzy: lively and exciting
+cack: rubbish, or something worse
+cacky: dirty or rubbish
+campout: a night spent sleeping in a tent
+cannellini: a creamy white Italian bean
+capoeira: a Brazilian martial art that looks like dancing
+captcha: a test on a website to check you're not a robot
+cava: a sparkling white wine from Spain
+chai: spiced, milky tea
+chatbot: a computer program you can have a conversation with
+chimichurri: an Argentinian sauce of parsley, garlic, oil and vinegar
+chipset: the group of chips that keeps a computer's parts talking to each other
+chocka: completely full
+churro: a stick of fried dough dusted with sugar, often dipped in chocolate
+claggy: thick and sticky, like mud or an underbaked cake
+clarty: dirty or muddy, in Scotland and northern England
+clickbait: a headline written to make you click on it
+cliffside: the steep side of a cliff
+clownfish: a small orange and white fish that lives among sea anemones
+cockapoo: a cross between a cocker spaniel and a poodle
+codebase: all the code that makes up a piece of software
+colourblind: unable to tell some colours apart
+compostable: able to rot down into compost
+composter: a bin for turning kitchen and garden waste into compost
+copyeditor: someone who corrects writing before it's published
+cosplayer: someone who dresses up as a character they love
+covid: the illness behind the pandemic of 2020
+crabbit: bad-tempered, in Scotland
+crimbo: Christmas
+cronut: a cross between a croissant and a doughnut
+crostini: small slices of toast with a topping, served as a starter
+cryptocurrency, cryptocurrencies: digital money that isn't run by any bank
+cyber: to do with computers and the internet
+cyberattack: an attempt to break into or damage a computer system
+cybersecurity: keeping computers safe from attack
+da: dad, in Ireland and Scotland
+daypack: a small rucksack for a day out
+deepfake: a fake video or recording that makes it look like someone said or did something
+demonym: the name for people from a place, like Londoner
+dhansak: a sweet and sour curry thickened with lentils
+digicam: a digital camera
+dobro: a guitar with a metal disc in its body to make it louder
+doner: a kebab of meat sliced from a big turning spit
+doomer: someone who's sure everything will end badly
+doomscroll: to keep reading bad news on your phone
+dosa: a thin, crispy south Indian pancake made from rice and lentils
+downdraught: a current of air moving downwards
+downtempo: with a slow, relaxed beat
+dox: to publish someone's private details online
+doxx: to publish someone's private details online
+dreamcatcher: a hoop with a net across it, hung up to catch bad dreams
+dreamscape: a place that looks like something from a dream
+droid: a robot, especially in science fiction
+dumpster: an American skip
+earhole: the opening of your ear
+ebook: a book you read on a screen
+eco: kind to the environment
+elderflower: the small white flower of the elder tree, used in cordial
+empath: someone who feels other people's feelings as their own
+equestrianism: riding horses, especially as a sport
+esport: a video game played as a competition
+esports: video games played as competitions
+eyeline: the direction you're looking in
+facemask: a cover for your nose and mouth, or a treatment for your skin
+facepalm: to put your hand over your face in despair
+fanfiction: stories written by fans about characters they love
+fest: a festival, or a lot of something
+firepit: a hollow or a metal bowl for a fire outdoors
+firetruck: a fire engine, in America
+flexitarian: someone who's mostly vegetarian, but not always
+folic: a kind of acid in leafy greens that's also called vitamin B9
+foodborne: carried in food, like some illnesses
+freezable: able to be frozen
+frenemy, frenemies: someone who's both a friend and a rival
+frisbee: a plastic disc you throw for someone to catch
+fusebox, fuseboxes: the box on the wall where a house keeps its fuses
+galette: a flat, round French cake or a savoury pancake
+gearhead: someone who loves cars or gadgets
+gi, gis: the loose white suit worn for judo or karate
+ginnel: a narrow passage between houses, in northern England
+glamp: to go camping, but with a proper bed
+gnasher: a tooth
+gobby, gobbier, gobbiest: loud, with too much to say
+goji: a small red berry from China, usually dried
+grampa: grandfather
+gravesite: the place where someone is buried
+greyscale: in shades of grey, with no colour
+grockle: a holidaymaker, to people in the West Country
+guarana: a Brazilian plant whose seeds are full of caffeine
+gurn: to pull the ugliest face you can
+gyoza: a Japanese dumpling, usually fried on one side and steamed
+habanero: a small and very hot chilli
+halfpipe: a U-shaped ramp for skateboards and snowboards
+halloumi: a salty Cypriot cheese that squeaks when you bite it
+hangry, hangrier, hangriest: bad-tempered because you're hungry
+harissa: a hot chilli paste from north Africa
+headwear: hats and anything else you wear on your head
+hitmaker: someone who makes hit records
+hivemind: lots of minds that think as one
+hoisin: a sweet, dark Chinese sauce, good with duck
+holodeck: a room in Star Trek that can look like anywhere
+homewrecker: someone who breaks up a marriage
+homie: a close friend, especially from the same area
+hotkey: a key on a keyboard that's a shortcut for something
+houndstooth: a pattern of small, jagged checks
+hoverboard: a board you ride standing up, which floats in films and has wheels in real life
+hydrochloric: a kind of strong acid, also found in your stomach
+hygge: the Danish idea of being cosy and content
+immersive: making you feel as if you're really there
+impactful: having a big effect
+inasmuch: to the extent that
+inclusivity: making sure nobody is left out
+influencer: someone who's paid to show things off to their followers online
+inline: in a straight row, like the wheels on some skates
+intel: secret information
+jackalope: a made-up animal, like a hare with antlers
+jacuzzi: a hot bath with jets of bubbling water
+jalfrezi: a hot curry stir-fried with green chillies, peppers and onions
+jetpack: a pack on your back that lets you fly
+jubbly: money or good things, as in "lovely jubbly"
+kabaddi: a team sport from south Asia, a bit like tag while holding your breath
+kaboom: the sound of a big explosion
+kagoul: a light, waterproof coat with a hood
+katsu: meat or fish fried in breadcrumbs, often with a Japanese curry sauce
+keychain: a chain or ring for keeping keys together
+klepto: someone who can't stop stealing things
+kofta: a spiced ball or sausage of minced meat
+kombucha: a fizzy drink made from fermented tea
+kryptonite: the one thing that makes Superman weak
+labradoodle: a cross between a labrador and a poodle
+lairy, lairier, lairiest: loud and looking for trouble
+laksa: a spicy noodle soup from south-east Asia, often with coconut milk
+layby: a place to pull over at the side of a road
+leaderboard: a list of who's winning
+lemme: let me
+lightsaber: a sword made of light, from Star Wars
+lightyear: how far light travels in a year, nearly six trillion miles
+livestream: to show something online as it happens
+lovestruck: so in love you can't think straight
+lurgy, lurgies: an illness nobody can quite name
+luvvy, luvvies: an actor who's a bit much
+lycra: stretchy material for cycling shorts and leotards
+macaron: a small, round French almond biscuit with a filling
+macchiato: an espresso with a dash of milk
+mansplain: to explain something to a woman who already knows it
+manspreading: sitting with your legs so wide apart that you take up two seats
+mardy, mardier, mardiest: sulky or grumpy
+masa: a dough made from maize, used for tortillas
+masala: a mix of ground spices, or a dish made with it
+meds: medicine
+meetup: a planned get-together
+mentee: someone who's being guided by a mentor
+merch: things to buy with a band's or a team's name on
+metaverse: a virtual world where people can meet
+microbiome: all the tiny living things in one place, such as your gut
+microplastic: a tiny piece of plastic that gets into the sea and into food
+mindbogglingly: so much that it's hard to take in
+misclick: to click on the wrong thing
+mither: to pester or fuss, in northern England
+mixtape: a tape of songs picked out for somebody
+mochi: a chewy Japanese cake made from rice
+mojito: a cocktail of rum, lime, mint, sugar and soda
+motorsport: racing cars or motorbikes
+mouthfeel: how food or drink feels in your mouth
+multi: more than one, as in a multi-storey car park
+multitasker: someone who does several things at once
+munchie: a snack
+muskox, muskoxen: a big, shaggy Arctic animal with curved horns
+nanobot: a robot too small to see
+nanotech: making things out of parts too small to see
+naptime: when small children have a sleep
+nduja: a soft, spicy sausage for spreading, from southern Italy
+nesh: feeling the cold easily, in northern England
+networker: someone who's good at making useful contacts
+nevermind: it doesn't matter
+newsagency, newsagencies: a business that gathers news for papers and broadcasters
+noob: someone new to a game, who isn't very good yet
+nosecone: the pointed front of a rocket or a plane
+numpty, numpties: a silly person
+offsite: away from the main place of work
+onesie: a piece of clothing that covers all of you, often worn for lounging about
+onsite: at the place where the work is
+opcode: the part of an instruction that tells a computer what to do
+ouija: a board with letters on, for asking spirits questions
+overanalyse: to think about something far too much
+owt: anything, in northern England
+paleo: eating like people did in the Stone Age
+paneer: a firm Indian cheese that doesn't melt
+panko: light, crispy Japanese breadcrumbs
+parmesan: a hard Italian cheese for grating over pasta
+passcode: a secret number that lets you in
+passphrase: a password made of several words
+peloton: the main bunch of riders in a cycle race
+phaser: a ray gun from Star Trek, or an effect for a guitar
+phish: to trick someone into giving away their passwords
+pho: a Vietnamese noodle soup
+photobomb: to sneak into the back of somebody's photo
+pikelet: a thin crumpet
+pilates: exercises to make your middle stronger
+plugin: an extra piece of software that adds to another
+podcaster: someone who makes podcasts
+pogo: to jump up and down on the spot
+pongy, pongier, pongiest: smelly
+popadom: a big, thin, crispy Indian snack
+popup: something that appears suddenly, like a window on a screen
+poblano: a mild, dark green Mexican chilli
+prannet: a silly person
+preloaded: put on beforehand
+prosecco: a sparkling white wine from Italy
+puttanesca: a pasta sauce with tomatoes, olives, capers and anchovies
+qubit: the smallest piece of information in a quantum computer
+racecar: a car for racing, and the same word backwards
+ramen: a Japanese soup with noodles
+rando: somebody nobody knows
+ransomware: software that locks your computer until you pay
+rearview: showing what's behind you, like the mirror in a car
+rebrand: to give a company or a product a new look or name
+recolour: to change the colour of something
+refactor: to tidy up code without changing what it does
+rendang: a rich, dry Indonesian curry cooked slowly in coconut milk
+reoffend: to commit another crime
+replicant: a robot that looks just like a person, from Blade Runner
+rewild: to let land go back to nature
+ribeye: a juicy steak cut from the ribs
+rollerskate: to get about on boots with wheels
+runtime: how long a film lasts, or the time a program is running
+scally, scallies: a cheeky young troublemaker, in north-west England
+schtum: silent, as in "keep schtum"
+scouser: someone from Liverpool
+scran: food
+screenshot, screenshotted, screenshotting: to take a picture of what's on a screen
+seatback: the back of a seat
+seitan: a chewy meat substitute made from wheat
+sensei: a teacher of a Japanese martial art
+shinguard: a pad to protect the front of your leg
+shish: a kebab cooked on a skewer
+sitemap: a list of everything on a website
+smackdown: a crushing defeat
+snicket: a narrow passage between houses, in northern England
+snorkeller: someone who swims with a breathing tube
+soba: thin Japanese noodles made from buckwheat
+sorta: sort of
+soundbar: a long, thin speaker that goes under a TV
+soundscape: all the sounds that make up a place or a piece of music
+spacetime: the three dimensions of space and one of time, taken together
+spork: a cross between a spoon and a fork
+sriracha: a hot, garlicky chilli sauce from Thailand
+stabby: likely to stab, or feeling like it
+staffroom: where teachers go at break time
+standalone: working on its own, without anything else
+steampunk: science fiction with steam engines, brass and top hats
+stovies: a Scottish dish of potatoes, onions and leftover meat
+strim, strimmed, strimming: to cut long grass with a spinning cord
+strimmer: a machine that cuts long grass with a spinning cord
+styrofoam: the light, white stuff that takeaway cups are made of
+superspreader: someone who passes an illness on to a lot of people
+sustainably: in a way that can be kept up without doing harm
+switchover: a change from one system to another
+tankini: a two-piece swimsuit with a vest for a top
+taqueria: a Mexican place that sells tacos
+teflon: the non-stick coating on a frying pan
+telemedicine: seeing a doctor by phone or video
+telenovela: a soap opera from Latin America
+tich: a very small person
+tickly: making you want to scratch, laugh or cough
+timestamp: a note of exactly when something happened
+timezone: a part of the world where the clocks all say the same
+toymaker: someone who makes toys
+trackie: to do with a tracksuit
+trackies: tracksuit bottoms
+triffid: a giant walking plant with a deadly sting, from a John Wyndham novel
+tunneller: a person, animal or machine that digs tunnels
+twonk: a silly person
+tzatziki: a Greek dip of yoghurt, cucumber and garlic
+udon: thick, chewy Japanese noodles
+umami: the savoury taste in things like soy sauce, mushrooms and parmesan
+uncheck: to take the tick out of a box
+underflow: a current that runs beneath the surface
+unfixable: impossible to mend
+unfollow: to stop seeing someone's posts online
+unforgotten: still remembered
+unoffensive: not likely to upset anybody
+updraught: a current of air moving upwards
+upcycle: to turn something old into something better
+vax, vaxxed, vaxxes, vaxxing: to give someone a vaccine
+vlog, vlogged, vlogging: a video diary that's put online
+vlogger: someone who makes videos about their life
+voxel: a tiny cube that's part of a 3D picture
+waypoint: a place along a route
+wazzock: a silly person, in northern England
+whitelist: a list of what's allowed
+whoopie: a kind of cake sandwich with a creamy filling
+wibble: to wobble
+wibbly: wobbly
+wifi: how your phone gets online without a wire
+wirelessly: without wires
+woodshop: a room for making things out of wood
+workaround: a way of getting past a problem without fixing it
+worksite: where building or other work is going on
+wotcher: hello, if you're a cockney
+yada: and so on, usually said more than once
+yomp: to march a long way over rough ground with a heavy pack
+yuzu: a sour, fragrant citrus fruit from Japan
+za, zas: a pizza, in American slang
+zen: calm, and not bothered by anything
+zhoosh, zhooshed: to make something look a bit more stylish
+zoomer: someone born between about 1997 and 2012
+zumba: a dance workout to Latin music

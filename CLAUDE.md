@@ -10,7 +10,7 @@ node --test "tests/web/*.test.js"  # tests for the pages' scripts, no install ne
 ./gradlew :server:installDist && (cd tests/browser && npm ci && npm test)   # every game on the real pages, in Chrome
 ./gradlew :server:run             # whole game on a laptop; open the /dev/ address it prints
 ./gradlew installDebug            # build and install on a USB-connected phone
-python3 -I tools/build_words.py <enable1.txt> <2of4brif.txt> <3of6game.txt>   # rebuild the word list, print the tile set
+python3 -I tools/build_words.py <enable1.txt> <2of4brif.txt> <3of6game.txt> <scowl.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
 python3 -I tools/build_pictures.py <phosphor package dir>    # rebuild Double Take's pictures
@@ -102,7 +102,9 @@ The TV is read from a sofa across the room, often by eight people at once, so it
 
 ## Crosstiles
 
-Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE, 12dicts' British list and its newer word-game list, all public domain, plus a few short words of our own like OK (`EXTRA` in the script, the place to add one somebody misses). The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/words/WORDNET-LICENSE.txt`.
+Board layout (`Layout.kt`) and tile set (`Tiles.kt`) are our own. The tile table is generated from the word list by `tools/build_words.py`; if the list changes, re-run it and paste the table. Word list is ENABLE, 12dicts' British list and its newer word-game list, all public domain, then SCOWL's everyday words, plus some of our own like OK (`EXTRA` in the script, the place to add one somebody misses; `UNWANTED` drops one of SCOWL's). SCOWL's licence needs its notice kept with every copy: it's in `engine/src/main/resources/words/SCOWL-LICENSE.txt`. The meanings shown on the TV come from WordNet 3.1, built by `tools/build_definitions.py <wordnet dict dir>`; rebuild them after changing the word list. Ours for what it doesn't know or gets wrong are in `tools/meanings.txt`, so give a word added to `EXTRA` one there. WordNet's licence needs its notice kept with every copy: it's in `engine/src/main/resources/words/WORDNET-LICENSE.txt`.
+
+Tiles someone's trying out are only on their own phone until they're played, as they'd give away what's in their rack. When the turn timer runs out, tiles that are down and make a good move are played, and anything else goes back to the rack.
 
 ## Sketch It
 

@@ -432,7 +432,7 @@ export function createScreens(el, builders, { mode, part, each, began, tick }) {
 // ---------- Time ----------
 
 /** When to start worrying. */
-const LOW_SECONDS = 10;
+export const LOW_SECONDS = 10;
 
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>

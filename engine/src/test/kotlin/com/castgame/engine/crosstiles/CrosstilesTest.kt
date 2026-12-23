@@ -96,17 +96,18 @@ class CrosstilesTest {
     }
 
     @Test
-    fun placingShowsAPreviewOnlyToThePlayer() {
+    fun tilesBeingLaidAreOnlyShownToThePlayer() {
         val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"))
+        val before = s.publicView()
         assertEquals(ActionResult.Ok, s.handle("a", place("CAT", 7, 6), 0))
 
         val preview = s.privateView("a").jsonObject.getValue("preview").jsonObject
         assertTrue(preview.getValue("playable").jsonPrimitive.boolean)
         // C3 A2 (on the centre) T2, doubled.
         assertEquals(14, preview.getValue("score").jsonPrimitive.int)
-        assertFalse("preview" in s.privateView("b").jsonObject)
-        // Everyone sees the tiles being laid out.
-        assertEquals(3, s.publicView().jsonObject.getValue("pending").jsonArray.size)
+        assertEquals(3, s.privateView("a").jsonObject.getValue("pending").jsonArray.size)
+        for (hidden in listOf("preview", "pending")) assertFalse(hidden in s.privateView("b").jsonObject)
+        assertEquals(before, s.publicView())
     }
 
     @Test
@@ -206,16 +207,51 @@ class CrosstilesTest {
     @Test
     fun theTimerPassesTheTurn() {
         val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), timer = 30, deadline = 30_000)
-        s.handle("a", place("CAT", 7, 6), 1_000)
         s.onDeadline(29_999)
         assertEquals("a", s.state.order[s.state.turn])
 
         s.onDeadline(30_000)
         assertEquals("b", s.state.order[s.state.turn])
         assertEquals("timeout", s.state.lastMove?.type)
-        assertTrue(s.state.pending.isEmpty())
         assertEquals(60_000L, s.nextDeadline())
         assertEquals("CATSXYZ".toList(), s.state.racks["a"])
+    }
+
+    @Test
+    fun runningOutOfTimePlaysTheTilesThatAreDown() {
+        val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), timer = 30, deadline = 30_000)
+        s.handle("a", place("CAT", 7, 6), 1_000)
+        s.onDeadline(30_000)
+        assertEquals("play", s.state.lastMove?.type)
+        assertEquals(14, s.state.scores["a"])
+        assertEquals("SXYZEEE".toList(), s.state.racks["a"])
+        assertEquals("b", s.waitingOn)
+        assertEquals(60_000L, s.nextDeadline())
+    }
+
+    @Test
+    fun runningOutOfTimeGivesBackTilesThatCannotBePlayed() {
+        // Not a word, then not on the centre square.
+        for (tiles in listOf(place("XYZ", 7, 6), place("CAT", 0, 0))) {
+            val s = session(mapOf("a" to "CATSXYZ", "b" to "DOGOHAB"), timer = 30, deadline = 30_000)
+            s.handle("a", tiles, 1_000)
+            s.onDeadline(30_000)
+            assertEquals("timeout", s.state.lastMove?.type)
+            assertTrue(s.state.pending.isEmpty())
+            assertEquals("CATSXYZ".toList(), s.state.racks["a"])
+            assertEquals(0, s.state.scores["a"])
+            assertEquals("b", s.waitingOn)
+        }
+    }
+
+    @Test
+    fun runningOutOfTimeWithTheLastTilesDownEndsTheGame() {
+        val s = session(mapOf("a" to "CAT", "b" to "DOG"), bag = "", timer = 30, deadline = 30_000)
+        s.handle("a", place("CAT", 7, 6), 1_000)
+        s.onDeadline(30_000)
+        assertTrue(s.isOver)
+        assertEquals(listOf("a"), s.winners)
+        assertNull(s.nextDeadline())
     }
 
     @Test

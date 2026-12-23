@@ -60,6 +60,45 @@ const tests = {
     await room.until(() => room.tv.evaluate(() => window.heard.some((h) => h.from)), "the join screen's tune, over the result");
   },
 
+  // Early for the same reason.
+  async 'running out of time in Crosstiles'(room) {
+    const { phones, now, names, tv } = room;
+    const turn = () => names[now().public.turn];
+    // Dealt again until whoever's first has a word to put down.
+    for (;;) {
+      await room.pick('crosstiles', { timer: 60 });
+      await room.start();
+      if (pairs(room.secret(turn()).rack).length) break;
+      await room.send('Host', { t: 'end' });
+    }
+    const first = turn();
+    const phone = phones[first];
+    const other = phones[Object.keys(phones).find((name) => name !== first)];
+    const { rack } = room.secret(first);
+    // By letter, as the phone keeps its tiles in an order of its own.
+    for (const i of pairs(rack)[0]) await phone.locator('.ct-rack').getByRole('button', { name: rack[i], exact: true }).first().click();
+    await room.until(() => room.secret(first).preview?.playable, 'a word to go down');
+    // Nobody else sees it until it's played.
+    for (const page of [tv, other]) assert.equal(await page.locator('.board .tile').count(), 0);
+    // Theirs is still there if their page reloads.
+    await phone.evaluate(() => window.location.reload());
+    await room.until(async () => await phone.locator('.tile.pending').count() === 2, 'the tiles to come back');
+    const hurry = phone.locator('.ct-hurry');
+    assert.equal(await hurry.isVisible(), false);
+
+    await hurry.filter({ hasText: /^\d+ seconds left$/ }).waitFor({ timeout: 60_000 });
+    assert.equal(await phone.locator('.ct-meta .timer').isVisible(), false, "it's only said once");
+    assert.equal(await other.locator('.ct-hurry').isVisible(), false);
+    await room.shot('crosstiles-hurry', { tv, player: phone, other });
+
+    await room.until(() => now().public.move === 1, 'time to run out', 15_000);
+    assert.equal(now().public.lastMove.type, 'play');
+    for (const page of [tv, other]) assert.equal(await page.locator('.board .tile').count(), 2);
+    assert.ok(now().public.players.find((p) => names[p.id] === first).score > 0);
+    await hurry.waitFor({ state: 'hidden' });
+    await room.shot('crosstiles-time-up', { tv, player: phone, other });
+  },
+
   async crosstiles(room) {
     const { phones, now, names } = room;
     const turn = () => names[now().public.turn];
