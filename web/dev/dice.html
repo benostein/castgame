@@ -31,11 +31,15 @@
     <div class="actions" id="size"></div>
   </main>
   <script type="module">
+    // With the sound they make, so it can be checked against what's on screen.
+    import { createSounds } from '../shared/sound.js';
+    import { PICK_UP_MS } from '../shared/throw.js';
     import { fill } from '../shared/client.js';
     import { createDice } from '../shared/dice.js';
     import { choices } from '../shared/ui.js';
 
     const $ = (id) => document.getElementById(id);
+    const sounds = createSounds();
     let count = 5;
     let size = 64;
     let values = [];
@@ -66,6 +70,8 @@
 
     function roll(face) {
       $('said').textContent = '';
+      const picked = values.length ? PICK_UP_MS / 1000 : 0;
+      sounds.play(`roll${count - kept.length}`, picked);
       values = Array.from({ length: count }, (_, i) => (kept.includes(i) ? values[i] : face()));
       show(values.map((_, i) => i).filter((i) => !kept.includes(i)));
     }

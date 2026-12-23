@@ -267,8 +267,8 @@ class GameRulesTest {
         if (public.text("player") != me) return null
         val kept = public.getValue("kept").jsonArray
         return when (public.getValue("rolls").jsonPrimitive.int) {
-            0 -> move("roll") { put("keep", JsonArray(emptyList())) }
-            1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }) }
+            0 -> move("roll") { put("keep", JsonArray(emptyList())); put("rolls", 0) }
+            1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }); put("rolls", 1) }
             else -> move("score") { put("box", private.view("choices").maxBy { it.value.jsonPrimitive.int }.key) }
         }
     }

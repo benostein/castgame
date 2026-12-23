@@ -4,6 +4,7 @@ import com.castgame.engine.ActionResult
 import com.castgame.engine.Clock
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
@@ -41,6 +42,7 @@ class HighFiveTest {
     )
 
     private fun keeping(type: String, vararg dice: Int) = buildJsonObject { put("type", type); putJsonArray("keep") { dice.forEach { add(it) } } }
+    private fun rolling(after: Int, vararg keep: Int) = JsonObject(keeping("roll", *keep) + ("rolls" to JsonPrimitive(after)))
     private fun scoring(box: Box) = buildJsonObject { put("type", "score"); put("box", box.key) }
     private fun HighFiveSession.ok(player: String, action: JsonObject) = assertEquals(ActionResult.Ok, handle(player, action, 0))
     private fun HighFiveSession.no(player: String, action: JsonObject) = (handle(player, action, 0) as ActionResult.Rejected).reason
@@ -52,16 +54,16 @@ class HighFiveTest {
     fun `three rolls, and kept dice stay as they are`() {
         val s = session()
         assertEquals("Roll the dice first", s.no("a", scoring(Box.ONES)))
-        assertEquals("It's not your turn", s.no("b", keeping("roll")))
-        s.ok("a", keeping("roll"))
-        repeat(2) {
+        assertEquals("It's not your turn", s.no("b", rolling(0)))
+        s.ok("a", rolling(0))
+        for (rolls in 1..2) {
             val before = s.state.dice
             s.ok("a", keeping("keep", 1, 3))
             assertEquals(listOf(1, 3), s.state.kept)
-            s.ok("a", keeping("roll", 3, 1))
+            s.ok("a", rolling(rolls, 3, 1))
             assertEquals(listOf(before[1], before[3]), listOf(s.state.dice[1], s.state.dice[3]))
         }
-        assertEquals("That was your last roll", s.no("a", keeping("roll")))
+        assertEquals("That was your last roll", s.no("a", rolling(3)))
         assertEquals("That was your last roll", s.no("a", keeping("keep", 1)))
         assertTrue(s.state.dice.all { it in 1..6 })
     }
@@ -71,7 +73,7 @@ class HighFiveTest {
         val rng = Random(1)
         val faces = List(2_000) {
             val s = game.create(listOf("a", "b"), JsonObject(emptyMap()), rng, 0) as HighFiveSession
-            s.ok("a", keeping("roll"))
+            s.ok("a", rolling(0))
             s.state.dice
         }.flatten().groupingBy { it }.eachCount()
         assertEquals((1..6).toSet(), faces.keys)
@@ -82,9 +84,9 @@ class HighFiveTest {
     @Test
     fun `keeping all five or dice that aren't there makes no sense`() {
         val s = session(dice = "12345")
-        assertEquals("You're keeping all five", s.no("a", keeping("roll", 0, 1, 2, 3, 4)))
-        for (bad in listOf(keeping("roll", 5), keeping("roll", -1), keeping("roll", 2, 2), keeping("keep", 5))) s.no("a", bad)
-        session().no("a", keeping("roll", 0))
+        assertEquals("You're keeping all five", s.no("a", rolling(1, 0, 1, 2, 3, 4)))
+        for (bad in listOf(rolling(1, 5), rolling(1, -1), rolling(1, 2, 2), keeping("roll"), keeping("keep", 5))) s.no("a", bad)
+        session().no("a", rolling(0, 0))
         assertEquals(1, s.state.rolls)
     }
 
@@ -103,10 +105,10 @@ class HighFiveTest {
         s.ok("a", scoring(Box.SIXES))
         assertEquals("b", s.waitingOn)
         assertEquals(emptyList<Int>(), s.state.dice)
-        assertEquals(LastTurn("a", 0, "score", listOf(6, 6, 6, 1, 2), Box.SIXES, 18), s.state.last)
-        s.ok("b", keeping("roll"))
+        assertEquals(LastTurn("a", 0, "score", 0, listOf(6, 6, 6, 1, 2), Box.SIXES, 18), s.state.last)
+        s.ok("b", rolling(0))
         s.ok("b", scoring(Box.CHANCE))
-        s.ok("a", keeping("roll"))
+        s.ok("a", rolling(0))
         assertEquals("You've filled that box", s.no("a", scoring(Box.SIXES)))
     }
 
@@ -132,7 +134,7 @@ class HighFiveTest {
         val s = session(listOf("a", "b", "c"), listOf("d"))
         val rolled = List(6) {
             val who = s.waitingOn!!
-            s.ok(who, keeping("roll"))
+            s.ok(who, rolling(0))
             s.ok(who, scoring(Box.entries[it / 2]))
             who
         }
@@ -144,7 +146,7 @@ class HighFiveTest {
     fun `it ends when the cards are full, and a team wins together`() {
         val s = session(listOf("a", "b"), listOf("c"), cards = listOf(nearlyFull, nearlyFull), dice = "66666", turn = 24)
         s.ok("a", scoring(Box.CHANCE))
-        s.ok("c", keeping("roll"))
+        s.ok("c", rolling(0))
         s.ok("c", scoring(Box.CHANCE))
         assertTrue(s.isOver)
         assertEquals(if (s.state.cards[1].getValue(Box.CHANCE) == 30) 3 else 2, s.winners.size)
@@ -161,8 +163,30 @@ class HighFiveTest {
         assertEquals("timeout", s.state.last!!.type)
         assertEquals("the next turn has its own time", 90_000L, s.nextDeadline())
         s.onDeadline(90_000)
-        assertEquals("nothing rolled, nothing filled", LastTurn("b", 1, "timeout"), s.state.last)
+        assertEquals("nothing rolled, nothing filled", LastTurn("b", 1, "timeout", 90_000), s.state.last)
         assertEquals(emptyMap<Box, Int>(), s.state.cards[1])
+    }
+
+    @Test
+    fun `a second tap before the first is answered doesn't cost a roll`() {
+        val s = session()
+        s.ok("a", rolling(0))
+        val dice = s.state.dice
+        s.ok("a", rolling(0))
+        assertEquals(1, s.state.rolls)
+        assertEquals(dice, s.state.dice)
+    }
+
+    @Test
+    fun `a roll at the last moment leaves time to see it`() {
+        val s = session(timer = 45)
+        assertEquals(ActionResult.Ok, s.handle("a", rolling(0), 20_000))
+        assertEquals("there's plenty left", 45_000L, s.nextDeadline())
+        assertEquals(ActionResult.Ok, s.handle("a", rolling(1), 44_900))
+        assertEquals(49_900L, s.nextDeadline())
+        val untimed = session()
+        untimed.ok("a", rolling(0))
+        assertNull(untimed.nextDeadline())
     }
 
     @Test
@@ -170,6 +194,7 @@ class HighFiveTest {
         val s = session(cards = listOf(Box.entries.filter { it != Box.LARGE_STRAIGHT }.associateWith { 0 }, emptyMap()), dice = "66661")
         assertTrue(s.skip(0))
         assertEquals(12, s.state.cards[0].size)
+        assertEquals("the dice are still there to see", LastTurn("a", 0, "skipped", 0, listOf(6, 6, 6, 6, 1)), s.state.last)
         assertEquals("b", s.waitingOn)
     }
 

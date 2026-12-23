@@ -1,53 +1,43 @@
 /* Dice (dice.js). Everything's in em, and one die is 1em. Margins rather than gap, for old Chromecasts. */
 
-.dice { display: flex; justify-content: center; }
+/* Over whatever's below them, as that's where they're thrown from. */
+.dice { position: relative; z-index: 1; display: flex; justify-content: center; }
 .die { position: relative; flex: none; width: 1em; height: 1em; min-height: 0; margin: 0 0.1em; padding: 0; border: 0; border-radius: 0.2em; background: none; font-size: inherit; }
 /* It's always opaque: a die you can't tap is still a die. */
 .die:disabled { color: inherit; }
-.die .face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0.2em; background: var(--tile); transition: background-color 200ms ease-out; }
-.die .pip { position: absolute; width: 0.2em; height: 0.2em; margin: -0.1em 0 0 -0.1em; border-radius: 50%; background: var(--tile-ink); opacity: 0; }
 
-/* Not rolled yet: where they'll land. */
-.die.blank .face { background: var(--surface-2); }
+/* Where it goes: all there is until it's rolled, and what's left behind when it's picked up. */
+.die .place { position: absolute; top: 0.02em; right: 0.02em; bottom: 0.02em; left: 0.02em; border-radius: 0.2em; background: var(--surface); }
 
-/* Three down the left, the middle, three down the right. */
-.pip:nth-child(1) { left: 26%; top: 26%; }
-.pip:nth-child(2) { left: 26%; top: 50%; }
-.pip:nth-child(3) { left: 26%; top: 74%; }
-.pip:nth-child(4) { left: 50%; top: 50%; }
-.pip:nth-child(5) { left: 74%; top: 26%; }
-.pip:nth-child(6) { left: 74%; top: 50%; }
-.pip:nth-child(7) { left: 74%; top: 74%; }
-.f1 .pip:nth-child(4), .f3 .pip:nth-child(4), .f5 .pip:nth-child(4),
-.f2 .pip:nth-child(1), .f2 .pip:nth-child(7), .f3 .pip:nth-child(1), .f3 .pip:nth-child(7),
-.f4 .pip:nth-child(1), .f4 .pip:nth-child(3), .f4 .pip:nth-child(5), .f4 .pip:nth-child(7),
-.f5 .pip:nth-child(1), .f5 .pip:nth-child(3), .f5 .pip:nth-child(5), .f5 .pip:nth-child(7),
-.f6 .pip:nth-child(1), .f6 .pip:nth-child(2), .f6 .pip:nth-child(3), .f6 .pip:nth-child(5), .f6 .pip:nth-child(6), .f6 .pip:nth-child(7) { opacity: 1; }
+.die .hold, .die .cube { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.die .cube { transform-style: preserve-3d; }
+.die.blank .cube { visibility: hidden; }
+.die .side { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0.2em; background-color: var(--tile); --pip: var(--tile-ink) 0.095em, transparent 0.107em; }
+/* Only the front, flat, unless it's moving: crisper, and nothing for a slow TV to keep track of. */
+.die .side:not(.front) { display: none; }
+.die.flying .cube { will-change: transform; }
+/* Tighter corners in the air, or you can see in through them. */
+.die.flying .side { display: block; border-radius: 0.13em; }
+.flying .front { transform: translateZ(0.5em); }
+.flying .back { transform: rotateY(180deg) translateZ(0.5em); }
+/* A little darker round the sides, so the edges show. */
+.flying .left { transform: rotateY(-90deg) translateZ(0.5em); background-color: #d8d2c5; }
+.flying .right { transform: rotateY(90deg) translateZ(0.5em); background-color: #d8d2c5; }
+.flying .up { transform: rotateX(90deg) translateZ(0.5em); background-color: #c9c2b3; }
+.flying .down { transform: rotateX(-90deg) translateZ(0.5em); background-color: #e2dccf; }
 
-/* Staying put: ringed in the roller's colour, with a gap so it shows on the cream. */
-.die::after { content: ""; position: absolute; top: -0.09em; right: -0.09em; bottom: -0.09em; left: -0.09em; border: 0.05em solid var(--seat, var(--accent)); border-radius: 0.28em; opacity: 0; transform: scale(0.92); transition: opacity 120ms ease-out, transform 200ms var(--ease-out); }
+/* Pips are painted on, so a face is one thing to draw rather than eight. */
+.f1 { background-image: radial-gradient(circle at 50% 50%, var(--pip)); }
+.f2 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f3 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 50% 50%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f4 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 27%, var(--pip)), radial-gradient(circle at 27% 73%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f5 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 27%, var(--pip)), radial-gradient(circle at 50% 50%, var(--pip)), radial-gradient(circle at 27% 73%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
+.f6 { background-image: radial-gradient(circle at 27% 25%, var(--pip)), radial-gradient(circle at 73% 25%, var(--pip)), radial-gradient(circle at 27% 50%, var(--pip)), radial-gradient(circle at 73% 50%, var(--pip)), radial-gradient(circle at 27% 75%, var(--pip)), radial-gradient(circle at 73% 75%, var(--pip)); }
+
+/* Staying put: ringed, with a gap so it shows on the cream. Close in, so two together don't touch. */
+.die::after { content: ""; position: absolute; top: -0.075em; right: -0.075em; bottom: -0.075em; left: -0.075em; border: 0.05em solid var(--ring, var(--seat)); border-radius: 0.27em; opacity: 0; transform: scale(0.94); pointer-events: none; transition: opacity 120ms ease-out, transform 180ms var(--ease-out); }
 .die.kept::after { opacity: 1; transform: none; }
 
-.die.thrown { animation: die-thrown 900ms cubic-bezier(0.3, 0.7, 0.4, 1) backwards; }
-.die:nth-child(even).thrown { animation-name: die-thrown-back; }
-.die .face.hop { animation: die-hop 520ms var(--ease-out); }
-
-@keyframes die-thrown {
-  0% { transform: translate(-0.9em, -0.8em) rotate(-320deg) scale(1.15); }
-  72% { transform: translate(0.03em, 0) rotate(12deg); }
-  100% { transform: none; }
-}
-@keyframes die-thrown-back {
-  0% { transform: translate(-0.7em, 0.7em) rotate(290deg) scale(1.15); }
-  72% { transform: translate(0.03em, 0) rotate(-10deg); }
-  100% { transform: none; }
-}
-@keyframes die-hop {
-  0%, 100% { transform: none; }
-  40% { transform: translateY(-0.22em) rotate(-6deg); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .die.thrown, .die .face.hop { animation: none; }
-  .die::after { transition: none; }
+  .die::after { transform: none; transition: opacity 120ms ease-out; }
 }

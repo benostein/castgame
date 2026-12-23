@@ -70,6 +70,9 @@ class HighFive : GameDefinition {
         val TIMER = GameOption("timer", "Turn timer", 0, 0 to "Off", 45 to "45s", 90 to "90s")
 
         const val ROLLS = 3
+
+        /** What's left after a roll, at least: long enough to see how the dice landed and pick a box. */
+        const val AFTER_ROLL_MS = 5_000L
     }
 }
 
@@ -80,6 +83,8 @@ data class LastTurn(
     val side: Int,
     /** score, timeout or skipped */
     val type: String,
+    /** When it ended. The screens leave it up for a moment, so they need to agree on when from. */
+    val at: Long = 0,
     val dice: List<Int> = emptyList(),
     /** Null if nothing was filled in. */
     val box: Box? = null,
@@ -167,7 +172,11 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
         if (player != current) return ActionResult.Rejected("It's not your turn")
         return when (action.string("type")) {
             // A roll brings what it's keeping with it, so it's exactly what the phone showed.
-            "roll" -> roll(keptIn(action) ?: return ActionResult.Rejected(GARBLED))
+            "roll" -> roll(
+                keptIn(action) ?: return ActionResult.Rejected(GARBLED),
+                action.int("rolls") ?: return ActionResult.Rejected(GARBLED),
+                now,
+            )
             "keep" -> keep(keptIn(action) ?: return ActionResult.Rejected(GARBLED))
             "score" -> score(Box.of(action.string("box")) ?: return ActionResult.Rejected(GARBLED), now)
             else -> ActionResult.Rejected(GARBLED)
@@ -186,7 +195,12 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
         return ActionResult.Ok
     }
 
-    private fun roll(kept: List<Int>): ActionResult {
+    /**
+     * [after] is how many rolls the phone had seen when it asked. On slow Wi-Fi someone may tap again before
+     * the answer to their first tap is back, and that shouldn't cost them another roll.
+     */
+    private fun roll(kept: List<Int>, after: Int, now: Long): ActionResult {
+        if (after != state.rolls) return ActionResult.Ok
         if (state.rolls == HighFive.ROLLS) return ActionResult.Rejected("That was your last roll")
         if (kept.size == Scoring.DICE) return ActionResult.Rejected("You're keeping all five")
         state = state.copy(
@@ -194,6 +208,7 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
             rolls = state.rolls + 1,
             // Also how the screens know which dice were thrown.
             kept = kept,
+            clock = state.clock.atLeast(HighFive.AFTER_ROLL_MS, now),
         )
         return ActionResult.Ok
     }
@@ -213,7 +228,7 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
     private fun cutShort(type: String, now: Long) {
         val best = if (state.rolls > 0) Scoring.best(state.cards[side], state.dice) else null
         if (best != null) return fill(best, type, now)
-        state = state.copy(last = LastTurn(current, side, type))
+        state = state.copy(last = LastTurn(current, side, type, now, state.dice))
         nextTurn(now)
     }
 
@@ -225,7 +240,7 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
         state = state.copy(
             cards = state.cards.mapIndexed { i, it -> if (i == side) filled else it },
             extras = state.extras.mapIndexed { i, it -> if (i == side) it + extra else it },
-            last = LastTurn(current, side, type, state.dice, box, points, extra, Scoring.bonus(filled) - Scoring.bonus(card)),
+            last = LastTurn(current, side, type, now, state.dice, box, points, extra, Scoring.bonus(filled) - Scoring.bonus(card)),
         )
         nextTurn(now)
     }
@@ -286,6 +301,7 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
         put("id", last.player)
         put("side", last.side)
         put("type", last.type)
+        put("at", last.at)
         putInts("dice", last.dice)
         put("box", last.box?.key)
         put("points", last.points)

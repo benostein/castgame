@@ -1,6 +1,6 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
-import { fill, formatTime, h, secondsLeft } from './client.js';
+import { fill, formatTime, h, hostNow, secondsLeft } from './client.js';
 import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
@@ -14,6 +14,12 @@ export function addStyle({ href }, onLoad) {
 }
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/** Changes a message only when it's different, so a screen reader isn't told the same thing again and again. */
+export function say(el, ...content) {
+  const text = content.map((c) => (typeof c === 'string' ? c : c.textContent)).join('');
+  if (el.textContent !== text) fill(el, ...content);
+}
 
 /** Restarts a one-shot CSS animation on an element that's already on screen. */
 export function replay(el, cls) {
@@ -216,7 +222,7 @@ const LOW_SECONDS = 10;
 
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>
-  (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+  (state.public.deadline ? Math.max(0, state.public.deadline - hostNow(state)) : 0);
 
 /**
  * The line along the top of a game on a phone: what's going on, and the time left. `say` can take a

@@ -1,28 +1,37 @@
 // High Five on the TV: the dice, big, over the card of whoever's rolling, with everyone's scores beside them.
 // When a box is filled it stays up for a moment before the next person's card, so people see what it was.
 
-import { fill, h } from '../../shared/client.js';
-import { createDice, LAND_MS } from '../../shared/dice.js';
+import { fill, h, hostNow } from '../../shared/client.js';
+import { createDice } from '../../shared/dice.js';
 import { createClockBar, createScoreRows, playerOf, podium, replay } from '../../shared/ui.js';
-import { BOXES, boxName, createCard, earned, isHighFive, loadStyle, ROLLS, standings, thrown } from './common.js';
+import { BOXES, boxName, createCard, earned, heldUntil, isHighFive, loadStyle, ROLLS, standings, thrown, throwTime } from './common.js';
 import tune from './tune.js';
-
-/** How long what somebody scored stays up. */
-const HOLD_MS = 2200;
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
   if (!was) return [['start']];
   // The host stopped it, so there's no last box to hear first.
   if (was.turn === now.turn && now.over) return was.over ? [] : [['win']];
-  if (was.turn === now.turn) return now.rolls > was.rolls ? [[isHighFive(now.dice) ? 'good' : 'play', LAND_MS / 1000]] : [];
+  if (was.turn === now.turn) {
+    if (now.rolls > was.rolls) {
+      const { leaves, lands } = throwTime(now);
+      const roll = [`roll${thrown(now).length}`, leaves / 1000];
+      return isHighFive(now.dice) ? [roll, ['good', lands / 1000]] : [roll];
+    }
+    return String(was.kept) === String(now.kept) ? [] : [['keep']];
+  }
   const { last } = now;
-  const next = [now.over ? 'win' : 'turn', HOLD_MS / 1000];
   // What the ticks were leading up to.
-  if (last.type === 'timeout') return [['end'], next];
-  if (!last.box) return [next];
+  if (last.type === 'timeout') return [['end']];
+  if (!last.box) return [];
   const special = last.extra || last.bonus || (last.box === 'five' && last.points);
-  return [[special ? 'good' : 'play'], next];
+  return [[special ? 'good' : 'play']];
+}
+
+/** What comes once the last turn has been up for long enough, unless whoever's next rolls first. */
+export function cues(p) {
+  const at = heldUntil(p);
+  return at ? [[p.over ? 'win' : 'turn', at]] : [];
 }
 
 /** Only heard by someone who takes nearly all of their turn. */
@@ -36,7 +45,6 @@ export function mount(root) {
   let ticker = 0;
   let turn = -1;       // the turn and roll last drawn
   let rolls = 0;
-  let ended = false;
   let held = null;     // the turn that's just gone, while it's still up
   let holding = 0;
 
@@ -66,6 +74,8 @@ export function mount(root) {
   function renderClock() {
     const p = state.public;
     // Everyone's gone 13 times by the end, so the round is how full the cards are.
+    // It's the next person's already, which would be odd beside what the last one scored.
+    clock.el.style.visibility = held && p.timer ? 'hidden' : '';
     clock.show(state, { timed: p.paused || Boolean(p.deadline), note: `Round ${p.round} of ${BOXES.length}` });
   }
 
@@ -114,11 +124,6 @@ export function mount(root) {
     renderClock();
   }
 
-  function letGo() {
-    clearTimeout(holding);
-    held = null;
-  }
-
   return {
     update(next) {
       state = next;
@@ -126,17 +131,17 @@ export function mount(root) {
       if (!p) return;
       const first = turn < 0;
       const newTurn = p.turn !== turn;
-      if (newTurn && !first) {
-        letGo();
-        held = p.last;
-        holding = setTimeout(() => { letGo(); render(); }, HOLD_MS);
+      clearTimeout(holding);
+      const left = heldUntil(p) - hostNow(state);
+      held = left > 0 ? p.last : null;
+      if (held) holding = setTimeout(() => { held = null; render(); }, left);
+      if (p.rolls && !first && (newTurn || p.rolls !== rolls)) {
+        // The last person's might still be up.
+        if (p.rolls === 1) dice.show([]);
+        dice.show(p.dice, { thrown: thrown(p) });
       }
-      // Whoever's next hasn't waited, or the host has stopped the game.
-      if (p.rolls || (p.over && !ended && !newTurn)) letGo();
-      if (p.rolls && !first && (newTurn || p.rolls !== rolls)) dice.show(p.dice, { thrown: thrown(p) });
       turn = p.turn;
       rolls = p.rolls;
-      ended = p.over;
       render();
       clearInterval(ticker);
       if (p.deadline) ticker = setInterval(renderClock, 250);

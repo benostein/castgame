@@ -61,8 +61,11 @@
 
     const GROUPS = [
       ['Someone did something', [
-        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer. High Five: dice landing, or a box', 'play'],
+        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer. High Five: a box', 'play'],
         ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it. Countdown: the target, and who won the round. High Five: five the same, or the bonus', 'good'],
+        ['Dice', 'Five of them, thrown. One, two, three and four sound thinner', 'roll5'],
+        ['One die', 'Thrown on its own', 'roll1'],
+        ['Kept', 'A die put to one side, or picked up again', 'keep'],
         ['Joined', 'In the room, or while the code is up beside a game', 'join'],
         ['Game picked', 'On the join screen: one low knock, with the tune dropping back', 'pick'],
         ['Next turn', "Any game but Tile Heist: low and very quiet", 'turn'],
@@ -143,7 +146,7 @@
       ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
       ['Sketch It', 'One drawing, sped up', [[0, "Cat's go", 'turn'], [2.5, 'Cat picks a word', 'start'], [5, 'Bob guesses wrong', 'play'], [6.2, 'Dev guesses wrong', 'play'], [8, 'Another letter', 'play'], [9.5, 'Bob got it', 'good'], [12, 'Dev got it', 'good'], [13.2, 'Ann got it', 'good'], [13.8, 'The word', 'end']]],
       ['Countdown', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
-      ['High Five', 'Two turns, over the tune', [[0, 'Ann rolls'], [0.9, 'They land', 'play'], [4.9, 'Ann rolls again', 'play'], [8.9, 'And again: five the same', 'good'], [12, 'Ann scores it', 'good'], [14.2, "Bob's turn", 'turn'], [17, 'Bob rolls', 'play'], [21, 'Bob takes Chance', 'play'], [23.2, "Ann's turn", 'turn']], stroll],
+      ['High Five', 'Two turns, over the tune', [[0, 'Ann rolls', 'roll5'], [2.6, 'Ann keeps one', 'keep'], [3.1, 'And another', 'keep'], [4.9, 'Ann rolls again', 'roll3'], [7.4, 'Ann keeps a third', 'keep'], [8.4, 'And again', 'roll2'], [9.4, 'Five the same', 'good'], [12, 'Ann scores it', 'good'], [14.2, "Bob's turn", 'turn'], [17, 'Bob rolls', 'roll5'], [21, 'Bob takes Chance', 'play'], [23.2, "Ann's turn", 'turn']], stroll],
       ['Crosstiles, out of time', 'A timed turn that runs out', [...ticks(0), [5, "Time's up", 'end'], [5.9, "Bob's turn", 'turn']]],
       ['Picking a game', 'Over the tune, which drops back for it', [[0, 'The join screen'], [5, 'A game is picked', 'pick'], [8, 'Another one instead', 'pick'], [10, 'Choosing who plays']], lobby],
       ['People arriving', 'Four people, then a game', [[0, 'Ann', 'join'], [1.8, 'Bob', 'join'], [2.5, 'Cat', 'join'], [4.6, 'Dev', 'join'], [7, 'A game starts', 'start']]],

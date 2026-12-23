@@ -1,18 +1,29 @@
 // Dice, for any game that rolls them, on a phone or the TV.
 //
-// The host's phone decides how they land. This only throws them about for a moment first, then shows
-// that. One die is 1em across, so set font-size on `el` to size them. They're flat, turning and changing
-// face as they go, because an old Chromecast can't keep up with cubes.
+// The host's phone decides how they land. This throws them (throw.js has how that goes) and they come to
+// rest showing it. One die is 1em across, so set font-size on `el` to size them.
+//
+// Each is a real cube, thrown up the screen from whoever's holding the phone. That's less work for an old
+// Chromecast than it sounds: the faces are drawn once, and after that it's only moving pictures about.
+// At rest only the front of each is there at all.
 
 import { h } from './client.js';
-import { addStyle, reducedMotion, replay } from './ui.js';
+import { addStyle, reducedMotion } from './ui.js';
+import { flight, landsAfter, PICK_UP_MS } from './throw.js';
 
-/** From the throw until the last die is still. Hold back anything that gives away how they landed until then. */
-export const LAND_MS = 900;
+const SIDES = ['front', 'back', 'left', 'right', 'up', 'down'];
+/** How much bigger a die looks for each die it's off the table, as it's nearer to you. */
+const NEARER = 0.24;
+const HOP_MS = 620;
+/** A busy phone can start a throw late, and stopping one before it's done would snap the last die flat. */
+const SPARE_MS = 60;
 
-const APART_MS = 80;    // between one die landing and the next
-const FLICK_MS = 85;    // each face, on the way
-const PIPS = 7;         // as many as the six needs, and one for the middle
+/** A number to show on each side of a die with `n` on the front. Opposite sides add up to seven. */
+export function sidesOf(n, random = Math.random) {
+  const others = [1, 2, 3].filter((low) => low !== n && low !== 7 - n).map((low) => (random() < 0.5 ? low : 7 - low));
+  if (random() < 0.5) others.reverse();
+  return [n, 7 - n, others[0], 7 - others[0], others[1], 7 - others[1]];
+}
 
 /**
  * A row of `count` dice. `onTap(i)` makes them buttons, and `onLanded()` is called when a throw is over.
@@ -20,102 +31,182 @@ const PIPS = 7;         // as many as the six needs, and one for the middle
  *   show(values, { kept, thrown, canTap })
  *     values   what each shows, 1 to 6, or an empty list for dice that haven't been rolled
  *     kept     the places of any to mark
- *     thrown   the places of the ones to throw, the first time these values are shown
+ *     thrown   the places of the ones to throw, the first time these values are shown. Any that are down
+ *              already are picked up first
  *     canTap   whether they're to be tapped right now
- *   rolling()  true until they've all landed
- *   cheer()    a hop along the row
+ *   pickUp(places)   picks them up ahead of a throw, so a tap is felt before there's an answer
+ *   putBack()        there wasn't one, so down they go again
+ *   rolling()        true until they've all landed
+ *   cheer()          they jump for joy, one after the other
  */
 export function createDice({ count = 5, onTap, onLanded } = {}) {
   addStyle(new URL('./dice.css', import.meta.url));
-  const dice = Array.from({ length: count }, (_, i) =>
-    h(onTap ? 'button.die' : 'div.die', onTap && { type: 'button', onclick: () => onTap(i) },
-      h('span.face', Array.from({ length: PIPS }, () => h('span.pip')))));
-  const el = h('div.dice', dice);
+  const dice = Array.from({ length: count }, (_, i) => {
+    const sides = SIDES.map((side) => h(`span.side.${side}`));
+    const cube = h('span.cube', sides);
+    // Fading has to be done from outside the cube: on the cube itself it would squash it flat.
+    const hold = h('span.hold', cube);
+    const el = h(onTap ? 'button.die.blank' : 'div.die.blank', onTap && { type: 'button', onclick: () => onTap(i) }, h('span.place'), hold);
+    return { el, hold, cube, sides, moving: [] };
+  });
+  const el = h('div.dice', dice.map((die) => die.el));
   let values = [];
   let options = {};
-  let inAir = new Map();    // the place of each die still moving -> when it lands
-  let timer = 0;
+  let inHand = new Map();   // the place of each die picked up -> when it's out of sight
+  let inAir = false;
+  let timers = [];
 
-  const face = (i, n) => { dice[i].firstChild.className = `face f${n || 0}`; };
+  const later = (ms, act) => timers.push(setTimeout(act, ms));
+
+  /** Starts some movement in place of any there was. `parts` are [element, keyframes, timing]. */
+  function move(die, ...parts) {
+    die.moving.forEach((animation) => animation.cancel());
+    die.moving = parts.map(([part, frames, timing]) => part.animate(frames, timing));
+  }
+
+  /** Back to a flat die at rest, or an empty place. */
+  function rest(die, n) {
+    move(die);
+    die.el.classList.remove('flying');
+    die.el.classList.toggle('blank', !n);
+    die.sides[0].className = `side front f${n || 0}`;
+  }
 
   function label(i) {
+    const { el: button } = dice[i];
     const kept = Boolean(options.kept?.includes(i));
-    dice[i].classList.toggle('kept', kept);
-    dice[i].classList.toggle('blank', !values[i]);
+    const still = !inAir && !inHand.size;
+    button.classList.toggle('kept', kept);
     if (onTap) {
-      dice[i].disabled = !options.canTap || inAir.size > 0;
-      dice[i].setAttribute('aria-pressed', String(kept));
+      button.disabled = !options.canTap || !still;
+      button.setAttribute('aria-pressed', String(kept));
     } else {
-      dice[i].setAttribute('role', 'img');
+      button.setAttribute('role', 'img');
     }
     // Nothing to say about a die until it has landed.
-    if (values[i] && !inAir.has(i)) {
-      dice[i].setAttribute('aria-label', `Die showing ${values[i]}`);
-      dice[i].removeAttribute('aria-hidden');
+    if (values[i] && still) {
+      button.setAttribute('aria-label', `Die showing ${values[i]}`);
+      button.removeAttribute('aria-hidden');
     } else {
-      dice[i].setAttribute('aria-hidden', 'true');
+      button.setAttribute('aria-hidden', 'true');
     }
   }
 
-  function settle() {
-    clearInterval(timer);
-    for (const i of inAir.keys()) dice[i].classList.remove('thrown');
-    inAir = new Map();
+  function stop() {
+    timers.forEach(clearTimeout);
+    timers = [];
+    inAir = false;
+    inHand = new Map();
   }
 
-  function fly() {
+  function pickUp(places) {
     const now = performance.now();
-    for (const [i, lands] of inAir) {
-      if (now >= lands) {
-        inAir.delete(i);
-        face(i, values[i]);
-        continue;
-      }
-      // Never the same face twice running, or it looks stuck.
-      const was = Number(dice[i].firstChild.className.slice(-1));
-      face(i, ((was + 1 + Math.floor(Math.random() * 4)) % 6) + 1);
+    for (const i of places) {
+      if (inHand.has(i) || !values[i]) continue;
+      inHand.set(i, now + PICK_UP_MS);
+      if (reducedMotion()) continue;
+      move(dice[i], [dice[i].hold, [
+        { transform: 'translateY(0) scale(1)', opacity: 1 },
+        { transform: 'translateY(0.7em) scale(0.86)', opacity: 0 },
+      ], { duration: PICK_UP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }]);
     }
-    if (inAir.size) return;
-    clearInterval(timer);
     dice.forEach((_, i) => label(i));
+  }
+
+  /** The nth of those being thrown. */
+  function fling(i, n) {
+    const die = dice[i];
+    die.el.classList.remove('blank');
+    if (reducedMotion()) {
+      rest(die, values[i]);
+      return move(die, [die.hold, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' }]);
+    }
+    sidesOf(values[i]).forEach((face, s) => { die.sides[s].className = `side ${SIDES[s]} f${face}`; });
+    die.el.classList.add('flying');
+    // Up the screen, a little to one side, turning over the way it's going.
+    const lean = (Math.random() - 0.5) * 0.5;
+    const twist = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.12);
+    const [x, y] = [Math.sin(lean), Math.cos(lean)];
+    const { from, points } = flight(n);
+    const long = points[points.length - 1].at;
+    const frames = points.map(({ at, height, turn, go }) => {
+      const near = 1 + height * NEARER;
+      return {
+        offset: at / long,
+        transform: `perspective(5em) translate3d(${(x * go).toFixed(3)}em, ${(y * go).toFixed(3)}em, 0em) scale3d(${near.toFixed(3)}, ${near.toFixed(3)}, ${near.toFixed(3)}) translateZ(-0.5em) rotateZ(${(turn * twist).toFixed(1)}deg) rotate3d(${y.toFixed(3)}, ${(-x).toFixed(3)}, 0, ${(-turn).toFixed(1)}deg)`,
+      };
+    });
+    move(die,
+      [die.cube, frames, { duration: long, delay: from, fill: 'backwards' }],
+      [die.hold, [{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay: from, fill: 'backwards' }]);
+  }
+
+  function land() {
+    stop();
+    dice.forEach((die, i) => {
+      // One that's fading in, for people who'd rather nothing moved, is left to it.
+      if (!reducedMotion()) rest(die, values[i]);
+      label(i);
+    });
     onLanded?.();
+  }
+
+  function fly(places) {
+    // They were never picked up if there was nothing down to pick up.
+    places.forEach(fling);
+    later(reducedMotion() ? 250 : landsAfter(places.length) + SPARE_MS, land);
   }
 
   return {
     el,
-    rolling: () => inAir.size > 0,
+    rolling: () => inAir,
+    pickUp,
+    putBack() {
+      if (inAir || !inHand.size) return;
+      for (const i of inHand.keys()) rest(dice[i], values[i]);
+      inHand = new Map();
+      dice.forEach((_, i) => label(i));
+    },
     show(next, { kept = [], thrown = [], canTap = false } = {}) {
       options = { kept, canTap };
-      // The same throw again, with something else about the game changed. Let it land.
-      const same = next.join() === values.join() && !thrown.length;
-      if (!same) {
-        settle();
+      // The same dice, with something else about the game changed. Leave them to land.
+      if (next.join() !== values.join() || thrown.length) {
+        if (thrown.length) pickUp(thrown);
+        const ready = Math.max(0, ...inHand.values()) - performance.now();
+        const wasInHand = [...inHand.keys()];
+        stop();
         values = [...next];
-        if (thrown.length && !reducedMotion()) {
-          const now = performance.now();
-          thrown.forEach((i, n) => {
-            const takes = LAND_MS - (thrown.length - 1 - n) * APART_MS;
-            inAir.set(i, now + takes);
-            dice[i].style.animationDuration = `${takes}ms`;
-            replay(dice[i], 'thrown');
-          });
-          timer = setInterval(fly, FLICK_MS);
+        dice.forEach((die, i) => { if (!thrown.includes(i)) rest(die, values[i]); });
+        if (thrown.length) {
+          inAir = true;
+          // Whatever's in the hand stays there until it's thrown.
+          thrown.forEach((i) => { if (!wasInHand.includes(i)) rest(dice[i], 0); });
+          if (ready > 0) later(ready, () => fly(thrown));
+          else fly(thrown);
         }
       }
-      dice.forEach((_, i) => {
-        if (!inAir.has(i)) face(i, values[i]);
-        label(i);
-      });
-      if (!same && inAir.size) fly();
-      else if (!same && thrown.length) onLanded?.();
+      dice.forEach((_, i) => label(i));
     },
     cheer() {
+      if (reducedMotion()) return;
       dice.forEach((die, i) => {
-        const inner = die.firstChild;
-        inner.style.animationDelay = `${i * 70}ms`;
-        replay(inner, 'hop');
+        if (!values[i]) return;
+        sidesOf(values[i]).forEach((face, s) => { die.sides[s].className = `side ${SIDES[s]} f${face}`; });
+        die.el.classList.add('flying');
+        const steps = 12;
+        move(die, [die.cube, Array.from({ length: steps + 1 }, (_, step) => {
+          const u = step / steps;
+          const height = 4 * u * (1 - u);
+          const near = 1 + height * 0.2;
+          return { transform: `perspective(5em) translate3d(0em, ${(-0.3 * height).toFixed(3)}em, 0em) scale3d(${near}, ${near}, ${near}) translateZ(-0.5em) rotateZ(0deg) rotate3d(1, 0, 0, ${360 * u}deg)` };
+        }), { duration: HOP_MS, delay: i * 75 }]);
+        const [jump] = die.moving;
+        jump.onfinish = () => { if (die.moving[0] === jump) rest(die, values[i]); };
       });
     },
-    destroy: settle,
+    destroy() {
+      stop();
+      dice.forEach((die) => move(die));
+    },
   };
 }

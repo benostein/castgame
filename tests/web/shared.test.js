@@ -6,6 +6,8 @@ import { work } from '../../web/games/countdown/sums.js';
 import { formatTime, secondsLeft } from '../../web/shared/client.js';
 import { decode, encode, MAX_STROKE_MS, simplify } from '../../web/shared/sketch/sketch.js';
 import { render, SOUNDS } from '../../web/shared/sound.js';
+import { sidesOf } from '../../web/shared/dice.js';
+import { flight, knocks, landsAfter, stops } from '../../web/shared/throw.js';
 import { lastGameLine, listNames, namesFor, playerOf, points, ranked, resultTitle } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
@@ -41,6 +43,32 @@ test('no text on the TV is too small to read from the sofa', () => {
   // Only the TV is sized in vh.
   for (const [file, text] of Object.entries(css)) {
     for (const [rule, size] of text.matchAll(/(?:font-size|--tv-\w+): ([\d.]+)vh/g)) assert.ok(Number(size) >= smallest, `${rule} in ${file}`);
+  }
+});
+
+test('dice come to rest where they should, and are heard when they hit the table', () => {
+  for (const i of [0, 1, 2, 3, 4, 5]) {
+    const { from, points } = flight(i);
+    const end = points[points.length - 1];
+    for (const n of [end.height, end.turn, end.go]) assert.ok(Math.abs(n) < 1e-6);
+    assert.ok(Math.abs(from + end.at - stops(i)) < 0.001);
+    points.reduce((a, b) => { assert.ok(b.at > a.at && b.go <= a.go && b.turn <= a.turn && b.height >= 0); return b; });
+    // Every knock is with that die on the table.
+    for (const { at } of knocks(6).filter((k) => k.die === i)) {
+      const there = points.find((p) => Math.abs(from + p.at - at) < 0.001);
+      assert.ok(there && there.height < 1e-9, `${i} at ${at}`);
+    }
+  }
+  assert.ok(landsAfter(5) < 1100, 'nobody wants to wait long');
+  assert.equal(landsAfter(0), 0);
+});
+
+test('opposite sides of a die add up to seven', () => {
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    const sides = sidesOf(n);
+    assert.equal(sides[0], n);
+    assert.deepEqual([...sides].sort(), [1, 2, 3, 4, 5, 6]);
+    for (const i of [0, 2, 4]) assert.equal(sides[i] + sides[i + 1], 7);
   }
 });
 

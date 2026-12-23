@@ -17,7 +17,7 @@
 // (…/tv/?debug&r=<room>). It then follows the dev server over a WebSocket. With plain ?debug
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
-import { fill, h } from '../shared/client.js';
+import { fill, h, hostNow } from '../shared/client.js';
 import { createMusic } from '../shared/music.js';
 import { createSounds } from '../shared/sound.js';
 import { lastGameLine, winsTag } from '../shared/ui.js';
@@ -160,9 +160,6 @@ function lobbyMusic(after = 0) {
   lobbyStart = setTimeout(() => music.play({ tune: lobbyTune, fade: 2 }), after);
 }
 
-/** The time by the host's clock, which every deadline is in. */
-const hostNow = () => Date.now() + state.clockOffset;
-
 /** What the game wants playing. Returns the sounds it makes a second time over: it starts and ends with the clock. */
 function gameMusic(now) {
   const { module } = game;
@@ -177,7 +174,7 @@ function gameMusic(now) {
   let wants = now && module.music?.(now);
   if (wants?.on && !wants.until) {
     const deadline = module.tickTo?.(now);
-    const clear = deadline ? deadline - MAKE_WAY_MS - hostNow() : Infinity;
+    const clear = deadline ? deadline - MAKE_WAY_MS - hostNow(state) : Infinity;
     if (clear <= 0) wants = { ...wants, on: false };
     else if (deadline) due.push(setTimeout(() => music.play(null), clear));
   }
@@ -213,7 +210,7 @@ function gameSounds() {
   const cues = [...(module.cues?.(now) || [])];
   for (let left = TICKS; deadline && left > 0; left--) cues.push(['tick', deadline - left * 1000]);
   for (const [name, at] of cues) {
-    const wait = at - hostNow();
+    const wait = at - hostNow(state);
     const key = `${name}:${at}`;
     // One that's only just due may have been cleared by this very update, so it still gets to play.
     if (wait < -LATE_MS || played.has(key)) continue;
