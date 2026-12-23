@@ -110,7 +110,7 @@ internal fun interface Trace {
  *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, ...
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
- *        {t:"stopped", reason}                 the host has stopped for now; keep trying, the room may come back
+ *        {t:"stopped", reason}                 the app has closed; keep trying, the room may come back
  *        {t:"state", rev, now, sounds, music, you, room, public, private}
  *        {t:"error", message}                  the last message was rejected
  */
@@ -219,6 +219,14 @@ class GameServer(
     /** True while anyone but the host is connected. */
     val company: StateFlow<Boolean> = _company.asStateFlow()
 
+    private val _others = MutableStateFlow(room.hasOthers)
+
+    /** True while anyone but the host has a place in the room, even if their phone's asleep. */
+    val others: StateFlow<Boolean> = _others.asStateFlow()
+
+    /** True if this is as good as a new room. */
+    val unused: Boolean get() = room.unused
+
     fun start(preferredPort: Int = DEFAULT_PORT) {
         check(engine == null) { "Already started" }
         port = (preferredPort until preferredPort + 20).firstOrNull(::isFree) ?: error("No free port")
@@ -257,22 +265,24 @@ class GameServer(
     }
 
     /**
-     * Stops this server; make a new one to host again. The room stays saved, so players are
-     * told to wait: their phones reconnect by themselves if it opens again. The TV goes back
-     * to its splash.
+     * Stops this server; make a new one to host again. The TV goes back to its splash.
+     *
+     * The room stays saved, so players are told to wait: their phones reconnect by themselves if
+     * it opens again. If the host has [ended] it, it won't, so they're told that instead. Clearing
+     * what's saved is up to whoever owns the store, once this returns.
      */
-    suspend fun stop() {
+    suspend fun stop(ended: Boolean = false) {
         lock.withLock {
-            val reason = if (room.hasUnfinishedGame) {
-                "The host has paused the game. Keep this page open and you'll be back in if they carry on."
-            } else {
-                "The host has stopped for now. Keep this page open and you'll be back in if they start again."
+            val reason = when {
+                ended -> "The host has stopped. Scan the code to join again next time."
+                room.hasUnfinishedGame -> "The host has paused the game. Keep this page open and you'll be back in if they carry on."
+                else -> "The host has stopped for now. Keep this page open and you'll be back in if they start again."
             }
             val players = connections.mapValues { it.value.toList() }
             val tvs = tvSockets.toList()
             connections.clear()
             tvSockets.clear()
-            players.forEach { (id, sockets) -> sockets.forEach { it.sayAndClose("stopped", reason, id) } }
+            players.forEach { (id, sockets) -> sockets.forEach { it.sayAndClose(if (ended) "refused" else "stopped", reason, id) } }
             tvs.forEach { it.refuse(reason) }
             timer?.cancel()
             _tv.value = IDLE
@@ -283,11 +293,6 @@ class GameServer(
         engine?.stop(gracePeriodMillis = 200, timeoutMillis = 1000)
         engine = null
         scope.cancel()
-    }
-
-    /** Drops the current game but keeps the room, its code and everyone in it. */
-    suspend fun backToShelf() = lock.withLock {
-        if (room.backToShelf()) changed()
     }
 
     /**
@@ -447,6 +452,7 @@ class GameServer(
     /** Call with [lock] held after the room changes: tells everyone, saves soon, and resets the timer. */
     private fun changed() {
         _company.value = room.players.any { it.connected && !it.isHost }
+        _others.value = room.hasOthers
         publishPlayers()
         publishTv()
         unsaved = true

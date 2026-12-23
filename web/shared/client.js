@@ -7,7 +7,7 @@
 // See GameServer.kt for the full list.
 
 const RETRY_MS = [300, 700, 1500, 3000];
-const WAITING_RETRY_MS = 5000; // the host has stopped for now, and may be a while
+const WAITING_RETRY_MS = 5000; // the app has closed, and may be a while
 
 /**
  * Joins the room in this page's URL (?r=<token>, plus &h=<key> on the host's own device) and
@@ -25,7 +25,7 @@ export function connect(handlers) {
   let socket = null;
   let attempts = 0;
   let stopped = false;
-  let waiting = false; // the host stopped hosting; quietly keep trying in case they come back
+  let waiting = false; // the app has closed; quietly keep trying in case the host carries on
   let lastRev = -1;
   let name = '';
   let retryTimer = 0;

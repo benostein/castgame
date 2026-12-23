@@ -18,6 +18,10 @@ import com.castgame.R
 val Accent = Color(0xFF2D6BFF)
 val OnAccent = Color.White
 
+/** For ending something for good: these words on that button, as `.danger` has in web/player/player.css. */
+val Danger = Color(0xFFFF5A5F)
+val DangerButton = Color(0xFF2A2A2A)
+
 /** Google Sans (OFL), the same face the TV receiver uses. Variable font, weights 400-700. */
 @OptIn(ExperimentalTextApi::class)
 val GoogleSans = FontFamily(

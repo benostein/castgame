@@ -1169,12 +1169,13 @@ async function skipWhoeverDrops(room, waitingOn, progress) {
   if (waitingOn() === 'Host') return;   // it'd be the host's own turn, and they can just play
   const gone = waitingOn();
   const before = progress();
-  const skip = phones.Host.getByRole('button', { name: `Skip ${gone}`, exact: true });
-  assert.equal(await skip.isVisible(), false);
+  const menu = phones.Host.getByRole('button', { name: `Game menu. ${gone} is away`, exact: true });
+  assert.equal(await menu.count(), 0);
   await room.goOffline(gone);
-  await skip.waitFor();
-  for (const name of Object.keys(phones)) if (name !== 'Host') assert.equal(await phones[name].locator('.chrome .skip').isVisible(), false);
-  await skip.click();
+  await menu.waitFor();
+  for (const name of Object.keys(phones)) if (name !== 'Host') assert.equal(await phones[name].locator('.chrome .more').isVisible(), false);
+  await menu.click();
+  await phones.Host.getByRole('button', { name: `Skip ${gone}'s turn`, exact: true }).click();
   await room.until(() => progress() !== before, 'the skip');
   await room.goOffline(gone, false);
 }
@@ -1200,7 +1201,8 @@ async function turnsTheMusicOff({ phones, tv, now, until, shot }) {
   await music.click();
   await until(async () => (await heard()).length, 'the music to come back');
   assert.equal((await heard())[0].joined, true, 'part-way in, not from the top');
-  await phones.Host.getByRole('button', { name: 'Keep playing' }).click();
+  await music.press('Escape');
+  await phones.Host.locator('#sheet').waitFor({ state: 'hidden' });
 }
 
 /** Eight people together. Then everyone for themselves, with all their dials in the same place. The clue is as long as they come. */
@@ -1271,7 +1273,7 @@ async function endGame(room, name, title) {
 /** The host inside the app: from the first time they open it to picking a game. */
 async function hostInTheApp(room) {
   const { phones, now, page } = room;
-  const host = phones['Player 1'];
+  const host = phones['The host'];
   const step = host.locator('.step');
   const sheet = host.locator('#sheet');
   const button = (name, inside = host) => inside.getByRole('button', { name, exact: true });
@@ -1291,7 +1293,8 @@ async function hostInTheApp(room) {
   await button('Invite players', step).click();
   await button('About CastGame').click();
   assert.deepEqual(await asked(), ['cast', 'invite', 'about']);
-  assert.equal(await button('Stop hosting').count(), 0, 'nobody else is here');
+  assert.equal(await button('Stop hosting').count(), 0, 'nobody else is here, and no TV');
+  await host.locator('.players .name').getByText('You', { exact: true }).waitFor();
 
   // A game can be looked at before there's a TV or anyone to play with. Back only closes that.
   const back = () => host.evaluate(() => window.castgameBack());
@@ -1309,6 +1312,7 @@ async function hostInTheApp(room) {
   assert.equal(await button('Connecting to the TV', step).isDisabled(), true);
   await app({ tv: 'on' });
   await step.getByText('Get everyone to scan the code').waitFor();
+  assert.equal(await button('Stop hosting').count(), 1, "there's a TV to let go of");
   await picture('on-tv');
   await app({ tv: 'none' });
   await step.getByText('Play together').waitFor();
@@ -1325,7 +1329,7 @@ async function hostInTheApp(room) {
   assert.equal(await step.evaluate((el) => el.classList.contains('slim')), true);
   await picture('company');
   const guest = await (await page.waitForSelector('iframe[title="Guest 2"]')).contentFrame();
-  await guest.getByRole('heading', { name: 'Player 1 is choosing a game' }).waitFor();
+  await guest.getByRole('heading', { name: 'The host is choosing a game' }).waitFor();
   assert.equal(await guest.locator('.cast, .step, .small-print, .players .add').count(), 0, "a guest has none of the host's controls");
 
   // Picking the first game is when the host is asked who they are. Every frame here shares one
@@ -1338,18 +1342,29 @@ async function hostInTheApp(room) {
   assert.equal(now().room.players[0].name, 'Maya');
   assert.equal(await back(), true);
   await host.getByRole('heading', { name: 'Pick a game' }).waitFor();
+  await button('Stop hosting').click();
+  assert.deepEqual((await asked()).slice(-1), ['stop']);
   await picture('slim');
   await host.getByRole('button', { name: /^Tile Heist/ }).click();
   await button('Start Tile Heist').waitFor();     // and only the first
   await picture('setup');
   assert.equal(await button('Cast to a TV').isVisible(), true);
 
-  // Inviting people from a game is in its menu, and in the bar while the code is up on the TV.
+  // During a game the TV and inviting people are in its menu, and the code's in the bar while it's up on the TV.
   await room.start(host);
-  await app({ tv: 'on' });
-  await button('Casting').waitFor();
-  await asked();
   await button('Game menu').click();
+  await button('Cast to a TV', sheet).waitFor();
+  assert.equal(await host.locator('.chrome .cast').count(), 0);
+  assert.equal(await button('Sound', sheet).count(), 0, "it's the TV's");
+  await picture('menu-no-tv');
+  await app({ tv: 'on' });
+  await asked();
+  await picture('menu');
+  for (const name of ['Sound', 'Stop casting']) {
+    await button(name, sheet).click();
+    await sheet.waitFor({ state: 'hidden' });
+    await button('Game menu').click();
+  }
   await button('Invite players', sheet).click();
   await sheet.waitFor({ state: 'hidden' });
   const onTv = button('Invite players. The code is on the TV');
@@ -1357,7 +1372,7 @@ async function hostInTheApp(room) {
   await app({ code: true });
   await onTv.click();
   await picture('code-up');
-  assert.deepEqual(await asked(), ['invite', 'invite']);
+  assert.deepEqual(await asked(), ['sound', 'stopCasting', 'invite', 'invite']);
   await app({ code: false });
   assert.equal(await onTv.isVisible(), false);
 }

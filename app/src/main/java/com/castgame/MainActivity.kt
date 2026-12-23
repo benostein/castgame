@@ -81,13 +81,16 @@ import androidx.lifecycle.lifecycleScope
 import com.castgame.cast.CastController
 import com.castgame.host.FirstScreen
 import com.castgame.host.GameHost
-import com.castgame.host.StoppedGame
+import com.castgame.host.LeftRoom
 import com.castgame.server.TvCode
 import com.castgame.ui.Accent
 import com.castgame.ui.CastGameTheme
 import com.castgame.ui.CastSheetFrame
+import com.castgame.ui.Danger
+import com.castgame.ui.DangerButton
 import com.castgame.ui.OnAccent
 import com.castgame.ui.RoomSkeleton
+import com.castgame.ui.SoundSheet
 import com.castgame.ui.rememberCastDialog
 import com.google.android.gms.cast.framework.CastState
 import com.google.zxing.BarcodeFormat
@@ -99,15 +102,28 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
+    /** "Stop hosting" was tapped in the notification, and hasn't been asked about yet. */
+    private var stopAsked by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val host = GameHost.get(this)
         val cast = CastController.get(this)
+        // Opened again from recent apps, it comes with whatever opened it the first time.
+        val again = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        stopAsked = !again && intent.action == ACTION_STOP && host.hosting.value != null
         setContent {
-            CastGameTheme { CastGameApp(host, cast, onClose = ::finish, onHide = { moveTaskToBack(true) }) }
+            CastGameTheme {
+                CastGameApp(host, cast, stopAsked, onStopAsked = { stopAsked = false }, onClose = ::finish, onHide = { moveTaskToBack(true) })
+            }
         }
         lifecycleScope.launch { host.quit.collect { finish() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_STOP) stopAsked = GameHost.get(this).hosting.value != null
     }
 
     /** While casting, the phone's volume buttons change the TV's volume. */
@@ -122,35 +138,61 @@ class MainActivity : AppCompatActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) cast.stepVolume(up)
         return true
     }
+
+    companion object {
+        const val ACTION_STOP = "com.castgame.ASK_TO_STOP"
+    }
 }
 
 /**
- * Opening the app opens the room, so the first thing on screen is the games. Only a game that was
- * left unfinished gets asked about first. [onClose] closes the app, [onHide] leaves it running.
+ * Opening the app opens the room, so the first thing on screen is the games. If there was a room with
+ * people in it and nobody's there now, it asks whether to carry on with it first. [onClose] closes the
+ * app, [onHide] leaves it running.
  */
 @Composable
-private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Unit, onHide: () -> Unit) {
+private fun CastGameApp(
+    host: GameHost,
+    cast: CastController,
+    stopAsked: Boolean,
+    onStopAsked: () -> Unit,
+    onClose: () -> Unit,
+    onHide: () -> Unit,
+) {
     val context = LocalContext.current
 
-    // Hosting carries on in the background; reopening the app goes straight back to the room. Saved,
-    // so it also does if Android killed the app mid-game.
-    var opened by rememberSaveable { mutableStateOf(host.hosting.value != null) }
-    var unfinished by remember { mutableStateOf(if (opened) null else host.stoppedGame()) }
-    var first by remember { mutableStateOf(host.firstScreen(pickGame = !opened)) }
-    val open = { pickGame: Boolean ->
-        // Otherwise it's what was worked out above: the shelf.
-        if (!pickGame) first = FirstScreen.Game
-        unfinished = null
+    // Hosting carries on in the background, so with people or a TV there it's straight back to the
+    // room. Saved, so it also is if Android killed the app mid-game.
+    var opened by rememberSaveable { mutableStateOf(stopAsked || host.isLive(cast.inUse)) }
+    var left by remember { mutableStateOf(if (opened) null else host.leftRoom()) }
+    var first by remember { mutableStateOf(host.firstScreen(fresh = !opened)) }
+    val open = { fresh: Boolean ->
+        first = host.firstScreen(fresh)
+        left = null
         opened = true
-        host.start(pickGame)
+        host.start(fresh)
     }
-    LaunchedEffect(Unit) { if (!opened && unfinished == null) open(true) }
+    val hosting by host.hosting.collectAsStateWithLifecycle()
+    var hosted by remember { mutableStateOf(false) }
+    LaunchedEffect(hosting) { if (hosting != null) hosted = true }
+    LaunchedEffect(Unit) { if (!opened && left == null) open(true) }
+    // One question at a time.
+    LaunchedEffect(stopAsked) { if (stopAsked && left != null) open(false) }
     LifecycleStartEffect(Unit) {
         host.back()
-        // It may have stopped while the app was away. Starting twice is harmless.
         if (opened) {
-            if (host.hosting.value == null) first = host.firstScreen(pickGame = false)
-            host.start()
+            // It may have stopped by itself while the app was away, which is the same as having closed it.
+            val stopped = hosted && host.hosting.value == null
+            left = if (stopped) host.leftRoom() else null
+            if (left != null) {
+                opened = false
+                first = host.firstScreen(fresh = true)
+            } else if (stopped) {
+                open(true)
+            } else {
+                if (host.hosting.value == null) first = host.firstScreen(fresh = false)
+                // Starting twice is harmless.
+                host.start()
+            }
         }
         onStopOrDispose { host.away(casting = cast::inUse) }
     }
@@ -171,15 +213,15 @@ private fun CastGameApp(host: GameHost, cast: CastController, onClose: () -> Uni
         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    PlayScreen(host, cast, first, opened, onHide)
-    unfinished?.let { UnfinishedSheet(it, onCarryOn = { open(false) }, onPickGame = { open(true) }, onBack = onClose) }
+    PlayScreen(host, cast, first, opened, stopAsked, onStopAsked, onEnd = { cast.stop(); open(true) }, onHide)
+    left?.let { LeftRoomSheet(it, onCarryOn = { open(false) }, onFresh = { open(true) }, onBack = onClose) }
 }
 
 private const val FADE_MS = 220
 
-/** The game that was stopped part-way: what it was, who was in it and when, and whether to go back to it. */
+/** The room from before: who was in it and when, any game they were in the middle of, and whether to go back to it. */
 @Composable
-private fun UnfinishedSheet(stopped: StoppedGame, onCarryOn: () -> Unit, onPickGame: () -> Unit, onBack: () -> Unit) {
+private fun LeftRoomSheet(room: LeftRoom, onCarryOn: () -> Unit, onFresh: () -> Unit, onBack: () -> Unit) {
     var dropping by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -188,20 +230,18 @@ private fun UnfinishedSheet(stopped: StoppedGame, onCarryOn: () -> Unit, onPickG
             now = System.currentTimeMillis()
         }
     }
-    val game = stopped.game
+    val names = listNames(room.others)
+    val ago = ago(now - room.leftAt)
     CastSheetFrame(onDismiss = onBack, mustAnswer = true) { close ->
         if (dropping) {
-            SheetText("Play something else?", "You won't be able to carry on this game of ${game.name}.")
-            BigButton("Pick another game", onClick = { close(onPickGame) })
+            SheetText("Start fresh?", "You won't be able to carry on this game of ${room.game}.")
+            BigButton("Start fresh", onClick = { close(onFresh) }, danger = true)
             QuietButton("Keep this one", onClick = { dropping = false })
         } else {
-            val ago = ago(now - stopped.stoppedAt)
-            SheetText(
-                "Carry on ${game.name}?",
-                if (game.others.isEmpty()) "Stopped $ago." else "With ${listNames(game.others)}, stopped $ago.",
-            )
+            if (room.game != null) SheetText("Carry on ${room.game}?", "With $names, stopped $ago.")
+            else SheetText("Carry on with $names?", "They were here $ago.")
             BigButton("Carry on", onClick = { close(onCarryOn) })
-            QuietButton("Play something else", onClick = { dropping = true })
+            QuietButton("Start fresh", onClick = { if (room.game != null) dropping = true else close(onFresh) })
         }
     }
 }
@@ -268,10 +308,11 @@ private fun ago(ms: Long): String {
 }
 
 @Composable
-private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
+        colors = if (danger) ButtonDefaults.buttonColors(containerColor = DangerButton, contentColor = Danger)
+        else ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
         shape = RoundedCornerShape(16.dp),
         modifier = modifier.fillMaxWidth().height(56.dp),
     ) {
@@ -279,9 +320,21 @@ private fun BigButton(label: String, onClick: () -> Unit, modifier: Modifier = M
     }
 }
 
-/** The room, or the shape of [first] until it's there. Still, until it's been [opened]. */
+/**
+ * The room, or the shape of [first] until it's there. Still, until it's been [opened]. [stopAsked] is
+ * the notification asking to stop, and [onEnd] ends the room and opens a new one.
+ */
 @Composable
-private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen, opened: Boolean, onHide: () -> Unit) {
+private fun PlayScreen(
+    host: GameHost,
+    cast: CastController,
+    first: FirstScreen,
+    opened: Boolean,
+    stopAsked: Boolean,
+    onStopAsked: () -> Unit,
+    onEnd: () -> Unit,
+    onHide: () -> Unit,
+) {
     val hosting by host.hosting.collectAsStateWithLifecycle()
     val failed by host.failed.collectAsStateWithLifecycle()
     val tvCode by host.tvCode.collectAsStateWithLifecycle()
@@ -291,9 +344,16 @@ private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen,
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
-    val leave = {
-        cast.stop()
-        host.quit()
+    var sound by remember { mutableStateOf(false) }
+    // It's the TV's, so it goes with it.
+    LaunchedEffect(casting) { if (!casting) sound = false }
+    LaunchedEffect(stopAsked) {
+        if (!stopAsked) return@LaunchedEffect
+        inviting = false
+        about = false
+        sound = false
+        leaving = true
+        onStopAsked()
     }
     BackHandler(onBack = onHide)
 
@@ -307,7 +367,8 @@ private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen,
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().imePadding()) {
-        val room = hosting
+        // One that's still running stays shut until it's been opened, or its game's clock would start again.
+        val room = hosting.takeIf { opened }
         if (room == null && failed) {
             Column(
                 Modifier.fillMaxSize().navigationBarsPadding().padding(24.dp),
@@ -334,10 +395,12 @@ private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen,
                     PageActions(
                         drawn = { drawn = true },
                         cast = openCast,
+                        sound = { sound = casting },
+                        stopCasting = cast::stop,
                         invite = { inviting = true },
                         about = { about = true },
-                        // Only worth asking about if it would interrupt something.
-                        stop = { if (host.inUse(cast.inUse)) leaving = true else leave() },
+                        // Only worth asking about if somebody would lose their place.
+                        stop = { if (host.others.value) leaving = true else onEnd() },
                         hide = onHide,
                     ),
                     Modifier.fillMaxSize(),
@@ -354,6 +417,7 @@ private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen,
         }
     }
 
+    if (sound) SoundSheet(cast, onDismiss = { sound = false })
     if (about) AboutSheet(onDismiss = { about = false })
     if (inviting) InviteSheet(hosting?.joinUrl, tvCode, casting, host::showCode, onDismiss = { inviting = false })
     if (leaving) {
@@ -361,11 +425,10 @@ private fun PlayScreen(host: GameHost, cast: CastController, first: FirstScreen,
         val midGame = remember { host.gameInProgress }
         CastSheetFrame(onDismiss = { leaving = false }) { close ->
             SheetText(
-                if (midGame) "Stop for now?" else "Stop hosting?",
-                if (midGame) "The game is saved. You can carry on when you next open the app, and everyone's phones will reconnect."
-                else "Everyone will be disconnected.",
+                "Stop hosting?",
+                if (midGame) "The game will end and everyone will be disconnected." else "Everyone will be disconnected.",
             )
-            BigButton(if (midGame) "Stop for now" else "Stop hosting", onClick = { close(leave) })
+            BigButton("Stop hosting", onClick = { close(onEnd) }, danger = true)
             QuietButton(if (midGame) "Keep playing" else "Stay", onClick = { close {} })
         }
     }
@@ -398,6 +461,8 @@ private fun tvStatus(cast: CastController, castState: Int) = when {
 private class PageActions(
     val drawn: () -> Unit,
     val cast: () -> Unit,
+    val sound: () -> Unit,
+    val stopCasting: () -> Unit,
     val invite: () -> Unit,
     val about: () -> Unit,
     val stop: () -> Unit,
@@ -413,6 +478,8 @@ private class PageBridge(
     @JavascriptInterface fun status() = status.toJson()
     @JavascriptInterface fun ready() = onReady()
     @JavascriptInterface fun cast() = run { cast() }
+    @JavascriptInterface fun sound() = run { sound() }
+    @JavascriptInterface fun stopCasting() = run { stopCasting() }
     @JavascriptInterface fun invite() = run { invite() }
     @JavascriptInterface fun about() = run { about() }
     @JavascriptInterface fun stop() = run { stop() }

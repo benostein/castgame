@@ -27,7 +27,17 @@ data class Player(
 )
 
 /** What can be told about a saved room before it's opened. */
-data class RoomGlance(val people: Int, val atShelf: Boolean)
+data class RoomGlance(
+    val people: Int,
+    val atShelf: Boolean,
+    /** Names of everyone but the host, who's the one reading this. */
+    val others: List<String>,
+    val unfinished: UnfinishedGame?,
+    /** When anyone but the host was last here, or 0 if nobody has been. */
+    val lastCompany: Long,
+    /** Nobody has joined and nothing has been won, so there's nothing in it to clear. */
+    val unused: Boolean,
+)
 
 /** A game someone could come back to, as the app describes it. */
 data class UnfinishedGame(
@@ -109,6 +119,15 @@ class Room(
     var lastGame: LastGame? = null
         private set
 
+    /** Somebody other than the host has a place here, whether or not they're connected. */
+    val hasOthers: Boolean get() = players.any { !it.isHost }
+
+    /** Nobody has joined and nothing has been won, so this is as good as a new room. */
+    val unused: Boolean get() = !hasOthers && wins.isEmpty()
+
+    /** When anyone but the host last came, went or did something. The host only opening the app doesn't count. */
+    private var lastCompany = 0L
+
     /** Games started in this room. Tells a client that a new game has begun, even if it's the same kind. */
     private var round = 0
 
@@ -137,7 +156,8 @@ class Room(
         if (players.size >= MAX_PLAYERS) return JoinResult.Refused("The room is full")
         val player = Player(
             id = newId(6),
-            name = cleanName(name) ?: "Player ${players.size + 1}",
+            // The host goes in without being asked, so others see this until they've said.
+            name = cleanName(name) ?: if (isHost) "The host" else "Player ${players.size + 1}",
             colour = (0 until MAX_PLAYERS).first { c -> players.none { it.colour == c } },
             secret = newId(24),
             isHost = isHost,
@@ -155,6 +175,7 @@ class Room(
         val player = players.firstOrNull { it.id == id } ?: return
         if (player.connected == connected) return
         update(player.copy(connected = connected))
+        if (!player.isHost) lastCompany = now
         if (connected && session == null && id in waiting && spaces > 0) dealIn(id)
         syncPause(now)
     }
@@ -185,6 +206,7 @@ class Room(
     /** Applies a message from a player. Returns an error to show them, or null if it was fine. */
     fun handle(from: PlayerId, msg: JsonObject, now: Long): String? {
         val player = players.firstOrNull { it.id == from } ?: return "You're not in this room"
+        if (!player.isHost) lastCompany = now
         val inGame = session != null
         fun hostOnly(blocked: Boolean): String? = when {
             !player.isHost -> "Only the host can do that"
@@ -476,6 +498,7 @@ class Room(
             round = round,
             remembered = remembered,
             secondTeam = secondTeam,
+            lastCompany = lastCompany,
         ),
     )
 
@@ -498,6 +521,7 @@ class Room(
         val round: Int = 0,
         val remembered: Map<String, JsonObject> = emptyMap(),
         val secondTeam: Set<PlayerId> = emptySet(),
+        val lastCompany: Long = 0,
     )
 
     companion object {
@@ -509,16 +533,18 @@ class Room(
         private const val SNAPSHOT_VERSION = 2
         private val lenient = Json { ignoreUnknownKeys = true }
 
-        /** The unfinished game in a saved room, or null if there isn't one. */
-        fun unfinishedGame(snapshot: String): UnfinishedGame? {
-            val s = read(snapshot) ?: return null
-            val name = s.unfinished ?: return null
-            return UnfinishedGame(name, s.players.filter { !it.isHost && it.id !in s.watching }.map { it.name })
+        /** Who's in a saved room and what they were doing, without loading any games. Null if it can't be read. */
+        fun glance(snapshot: String): RoomGlance? = read(snapshot)?.let { s ->
+            val others = s.players.filter { !it.isHost }
+            RoomGlance(
+                people = s.players.size,
+                atShelf = s.gameId == null,
+                others = others.map { it.name },
+                unfinished = s.unfinished?.let { name -> UnfinishedGame(name, others.filter { it.id !in s.watching }.map { it.name }) },
+                lastCompany = s.lastCompany,
+                unused = others.isEmpty() && s.wins.isEmpty(),
+            )
         }
-
-        /** Who's in a saved room and whether it's at the shelf, without loading any games. Null if it can't be read. */
-        fun glance(snapshot: String): RoomGlance? =
-            read(snapshot)?.let { s -> RoomGlance(s.players.size, atShelf = s.gameId == null) }
 
         private fun read(snapshot: String): Snapshot? =
             runCatching { lenient.decodeFromString(Snapshot.serializer(), snapshot) }.getOrNull()?.takeIf { it.v == SNAPSHOT_VERSION }
@@ -547,6 +573,7 @@ class Room(
                 round = s.round
                 remembered = s.remembered
                 secondTeam = s.secondTeam
+                lastCompany = s.lastCompany
                 // Ahead of anything a client saw before the restart.
                 rev = s.rev + 1
                 if (lost) backToShelf()

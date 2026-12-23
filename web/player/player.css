@@ -252,11 +252,13 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 /* Game frame */
 .screen-game .chrome { flex: none; height: 44px; display: flex; align-items: center; padding: 0 4px 0 16px; }
 .screen-game .chrome .title { flex: none; margin-right: auto; font-size: 14px; font-weight: 500; color: var(--text-2); }
-.screen-game .chrome .skip { min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen-game .chrome .cast { margin: 0; }
 .screen-game .chrome .corner { display: flex; }
-.screen-game .chrome .more { width: 48px; min-height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-2); }
+.screen-game .chrome .more { position: relative; width: 48px; min-height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; background: none; color: var(--text-2); }
 .screen-game .chrome .more .icon { width: 24px; height: 24px; stroke-width: 3; }
+/* Something in there needs the host. */
+.screen-game .chrome .more.look { color: var(--text); }
+.screen-game .chrome .more.look::after { content: ""; position: absolute; top: 11px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-soft); }
 .screen-game .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 /* Under a finished game: what the host can do next, or what everyone's waiting for. */

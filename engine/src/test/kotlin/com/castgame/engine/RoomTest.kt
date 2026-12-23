@@ -228,23 +228,55 @@ class RoomTest {
     fun aSavedRoomSaysWhetherAGameIsUnfinished() {
         val (room, host, _) = started(guests = 2)
         room.seat("Late")
-        assertEquals(UnfinishedGame("Crosstiles", listOf("Guest 0", "Guest 1")), Room.unfinishedGame(room.snapshot()))
+        assertEquals(UnfinishedGame("Crosstiles", listOf("Guest 0", "Guest 1")), room.glance().unfinished)
 
         room.handle(host.id, msg("end"), 0)
-        assertNull(Room.unfinishedGame(room.snapshot()))
-        assertNull(Room.unfinishedGame("not json"))
+        assertNull(room.glance().unfinished)
     }
 
     @Test
     fun aSavedRoomSaysWhatItWillOpenOn() {
         val (room, host, _) = started(guests = 2)
-        assertEquals(RoomGlance(people = 3, atShelf = false), Room.glance(room.snapshot()))
+        assertEquals(3, room.glance().people)
+        assertFalse(room.glance().atShelf)
 
         room.handle(host.id, msg("end"), 0)
         room.backToShelf()
-        assertEquals(RoomGlance(people = 3, atShelf = true), Room.glance(room.snapshot()))
+        assertEquals(3, room.glance().people)
+        assertTrue(room.glance().atShelf)
         assertNull(Room.glance("not json"))
     }
+
+    /** What decides whether it's worth asking the host about going back. */
+    @Test
+    fun aSavedRoomSaysWhoWasInItAndWhen() {
+        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1))
+        val host = (room.join("", null, "key") as JoinResult.Joined).player
+        room.setConnected(host.id, true, 1_000)
+        assertTrue(room.unused && room.glance().unused)
+        assertEquals(0, room.glance().lastCompany)
+
+        val ann = (room.join("Ann", null, null) as JoinResult.Joined).player
+        room.setConnected(ann.id, true, 2_000)
+        assertFalse(room.unused || room.glance().unused)
+        assertEquals(listOf("Ann"), room.glance().others)
+        room.setConnected(ann.id, false, 3_000)
+
+        // The host looking in again on their own doesn't make it any more recent, now or once it's restored.
+        val restored = Room.restore(room.snapshot(), listOf(Crosstiles(words = { true })), 9_000)!!
+        restored.setConnected(host.id, true, 9_000)
+        restored.handle(host.id, pick, 9_000)
+        assertEquals(3_000, restored.glance().lastCompany)
+    }
+
+    @Test
+    fun theHostIsTheHostUntilTheySayWhoTheyAre() {
+        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1))
+        assertEquals("The host", (room.join("", null, "key") as JoinResult.Joined).player.name)
+        assertEquals("Player 2", (room.join(" ", null, null) as JoinResult.Joined).player.name)
+    }
+
+    private fun Room.glance() = Room.glance(snapshot())!!
 
     @Test
     fun aGameThatIsOverIsNotUnfinished() {
@@ -257,7 +289,7 @@ class RoomTest {
         }
         assertNotNull(room.session)
         assertFalse(room.hasUnfinishedGame)
-        assertNull(Room.unfinishedGame(room.snapshot()))
+        assertNull(room.glance().unfinished)
     }
 
     @Test
@@ -401,7 +433,7 @@ class RoomTest {
         assertEquals("Crosstiles", last.getValue("game").jsonPrimitive.content)
         assertEquals(listOf(scorer), last.getValue("winners").jsonArray.map { it.jsonPrimitive.content })
         assertEquals("There's no game on", room.handle(host.id, msg("end"), 0))
-        assertNull(Room.unfinishedGame(room.snapshot()))
+        assertNull(room.glance().unfinished)
     }
 
     @Test
