@@ -222,6 +222,207 @@ const tests = {
     await room.until(() => room.tv.evaluate(() => window.heard.some((h) => h.from)), "the join screen's tune, over the result");
   },
 
+  /** Everyone together, with one dial between them. */
+  async harmony(room) {
+    const { phones, now, names, page, tv } = room;
+    await room.pick('harmony', { laps: 1 });
+    await phones.Host.getByRole('button', { name: 'Together' }).waitFor();
+    await room.shot('harmony-setup', { host: phones.Host, guest: phones.Gus });
+    await room.start();
+    await tv.getByText('Write your clues').waitFor();
+    await tv.getByText('6 to win').waitFor();
+
+    // One dial, which can be swapped once. The spot stays where it is. A clue that gives it away says why.
+    const write = async (name, text) => {
+      await phones[name].getByLabel('Your clue').fill(text);
+      await phones[name].getByRole('button', { name: 'Done' }).click();
+    };
+    await room.shot('harmony-write');
+    assert.equal(await phones.Gus.locator('.dial .zone-0').count(), 4, 'three marks and what they are worth');
+    const { top, spot } = room.secret('Gus');
+    await phones.Gus.getByLabel('Your clue').fill('Half a clue');
+    await phones.Gus.getByRole('button', { name: 'Swap for another' }).click();
+    await room.until(() => room.secret('Gus').top !== top, 'the other dial');
+    assert.equal(room.secret('Gus').spot, spot);
+    await phones.Gus.getByText(room.secret('Gus').top, { exact: true }).waitFor();
+    assert.equal(await phones.Gus.getByRole('button', { name: 'Swap for another' }).isVisible(), false);
+    assert.equal(await phones.Gus.getByLabel('Your clue').inputValue(), '');
+    await write('Host', '50 of them');
+    await phones.Host.getByText('No numbers in a clue').waitFor();
+    await write('Host', 'Karaoke');
+    await phones.Host.getByText(/^(Gus and Gwen|Gwen and Gus) are still writing$/).waitFor();
+    await tv.locator('.tv-score.got', { hasText: 'Host' }).waitFor();
+    await write('Gus', 'Zigzagging down a hill');
+    await phones.Host.getByText('Gwen is still writing').waitFor();
+    await write('Gwen', 'Zoos');
+
+    await room.until(() => now().public.phase === 'guess', 'the first clue');
+    const giver = names[now().public.giver];
+    const [a, b] = Object.keys(phones).filter((n) => n !== giver);
+    await tv.getByText(now().public.clue).waitFor();
+    // Nothing to give away on a dial nobody has turned. Only the clue giver sees the zones.
+    const knobAt = async (where) => Number((await where.locator('.dial-knob').getAttribute('transform')).match(/[\d.]+/)[0]);
+    for (const page of [tv, phones[a], phones[b], phones[giver]]) assert.equal(await knobAt(page), 270, 'straight up');
+    const zones = (where) => where.locator('.dial-ticks .zone-0').count();
+    assert.deepEqual([await zones(phones[giver]), await zones(phones[a]), await zones(tv)], [3, 0, 0]);
+    assert.equal(await phones[a].getByRole('button', { name: 'Turn the dial' }).isDisabled(), true);
+
+    // A finger, or a mouse here, turns it. Everyone sees it move, and nobody else can take hold of it.
+    const wheel = await phones[a].locator('.dial-knob').boundingBox();
+    const [x, y] = [wheel.x + wheel.width / 2, wheel.y + wheel.height / 2];
+    await page.mouse.move(x - 90, y);
+    await page.mouse.down();
+    await phones[b].getByRole('button', { name: `${a} is turning it` }).waitFor();
+    assert.equal(await phones[b].locator('.dial.free').count(), 0);
+    await page.mouse.move(x, y - 90, { steps: 6 });
+    await room.until(async () => Math.abs(await knobAt(tv) - 270) < 3, 'the TV to follow');
+    await page.mouse.move(x + 90, y, { steps: 6 });
+    await room.until(async () => Math.abs(await knobAt(phones[b]) - 360) < 3, 'the other phone to follow');
+    await page.mouse.up();
+    await room.until(() => !now().public.holder, 'them to let go');
+    const turned = now().public.dial;
+    assert.ok(Math.abs(turned - 83) <= 2, `it's where the finger left it, not ${turned}`);
+    // Round past the end, it stays there instead of jumping to the other.
+    await page.mouse.down();
+    await page.mouse.move(x + 70, y + 75, { steps: 4 });
+    await page.mouse.move(x - 70, y + 75, { steps: 8 });
+    await page.mouse.up();
+    await room.until(() => now().public.dial === 100, 'the end of the dial');
+    await page.mouse.click(x + 90, y);
+    await room.until(() => now().public.dial === turned, 'a tap');
+
+    // Everyone has to agree, and moving it means asking again.
+    await phones[a].getByRole('button', { name: 'Ready' }).click();
+    await phones[a].getByRole('button', { name: `Waiting for ${b}` }).waitFor();
+    await tv.locator('.tv-score.got', { hasText: a }).waitFor();
+    await room.shot('harmony-guess', { tv, giver: phones[giver], ready: phones[a], other: phones[b] });
+    await phones[b].getByRole('slider').focus();
+    await phones[b].getByRole('slider').press('ArrowUp');
+    await room.until(() => now().public.dial === turned + 1, 'the arrow key');
+    await phones[a].getByRole('button', { name: 'Ready' }).click();
+    // Five away is the second zone. They can say yes to it before the knob has caught up.
+    await room.act(b, { type: 'pin', at: room.secret(giver).secret + 5 });
+    for (const name of [a, b]) await phones[name].getByRole('button', { name: 'Ready' }).click();
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await tv.locator('.dial.landed').waitFor();
+    for (const page of [tv, phones[a], phones[giver]]) {
+      await page.locator('.dial.landed').waitFor();
+      await wordsUnderTheEnds(page);
+      assert.ok(Math.abs(await knobAt(page) - (135 + now().public.dial * 2.7)) < 1, 'it stays where they left it');
+    }
+    await tv.locator('.hm-tv-total .note', { hasText: '+3' }).waitFor();
+    for (const name of [a, giver]) await phones[name].locator('.hm-result', { hasText: '+3' }).waitFor();
+    await room.sleep(600);
+    await room.shot('harmony-reveal', { tv, giver: phones[giver], guesser: phones[a] });
+    await room.until(() => now().public.turn === 1 && now().public.phase === 'guess', 'the next clue', 15_000);
+    await endGame(room, 'harmony', 'Not this time');
+  },
+
+  async 'harmony for two'(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('harmony', { laps: 1 });
+    assert.equal(await phones.Host.getByText('How to play').count(), 0, 'there is only the one way');
+    /** Both write, then the first clue is guessed exactly. */
+    const first = async () => {
+      await room.until(() => now().public?.phase === 'write', 'the writing');
+      for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+      return guess();
+    };
+    const guess = async () => {
+      const giver = names[now().public.giver];
+      const other = Object.keys(phones).find((name) => name !== giver);
+      await room.act(other, { type: 'pin', at: room.secret(giver).secret });
+      await phones[other].getByRole('button', { name: 'Lock it in' }).click();
+      await room.until(() => now().public.phase === 'reveal', 'the reveal');
+      return [giver, other];
+    };
+    await room.start();
+    await tv.getByText('4 to win').waitFor();
+    const [giver, other] = await first();
+    for (const name of [giver, other]) await phones[name].locator('.hm-result', { hasText: '+5' }).waitFor();
+    await room.shot('harmony-two-reveal', { tv, giver: phones[giver], guesser: phones[other] });
+    await room.send('Host', { t: 'skip' });
+    assert.deepEqual(await guess(), [other, giver], 'the other way round');
+    await room.send('Host', { t: 'skip' });
+    await tv.getByText('You both win').waitFor();
+    await phones.Gus.getByText('You both win').waitFor();
+    await room.shot('harmony-two-won');
+
+    // Stopped before they got there, neither of them has won.
+    await phones.Host.getByRole('button', { name: 'Play again' }).click();
+    await room.until(() => now().public?.phase === 'write', 'the writing');
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    const giving = names[now().public.giver];
+    const { secret } = room.secret(giving);
+    await room.act(Object.keys(phones).find((name) => name !== giving), { type: 'pin', at: secret > 50 ? secret - 8 : secret + 8 });
+    await room.send('Host', { t: 'skip' });
+    await endGame(room, 'harmony-two', 'Not this time');
+    await phones.Gus.getByText('Not this time').waitFor();
+    assert.deepEqual(now().room.players.map((p) => p.wins), [1, 1]);
+  },
+
+  async 'harmony in teams'(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('harmony', { laps: 1 });
+    await phones.Host.getByRole('button', { name: 'Two teams' }).click();
+    await room.shot('harmony-teams-setup', { host: phones.Host });
+    await room.start();
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    const team = now().public.sides.find((side) => side.players.includes(now().public.giver)).players.map((id) => names[id]);
+    const giver = names[now().public.giver];
+    const mate = team.find((name) => name !== giver);
+    const rival = Object.keys(phones).find((name) => !team.includes(name));
+    await phones[rival].getByText(`Only ${mate} can guess this one`).waitFor();
+    assert.equal(await phones[rival].getByRole('slider').count(), 0);
+    await room.act(mate, { type: 'pin', at: room.secret(giver).secret });
+    await room.shot('harmony-teams-guess', { tv, giver: phones[giver], mate: phones[mate], rival: phones[rival] });
+    await phones[mate].getByRole('button', { name: 'Lock it in' }).click();
+    await tv.locator('.tv-score .note', { hasText: '+5' }).waitFor();
+    await phones[mate].locator('.hm-result', { hasText: '+5' }).waitFor();
+    assert.match(await phones[rival].locator('.hm-result').textContent(), /^\+5for .* & /);
+    await room.shot('harmony-teams-reveal', { tv, mate: phones[mate], rival: phones[rival] });
+    await endGame(room, 'harmony-teams', / & .* win$/);
+  },
+
+  /** Everyone for themselves, each with their own dial. */
+  async 'harmony solo'(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('harmony', { laps: 1 });
+    await phones.Host.getByRole('button', { name: 'Solo' }).click();
+    await room.start();
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    await room.until(() => now().public.phase === 'guess', 'the first clue');
+    const giver = names[now().public.giver];
+    const [a, b] = Object.keys(phones).filter((n) => n !== giver);
+    const { secret } = room.secret(giver);
+    const off = secret > 50 ? -1 : 1;
+    await phones[a].getByRole('slider').focus();
+    await phones[a].getByRole('slider').press('PageDown');
+    await room.until(() => room.secret(a).at === 40, 'the pin');
+    assert.equal(now().public.dial, undefined, 'nobody else hears about it');
+    await room.act(a, { type: 'pin', at: secret + off });
+    await room.act(b, { type: 'pin', at: secret + off * 12 });
+    await phones[a].getByRole('button', { name: 'Lock it in' }).click();
+    await phones[a].getByRole('button', { name: 'Locked in' }).waitFor();
+    assert.equal(await phones[a].locator('.dial.free').count(), 0);
+    await tv.locator('.tv-score.got', { hasText: a }).waitFor();
+    await room.shot('harmony-solo-guess', { tv, giver: phones[giver], locked: phones[a], other: phones[b] });
+    await phones[b].getByRole('button', { name: 'Lock it in' }).click();
+    await tv.locator('.dial-tags div', { hasText: a }).waitFor();
+    assert.equal(await tv.locator('.dial-ticks .zone-0').count(), 0, 'the guesses first');
+    assert.equal(await tv.locator('.tv-score .note', { hasText: '+' }).count(), 0);
+    await tv.locator('.tv-score', { hasText: `${a}+5` }).waitFor();
+    await tv.locator('.tv-score', { hasText: `${b}+1` }).waitFor();
+    // An ordinary name is there in full.
+    assert.ok(await tv.locator('.dial-tags div').evaluateAll((tags) => tags.every((tag) => tag.scrollWidth <= tag.clientWidth)));
+    await wordsUnderTheEnds(tv);
+    await phones[giver].getByText('for your clue').waitFor();
+    assert.equal(await phones[giver].locator('.hm-result b').textContent(), '+5', 'as much as whoever was closest');
+    await room.sleep(600);
+    await room.shot('harmony-solo-reveal', { tv, giver: phones[giver], guesser: phones[b] });
+    await endGame(room, 'harmony-solo', / tie$/);
+  },
+
   async 'joining late'(room) {
     const { page, phones, now, tv } = room;
     const code = tv.locator('#invite');
@@ -255,6 +456,28 @@ const tests = {
     await room.until(() => now().room.players.length === 2, 'Gus to go');
   },
 };
+
+/** What's at each end of Harmony's dial is right under that end, unless it's so long it has to go outwards. */
+async function wordsUnderTheEnds(page) {
+  const [first, last, ...words] = await page.locator('.dial').evaluate((dial) => {
+    const ticks = dial.querySelectorAll('.dial-ticks path');
+    return [ticks[0], ticks[ticks.length - 1], ...dial.querySelectorAll('.dial-end')].map((el) => {
+      // The words themselves, as the box round them can be wider.
+      const words = document.createRange();
+      words.selectNodeContents(el);
+      const { left, right, top, bottom, width } = (el.matches('.dial-end') ? words : el).getBoundingClientRect();
+      return { left, right, top, bottom, width, middle: (left + right) / 2 };
+    });
+  });
+  const centre = (first.middle + last.middle) / 2;
+  [first, last].forEach((tick, i) => {
+    const word = words[i];
+    const off = Math.abs(word.middle - tick.middle);
+    const long = Math.abs(centre - (i ? word.left : word.right)) < tick.width;
+    assert.ok(off < tick.width || long, `under its end, not ${off} away: ${JSON.stringify([tick, word])}`);
+    assert.ok(Math.abs(word.top - tick.bottom) < word.bottom - word.top, 'close under it');
+  });
+}
 
 /** Crosstiles on a touch screen: two fingers, one finger, the button and a tap. */
 async function zoomsTheBoard(room, phone) {
@@ -358,6 +581,36 @@ async function turnsTheMusicOff({ phones, tv, now, until, shot }) {
   await until(async () => (await heard()).length, 'the music to come back');
   assert.equal((await heard())[0].joined, true, 'part-way in, not from the top');
   await phones.Host.getByRole('button', { name: 'Keep playing' }).click();
+}
+
+/** Eight people together. Then everyone for themselves, with all their dials in the same place. The clue is as long as they come. */
+async function crowdTheDial(room) {
+  const { phones, now, tv } = room;
+  const write = async () => {
+    for (let clue = 0; clue < 2; clue++) for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Wombats wearing woolly mittens' });
+  };
+  await write();
+  await tv.getByText('Wombats').waitFor();
+  await room.shot('full-harmony-guess', { tv });
+  await room.send('Host', { t: 'end' });
+  await room.pick('harmony', { teams: 'solo' });
+  await room.start();
+  await room.until(() => now().public?.phase === 'write', 'the writing');
+  await write();
+  const giver = room.names[now().public.giver];
+  const { secret } = room.secret(giver);
+  for (const name of Object.keys(phones)) {
+    if (name === giver) continue;
+    await room.act(name, { type: 'pin', at: secret });
+    await room.act(name, { type: 'lock' });
+  }
+  await tv.locator('.dial.landed').waitFor();
+  await room.sleep(1500);
+  const boxes = await tv.locator('.dial-tags div').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
+  assert.equal(boxes.length, 7);
+  boxes.sort((x, y) => x[0] - y[0]);
+  assert.ok(boxes.every(([top], i) => !i || top >= boxes[i - 1][1] - 1), 'names on top of each other');
+  await room.shot('full-harmony-reveal', { tv });
 }
 
 /** The host stops the game from the menu, and everyone sees who won. */
@@ -489,6 +742,7 @@ describe('on the real pages', { concurrency: 3 }, () => {
       await room.tv.locator('#game > *').first().waitFor();
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
+      if (id === 'harmony') await crowdTheDial(room);
       await room.send('Host', { t: 'end' });
       if (room.now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
     }
@@ -497,7 +751,7 @@ describe('on the real pages', { concurrency: 3 }, () => {
 
   for (const [name, play] of Object.entries(tests)) {
     test(name, { timeout: 120_000 }, async (t) => {
-      const room = await openRoom(t, name.includes('teams') ? 3 : 2);
+      const room = await openRoom(t, name.includes('in teams') ? 3 : name.includes('for two') ? 1 : 2);
       try {
         await play(room);
       } catch (e) {

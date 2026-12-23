@@ -2,6 +2,7 @@ package com.castgame.engine
 
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
+import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -60,6 +61,18 @@ class SameOnThePagesTest {
         // The target lands, then there's a moment with everything showing.
         val landed = constant("games/countdown/tv.js", "SPIN_TO")
         assertTrue("The target is still spinning when the clock starts", landed <= Countdown.DEAL_MS - Countdown.DEALT_MS)
+    }
+
+    @Test
+    fun harmonysDialAndReveal() {
+        assertEquals(Harmony.LENGTH.toLong(), constant("games/harmony/dial.js", "LENGTH"))
+        assertEquals(Harmony.MAX_CLUE.toLong(), constant("games/harmony/player.js", "MAX_CLUE"))
+        assertEquals(Harmony.HOLD_MS, constant("games/harmony/player.js", "HOLD_MS"))
+        assertEquals("a spot is always on a mark", (Harmony.LENGTH / Harmony.MARK).toLong(), constant("games/harmony/dial.js", "TICKS"))
+        val zones = Harmony.ZONES.joinToString { (reach, points) -> "[$reach, $points]" }
+        assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())
+        val points = constant("games/harmony/common.js", "POINTS_MS")
+        assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
     }
 
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */

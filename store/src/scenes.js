@@ -30,7 +30,7 @@
     ].join(''),
 
     // The games, off the shelf in the app.
-    games: (s) => at('left:36px; top:266px', bit(s, s.games, { width: 468 })),
+    games: (s) => at('left:90px; top:250px', bit(s, s.games, { width: 360 })),
 
     // Just the phone, as big as it goes.
     phone: (s) => at('left:32px; top:216px', phone(on(s, { tall: 690, ...s.phone }), { width: 476 })),

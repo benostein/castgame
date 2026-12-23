@@ -88,9 +88,11 @@ class Room(
     /** Who the host has put on the second team. Kept from one game to the next, as people do. */
     private var secondTeam: Set<PlayerId> = emptySet()
 
-    /** The two teams, in the order people joined, or null if the picked game isn't being played in teams. */
-    private val teams: List<List<PlayerId>>?
-        get() = if (teamOption?.areOn(options, playing.size) == true) TeamOption.split(playing.map { it.id }, secondTeam) else null
+    /** Who's playing with whom, in the order people joined, or null if it's everyone for themselves. */
+    private val sides: List<List<PlayerId>>? get() = teamOption?.sides(options, playing.map { it.id }, secondTeam)
+
+    /** The two teams, or null if the picked game isn't being played in teams. */
+    private val teams: List<List<PlayerId>>? get() = sides?.takeIf { it.size == 2 }
 
     private val teamOption: TeamOption? get() = game?.options?.firstNotNullOfOrNull { it as? TeamOption }
 
@@ -265,7 +267,7 @@ class Room(
                 if (inGame) nextIn().forEach(::dealIn)
                 startRequirement()?.let { return it }
                 val order = playing.map { it.id }.shuffled(rng)
-                val sides = teams?.map { team -> order.filter { it in team } } ?: order.map { listOf(it) }
+                val sides = sides?.map { side -> order.filter { it in side } } ?: order.map { listOf(it) }
                 session = picked.create(order, options, rng, now, sides)
                 round++
                 rev++
@@ -359,7 +361,7 @@ class Room(
             else -> "room"
         })
         put("game", gameId?.let(::JsonPrimitive) ?: JsonNull)
-        put("options", options)
+        put("options", JsonObject(options + game?.options.orEmpty().associate { it.key to it.settled(options, playing.size) }))
         if (session == null) game?.let { putSetup(it) }
         put("round", round)
         // For the host's menu: who could be skipped, and whether ending now would leave a result.
@@ -408,7 +410,7 @@ class Room(
                 put("key", option.key)
                 put("label", option.label)
                 putJsonArray("choices") {
-                    for ((value, text) in option.choices) add(buildJsonArray { add(value); add(text) })
+                    for ((value, text) in option.choicesFor(playing.size)) add(buildJsonArray { add(value); add(text) })
                 }
             })
         }

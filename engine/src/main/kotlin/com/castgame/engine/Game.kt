@@ -29,7 +29,7 @@ interface GameDefinition {
 
     /**
      * [players] are in a random order. [sides] is who plays together, in the same order: one person
-     * each, unless this game can be played in teams and the host has turned them on.
+     * each, unless this game has a [TeamOption]. Then it can be two teams, or everyone on one side.
      */
     fun create(
         players: List<PlayerId>,
@@ -87,6 +87,9 @@ interface GameSession {
 
     val isOver: Boolean
 
-    /** Everyone who won, more than one for a tie or a team. Empty until it's over, or if nobody scored. */
+    /**
+     * Everyone who won, more than one for a tie or a team. Empty until it's over, if nobody scored, or if
+     * they were all playing together for a `target` (in the public view) and didn't get there.
+     */
     val winners: List<PlayerId>
 }

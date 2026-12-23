@@ -36,6 +36,7 @@
   <script type="module">
     import clock from '../games/countdown/tune.js';
     import waltz from '../games/crosstiles/tune.js';
+    import harmony from '../games/harmony/tune.js';
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
     import { arrange, createMusic } from '../shared/music.js';
@@ -60,11 +61,11 @@
 
     const GROUPS = [
       ['Someone did something', [
-        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer', 'play'],
-        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it. Countdown: the target, and who won the round', 'good'],
+        ['Play', 'Crosstiles: a word. Tile Heist: tiles claimed. Sketch It: a wrong guess or a new letter. Countdown: a letter, a number or an answer. Harmony: someone is done, and the guesses', 'play'],
+        ['Good play', 'Crosstiles: all seven. Tile Heist: a steal. Sketch It: got it. Countdown: the target, and who won the round. Harmony: the zones coming up, if somebody was close', 'good'],
         ['Joined', 'In the room, or while the code is up beside a game', 'join'],
         ['Game picked', 'On the join screen: one low knock, with the tune dropping back', 'pick'],
-        ['Next turn', "Any game but Tile Heist: low and very quiet", 'turn'],
+        ['Next turn', "Crosstiles, Sketch It and Countdown: low and very quiet", 'turn'],
         ['Your turn', 'On your phone only: one note, twice', 'nudge'],
       ]],
       ['The whole room: up to begin, down to end', [
@@ -126,6 +127,7 @@
       ['Sketch It, 60s', 'Easy going until the end', sketch, 60],
       ['Sketch It, the end', 'The last eighteen seconds', sketch, 80, 18],
       ['Crosstiles', 'Round and round, when turns are timed', waltz],
+      ['Harmony', 'Round and round, until everyone is done', harmony],
       ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
 
@@ -141,6 +143,7 @@
       ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
       ['Sketch It', 'One drawing, sped up', [[0, "Cat's go", 'turn'], [2.5, 'Cat picks a word', 'start'], [5, 'Bob guesses wrong', 'play'], [6.2, 'Dev guesses wrong', 'play'], [8, 'Another letter', 'play'], [9.5, 'Bob got it', 'good'], [12, 'Dev got it', 'good'], [13.2, 'Ann got it', 'good'], [13.8, 'The word', 'end']]],
       ['Countdown', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
+      ['Harmony', 'One clue, sped up', [[0, 'The clue', 'start'], [2, 'Ann is in', 'play'], [3.4, 'Bob is in', 'play'], [5, 'Everyone is in', 'end'], [5.7, 'The guesses', 'play'], [9.2, 'The zones', 'good']]],
       ['Crosstiles, out of time', 'A timed turn that runs out', [...ticks(0), [5, "Time's up", 'end'], [5.9, "Bob's turn", 'turn']]],
       ['Picking a game', 'Over the tune, which drops back for it', [[0, 'The join screen'], [5, 'A game is picked', 'pick'], [8, 'Another one instead', 'pick'], [10, 'Choosing who plays']], lobby],
       ['People arriving', 'Four people, then a game', [[0, 'Ann', 'join'], [1.8, 'Bob', 'join'], [2.5, 'Cat', 'join'], [4.6, 'Dev', 'join'], [7, 'A game starts', 'start']]],

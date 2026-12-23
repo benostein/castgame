@@ -41,6 +41,7 @@ class GameRulesTest {
         "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
+        "harmony" to Bot { me, public, private -> harmony(me, public, private) },
     )
 
     @Test
@@ -48,14 +49,16 @@ class GameRulesTest {
 
     @Test
     fun everyGameKeepsTheRulesFromStartToFinish() {
-        // Smallest and largest, then the same in teams if it has them.
+        // Smallest and largest, then the same for each way of splitting people up, if there's a choice.
         val sizes = games.flatMap { game ->
             val teams = game.options.firstNotNullOfOrNull { it as? TeamOption }
-            setOf(game.players.first, game.players.last).map { Triple(game, it, false) } +
-                teams?.let { setOf(it.minPlayers, it.minPlayers + 1, game.players.last).map { count -> Triple(game, count, true) } }.orEmpty()
+            setOf(game.players.first, game.players.last).map { Triple(game, it, null) } + teams?.choices.orEmpty().flatMap { (way) ->
+                val counts = game.players.filter { count -> count >= teams!!.minPlayers && teams.choicesFor(count).any { it.first == way } }
+                setOf(counts[0], counts[1], counts.last()).map { Triple(game, it, way) }
+            }
         }
-        for ((game, count, inTeams) in sizes) {
-            val room = started(game, count, inTeams)
+        for ((game, count, way) in sizes) {
+            val room = started(game, count, way)
             val sent = mutableSetOf<JsonObject>()
             var now = 0L
             var steps = 0
@@ -90,9 +93,9 @@ class GameRulesTest {
         assertEquals(about, session.isOver, public.getValue("over").jsonPrimitive.boolean)
         assertTrue(about, "paused" in public && "deadline" in public)
 
-        // Only a finished game that somebody scored in has winners.
+        // Only a finished game that somebody scored in has winners, and not always if it's against a target.
         if (session.isOver && session.hasScores) {
-            assertTrue(about, session.winners.isNotEmpty() && players.containsAll(session.winners))
+            assertTrue(about, (session.winners.isNotEmpty() || "target" in public) && players.containsAll(session.winners))
         } else {
             assertEquals(about, emptyList<String>(), session.winners)
         }
@@ -132,7 +135,7 @@ class GameRulesTest {
         assertTrue(about, stopped.isOver)
         assertNull(about, stopped.nextDeadline())
         assertNull(about, stopped.waitingOn)
-        assertEquals(about, stopped.hasScores, stopped.winners.isNotEmpty())
+        if ("target" !in public) assertEquals(about, stopped.hasScores, stopped.winners.isNotEmpty())
         assertFalse("$about: skipped a finished game", stopped.skip(now))
 
         // Anyone on the Wi-Fi can send anything. It never crashes, and being told no changes nothing.
@@ -166,7 +169,7 @@ class GameRulesTest {
         }
     }
 
-    private fun started(game: GameDefinition, count: Int, inTeams: Boolean): Room {
+    private fun started(game: GameDefinition, count: Int, way: JsonPrimitive?): Room {
         val room = Room("token", "hostkey", games, Random(count))
         val host = List(count) { i ->
             val joined = room.join("M".repeat(Room.MAX_NAME_LENGTH - 1) + i, null, if (i == 0) "hostkey" else null) as JoinResult.Joined
@@ -174,7 +177,7 @@ class GameRulesTest {
             joined.player
         }.first()
         assertNull(room.handle(host.id, buildJsonObject { put("t", "pick"); put("game", game.id) }, 0))
-        if (inTeams) assertNull(room.handle(host.id, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "two") }) }, 0))
+        if (way != null) assertNull(room.handle(host.id, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", way) }) }, 0))
         assertNull(room.handle(host.id, buildJsonObject { put("t", "start") }, 0))
         return room
     }
@@ -259,6 +262,27 @@ class GameRulesTest {
             }
             else -> null
         }
+    }
+
+    /** Swaps the first dial and writes a clue. Everyone says the middle, on their own dial or one between them. */
+    private fun harmony(me: String, public: JsonObject, private: JsonObject): JsonObject? = when (public.text("phase")) {
+        "write" -> when {
+            "spot" !in private -> null
+            private.text("written") == "0" && private.text("canSwap") == "true" -> move("swap")
+            else -> move("clue") { put("text", "Zzz") }
+        }
+        "guess" -> {
+            val giver = public.text("giver")!!
+            val team = public["sides"]?.jsonArray?.map { side -> side.jsonObject.getValue("players").jsonArray.map { it.jsonPrimitive.content } }?.first { me in it }
+            val ready = public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }
+            when {
+                me == giver || ready || team?.contains(giver) == false -> null
+                "at" in private -> move("lock")
+                "dial" in public -> move("lock") { put("at", 50) }
+                else -> move("pin") { put("at", 50); put("held", true) }
+            }
+        }
+        else -> null
     }
 
     private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }

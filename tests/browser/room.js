@@ -14,7 +14,11 @@ const SERVER = join(root, 'server/build/install/server/bin/server');
 // One at a time: two looking for a free port at once would both find the same one.
 let starting = Promise.resolve();
 const serve = () => {
-  const mine = starting.then(startServer);
+  const mine = starting.then(() => startServer().catch((e) => {
+    // Another checkout's tests can still get to the port first. The next one along will be free.
+    if (!/Address already in use/.test(e.message)) throw e;
+    return startServer();
+  }));
   starting = mine.catch(() => {});
   return mine;
 };
@@ -34,7 +38,7 @@ async function startServer() {
     server.stdout.on('data', read);
     server.stderr.on('data', read);
     server.on('error', fail);
-    server.on('exit', () => fail(new Error(`The dev server stopped. Has it been built?\n${out}`)));
+    server.on('close', () => fail(new Error(`The dev server stopped. Has it been built?\n${out}`)));
   });
   return { url, stop };
 }

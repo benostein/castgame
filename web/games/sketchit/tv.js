@@ -3,8 +3,8 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { createClockBar, createScoreRows, playerOf, podium, teamName } from '../../shared/ui.js';
-import { blanksWidth, guessers, loadStyle, refill, renderBlanks, standings } from './common.js';
+import { createClockBar, createScoreRows, playerOf, podium, refill, standings, teamName } from '../../shared/ui.js';
+import { blanksWidth, guessers, loadStyle, renderBlanks } from './common.js';
 import tune from './tune.js';
 
 // The word is on one line, so it's smaller when it's long. In vh.

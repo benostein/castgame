@@ -7,14 +7,15 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Rota
 import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
+import com.castgame.engine.score
 import com.castgame.engine.sketch.Drawing
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.string
-import com.castgame.engine.withTheMost
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -160,15 +161,9 @@ class SketchItSession internal constructor(
     var state: SketchState = state
         private set
 
-    /** Whoever's turn it is, with those they're drawing with: in teams, the two take turns. */
-    private val drawing: List<PlayerId> get() = if (state.teams.isEmpty()) state.order else state.teams[state.turn % state.teams.size]
-    private val drawer: PlayerId
-        get() = drawing[(if (state.teams.isEmpty()) state.turn else state.turn / state.teams.size) % drawing.size]
-    private val guessers: List<PlayerId> get() = drawing - drawer
-
-    /** Teams get the same number of drawings, so in a smaller one people come round again sooner. */
-    private val turns: Int
-        get() = state.laps * if (state.teams.isEmpty()) state.order.size else state.teams.size * state.teams.maxOf { it.size }
+    private val rota = Rota(state.order, state.teams, state.laps)
+    private val drawer: PlayerId get() = rota.person(state.turn)
+    private val guessers: List<PlayerId> get() = rota.group(state.turn) - drawer
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
@@ -176,15 +171,7 @@ class SketchItSession internal constructor(
 
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 
-    override val winners: List<PlayerId>
-        get() {
-            if (!isOver || !hasScores) return emptyList()
-            if (state.teams.isEmpty()) return state.order.withTheMost(state.scores)
-            val most = state.teams.maxOf(::teamScore)
-            return state.teams.filter { teamScore(it) == most }.flatten()
-        }
-
-    private fun teamScore(team: List<PlayerId>): Int = team.sumOf(state.scores::getValue)
+    override val winners: List<PlayerId> get() = if (isOver && hasScores) rota.ahead(state.scores) else emptyList()
 
     /** How long the current phase lasts in all, in ms. */
     private val phaseMs: Long
@@ -335,7 +322,7 @@ class SketchItSession internal constructor(
     }
 
     internal fun startTurn(turn: Int, now: Long) {
-        if (turn >= turns) return finish(now)
+        if (turn >= rota.turns) return finish(now)
         val offered = offer()
         state = state.copy(
             turn = turn,
@@ -395,7 +382,7 @@ class SketchItSession internal constructor(
         val s = state
         put("phase", s.phase.name.lowercase())
         put("turn", s.turn)
-        put("turns", turns)
+        put("turns", rota.turns)
         put("drawer", if (isOver) JsonNull else JsonPrimitive(drawer))
         put("aloud", s.aloud)
         putClock(s.clock, phaseMs)
@@ -421,7 +408,7 @@ class SketchItSession internal constructor(
         }
         // Shaped as Tile Heist's are. Left out if there aren't any.
         if (s.teams.isNotEmpty()) putJsonArray("sides") {
-            for (team in s.teams) add(buildJsonObject { putStrings("players", team); put("score", teamScore(team)) })
+            for (team in s.teams) add(buildJsonObject { putStrings("players", team); put("score", team.score(s.scores)) })
         }
         put("over", isOver)
         if (isOver) {

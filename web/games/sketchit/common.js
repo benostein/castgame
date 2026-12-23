@@ -1,7 +1,7 @@
 // Bits of Sketch It that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
-import { addStyle, ranked } from '../../shared/ui.js';
+import { addStyle, playingWith } from '../../shared/ui.js';
 
 /** Adds the Sketch It and drawing kit stylesheets to the page, once each. */
 export function loadStyle() {
@@ -28,26 +28,6 @@ export function renderBlanks(el, blanks) {
   }));
 }
 
-/**
- * Like `fill`, except that whatever's there already and hasn't changed stays where it is. Every line
- * drawn is an update, and an element put back in the page plays its entrance again.
- */
-export function refill(el, ...children) {
-  let at = el.firstChild;
-  const dropUntil = (end) => { while (at !== end) { const gone = at; at = at.nextSibling; gone.remove(); } };
-  for (const child of children.flat().filter(Boolean)) {
-    let same = at;
-    while (same && !same.isEqualNode(child)) same = same.nextSibling;
-    if (same) {
-      dropUntil(same);
-      at = same.nextSibling;
-    } else {
-      el.insertBefore(child, at);
-    }
-  }
-  dropUntil(null);
-}
-
 /** Hidden letters in the blanks, for "6 letters". */
 export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;
@@ -57,10 +37,4 @@ export function letterCount(blanks) {
 export const blanksWidth = (blanks) => [...blanks].reduce((sum, ch) => sum + (ch === '_' || /\p{L}/u.test(ch) ? 1.02 : 0.6), 0);
 
 /** Who can guess: everyone but the drawer or, in teams, the rest of the drawer's team. */
-export function guessers(pub) {
-  const team = pub.sides?.find((side) => side.players.includes(pub.drawer));
-  return (team ? team.players : pub.players.map((p) => p.id)).filter((id) => id !== pub.drawer);
-}
-
-/** Everyone's scores, or the two teams', best first. */
-export const standings = (pub) => ranked(pub.sides || pub.players);
+export const guessers = (pub) => playingWith(pub, pub.drawer);

@@ -1,7 +1,7 @@
 // Bits of Countdown that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
-import { addStyle, listNames, msLeft, namesFor, ranked } from '../../shared/ui.js';
+import { addStyle, listNames, namesFor, phaseAge, ranked } from '../../shared/ui.js';
 
 // The reveal on the TV: a beat, then the answers one at a time, then another beat before the points go
 // up. Countdown.kt leaves the same time for each, so change both together.
@@ -13,19 +13,13 @@ export const ROUND_NAMES = { letters: 'Letters', numbers: 'Numbers', conundrum: 
 
 export const loadStyle = () => addStyle(new URL('./countdown.css', import.meta.url));
 
-/** How long the reveal has been going. A paused one has nothing left to wait for. */
-function revealAge(state) {
-  const p = state.public;
-  return p.deadline ? p.time - msLeft(state) : Infinity;
-}
-
 /** True once the TV has shown every answer. Until then nobody's phone or score gives it away. */
 export function revealed(state) {
   const p = state.public;
   if (p.phase !== 'reveal') return true;
   // The conundrum is over the moment someone gets it: there's nothing to build up to.
   if (p.round === 'conundrum') return true;
-  return revealAge(state) >= LEAD_MS + p.answers.length * ANSWER_MS + SETTLE_MS;
+  return phaseAge(state) >= LEAD_MS + p.answers.length * ANSWER_MS + SETTLE_MS;
 }
 
 /** When the TV gets to each answer and then to who won, by the host's clock. */
@@ -38,7 +32,7 @@ export function revealTimes(p) {
 export function answersShown(state) {
   const p = state.public;
   if (p.phase !== 'reveal' || p.round === 'conundrum') return 0;
-  return Math.max(0, Math.min(p.answers.length, Math.floor((revealAge(state) - LEAD_MS) / ANSWER_MS) + 1));
+  return Math.max(0, Math.min(p.answers.length, Math.floor((phaseAge(state) - LEAD_MS) / ANSWER_MS) + 1));
 }
 
 /** Players with the scores it's fair to show right now, best first. Ties keep the picking order. */

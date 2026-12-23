@@ -9,8 +9,10 @@
 import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { createStatusBar, createWarning, nameFor, playerOf, scoreList, teamName, twoTap, watchingLine, winnersTitle } from '../../shared/ui.js';
-import { guessers, letterCount, loadStyle, refill, renderBlanks, standings } from './common.js';
+import {
+  createStatusBar, createWarning, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap, watchingLine, winnersTitle,
+} from '../../shared/ui.js';
+import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 

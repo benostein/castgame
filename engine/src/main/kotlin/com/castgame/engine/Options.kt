@@ -25,6 +25,13 @@ open class GameOption<T : Any>(
 
     val defaultJson: JsonPrimitive get() = json(default)
 
+    /** The choices there are with this many people. */
+    internal open fun choicesFor(players: Int): List<Pair<JsonPrimitive, String>> = choices
+
+    /** What it comes to with this many people: the default, if what's been chosen takes more of them. */
+    internal fun settled(options: JsonObject, players: Int): JsonPrimitive =
+        json(of(options)).takeIf { value -> choicesFor(players).any { it.first == value } } ?: defaultJson
+
     /** What it's set to in [options], or the default if that's missing or isn't a choice. */
     fun of(options: JsonObject): T = values.firstOrNull { json(it.first) == options[key] }?.first ?: default
 

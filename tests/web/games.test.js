@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
+import { dialColour, dialView, overTitle, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
+import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
@@ -67,6 +69,16 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('countdown', null, { index: 0, phase: 'pick' }), ['start']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'reveal' }, { index: 1, phase: 'pick' }), ['turn']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
+  const guess = { turn: 0, phase: 'guess', ready: [] };
+  assert.deepEqual(await sounds('harmony', null, { turn: 0, phase: 'write', ready: [] }), ['start']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'write', ready: ['a', 'b'] }, guess), ['start']);
+  assert.deepEqual(await sounds('harmony', guess, { ...guess, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('harmony', guess, { ...guess }), [], 'someone moved a pin');
+  assert.deepEqual(await sounds('harmony', guess, { turn: 0, phase: 'reveal' }), ['end']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'reveal' }, { ...guess, turn: 1 }), ['start']);
+  assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'reveal' }, { over: true }), ['win']);
+  assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: ['a', 'b'] }), ['win']);
+  assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: [] }), ['end'], 'they did not get there');
 });
 
 test('Countdown can be heard turning things over', async () => {
@@ -85,7 +97,7 @@ const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).de
 const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
 
 test('music only plays while the clock is running', async () => {
-  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play']]) {
+  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess']]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
     assert.equal(music({ phase, paused: true }).on, false, id);
@@ -110,7 +122,7 @@ test('tunes that end with the clock fill it exactly, at close to their own speed
 
 test('every note in every tune can be played, in its own part and under the winner', async () => {
   const winner = 10 ** (SOUNDS.win.level / 20);
-  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'crosstiles', 'sketchit', 'tileheist'].map(tuneOf))]) {
+  for (const tune of [lobbyTune, ...await Promise.all(games.map(tuneOf))]) {
     for (const [name, { beats: long, lines }] of Object.entries(tune.parts)) {
       for (const line of lines) {
         for (const [at, note] of hits(line, long)) {
@@ -166,4 +178,89 @@ test('Tile Heist says which side won, whether or not it\'s a team', () => {
   assert.equal(title(null, [1], ['a', 'c'], ['b', 'd']), 'Bob & Di win');
   assert.equal(title('d', [0, 1], ['a', 'c'], ['b', 'd']), 'You & Bob and Ann & Cy tie');
   assert.equal(title('a', [], ['a'], ['b']), 'Nobody scored');
+});
+
+/** Harmony on the TV, part-way through a reveal: Bob gave the clue, Ann was spot on and Cy was well off. */
+const ringing = (age, more = {}) => ({
+  clockOffset: 0, room: { players: [['a', 'Ann'], ['b', 'Bob'], ['c', 'Cy']].map(([id, name], colour) => ({ id, name, colour })) },
+  public: {
+    phase: 'reveal', time: 9000, deadline: Date.now() + 9000 - age, giver: 'b', top: 'Up', bottom: 'Down', spot: 40, points: 5,
+    pins: [{ id: 'a', at: 41, points: 5 }, { id: 'c', at: 55, points: 1 }],
+    players: [{ id: 'a', score: 10 }, { id: 'b', score: 15 }, { id: 'c', score: 9 }], ...more,
+  },
+});
+/** The same with everyone sharing a dial, which they left at 46. */
+const sharing = (more) => ({ pins: undefined, dial: 46, points: 3, sides: [{ players: ['a', 'b', 'c'], score: 16 }], target: 12, ...more });
+
+test('Harmony shows the guesses, then the spot, then the points', async () => {
+  const shows = (age, more) => { const { spot, pins } = dialView(ringing(age, more)); return [pins.length, spot]; };
+  assert.deepEqual(shows(0), [0, null]);
+  assert.deepEqual(shows(1000), [2, null]);
+  assert.deepEqual(shows(2300), [2, 40], 'on its way there');
+  assert.ok(dialView(ringing(2700)).wind > 1400);
+  assert.equal(dialView(ringing(4300)).wind, 0);
+  assert.deepEqual(shows(0, { deadline: null }), [2, 40], 'paused: nothing left to wait for');
+  const scores = (age, more) => harmonyScores(ringing(age, more)).map((e) => [e.id ?? e.players.join(''), e.score, e.gain]);
+  assert.deepEqual(scores(3000), [['b', 10, 0], ['c', 8, 0], ['a', 5, 0]]);
+  assert.deepEqual(scores(5100), [['b', 15, 5], ['a', 10, 5], ['c', 9, 1]]);
+  const { cues } = await import(new URL('harmony/tv.js', folder));
+  const heard = (more) => { const p = ringing(0, more).public; return cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]); };
+  assert.deepEqual(heard(), [['play', 700], ['good', 4200]]);
+  assert.deepEqual(heard({ points: 1 }), [['play', 700], ['play', 4200]], 'nobody was close');
+  assert.deepEqual(heard({ pins: [], points: 0 }), [['play', 4200]]);
+  assert.deepEqual(heard(sharing()), [['good', 4200]]);
+  assert.deepEqual(cues(ringing(0, { deadline: null }).public), [], 'paused');
+});
+
+test("Harmony's dial shows a guess where it was left", () => {
+  const view = (more, you) => { const { at, rest, names } = dialView({ ...ringing(4300, more), you }); return [at, rest, names]; };
+  assert.deepEqual(view(), [null, null, true], 'on the TV it goes to the spot, with everyone round it');
+  assert.deepEqual(view({}, 'a'), [41, null, false], 'on your phone it stays with yours');
+  assert.deepEqual(view({}, 'b'), [null, null, false], 'and the clue giver has none');
+  for (const you of [undefined, 'a', 'b']) assert.deepEqual(view(sharing(), you), [46, 50, false]);
+  assert.deepEqual(view(sharing({ dial: 0 })), [0, 50, false]);
+  assert.deepEqual(view(sharing({ dial: undefined })), [null, 50, false], 'nobody touched it');
+
+  const state = ringing(0, sharing());
+  assert.equal(dialColour(state, 'a'), '', "everyone's");
+  assert.equal(dialColour(ringing(0), 'c'), 'seat-2', 'your own');
+  const teams = ringing(0, sharing({ target: undefined, sides: [{ players: ['c'] }, { players: ['a', 'b'] }] }));
+  assert.equal(dialColour(teams, 'c'), 'seat-0', "the clue giver's team's");
+  assert.deepEqual(harmonyScores(ringing(5100, sharing())).map((e) => [e.score, e.gain]), [[16, 3]]);
+  assert.deepEqual(harmonyScores(ringing(3000, sharing())).map((e) => [e.score, e.gain]), [[13, 0]]);
+});
+
+test('playing Harmony together, everyone wins or nobody does', () => {
+  const title = (more) => overTitle(ringing(0, { over: true, ...more }));
+  assert.equal(title(sharing({ winners: ['a', 'b', 'c'] })), 'Everyone wins');
+  assert.equal(title(sharing({ winners: [] })), 'Not this time');
+  assert.equal(title({ ...sharing({ winners: ['a', 'b'] }), players: [{ id: 'a' }, { id: 'b' }] }), 'You both win');
+  assert.equal(title({ winners: ['b'] }), 'Bob wins');
+  assert.equal(title({ sides: [{ players: ['a', 'b'] }, { players: ['c'] }], winners: ['a', 'b'] }), 'Ann & Bob win');
+});
+
+test('the zones on a dial are the same either side', () => {
+  assert.deepEqual([40, 43, 44, 49, 50, 57, 58, 37, 31, 22].map((at) => zoneAt(ZONES, at, 40)), [0, 0, 1, 1, 2, 2, -1, 0, 1, -1]);
+});
+
+test('names round a dial never overlap and stay by their marks', () => {
+  assert.deepEqual(spread([], 10, 0, 100), []);
+  assert.deepEqual(spread([80, 20], 10, 0, 100), [80, 20], 'plenty of room');
+  assert.deepEqual(spread([50, 50], 10, 0, 100), [45, 55], 'shared out either side');
+  assert.deepEqual(spread([0, 0, 0], 10, 0, 100), [0, 10, 20], 'kept in the room there is');
+  assert.deepEqual(spread([100, 99], 10, 0, 100), [100, 90]);
+  for (const crowd of [Array(8).fill(97), [1, 2, 3, 50, 51, 52, 98, 99], [30, 10, 31, 12, 90, 11, 29, 9]]) {
+    const places = spread(crowd, 11, 0, 100).sort((a, b) => a - b);
+    assert.ok(places[0] >= 0 && places[7] <= 100.001, `${places}`);
+    assert.ok(places.every((at, i) => !i || at - places[i - 1] >= 10.999), `${places}`);
+  }
+});
+
+test('a finger turns the dial to where it is, and past the end is the end', () => {
+  assert.equal(turnedTo(0, -1), 50, 'straight up');
+  assert.equal(turnedTo(-1, 1), 0);
+  assert.equal(turnedTo(1, 1), 100);
+  assert.equal(turnedTo(-1, 0), 17);
+  assert.equal(turnedTo(-0.1, 1), 0, 'in the gap, nearer the start');
+  assert.equal(turnedTo(0.1, 1), 100);
 });

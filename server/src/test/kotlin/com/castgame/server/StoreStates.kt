@@ -18,6 +18,11 @@ import com.castgame.engine.crosstiles.CrosstilesState
 import com.castgame.engine.crosstiles.Layout
 import com.castgame.engine.crosstiles.Rack
 import com.castgame.engine.crosstiles.emptyBoard
+import com.castgame.engine.harmony.BundledLines
+import com.castgame.engine.harmony.Card
+import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.harmony.HarmonyState
+import com.castgame.engine.harmony.Line
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -39,6 +44,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
+import com.castgame.engine.harmony.Phase as HarmonyPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
 
@@ -74,6 +80,7 @@ private class StoreStates(private val store: File) {
         sketchSnail()
         tileHeist()
         countdown()
+        harmony()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -232,6 +239,29 @@ private class StoreStates(private val store: File) {
         keep("Leo", "THING")
         table.pass(5_000)
         table.save("countdown")
+    }
+
+    /** Gran's clue, just after the zones have come up. They were close. */
+    private fun harmony() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val order = listOf("Leo", "Maya", "Gran", "Dad").map(table::id)
+        val card = Card(Line("Breakfast", "Punishment"), spare = null, spot = 62, clue = "Cold baked beans")
+        val state = HarmonyState(
+            order = order,
+            guessMs = 60_000,
+            laps = 2,
+            scores = mapOf("Leo" to 5, "Maya" to 3, "Gran" to 0, "Dad" to 0).mapKeys { table.id(it.key) },
+            sides = listOf(order),
+            phase = HarmonyPhase.GUESS,
+            cards = List(order.size * 2) { card },
+            turn = 2,
+            clock = Clock.start(table.now, 60_000),
+        )
+        table.start(Harmony(BundledLines.load()), Json.encodeToString(HarmonyState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "pin"); put("at", 55) })
+        for (who in listOf("Maya", "Dad", "Leo")) table.act(who, buildJsonObject { put("type", "lock"); put("at", 55) })
+        table.pass(6_000)
+        table.save("harmony")
     }
 
     /** A word on the Crosstiles board. */

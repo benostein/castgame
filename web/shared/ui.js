@@ -15,6 +15,26 @@ export function addStyle({ href }, onLoad) {
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/**
+ * Like `fill`, except that whatever's there already and hasn't changed stays where it is. Every line
+ * drawn is an update, and an element put back in the page plays its entrance again.
+ */
+export function refill(el, ...children) {
+  let at = el.firstChild;
+  const dropUntil = (end) => { while (at !== end) { const gone = at; at = at.nextSibling; gone.remove(); } };
+  for (const child of children.flat().filter(Boolean)) {
+    let same = at;
+    while (same && !same.isEqualNode(child)) same = same.nextSibling;
+    if (same) {
+      dropUntil(same);
+      at = same.nextSibling;
+    } else {
+      el.insertBefore(child, at);
+    }
+  }
+  dropUntil(null);
+}
+
 /** Restarts a one-shot CSS animation on an element that's already on screen. */
 export function replay(el, cls) {
   el.classList.remove(cls);
@@ -44,6 +64,15 @@ export const teamColour = (state, ids) => playerOf(state, ids[0]).colour;
 /** Best first, each with `i`, its place in the list it came from. Ties stay in that order. */
 export const ranked = (list, score = (it) => it.score) =>
   list.map((it, i) => ({ ...it, i })).sort((a, b) => score(b) - score(a) || a.i - b.i);
+
+/** Everyone's scores, or the two teams', best first. */
+export const standings = (pub) => ranked(pub.sides || pub.players);
+
+/** Everyone playing with `id`: the rest of their team or, if there aren't any, everyone else. */
+export function playingWith(pub, id) {
+  const team = pub.sides?.find((side) => side.players.includes(id));
+  return (team ? team.players : pub.players.map((p) => p.id)).filter((other) => other !== id);
+}
 
 /** A score for display. They can go below zero, so this has a proper minus sign. */
 export const points = (n) => (n < 0 ? `−${-n}` : String(n));
@@ -130,7 +159,7 @@ const SCORE_ROW_MOST = 8.4;
  * Everyone's scores on the TV, beside a board. Rows are built once per line-up and then moved, so they
  * slide when someone overtakes. `update` takes them in the order to show them:
  *   ids     whose row it is: one person, or a team
- *   score
+ *   score   left out if it isn't theirs alone
  *   note    something short after the name, like what they just got
  *   active  it's their turn
  *   got     a tick where the dot was
@@ -167,7 +196,7 @@ export function createScoreRows() {
         // A team is one row for several people, so there's no one count to show.
         fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
         extra.textContent = note;
-        total.textContent = points(score);
+        total.textContent = score == null ? '' : points(score);
       });
     },
   };
@@ -205,6 +234,9 @@ const LOW_SECONDS = 10;
 /** What's left on the game's clock. 0 if it isn't running. */
 export const msLeft = (state) =>
   (state.public.deadline ? Math.max(0, state.public.deadline - (Date.now() + state.clockOffset)) : 0);
+
+/** How long this phase has been going, in ms, to show things one after another. A paused one has nothing left to wait for. */
+export const phaseAge = (state) => (state.public.deadline ? state.public.time - msLeft(state) : Infinity);
 
 /**
  * The line along the top of a game on a phone: what's going on, and the time left. `say` can take a
