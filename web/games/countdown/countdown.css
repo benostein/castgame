@@ -107,18 +107,18 @@
 
 /* ---------- TV ---------- */
 
-.cd-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 6vh; }
+.cd-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
 .cd-tv-layout { position: relative; display: flex; flex-direction: column; align-items: center; height: 100%; }
 
-.cd-tv-status { position: absolute; top: 0; left: 0; font-size: 3.4vh; line-height: 1.2; color: var(--text-2); }
+.cd-tv-status { position: absolute; top: 0; left: 0; font-size: var(--tv-small); line-height: 1.2; color: var(--text-2); }
 
 .cd-tv-clock { position: relative; flex: none; width: 22vh; height: 22vh; }
 .cd-tv-clock svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
 .cd-tv-clock circle { fill: none; stroke-width: 7; }
 .cd-tv-clock .track { stroke: var(--surface-2); }
 .cd-tv-clock .hand { stroke: var(--accent); transition: stroke-dashoffset 200ms linear; }
-.cd-tv-clock span { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 8.4vh; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cd-tv-clock.paused span { font-size: 3.8vh; }
+.cd-tv-clock span { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: var(--tv-clock); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cd-tv-clock.paused span { font-size: var(--tv-text); }
 .cd-tv-clock.low .hand { stroke: var(--danger); }
 .cd-tv-clock.low span { color: var(--danger); }
 
@@ -135,7 +135,7 @@
 .cd-tv .cd-tile.fresh { animation-duration: 420ms; }
 /* Takes no room until the reveal, so the tiles sit dead centre whether or not there's a note. */
 .cd-tv-below { flex: none; width: 100%; height: 0; }
-.cd-tv-note { margin: 0; padding-top: 3vh; font-size: 3.8vh; line-height: 1.2; color: var(--text-2); }
+.cd-tv-note { margin: 0; padding-top: 3vh; font-size: var(--tv-text); line-height: 1.2; color: var(--text-2); }
 
 /* Time's up: the tiles go to the top, and the answers get everything under them. */
 .reveal .cd-tv-middle { padding-top: 8vh; }
@@ -143,25 +143,25 @@
 .reveal .cd-tv-below { flex: 1; min-height: 0; height: auto; display: flex; align-items: center; justify-content: center; }
 .cd-tv-answer, .cd-tv-outcome { animation: cd-rise 900ms var(--ease-out) backwards; }
 .cd-tv-answer > * { display: block; }
-.cd-tv-answer .name { font-size: 5vh; font-weight: 500; color: var(--seat); }
+.cd-tv-answer .name { font-size: var(--tv-heading); font-weight: 500; color: var(--seat); }
 .cd-tv-answer b { font-size: 12vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.cd-tv-answer .how { font-size: 3.8vh; color: var(--text-2); }
+.cd-tv-answer .how { font-size: var(--tv-text); color: var(--text-2); }
 .cd-tv .wrong { color: var(--text-2); text-decoration: line-through; }
 
-.cd-tv-result { font-size: 6.4vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+.cd-tv-result { font-size: var(--tv-title); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 /* A beat behind who won, so that gets its moment first. */
 .cd-tv-lesson { margin-top: 5vh; animation: cd-rise 900ms 1800ms var(--ease-out) backwards; }
-.cd-tv-lesson h3 { margin: 0 0 1vh; font-size: 3.2vh; font-weight: 500; color: var(--text-2); }
+.cd-tv-lesson h3 { margin: 0 0 1vh; font-size: var(--tv-small); font-weight: 500; color: var(--text-2); }
 .cd-tv-lesson b { font-size: 7vh; font-weight: 600; line-height: 1.2; }
-.cd-tv-lesson p { max-width: 130vh; margin: 1vh auto 0; font-size: 3.4vh; color: var(--text-2); text-wrap: balance; }
-.cd-tv-lesson .steps span { display: inline-block; margin: 0.6vh 1.6vh 0; font-size: 3.6vh; font-variant-numeric: tabular-nums; }
+.cd-tv-lesson p { max-width: 130vh; margin: 1vh auto 0; font-size: var(--tv-small); color: var(--text-2); text-wrap: balance; }
+.cd-tv-lesson .steps span { display: inline-block; margin: 0.6vh 1.6vh 0; font-size: var(--tv-text); font-variant-numeric: tabular-nums; }
 
 /* A card each. JS sets the widths, so two people or eight fill the row evenly. */
 .cd-tv-scores { position: relative; flex: none; height: 15vh; }
 .cd-tv-score { position: absolute; top: 0; left: 0; height: 15vh; padding: 0 1vh; display: flex; flex-direction: column; justify-content: center; border-radius: 2vh; background: var(--surface); text-align: center; transition: transform 500ms var(--ease-in-out); }
 .cd-tv-score .dot { flex: none; width: 1.8vh; height: 1.8vh; margin-right: 1vh; border-radius: 50%; background: var(--seat); }
 .cd-tv-score .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-tv-score .who { display: flex; align-items: center; justify-content: center; font-size: 2.9vh; }
+.cd-tv-score .who { display: flex; align-items: center; justify-content: center; font-size: var(--tv-small); }
 .cd-tv-score .points { font-size: 6.4vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 /* Got an answer: a tick where the dot was. */
 .cd-tv-score .icon { display: none; width: 3.4vh; height: 3.4vh; margin-right: 0.6vh; color: var(--good); stroke-width: 3.5; }

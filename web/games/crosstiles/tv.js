@@ -1,7 +1,7 @@
 // Crosstiles on the TV: the board, whose turn it is, the scores and the last move.
 
-import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
-import { playerOf, points, ranked, replay, resultTitle, winsTag } from '../../shared/ui.js';
+import { h } from '../../shared/client.js';
+import { createClockBar, createScoreRows, playerOf, ranked, replay, resultTitle } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
 import tune from './tune.js';
 
@@ -28,61 +28,43 @@ export const music = (p) => (p.timer ? { tune, on: Boolean(p.deadline) && !p.pau
 export function mount(root) {
   let state = null;
   let ticker = 0;
-  let lineUp = '';
   let turnKey = null;   // what the turn line last said, so it only animates when that changes
   let moveKey = null;   // which move the last-move panel shows
   const shownScores = new Map();
 
   loadStyle();
   const board = createBoard();
-  const turn = h('div.ct-tv-turn');
-  const players = h('div.ct-tv-players');
-  const status = h('div.ct-tv-status');
-  const move = h('div.ct-tv-move');
-  root.append(h('div.ct.ct-tv', board.el, h('div.ct-side', turn, players, status, move)));
+  const turn = h('div.tv-heading');
+  const clock = createClockBar();
+  const scores = createScoreRows();
+  const move = h('div.ct-tv-move.tv-latest');
+  root.append(h('div.ct.ct-tv.tv-split', board.el, h('div.tv-side', turn, clock.el, scores.el, move)));
 
   const player = (id) => playerOf(state, id);
 
-  function renderStatus() {
+  function renderClock() {
     const p = state.public;
-    const left = p.deadline && !p.over ? secondsLeft(p.deadline, state.clockOffset) : null;
-    status.replaceChildren(...[
-      h('span', p.over ? '' : tilesLeft(p.bag).join(' ')),
-      p.paused ? h('span.timer', 'Paused')
-        : left != null && h(`span.timer${left <= 10 ? '.low' : ''}`, formatTime(left)),
-    ].filter(Boolean));
+    clock.el.hidden = p.over;
+    clock.show(state, { timed: p.paused || Boolean(p.deadline), note: tilesLeft(p.bag).join(' ') });
   }
 
-  /** Rows are built once per line-up and then updated, so the turn highlight can fade across. */
-  function renderPlayers() {
+  function renderScores() {
     const p = state.public;
-    const key = p.players.map((entry) => entry.id).join(',');
-    if (key !== lineUp) {
-      lineUp = key;
-      players.replaceChildren(...p.players.map((entry) =>
-        h('div.ct-tv-player', { 'data-id': entry.id }, h('span.dot'), h('span.name'), h('span.won'), h('span.note'), h('span.points'))));
-    }
-    // When the game's over the list is a podium: highest score first.
-    const rank = ranked(p.players).map((entry) => entry.id);
-    for (const entry of p.players) {
-      const who = player(entry.id);
-      const row = players.querySelector(`[data-id="${entry.id}"]`);
-      const active = !p.over && p.turn === entry.id;
-      row.className = `ct-tv-player seat-${who.colour}${active ? ' active' : ''}${who.connected === false ? ' away' : ''}`;
-      row.style.order = p.over ? String(rank.indexOf(entry.id)) : '';
-      row.children[1].textContent = who.name;
-      fill(row.children[2], p.over && winsTag(who));
-      row.children[3].textContent = p.over && entry.adjustment ? signed(entry.adjustment)
-        : who.connected === false ? 'away' : '';
-      row.children[4].textContent = points(entry.score);
-      const was = shownScores.get(entry.id);
-      if (was != null && entry.score > was) {
-        replay(row.children[4], 'pop');
-        const gain = h('span.gain', `+${entry.score - was}`);
+    // In the order they play until the game's over, then highest first.
+    scores.update(state, (p.over ? ranked(p.players) : p.players).map(({ id, score, adjustment }) => ({
+      ids: [id], score, active: !p.over && p.turn === id, won: p.over && p.winners.includes(id),
+      note: p.over && adjustment ? signed(adjustment) : '',
+    })));
+    for (const { id, score } of p.players) {
+      const was = shownScores.get(id);
+      if (was != null && score > was) {
+        const row = scores.row([id]);
+        replay(row.querySelector('.points'), 'pop');
+        const gain = h('span.gain', `+${score - was}`);
         row.append(gain);
         setTimeout(() => gain.remove(), 1700);
       }
-      shownScores.set(entry.id, entry.score);
+      shownScores.set(id, score);
     }
   }
 
@@ -95,20 +77,20 @@ export function mount(root) {
 
     const nextTurn = p.over ? `over:${p.winners}` : `turn:${p.turn}`;
     if (p.over) {
-      turn.className = 'ct-tv-turn over';
+      turn.className = 'tv-heading over';
       turn.textContent = resultTitle(p.winners.map((id) => player(id).name));
     } else {
       const who = player(p.turn);
-      turn.className = `ct-tv-turn seat-${who.colour}`;
-      turn.replaceChildren(h('span.who', who.name), "'s turn");
+      turn.className = `tv-heading seat-${who.colour}`;
+      turn.replaceChildren(h('span.name', who.name), "'s turn");
     }
     if (turnKey !== null && turnKey !== nextTurn) replay(turn, 'fresh');
     turnKey = nextTurn;
 
-    renderPlayers();
-    renderStatus();
+    renderScores();
+    renderClock();
     clearInterval(ticker);
-    if (p.deadline && !p.over) ticker = setInterval(renderStatus, 500);
+    if (p.deadline && !p.over) ticker = setInterval(renderClock, 250);
 
     // The panel only changes when a move is made, so tiles being laid don't restart its animation.
     const nextMove = p.move;
@@ -116,10 +98,12 @@ export function mount(root) {
     const animate = moveKey !== null;
     moveKey = nextMove;
     const name = last ? player(last.player).name : '';
+    // The words are listed underneath with their scores, so a play only needs a total here. One word on
+    // its own scored all of it, so that needn't be said twice.
+    const several = last?.type === 'play' && (last.words.length > 1 || last.bonus > 0);
     move.replaceChildren(...[
-      // The words are listed underneath with their scores, so a play only needs a total here.
       last && h('div.what', last.type === 'play' ? `${name} scored ${last.score}` : describeMove(last, name)),
-      last?.type === 'play' && h('div.words', last.words.map((w) => h('span', w.word, h('small', String(w.score)))),
+      last?.type === 'play' && h('div.words', last.words.map((w) => h('span', w.word, several && h('small', String(w.score)))),
         last.bonus ? h('span', 'All seven', h('small', `+${last.bonus}`)) : null),
       last?.definition && h('div.definition', h('b', last.definedWord.toLowerCase()), ` ${last.definition}`),
     ].filter(Boolean));

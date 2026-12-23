@@ -2,8 +2,8 @@
 // Edit, then `npm run preview` to look, `npm run render` to export. See README.md.
 
 // Parts of a page to leave out.
-const JUST_THE_CLOCK = `.si-tv-progress, .si-tv-word, .si-tv-guesses, .si-tv-scores { display: none !important; }
-  .si-tv-who { font-size: 7.4vh !important; } .si-tv-clock .time { font-size: 15vh !important; line-height: 1.1; } .si-tv-clock .bar { height: 1.6vh !important; }`;
+const JUST_THE_CLOCK = `.clock-bar .note, .si-tv-word, .tv-latest, .tv-scores { display: none !important; }
+  .tv-heading { font-size: 7.4vh !important; } .clock-bar .time { font-size: 15vh !important; line-height: 1.1; } .clock-bar .bar { height: 1.6vh !important; }`;
 const JUST_THE_PAD = '.chrome, .si-give-up, .si-drawer-info { display: none !important; }';
 const JUST_THE_CODE = '#lobby-hint, #lobby-players, #lobby-next, #lobby-last { display: none !important; }';
 
@@ -92,16 +92,15 @@ window.STORE = {
       sub: 'One of you draws and everyone else tries to guess.',
       scene: 'telly',
       state: 'sketchit-snail',
-      tv: { css: '.si-tv-side { display: none !important; }' },
+      tv: { css: '.tv-side { display: none !important; }' },
       piece: {
-        pick: '.si-tv-guesses',
-        // Each guess gets the pill that a right one has, so they can be read off the TV.
+        pick: '.tv-latest',
+        // Each guess gets a pill, so they can be read off the TV.
         css: `
-          .si-tv-side > :not(.si-tv-guesses), .si-tv-left { display: none !important; }
-          .si-tv-side { flex: none !important; width: 450px !important; }
-          .si-tv-guesses { flex: none !important; padding: 0 !important; flex-flow: row wrap !important; justify-content: flex-start !important; }
-          .si-guess-line, .si-chip { background: #161616 !important; border-radius: 99px; padding: 9px 20px !important; margin: 0 10px 10px 0 !important; font-size: 25px !important; line-height: 1.3 !important; color: #f2f2f2 !important; }
-          .si-chips { order: 1; margin: 0 !important; }`,
+          .tv-side > :not(.tv-latest), .tv-board { display: none !important; }
+          .tv-side { flex: none !important; width: 450px !important; }
+          .tv-latest { flex: none !important; margin: 0 !important; flex-flow: row wrap !important; }
+          .si-guess-line { width: auto !important; background: #161616 !important; border-radius: 99px; padding: 9px 20px !important; margin: 0 10px 10px 0 !important; font-size: 25px !important; line-height: 1.3 !important; color: #f2f2f2 !important; }`,
       },
     },
     {

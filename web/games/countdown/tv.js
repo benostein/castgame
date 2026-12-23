@@ -21,7 +21,7 @@ const SPIN_TO = 5900;
 const SPIN_STEP = 80;
 
 // The row of cards, in vh. It fits a 16:9 screen, less the margins.
-const CARDS_WIDTH = 165;
+const CARDS_WIDTH = 160;
 const CARD_MOST = 32;
 const CARD_GAP = 1.6;
 

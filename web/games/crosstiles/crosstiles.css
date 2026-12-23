@@ -310,57 +310,24 @@
   /* Premium squares a touch brighter: TVs crush dark colours. */
   --dl: #23513f;
   --dw: #24418c;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  /* Some TVs cut off the edges of the picture, so nothing sits within 5% of them. */
-  padding: 5vh 5vw;
 }
-.ct-tv .board { height: 90vh; width: 90vh; }
+.ct-tv .board { flex: none; height: 90vh; width: 90vh; }
 .ct-tv .cell { font-size: calc(2.6 * var(--u)); color: rgba(255, 255, 255, 0.8); }
 .ct-tv .tile { animation-duration: 240ms; }
 .ct-tv .tile .value { font-size: calc(2.3 * var(--u)); opacity: 0.8; }
 
-.ct-side { flex: 1; display: flex; flex-direction: column; min-width: 0; margin-left: 4vh; }
-
-.ct-tv-turn { font-size: 5vh; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; margin: 0 0 3vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ct-tv-turn.over { font-size: 7vh; white-space: normal; }
-.ct-tv-turn .who { color: var(--seat); }
 /* A new turn or a new move slides in; everything else on the side stays still. */
-.ct-tv-turn.fresh { animation: tv-in 420ms var(--ease-out); }
+.ct-tv .tv-heading.fresh { animation: tv-in 420ms var(--ease-out); }
 
-.ct-tv-players { display: flex; flex-direction: column; }
-.ct-tv-player {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin-bottom: 1.4vh;
-  padding: 1.8vh 2.4vh;
-  background: var(--surface);
-  border-radius: 2.4vh;
-  border: 0.4vh solid transparent;
-  transition: border-color 300ms ease-out, background-color 300ms ease-out;
-}
-.ct-tv-player.active { border-color: var(--seat); background: var(--surface-2); }
-.ct-tv-player .dot { width: 2vh; height: 2vh; border-radius: 50%; background: var(--seat); flex: none; margin-right: 2vh; }
-.ct-tv-player .name { font-size: 3.6vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ct-tv-player.away .name { color: var(--text-3); }
-.ct-tv-player .won { display: flex; margin-left: 2vh; font-size: 3vh; }
-.ct-tv-player .won:empty { display: none; }
-.ct-tv-player .note { font-size: 2.2vh; color: var(--text-2); flex: none; margin-left: 2vh; }
-.ct-tv-player .note:empty { display: none; }
-.ct-tv-player .points { margin-left: auto; padding-left: 2vh; font-size: 4.4vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }
-.ct-tv-player .points.pop { animation: score-pop 600ms var(--ease-out); }
+.ct-tv .points { transform-origin: right center; }
+.ct-tv .points.pop { animation: score-pop 600ms var(--ease-out); }
 /* "+14" rising off a score that just went up, in the scorer's colour. */
-.ct-tv-player .gain {
+.ct-tv .gain {
   position: absolute;
   right: 2.4vh;
   top: 50%;
   margin-top: -2.2vh;
-  font-size: 3vh;
+  font-size: var(--tv-text);
   font-weight: 600;
   color: var(--seat);
   pointer-events: none;
@@ -368,20 +335,14 @@
   animation: gain 1600ms var(--ease-out);
 }
 
-.ct-tv-status { margin-top: 1.6vh; display: flex; align-items: baseline; justify-content: space-between; font-size: 2.8vh; color: var(--text-2); }
-.ct-tv-status .timer { font-size: 5vh; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.ct-tv-status .timer.low { color: var(--danger); }
-
-.ct-tv-move { margin-top: auto; }
 .ct-tv-move.fresh .what, .ct-tv-move.fresh .definition { animation: tv-in 420ms var(--ease-out) both; }
 .ct-tv-move.fresh .words span { animation: tv-in 420ms var(--ease-out) both; }
 .ct-tv-move.fresh .definition { animation-delay: 400ms; }
-.ct-tv-move .what { font-size: 3vh; color: var(--text-2); }
-.ct-tv-move .words { display: flex; flex-wrap: wrap; margin-top: 0.4vh; }
-.ct-tv-move .words span { background: var(--surface-2); border-radius: 1.2vh; padding: 0.6vh 1.6vh; margin: 1vh 1.2vh 0 0; font-size: 3.2vh; font-weight: 600; letter-spacing: 0.04em; }
-.ct-tv-move .words small { font-size: 2.2vh; font-weight: 500; color: var(--text-2); margin-left: 1vh; letter-spacing: 0; }
-.ct-tv-move .definition { margin-top: 1.8vh; font-size: 2.6vh; color: var(--text-2); }
-.ct-tv-move .definition b { color: var(--text); font-weight: 500; }
+.ct-tv-move .words { display: flex; flex-wrap: wrap; }
+.ct-tv-move .words span { background: var(--surface-2); border-radius: 1.2vh; padding: 0.5vh 1.6vh; margin: 0 1.2vh 1vh 0; font-weight: 600; letter-spacing: 0.04em; color: var(--text); }
+.ct-tv-move .words small { font-size: var(--tv-small); font-weight: 500; color: var(--text-2); margin-left: 1vh; letter-spacing: 0; }
+/* Two lines of it is plenty. */
+.ct-tv-move .definition { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tv-small); white-space: normal; }
 
 @keyframes tv-in {
   from { opacity: 0; transform: translateY(1.6vh); }
@@ -395,6 +356,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-turn.fresh, .ct-tv-move.fresh *, .gain { animation: none; }
+  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .tv-heading.fresh, .ct-tv-move.fresh *, .gain { animation: none; }
   .ct-drag-tile, .ct-board-wrap.easing .board { transition: none; }
 }

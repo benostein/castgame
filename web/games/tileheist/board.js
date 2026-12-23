@@ -34,7 +34,7 @@ export const sidesTitle = (state) => winnersTitle(state, state.public.winners.ma
  * The board is a square of whatever size it's told to be.
  */
 export function createBoard() {
-  const el = h('div.th-board');
+  const el = h('div.th-board', { 'data-printed': '' });
   const line = document.createElementNS(NS, 'svg');
   const stroke = document.createElementNS(NS, 'polyline');
   line.setAttribute('class', 'th-line');
@@ -139,7 +139,7 @@ export function createDemo(mine, rival) {
     });
     const finger = h('div.th-demo-finger');
     finger.style.animationDelay = `${start - 200}ms`;
-    return h(`div.th-demo-row.seat-${rival}.letters-${word.length}`, tiles, finger);
+    return h(`div.th-demo-row.seat-${rival}.letters-${word.length}`, { 'data-printed': '' }, tiles, finger);
   };
   return h('div.th-demo',
     row('STAR', 0, 600), h('p', 'Drag to claim tiles'),
