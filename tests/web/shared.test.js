@@ -60,7 +60,7 @@ test('dice come to rest where they should, and are heard when they hit the table
       assert.ok(there && there.height < 1e-9, `${i} at ${at}`);
     }
   }
-  assert.ok(landsAfter(5) < 1100, 'nobody wants to wait long');
+  assert.ok(landsAfter(5) < 1200, 'nobody wants to wait long');
   assert.equal(landsAfter(0), 0);
 });
 

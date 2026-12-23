@@ -5,21 +5,21 @@
 // It's how real dice go. In the air a die keeps its speed and its spin, and it only loses some of each
 // when it hits something. That's what makes it look heavy, where easing the whole way looks like a slide.
 
-/** Picking up the dice that are already down, before they're thrown again. */
-export const PICK_UP_MS = 140;
+/** Sweeping up the dice that are already down, before they're thrown again. */
+export const PICK_UP_MS = 200;
 
 /** In dice per second per second. Real gravity would be over far too soon to see at this size. */
 const GRAVITY = 58;
-/** How high they're let go from, in dice. */
-const DROP = 1.7;
 
-/** From one time hitting the table to the next: how long, how far it turns (degrees) and travels (in dice). */
+/** From one time hitting the table to the next: how long, how far it turns (degrees), and its share of the way. */
 const HOPS = [
-  { ms: 230, turn: 330, go: 3.1 },
-  { ms: 290, turn: 250, go: 1.35 },
-  { ms: 190, turn: 120, go: 0.45 },
-  { ms: 105, turn: 50, go: 0.1 },
+  { ms: 340, turn: 490, go: 0.62 },
+  { ms: 290, turn: 250, go: 0.27 },
+  { ms: 190, turn: 120, go: 0.09 },
+  { ms: 105, turn: 50, go: 0.02 },
 ];
+/** How high they're let go from, in dice: as far as they fall before they first hit the table. */
+export const DROP = (GRAVITY / 2) * (HOPS[0].ms / 1000) ** 2;
 
 // Nobody lets go of five dice at once, or gives them all the same push.
 const LETS_GO = [40, 0, 95, 25, 125, 70];
@@ -48,7 +48,7 @@ export function knocks(count) {
 /**
  * Where the `i`th die is through its flight, as a list to go through at an even pace between each:
  * { at, height, turn, go }. `at` is in ms from when it's let go, `height` is off the table, and `turn` and
- * `go` are what's still to come.
+ * `go` are what's still to come, `go` as a share of the whole way.
  */
 export function flight(i, steps = 6) {
   const points = [];

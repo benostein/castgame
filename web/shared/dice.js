@@ -8,12 +8,14 @@
 
 import { h } from './client.js';
 import { addStyle, reducedMotion } from './ui.js';
-import { drawDie, then, turned } from './cube.js';
-import { flight, landsAfter, PICK_UP_MS } from './throw.js';
+import { drawDie, REACH, then, turned } from './cube.js';
+import { DROP, flight, landsAfter, PICK_UP_MS } from './throw.js';
 
 /** How much bigger a die looks for each die it's off the table, as it's nearer to you. */
 const NEARER = 0.24;
 const HOP_MS = 620;
+/** The dice come from one hand, but not from the very same spot in it. In dice, either way. */
+const HANDFUL = 0.7;
 /** Between one die jumping for joy and the next. */
 const HOP_GAP_MS = 75;
 /** How big the canvas is, in dice. The stylesheet has the same. */
@@ -142,32 +144,54 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
     inHand = new Map();
   }
 
+  /**
+   * Where the hand is from each die, in dice: { x, y }. It's just off the bottom of the screen, below the
+   * middle of the row, which on a phone is about where your thumb is.
+   */
+  function hand() {
+    const row = el.getBoundingClientRect();
+    return dice.map((die) => {
+      const { left, top, width } = die.el.getBoundingClientRect();
+      if (!width) return { x: 0, y: 5 };
+      const below = (window.innerHeight - top) / width - 0.5 + REACH * (1 + DROP * NEARER);
+      return { x: (row.left + row.width / 2 - left) / width - 0.5, y: Math.max(5, below) };
+    });
+  }
+
   function pickUp(places) {
+    const to = hand();
     const now = performance.now();
     for (const i of places) {
       if (inHand.has(i) || !values[i]) continue;
       inHand.set(i, now + PICK_UP_MS);
       if (reducedMotion()) continue;
-      move(dice[i], [
-        { transform: 'translateY(0) scale(1)', opacity: 1 },
-        { transform: 'translateY(0.7em) scale(0.86)', opacity: 0 },
-      ], { duration: PICK_UP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+      // Rolling towards you, and quicker as it goes.
+      const { x, y } = to[i];
+      const long = Math.hypot(x, y);
+      const rolls = 200 + Math.random() * 120;
+      launch(dice[i], values[i], 0, (ms) => {
+        const u = Math.min(1, ms / PICK_UP_MS);
+        const gone = u * (0.4 + 0.6 * u);
+        return { x: x * gone, y: y * gone, near: 1 + DROP * NEARER * gone, turn: turned([-y / long, x / long, 0], rolls * gone) };
+      });
     }
     dice.forEach((_, i) => label(i));
   }
 
-  /** The nth of those being thrown. */
-  function fling(i, n) {
+  /** The nth of those being thrown, from the hand to its place. */
+  function fling(i, n, away) {
     const die = dice[i];
     die.el.classList.remove('blank');
     if (reducedMotion()) {
       rest(die, values[i]);
       return move(die, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
     }
-    // Up the screen, a little to one side, turning over the way it's going.
-    const lean = (Math.random() - 0.5) * 0.5;
+    move(die);
+    const far = { x: away.x + (Math.random() - 0.5) * 2 * HANDFUL, y: away.y };
+    // It turns over the way it's going.
+    const long = Math.hypot(far.x, far.y);
+    const [x, y] = [far.x / long, far.y / long];
     const twist = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.12);
-    const [x, y] = [Math.sin(lean), Math.cos(lean)];
     const { from, points } = flight(n);
     launch(die, values[i], from, (ms) => {
       const next = points.findIndex(({ at }) => at > ms);
@@ -176,9 +200,8 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
       const u = b.at > a.at ? (ms - a.at) / (b.at - a.at) : 0;
       const part = (what) => a[what] + (b[what] - a[what]) * u;
       const [go, turn] = [part('go'), part('turn')];
-      return { x: x * go, y: y * go, near: 1 + part('height') * NEARER, turn: then(turned([y, -x, 0], -turn), turned([0, 0, 1], turn * twist)) };
+      return { x: far.x * go, y: far.y * go, near: 1 + part('height') * NEARER, turn: then(turned([y, -x, 0], -turn), turned([0, 0, 1], turn * twist)) };
     });
-    move(die, [{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay: from, fill: 'backwards' });
   }
 
   function land() {
@@ -193,7 +216,8 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
 
   function fly(places) {
     // They were never picked up if there was nothing down to pick up.
-    places.forEach(fling);
+    const from = hand();
+    places.forEach((i, n) => fling(i, n, from[i]));
     later(reducedMotion() ? 250 : landsAfter(places.length) + SPARE_MS, land);
   }
 
