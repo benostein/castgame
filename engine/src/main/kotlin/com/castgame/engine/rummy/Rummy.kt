@@ -73,9 +73,6 @@ class Rummy : GameDefinition {
         /** How long everyone has to look at what people were left with. The host can move on sooner. */
         internal const val REVEAL_MS = 30_000L
 
-        /** The host's tap to go on to a round can arrive just after it started by itself. It mustn't skip whoever's first. */
-        internal const val LATE_SKIP_MS = 1_000L
-
         internal fun handSize(players: Int) = if (players == 2) 10 else 7
     }
 }
@@ -208,7 +205,8 @@ class RummySession internal constructor(state: RummyState, private val rng: Rand
     /** Passes over someone who's gone quiet, or goes on from what everyone was left with. */
     override fun skip(now: Long): Boolean {
         when (state.phase) {
-            Phase.PLAY -> if (now - state.startedAt >= Rummy.LATE_SKIP_MS) missedTurn("skipped", now)
+            // A tap to go on to a round can arrive just after it started by itself. It mustn't skip whoever's first.
+            Phase.PLAY -> if (now - state.startedAt >= Clock.LATE_SKIP_MS) missedTurn("skipped", now)
             Phase.REVEAL -> nextRound(now)
             Phase.OVER -> return false
         }

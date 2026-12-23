@@ -5,18 +5,16 @@
 //
 // Each screen is built once and then updated in place, so nothing's lost while someone types or drags.
 
-import { fill, h } from '../../shared/client.js';
+import { fill, h, hostNow } from '../../shared/client.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, listNames, nameFor, playerOf, refill, signed, teamName,
-  watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, nameFor, playerOf, refill, signed,
+  teamName, twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { dialColour, dialView, guessers, loadStyle, pointsOut, standings, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 
 /** As in Harmony.kt. */
 const MAX_CLUE = 30;
-/** Someone has let go of the dial, or their phone has dropped, if it's this long since they were last heard from. */
-const HOLD_MS = 1500;
 
 export function mount(root, api) {
   let state = null;
@@ -71,7 +69,7 @@ export function mount(root, api) {
       const { el: form, input } = createAnswerBox({
         label: 'Your clue', placeholder: 'Type a clue', button: 'Done', most: MAX_CLUE,
         attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done' },
-        act: (text) => api.send({ type: 'clue', text }),
+        act: (text) => api.send({ type: 'clue', text, n: priv().written }),
       });
       const problem = h('p.hm-problem', { role: 'alert' });
       const swap = h('button.quiet', {
@@ -79,7 +77,7 @@ export function mount(root, api) {
           // Whatever they'd started on was for the old one.
           input.value = '';
           problem.textContent = '';
-          api.send({ type: 'swap' });
+          api.send({ type: 'swap', n: priv().written });
         },
       }, 'Swap for another');
       input.addEventListener('input', () => { problem.textContent = ''; });
@@ -89,6 +87,7 @@ export function mount(root, api) {
         dial.el, problem, form, swap);
       return {
         fit: dial.fit,
+        destroy: dial.stop,
         update() {
           const { top, bottom, spot, canSwap } = priv();
           dial.show({ top, bottom, spot });
@@ -102,7 +101,9 @@ export function mount(root, api) {
     /** Theirs is in, or they're only watching. */
     waiting() {
       const box = h('div.hm-waiting');
-      main.append(box);
+      // Two taps, as it cuts off whatever they're writing.
+      const go = twoTap('goOn:write', { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
+      main.append(box, isHost(state) ? go : '');
       return {
         update() {
           const left = pub().players.map((p) => p.id).filter((id) => !pub().ready.includes(id));
@@ -116,7 +117,6 @@ export function mount(root, api) {
     guess() {
       const shared = Boolean(pub().sides);
       const alone = guessers(pub()).length === 1;
-      let heard = 0;   // when the dial last moved, or was last held still
       const dial = colour(createDial({
         label: 'Where the clue belongs', live: shared, zones: ZONES,
         onPlace(at, held) { api.send(shared ? { type: 'pin', at, held } : { type: 'pin', at }); draw(); },
@@ -126,8 +126,9 @@ export function mount(root, api) {
 
       /** Whoever else has hold of it. */
       function other() {
-        const { holder } = pub();
-        return holder && holder !== state.you && Date.now() - heard < HOLD_MS ? playerOf(state, holder).name : null;
+        const { holder, heldUntil } = pub();
+        // If their phone drops, it's only held until then.
+        return holder && holder !== state.you && hostNow(state) < heldUntil ? playerOf(state, holder).name : null;
       }
       function draw() {
         const ready = pub().ready.includes(state.you);
@@ -146,7 +147,6 @@ export function mount(root, api) {
         destroy: dial.stop,
         tick: draw,
         update() {
-          heard = Date.now();
           const { top, bottom } = pub();
           dial.show({ top, bottom, rest: 50, at: shared ? pub().dial : priv().at });
           draw();
@@ -163,6 +163,7 @@ export function mount(root, api) {
       main.append(clueLine(), dial.el, note);
       return {
         fit: dial.fit,
+        destroy: dial.stop,
         update() {
           dial.show({ ...dialView(state), spot: priv().secret ?? null, wind: 0 });
           note.textContent = pub().giver === state.you ? "Keep a straight face. They'll be watching you."
@@ -180,7 +181,7 @@ export function mount(root, api) {
         if (pointsOut(state)) refill(result, outcome());
       }
       // It goes on as time passes, not as messages arrive.
-      return { fit: dial.fit, update, tick: update };
+      return { fit: dial.fit, destroy: dial.stop, update, tick: update };
     },
 
     over() {
@@ -207,7 +208,8 @@ export function mount(root, api) {
     // A second clue is a new screen, even though it's the same one.
     part: () => `${pub().turn}:${priv().written ?? ''}`,
     each: renderTop,
-    began(name, was) { if ((name === 'write' && was !== 'write') || name === 'guess') api.nudge(); },
+    // Everyone starts together, and the TV has a sound for that, so phones only buzz.
+    began(name, was) { if (was && name === 'guess') navigator.vibrate?.(60); },
   });
 
   return {

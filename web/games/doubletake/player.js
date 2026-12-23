@@ -4,7 +4,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createStatusBar, finalScores, lineUp, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
-import { createCard, createDemo, loadStyle, nameOf, takenBy } from './card.js';
+import { cardsLeft, createCard, createDemo, loadStyle, nameOf, takenBy } from './card.js';
 
 /** The clock only shows once it matters. Most cards are gone long before. */
 const LATE_SECONDS = 10;
@@ -16,6 +16,7 @@ export function mount(root, api) {
   let calm = 0;        // timer
   let card = null;     // the one drawn: createCard's, with what's on it as `key`
   let was = {};        // { phase, out } when last drawn
+  let tapped = false;  // so they know how
   let problem = '';    // something that went wrong, said under the card for a moment
 
   loadStyle();
@@ -34,6 +35,7 @@ export function mount(root, api) {
 
   function onTap(picture) {
     if (pub().phase !== 'find' || priv().out != null) return;
+    tapped = true;
     api.send({ type: 'spot', turned: pub().turned, picture });
   }
 
@@ -70,7 +72,7 @@ export function mount(root, api) {
     if (problem) return fill(note, h('b.bad', problem));
     if (!mySide()) return fill(note, h('span', watchingLine(state)));
     if (priv().out != null) return fill(note, h('b.bad', 'Not that one'), h('span', "You're back in for the next card"));
-    fill(note, h('span', "Tap the picture that's on the TV too"));
+    fill(note, !tapped && h('span', "Tap the picture that's on the TV too"));
   }
 
   /** Under the card, as the usual pop-up would cover it. */
@@ -110,7 +112,7 @@ export function mount(root, api) {
     } else if (playing) {
       const side = mySide();
       if (side) bar.say(`${side.score} ${side.score === 1 ? 'card' : 'cards'}`, playerOf(state, side.players[0]).colour);
-      else bar.say('Watching');
+      else bar.say(cardsLeft(p));
       renderCard();
       if (priv().out != null && !was.out) navigator.vibrate?.(80);
       if (p.phase === 'taken' && was.phase === 'find' && p.taken?.id === state.you) navigator.vibrate?.([30, 40, 30]);

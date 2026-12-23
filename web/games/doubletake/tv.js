@@ -3,7 +3,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, podium, reducedMotion, replay, standings } from '../../shared/ui.js';
-import { createCard, createDemo, loadStyle, takenBy } from './card.js';
+import { cardsLeft, createCard, createDemo, loadStyle, takenBy } from './card.js';
 import tune from './tune.js';
 
 /** When to say how long is left. Most cards are gone long before. */
@@ -114,8 +114,9 @@ export function mount(root) {
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : 0;
     countdown.textContent = p.paused ? 'Paused' : String(left);
     heading.className = 'tv-heading';
-    if (p.paused) heading.textContent = 'Paused';
-    else if (p.phase === 'ready') heading.textContent = 'Get ready';
+    // While they get ready, the countdown says it's paused.
+    if (p.phase === 'ready') heading.textContent = 'Get ready';
+    else if (p.paused) heading.textContent = 'Paused';
     else if (p.taken) {
       heading.className = `tv-heading seat-${takenBy(state).colour}`;
       fill(heading, h('span.name', playerOf(state, p.taken.id).name), ' got it');
@@ -136,7 +137,7 @@ export function mount(root) {
       ready.hidden = p.phase !== 'ready';
       board.hidden = p.phase === 'ready';
       renderCard();
-      count.show(state, { timed: false, note: p.left === 0 ? 'Last card' : `${p.left} ${p.left === 1 ? 'card' : 'cards'} ${p.phase === 'ready' ? 'to win' : 'left'}` });
+      count.show(state, { timed: false, note: cardsLeft(p) });
       renderScores();
       renderHeading();
       if (p.deadline) ticker = setInterval(renderHeading, 250);

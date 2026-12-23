@@ -301,7 +301,16 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     }
   }
 
-  if (!onPlace) return { el, show, fit };
+  // The keyboard opening or the phone being turned round changes the room there is, and isn't news from the host.
+  const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+  resizer?.observe(el);
+  function stop() {
+    resizer?.disconnect();
+    cancelAnimationFrame(frame);
+    cancelAnimationFrame(glide);
+  }
+
+  if (!onPlace) return { el, show, fit, stop };
 
   let sending = 0;
   let sent = { at: null, when: 0 };
@@ -347,7 +356,7 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
   el.addEventListener('pointerdown', (e) => {
     if (!free() || finger) return;
     finger = { id: e.pointerId, moved: false };
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
     el.classList.add('held');
     follow(e);
   });
@@ -377,6 +386,6 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
       el.classList.toggle('free', on);
       el.setAttribute('aria-disabled', String(!on));
     },
-    stop() { letGo(); cancelAnimationFrame(frame); cancelAnimationFrame(glide); },
+    stop() { letGo(); stop(); },
   };
 }

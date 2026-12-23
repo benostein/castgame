@@ -67,7 +67,7 @@ export function mount(root) {
     who.className = `tv-heading seat-${describer.colour}`;
     if (p.phase === 'recap') who.textContent = 'That was the last turn';
     else who.replaceChildren(h('span.name', describer.name), p.phase === 'ready' ? ' is up next' : ' is describing');
-    if (p.phase === 'ready') others.textContent = "The clock starts when they're ready";
+    if (p.phase === 'ready') others.textContent = p.turn ? '' : "The clock starts when they're ready";
     // In teams most people have a part, so say whose guesses count. Otherwise it's only one who can't guess.
     if (p.phase === 'describe') {
       const [ids, what] = p.sides ? [p.guessers, 'guessing'] : [p.listeners, 'listening for slips'];

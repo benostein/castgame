@@ -45,7 +45,7 @@
 
 /* To choose from, what scores something is raised, and what's done or worth nothing keeps out of the way. */
 .hf-player .choosing .hf-half + .hf-half { margin-left: 8px; }
-.hf-player .choosing .hf-box { padding: 0 12px; box-shadow: none; color: var(--text-3); }
+.hf-player .choosing .hf-box { min-height: 44px; padding: 0 12px; box-shadow: none; color: var(--text-3); }
 .hf-player .choosing .hf-box + .hf-box { margin-top: 4px; }
 .hf-player .choosing .filled .hf-points { color: var(--text-3); }
 .hf-player .choosing .hf-box.open { background: var(--surface-3); color: var(--text); }

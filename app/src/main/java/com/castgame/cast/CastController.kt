@@ -121,7 +121,7 @@ class CastController private constructor(context: Context) {
         _volume.value = runCatching { s.volume.toFloat() }.getOrDefault(0f)
         s.removeCastListener(volumeListener) // attach runs again when a session resumes
         s.addCastListener(volumeListener)
-        host.tv.value?.let(::send)
+        host.tvNow()?.let(::send)
     }
 
     private fun detach() {

@@ -1,6 +1,6 @@
 // Bits of Harmony that phones and the TV both draw.
 
-import { addStyle, phaseAge, playerOf, playingWith, standings as everyone, teamColour } from '../../shared/ui.js';
+import { addStyle, phaseAge, playerOf, playingWith, standingsWhen, teamColour } from '../../shared/ui.js';
 import { loadDialStyle } from './dial.js';
 
 /** How far each zone goes from the spot, and what it's worth. As in Harmony.kt. */
@@ -74,10 +74,6 @@ function gain(pub, ids) {
 /** Scores, best first, each with what this clue made. Until the TV has shown the points, they're as they were. */
 export function standings(state) {
   const p = state.public;
-  const out = pointsOut(state);
-  const list = (p.sides || p.players).map((e) => {
-    const made = gain(p, e.players || [e.id]);
-    return { ...e, gain: out ? made : 0, score: out ? e.score : e.score - made };
-  });
-  return everyone(p.sides ? { sides: list } : { players: list });
+  const withGain = (list) => list?.map((e) => ({ ...e, gain: gain(p, e.players || [e.id]) }));
+  return standingsWhen(pointsOut(state), { ...p, sides: withGain(p.sides), players: withGain(p.players) });
 }

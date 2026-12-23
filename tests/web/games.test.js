@@ -82,7 +82,8 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
   const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
   assert.deepEqual(await sounds('rummy', null, cards), ['start']);
-  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, cards), [], 'taking a card');
+  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, cards), [], 'one off the pack');
+  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, { ...cards, lastMove: { type: 'pile' } }), ['play'], 'one off the pile');
   assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a'], ['b']] }), ['good']);
   assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a', 'b']] }), ['play']);
   assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, lastMove: { type: 'discard' } }), ['play', 'turn']);

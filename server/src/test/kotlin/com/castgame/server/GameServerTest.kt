@@ -19,6 +19,7 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -145,6 +146,12 @@ class GameServerTest {
         ann.socket.send(Frame.Text("""{"t":"act","a":{"type":"stroke","s":[0,1,200,100,100,50,50]}}"""))
         assertEquals(1, ann.socket.next("state").lines())
         assertEquals(tv, server.tv.value)
+        // One that's only just connected sets its clock by it, so it needs the time it is now.
+        fun JsonObject.now() = getValue("now").jsonPrimitive.content.toLong()
+        delay(20)
+        val (old, fresh) = listOf(tv!!, server.tvNow()!!).map { Json.parseToJsonElement(it).jsonObject }
+        assertTrue(fresh.now() > old.now())
+        assertEquals(old - "now", fresh - "now")
 
         // Somebody who comes back gets it all, though it's what they had before.
         val again = join(server, "Ann", secret = ann.secret)

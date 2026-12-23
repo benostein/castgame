@@ -37,6 +37,8 @@ export function sounds(was, now) {
     return how === 'discard' ? [['play'], ['turn', 0.5]] : [['turn']];
   }
   if (now.melds.length > was.melds.length) return [['good']];
+  // One off the pack only goes in their hand, but everyone can see what's been taken off the pile.
+  if (now.lastMove?.type === 'pile' && was.lastMove?.type !== 'pile') return [['play']];
   return JSON.stringify(now.melds) === JSON.stringify(was.melds) ? [] : [['play']];
 }
 

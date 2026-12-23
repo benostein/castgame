@@ -86,7 +86,6 @@ class SameOnThePagesTest {
     fun harmonysDialAndReveal() {
         assertEquals(Harmony.LENGTH.toLong(), constant("games/harmony/dial.js", "LENGTH"))
         assertEquals(Harmony.MAX_CLUE.toLong(), constant("games/harmony/player.js", "MAX_CLUE"))
-        assertEquals(Harmony.HOLD_MS, constant("games/harmony/player.js", "HOLD_MS"))
         assertEquals("a spot is always on a mark", (Harmony.LENGTH / Harmony.MARK).toLong(), constant("games/harmony/dial.js", "TICKS"))
         val zones = Harmony.ZONES.joinToString { (reach, points) -> "[$reach, $points]" }
         assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())

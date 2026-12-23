@@ -556,6 +556,14 @@ const tests = {
       await phones[name].getByRole('button', { name: 'Done' }).click();
     };
     await room.shot('harmony-write');
+    // The keyboard takes most of the room, and the dial makes do with what's left.
+    const dialSize = () => phones.Gus.locator('.dial-ticks').evaluate((el) => el.getBoundingClientRect().height);
+    const roomy = await dialSize();
+    const squeeze = (height) => phones.Gus.locator('.hm-player').evaluate((el, h) => { el.style.flex = h && 'none'; el.style.height = h; }, height);
+    await squeeze('380px');
+    await room.until(async () => await dialSize() < roomy * 0.8, 'a smaller dial');
+    await squeeze('');
+    await room.until(async () => await dialSize() === roomy, 'the dial as it was');
     assert.equal(await phones.Gus.locator('.dial .zone-0').count(), 4, 'three marks and what they are worth');
     const { top, spot } = room.secret('Gus');
     await phones.Gus.getByLabel('Your clue').fill('Half a clue');
@@ -572,6 +580,9 @@ const tests = {
     await tv.locator('.tv-score.got', { hasText: 'Host' }).waitFor();
     await write('Gus', 'Zigzagging down a hill');
     await phones.Host.getByText('Gwen is still writing').waitFor();
+    await phones.Host.getByRole('button', { name: 'Go on without them' }).waitFor();
+    assert.equal(await phones.Gus.getByRole('button', { name: 'Go on without them' }).count(), 0, 'only the host can');
+    await room.shot('harmony-waiting', { host: phones.Host });
     await write('Gwen', 'Zoos');
 
     await room.until(() => now().public.phase === 'guess', 'the first clue');
@@ -643,7 +654,7 @@ const tests = {
     /** Both write, then the first clue is guessed exactly. */
     const first = async () => {
       await room.until(() => now().public?.phase === 'write', 'the writing');
-      for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+      for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade', n: 0 });
       return guess();
     };
     const guess = async () => {
@@ -659,9 +670,9 @@ const tests = {
     const [giver, other] = await first();
     for (const name of [giver, other]) await phones[name].locator('.hm-result', { hasText: '+5' }).waitFor();
     await room.shot('harmony-two-reveal', { tv, giver: phones[giver], guesser: phones[other] });
-    await room.send('Host', { t: 'skip' });
+    await room.skip();
     assert.deepEqual(await guess(), [other, giver], 'the other way round');
-    await room.send('Host', { t: 'skip' });
+    await room.skip();
     await tv.getByText('You both win').waitFor();
     await phones.Gus.getByText('You both win').waitFor();
     await room.shot('harmony-two-won');
@@ -669,11 +680,11 @@ const tests = {
     // Stopped before they got there, neither of them has won.
     await phones.Host.getByRole('button', { name: 'Play again' }).click();
     await room.until(() => now().public?.phase === 'write', 'the writing');
-    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade', n: 0 });
     const giving = names[now().public.giver];
     const { secret } = room.secret(giving);
     await room.act(Object.keys(phones).find((name) => name !== giving), { type: 'pin', at: secret > 50 ? secret - 8 : secret + 8 });
-    await room.send('Host', { t: 'skip' });
+    await room.skip();
     await endGame(room, 'harmony-two', 'Not this time');
     await phones.Gus.getByText('Not this time').waitFor();
     assert.deepEqual(now().room.players.map((p) => p.wins), [1, 1]);
@@ -685,7 +696,7 @@ const tests = {
     await phones.Host.getByRole('button', { name: 'Two teams' }).click();
     await room.shot('harmony-teams-setup', { host: phones.Host });
     await room.start();
-    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade', n: 0 });
     const team = now().public.sides.find((side) => side.players.includes(now().public.giver)).players.map((id) => names[id]);
     const giver = names[now().public.giver];
     const mate = team.find((name) => name !== giver);
@@ -708,7 +719,7 @@ const tests = {
     await room.pick('harmony', { laps: 1 });
     await phones.Host.getByRole('button', { name: 'Solo' }).click();
     await room.start();
-    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade' });
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Marmalade', n: 0 });
     await room.until(() => now().public.phase === 'guess', 'the first clue');
     const giver = names[now().public.giver];
     const [a, b] = Object.keys(phones).filter((n) => n !== giver);
@@ -1137,7 +1148,7 @@ async function turnsTheMusicOff({ phones, tv, now, until, shot }) {
 async function crowdTheDial(room) {
   const { phones, now, tv } = room;
   const write = async () => {
-    for (let clue = 0; clue < 2; clue++) for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Wombats wearing woolly mittens' });
+    for (let clue = 0; clue < 2; clue++) for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Wombats wearing woolly mittens', n: clue });
   };
   await write();
   await tv.getByText('Wombats').waitFor();

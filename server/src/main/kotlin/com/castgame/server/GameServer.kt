@@ -181,6 +181,16 @@ class GameServer(
     /** The latest message for the TV, as JSON: {t:"state", v, rev, now, sounds, music, joinUrl, showCode, room, public}. */
     val tv: StateFlow<String?> = _tv.asStateFlow()
 
+    /**
+     * [tv] for one that's only just connected. It's the same but for the time, which a TV sets its clocks by,
+     * as nothing may have changed on it for a while.
+     */
+    fun tvNow(): String? {
+        val text = _tv.value ?: return null
+        val state = parse(text)?.takeIf { "now" in it } ?: return text
+        return JsonObject(state + ("now" to JsonPrimitive(clock()))).toString()
+    }
+
     /** Path and query a guest's browser needs. Put "http://<ip>:<port>" in front. */
     val joinPath: String get() = "/?r=${room.token}"
 
@@ -387,7 +397,7 @@ class GameServer(
                 return
             }
             tvSockets += this
-            _tv.value?.let { outgoing.trySend(Frame.Text(it)) }
+            tvNow()?.let { outgoing.trySend(Frame.Text(it)) }
         }
         try {
             for (frame in incoming) Unit

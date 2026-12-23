@@ -243,7 +243,7 @@ class RummyTest {
         // The host tapped as it went on by itself. That was for the last round.
         s.skip(now + Rummy.REVEAL_MS + 200)
         assertEquals("bob", s.waitingOn)
-        s.skip(now + Rummy.REVEAL_MS + Rummy.LATE_SKIP_MS)
+        s.skip(now + Rummy.REVEAL_MS + Clock.LATE_SKIP_MS)
         assertEquals("ann", s.waitingOn)
     }
 

@@ -19,6 +19,11 @@ export const INK = '#17181c';
 
 export const nameOf = (picture) => PICTURES[picture][0];
 
+/** "15 cards left", for the clock's note on the TV and people who are only watching. */
+export function cardsLeft({ left, phase }) {
+  return left ? `${left} ${left === 1 ? 'card' : 'cards'} ${phase === 'ready' ? 'to win' : 'left'}` : 'Last card';
+}
+
 /** The side that took the card that's up: { players, score, colour }. Null if it hasn't been taken. */
 export function takenBy(state) {
   const { sides, taken } = state.public;

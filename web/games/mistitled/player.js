@@ -20,6 +20,7 @@ const MAX_TITLE = 40;
 
 export function mount(root, api) {
   let state = null;
+  let titled = false;   // so they know what it's for
 
   loadStyle();
   const bar = createStatusBar();
@@ -142,7 +143,9 @@ export function mount(root, api) {
         label: 'Your title', placeholder: 'Make up a title', button: 'Send', most: MAX_TITLE,
         attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' },
         act(text) {
-          if (send(text) !== false) box.input.blur();
+          if (send(text) === false) return;
+          titled = true;
+          box.input.blur();
         },
       });
       const again = h('button.quiet', { onclick: () => { editing = true; render(); box.input.focus(); } }, 'Change it');
@@ -155,7 +158,7 @@ export function mount(root, api) {
         if (title !== had) editing = false;
         had = title;
         const settled = Boolean(title) && !editing;
-        kept.textContent = settled ? title : "Fool people into thinking it's the real one";
+        kept.textContent = settled ? title : titled ? '' : "Fool people into thinking it's the real one";
         kept.classList.toggle('mt-hint', !settled);
         again.hidden = !settled;
         box.el.hidden = settled;
@@ -226,7 +229,7 @@ export function mount(root, api) {
 
     /** Not playing, and there's nothing up yet. */
     wait() {
-      main.append(h('div.mt-screen', h('p.mt-big', "Everyone's drawing"), h('p.mt-hint', watchingLine(state)), scoreList(state, standings(state))));
+      main.append(h('div.mt-screen', h('p.mt-big', watchingLine(state)), scoreList(state, standings(state))));
       return { update() {} };
     },
 

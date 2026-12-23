@@ -133,6 +133,7 @@ export function mount(root) {
     },
     unmount() {
       clearInterval(ticker);
+      dial.stop();
       root.replaceChildren();
     },
   };

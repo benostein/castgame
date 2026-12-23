@@ -94,9 +94,6 @@ class Mistitled(private val prompts: List<Prompt>) : GameDefinition {
         /** The next drawing goes up by itself this long after the points do. The host can go sooner. */
         internal const val REST_MS = 15_000L
 
-        /** A skip this soon after a phase starts was meant for the one that had just ended by itself. */
-        internal const val LATE_SKIP_MS = 1_000L
-
         /** Fits on one line beside the drawing on the TV. player.js has the same. */
         internal const val MAX_TITLE_LENGTH = 40
 
@@ -216,8 +213,7 @@ class MistitledSession internal constructor(
     /** Goes on without whoever's left, or from the result to the next drawing. */
     override fun skip(now: Long): Boolean {
         if (isOver) return false
-        val justStarted = state.clock.deadline?.let { now - (it - phaseMs) < Mistitled.LATE_SKIP_MS } ?: false
-        if (!justStarted) moveOn(now)
+        if (!state.clock.justStarted(now, phaseMs)) moveOn(now)
         return true
     }
 

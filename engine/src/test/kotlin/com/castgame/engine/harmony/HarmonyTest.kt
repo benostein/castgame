@@ -1,6 +1,7 @@
 package com.castgame.engine.harmony
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.Clock
 import com.castgame.engine.PlayerId
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
@@ -29,7 +30,15 @@ class HarmonyTest {
         game.create(order, buildJsonObject { put("laps", laps) }, Random(4), 0, sides) as HarmonySession
 
     private fun HarmonySession.act(player: PlayerId, type: String, now: Long = 1, build: JsonObjectBuilder.() -> Unit = {}) =
-        handle(player, buildJsonObject { put("type", type); build() }, now)
+        handle(player, buildJsonObject {
+            put("type", type)
+            // As the phone does, when it's up to date.
+            privateView(player).jsonObject["written"]?.let { put("n", it) }
+            build()
+        }, now)
+
+    /** The host's tap, a good while into whatever this is. */
+    private fun HarmonySession.goOn() = skip(nextDeadline()!!)
 
     private fun HarmonySession.ok(player: PlayerId, type: String, now: Long = 1, build: JsonObjectBuilder.() -> Unit = {}) =
         assertEquals("$player $type", ActionResult.Ok, act(player, type, now, build))
@@ -83,7 +92,7 @@ class HarmonyTest {
         val played = mutableListOf<Pair<String, String>>()
         while (!s.isOver) {
             if (s.state.phase == Phase.GUESS) played += s.public().text("giver") to s.public().text("clue")
-            s.skip(0)
+            s.goOn()
         }
         assertEquals("without stopping to write again", listOf("a", "b", "c", "a", "b", "c"), played.map { it.first })
         assertEquals("Fourth", played[3].second)
@@ -102,6 +111,27 @@ class HarmonyTest {
         s.write("a", "  Zzz \n zz  ")
         assertEquals("Zzz zz", s.state.cards[0].clue)
         assertEquals(after.text("top"), s.state.cards[0].line.top)
+    }
+
+    @Test
+    fun aSecondTapOnDoneDoesntUseTheClueAgain() {
+        val s = start(together, laps = 2)
+        repeat(2) { s.ok("a", "clue") { put("text", "First"); put("n", 0) } }
+        s.ok("a", "swap") { put("n", 0) }
+        assertEquals(1, s.private("a").number("written"))
+        assertEquals("true", s.private("a").text("canSwap"))
+    }
+
+    @Test
+    fun aSkipThatComesTooLateDoesntTakeTheNextClueWithIt() {
+        val s = start(together)
+        s.skip(200_000)
+        assertEquals("nobody wrote anything", true, s.isOver)
+        val guessing = start(together).written()
+        assertTrue(guessing.skip(500))
+        assertEquals(Phase.GUESS, guessing.state.phase)
+        assertTrue(guessing.skip(1 + Clock.LATE_SKIP_MS))
+        assertEquals(Phase.REVEAL, guessing.state.phase)
     }
 
     @Test
@@ -129,7 +159,7 @@ class HarmonyTest {
         val turns = mutableListOf<Int>()
         while (!s.isOver) {
             if (s.state.phase == Phase.GUESS) turns += s.state.turn
-            s.skip(0)
+            s.goOn()
         }
         assertEquals(listOf(1, 2, 5), turns)
         // And nobody at all.
@@ -191,6 +221,10 @@ class HarmonyTest {
         val s = start(together).written()
         s.ok("b", "pin", now = 1_000) { put("at", 20); put("held", true) }
         assertEquals("b", s.public().text("holder"))
+        // The room only tells people about changes, so holding it still has to look like one.
+        val before = s.public()
+        s.ok("b", "pin", now = 1_050) { put("at", 20); put("held", true) }
+        assertNotEquals(before, s.public())
         assertEquals("Someone else is turning it", s.no("c", "pin", now = 1_100) { put("at", 90) })
         s.ok("b", "pin", now = 1_200) { put("at", 30) }
         assertFalse("let go", "holder" in s.public())
@@ -206,7 +240,7 @@ class HarmonyTest {
         s.ok("b", "pin") { put("at", 50); put("held", true) }
         s.onDeadline(s.nextDeadline()!!)
         assertEquals(5, s.public().number("points"))
-        s.skip(0)
+        s.goOn()
         s.onDeadline(s.nextDeadline()!!)
         assertEquals("nobody touched it", 0, s.public().number("points"))
     }
@@ -221,7 +255,7 @@ class HarmonyTest {
                 givers += s.public().text("giver")
                 (players - givers.last()).forEachIndexed { i, id -> if (i == 0) s.guess(id, 50 + away) else s.ok(id, "lock") { put("at", 50 + away) } }
             } else {
-                s.skip(0)
+                s.goOn()
             }
         }
         assertEquals("they take turns", (players + players).take(clues), givers)
@@ -267,7 +301,7 @@ class HarmonyTest {
             val at = if (team == sides[0]) 50 else 56
             s.guess((team - giver).first(), at)
             (team - giver).drop(1).forEach { s.ok(it, "lock") { put("at", at) } }
-            s.skip(0)
+            s.goOn()
         }
         assertEquals(3, givers.count { it in sides[0] })
         assertTrue(givers.zipWithNext().all { (x, y) -> (x in sides[0]) != (y in sides[0]) })

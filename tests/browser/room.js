@@ -202,6 +202,12 @@ export async function openRoom(t, guests = 2, app = null) {
       await page.waitForTimeout(50);
     },
     act(name, a) { return this.send(name, { t: 'act', a }); },
+    /** The host moves everyone on. A skip in a phase's first second is taken to be for the last one. */
+    async skip() {
+      const { time, deadline } = this.now().public;
+      if (deadline) await page.waitForTimeout(Math.max(0, deadline - time + 1100 - Date.now()));
+      await this.send('Host', { t: 'skip' });
+    },
     async pick(game, options) {
       await this.send('Host', { t: 'pick', game });
       if (options) await this.send('Host', { t: 'options', options });

@@ -32,7 +32,16 @@ data class Clock(
     /** With at least [ms] to go, if it's running. */
     fun atLeast(ms: Long, now: Long): Clock = if (deadline != null && deadline < now + ms) Clock(deadline = now + ms) else this
 
+    /**
+     * Whether a phase that lasts [phaseMs] in all has only just begun. The host's tap to skip the one before
+     * can arrive after that's ended by itself, and mustn't take this one with it.
+     */
+    fun justStarted(now: Long, phaseMs: Long): Boolean = deadline != null && now - (deadline - phaseMs) < LATE_SKIP_MS
+
     companion object {
+        /** A skip this soon after a phase starts was meant for the last one. */
+        const val LATE_SKIP_MS = 1_000L
+
         /** The least time left when a clock starts again, unless the whole phase is shorter. */
         const val MIN_RESUME_MS = 15_000L
 

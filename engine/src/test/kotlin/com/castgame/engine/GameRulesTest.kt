@@ -303,8 +303,8 @@ class GameRulesTest {
     private fun harmony(me: String, public: JsonObject, private: JsonObject): JsonObject? = when (public.text("phase")) {
         "write" -> when {
             "spot" !in private -> null
-            private.text("written") == "0" && private.text("canSwap") == "true" -> move("swap")
-            else -> move("clue") { put("text", "Zzz") }
+            private.text("written") == "0" && private.text("canSwap") == "true" -> move("swap") { put("n", 0) }
+            else -> move("clue") { put("text", "Zzz"); put("n", private.getValue("written").jsonPrimitive.int) }
         }
         "guess" -> {
             val giver = public.text("giver")!!

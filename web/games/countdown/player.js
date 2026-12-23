@@ -25,6 +25,7 @@ const MOST_TRIES = 3;
 
 export function mount(root, api) {
   let state = null;
+  let again = 0;   // timer
 
   loadStyle();
   const bar = createStatusBar();
@@ -53,6 +54,9 @@ export function mount(root, api) {
     state = next;
     if (!pub()) return;
     screens.update(pub());
+    // An answer that got lost goes again, but not until it's had time to arrive, and there may be no more news by then.
+    clearTimeout(again);
+    again = setTimeout(() => screens.update(pub()), RESEND_MS + 50);
   }
 
   function tick() {
@@ -389,6 +393,7 @@ export function mount(root, api) {
   return {
     update,
     unmount() {
+      clearTimeout(again);
       screens.stop();
       state = null;
       root.replaceChildren();

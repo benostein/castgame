@@ -252,7 +252,7 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     override fun skip(now: Long): Boolean {
         if (isOver) return false
-        moveOn(now)
+        if (!state.clock.justStarted(now, phaseMs)) moveOn(now)
         return true
     }
 
@@ -276,7 +276,12 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
         return when (action.string("type")) {
             "swap", "clue" -> {
                 if (state.phase != Phase.WRITE) return ActionResult.Rejected("Not now")
-                val at = toWrite(player).firstOrNull() ?: return ActionResult.Rejected("You've written yours")
+                val left = toWrite(player)
+                // `n` is how many they'd written when they tapped. A second tap on Done was for the one before,
+                // and would put the same clue on a dial they've never seen.
+                val n = action.int("n") ?: return ActionResult.Rejected(GARBLED)
+                if (n != mine.getValue(player).size - left.size) return ActionResult.Ok
+                val at = left.firstOrNull() ?: return ActionResult.Rejected("You've written yours")
                 if (action.string("type") == "swap") swap(at) else write(at, action, now)
             }
             "pin", "lock" -> {
@@ -401,7 +406,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
             put("clue", card.clue)
             // A shared one is for everyone to see. That someone has their own turned is only known by `ready`.
             s.dial?.let { put("dial", it) }
-            s.holder?.let { put("holder", it) }
+            // Until when, so holding it still is news too: otherwise everyone else's phone thinks it's been let go.
+            s.holder?.let { put("holder", it); put("heldUntil", s.heldUntil) }
         }
         if (s.phase == Phase.REVEAL) {
             put("spot", card.spot)
