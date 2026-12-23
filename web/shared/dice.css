@@ -10,14 +10,19 @@
 .die .place { position: absolute; top: 0.02em; right: 0.02em; bottom: 0.02em; left: 0.02em; border-radius: 0.2em; background: var(--surface); }
 
 .die .hold, .die .cube { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+/* Over every empty place, not only its own. */
+.die .hold { z-index: 1; }
 .die .cube { transform-style: preserve-3d; }
 .die.blank .cube { visibility: hidden; }
 .die .side { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0.2em; background-color: var(--tile); --pip: var(--tile-ink) 0.095em, transparent 0.107em; }
+/* So the corners soften as it comes to rest, rather than jumping. */
+.die .front { transition: border-radius 140ms ease-out; }
 /* Only the front, flat, unless it's moving: crisper, and nothing for a slow TV to keep track of. */
 .die .side:not(.front) { display: none; }
 .die.flying .cube { will-change: transform; }
-/* Tighter corners in the air, or you can see in through them. */
-.die.flying .side { display: block; border-radius: 0.13em; }
+/* Square in the air. Round corners would leave holes where three sides meet, and bites out of the outline.
+   Whatever faces away isn't drawn. */
+.die.flying .side { display: block; border-radius: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .flying .front { transform: translateZ(0.5em); }
 .flying .back { transform: rotateY(180deg) translateZ(0.5em); }
 /* A little darker round the sides, so the edges show. */
