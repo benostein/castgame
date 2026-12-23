@@ -4,7 +4,7 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, podium, signed } from '../../shared/ui.js';
-import { dialColour, dialView, guessers, loadStyle, PINS_MS, pointsOut, SPOT_MS, standings, together, ZONES } from './common.js';
+import { dialColour, dialView, guessers, loadStyle, PINS_MS, pointsOut, sayClue, SPOT_MS, standings, tint, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 import tune from './tune.js';
 
@@ -46,7 +46,7 @@ export function mount(root) {
   const clue = h('div.hm-tv-clue');
   const dial = createDial({ zones: ZONES });
   const how = h('div.hm-tv-how',
-    h('p', "There's a secret spot on the dial on your phone."),
+    h('p', 'Your dial points to a secret spot.'),
     h('p', 'Write a clue that belongs right there.'));
   const board = h('div.tv-board', clue, how, dial.el);
   const heading = h('div');
@@ -68,16 +68,14 @@ export function mount(root) {
     board.classList.toggle('writing', writing);
     // Once they've done it, they know.
     how.hidden = !writing || p.turn > 0;
-    clue.textContent = p.clue || '';
-    if (p.clue) {
+    if (sayClue(clue, p.clue) && p.clue) {
       const longest = Math.max(...p.clue.split(' ').map((word) => word.length));
       const size = Math.min(CLUE_MOST, CLUE_WIDTH / (longest * LETTER), (CLUE_WIDTH * 1.6) / (p.clue.length * LETTER));
       clue.style.fontSize = `${size}vh`;
     }
-    dial.el.className = dial.el.className.replace(/ ?seat-\d+/, '');
-    const colour = !writing && dialColour(state);
-    if (colour) dial.el.classList.add(colour);
-    dial.show(writing ? { rest: p.sides ? 50 : null } : dialView(state));
+    tint(dial, writing ? '' : dialColour(state));
+    // It leaves room for the names from the start, so it's the same size all through.
+    dial.show(writing ? { names: !p.sides } : dialView(state));
 
     if (writing) {
       heading.className = 'tv-heading';

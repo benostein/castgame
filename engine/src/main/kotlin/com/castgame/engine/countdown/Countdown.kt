@@ -49,7 +49,7 @@ class Countdown(
     override val blurb = "Longest word, closest sum, against the clock."
     override val players = 2..8
 
-    override val options = listOf(LENGTH, TIME)
+    override val options = listOf(LENGTH, NUMBERS, TIME)
 
     override fun create(
         players: List<PlayerId>,
@@ -62,7 +62,8 @@ class Countdown(
         val state = CountdownState(
             order = players,
             thinkMs = TIME.of(options) * 1000L,
-            rounds = LENGTHS.getValue(LENGTH.of(options)).map { LETTER_CODES.getValue(it) },
+            rounds = LENGTHS.getValue(LENGTH.of(options)).map { LETTER_CODES.getValue(it) }
+                .map { if (it == Round.NUMBERS && NUMBERS.of(options) == NO_NUMBERS) Round.LETTERS else it },
             conundrum = conundrums.random(rng),
             scores = players.associateWith { 0 },
         )
@@ -84,6 +85,11 @@ class Countdown(
 
         /** How many rounds. */
         val LENGTH = GameOption("length", "Rounds", "normal", "short" to "3", "normal" to "7", "long" to "10")
+
+        private const val NO_NUMBERS = "off"
+
+        /** Without them there's a letters round in place of each, so the game is as long as [LENGTH] says. */
+        val NUMBERS = GameOption("numbers", "Numbers rounds", "on", NO_NUMBERS to "Off", "on" to "On")
 
         /** Seconds. Longer than you'd give people with a pen: tapping tiles is slower than writing. */
         val TIME = GameOption("time", "Time to think", 45, 30 to "30s", 45 to "45s", 60 to "60s")

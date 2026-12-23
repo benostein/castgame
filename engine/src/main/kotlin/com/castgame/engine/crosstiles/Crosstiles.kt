@@ -120,7 +120,7 @@ data class CrosstilesState(
     val moves: Int = 0,
     /** Turns in a row that scored nothing (passes, swaps, timeouts). */
     val scoreless: Int = 0,
-    /** Tiles the current player has laid out but not yet played. Everyone can see them. */
+    /** Tiles the current player has laid out but not yet played. Only they can see them. */
     val pending: List<Placement> = emptyList(),
     val lastMove: LastMove? = null,
     val timerSeconds: Int = 0,
@@ -160,7 +160,8 @@ class CrosstilesSession internal constructor(
     override fun onDeadline(now: Long) {
         val deadline = state.clock.deadline ?: return
         if (state.over || now < deadline) return
-        missedTurn("timeout", now)
+        // Tiles that are down and make a good move are played, as if they'd tapped Play just in time.
+        if (play(current, now) != ActionResult.Ok) missedTurn("timeout", now)
     }
 
     private val turnMs: Long get() = state.timerSeconds * 1000L
@@ -338,7 +339,6 @@ class CrosstilesSession internal constructor(
         put("turn", if (state.over) JsonNull else JsonPrimitive(current))
         put("move", state.moves)
         put("bag", state.bag.size)
-        put("pending", placementsJson(state.pending))
         put("lastMove", state.lastMove?.let { Json.encodeToJsonElement(LastMove.serializer(), it) } ?: JsonNull)
         put("timer", state.timerSeconds)
         putClock(state.clock, turnMs)
@@ -352,7 +352,11 @@ class CrosstilesSession internal constructor(
         val rack = state.racks[player] ?: return@buildJsonObject
         putJsonArray("rack") { rack.forEach { add(JsonPrimitive(it.toString())) } }
         put("canSwap", state.bag.size >= Rack.SIZE)
-        if (!state.over && player == current && state.pending.isNotEmpty()) put("preview", preview())
+        if (!state.over && player == current && state.pending.isNotEmpty()) {
+            // Their phone picks these back up if it reloads part-way through.
+            put("pending", placementsJson(state.pending))
+            put("preview", preview())
+        }
     }
 
     /** What the tiles laid out so far would score, and whether they can be played. */

@@ -51,7 +51,7 @@ function standInForApp(status) {
   const ask = (what) => () => { asked.push(what); };
   window.castgameApp = {
     status: () => JSON.stringify(status),
-    ready: ask('ready'), cast: ask('cast'), invite: ask('invite'), about: ask('about'), stop: ask('stop'),
+    ready: ask('ready'), cast: ask('cast'), sound: ask('sound'), stopCasting: ask('stopCasting'), invite: ask('invite'), about: ask('about'), stop: ask('stop'),
   };
   /** What the page has asked the app for, and a way to change what the app says. */
   window.standIn = { asked, set(change) { Object.assign(status, change); window.castgameAppChanged(); } };
@@ -137,7 +137,7 @@ function hardToRead() {
  * Closes itself when the test ends, which fails if any page had an error.
  *
  * With `app`, the host's page is as it is inside the app, where nobody has typed a name yet, so the
- * host is Player 1. It's a stand-in for PageBridge in MainActivity.kt, starting with that status.
+ * host is "The host". It's a stand-in for PageBridge in MainActivity.kt, starting with that status.
  */
 export async function openRoom(t, guests = 2, app = null) {
   const { url, stop } = await serve();

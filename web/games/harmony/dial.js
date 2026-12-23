@@ -18,11 +18,19 @@ const FROM = 135;
 const SWEEP = 270;
 /** A mark every other step along it. Harmony.kt has the same. */
 const TICKS = 50;
+/** Where a mark starts and ends, for a dial 100 across from the middle. */
+const INNER = 84;
+const OUTER = 100;
 /** How far below the middle the two ends are, for a dial 1 across from the middle. */
 const DROP = Math.SQRT1_2;
 /** While it's being turned, for a dial that others can see moving. In ms. */
 const SEND_EVERY = 120;
 const SEND_AGAIN = 1000;
+/** How long the knob takes to turn itself somewhere, and the light to go back to the start before it sets off. In ms. */
+const SWING_MS = 700;
+const BACK_MS = 450;
+/** For what's on its way out. As long as the slowest fade in dial.css. */
+const LEAVE_MS = 200;
 
 export const loadDialStyle = (onLoad) => addStyle(new URL('./dial.css', import.meta.url), onLoad);
 
@@ -85,33 +93,47 @@ const line = (at, from, to) => {
   return `M${Math.cos(a) * from} ${Math.sin(a) * from}L${Math.cos(a) * to} ${Math.sin(a) * to}`;
 };
 
+/** Fades something out. Whatever takes its place can come in meanwhile. */
+function leave(...els) {
+  for (const el of els) el.classList.add('leaving');
+  setTimeout(() => els.forEach((el) => el.remove()), LEAVE_MS);
+}
+
+const easeInOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+/** Off gently, then slower and slower as it gets there. */
+const homeIn = (t) => 1 - (1 - t ** 1.4) ** 3;
+
 const angleOf = (at) => ((FROM + (at / LENGTH) * SWEEP) * Math.PI) / 180;
 
 /** Which zone somewhere is in, from 0 in the middle, or -1. `zones` are [how far it goes, points] from the middle out. */
 export const zoneAt = (zones, at, spot) => zones.findIndex(([reach]) => Math.abs(at - spot) <= reach);
 
 /**
- * With `onPlace(at, held)`, it can be turned. That's told where to once the finger lifts and, if it's
- * `live`, several times a second until then, with `held`. `label` is for a screen reader. `zones` are as
- * in zoneAt. `show` takes everything there is to see:
+ * With `onPlace(at, held)`, it can be turned, once `offer` says it's theirs to turn. That's told where to
+ * once the finger lifts and, if it's `live`, several times a second until then, with `held`. `label` is for
+ * a screen reader. `zones` are as in zoneAt. One dial can go from clue to clue, and turns and fades from what
+ * it had to what it has next.
+ * `show` takes everything there is to see:
  *   top, bottom   what's at the start and the end
  *   at            where the knob is, if someone's turned it
- *   rest          where it is if nobody has. Without either, it goes to the spot.
+ *   swing         that it's been set there, not turned by hand, so it takes its time
+ *   rest          where it is if nobody has. Without either there's nothing to point to, so it has no
+ *                 pointer until it goes to the spot.
  *   spot          where it should be, or null to keep that back
  *   wind          ms for the light to get there, if it should be seen coming
  *   pins          [{at, name, colour}]
  *   names         leaves room for those
  */
 export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
-  const ends = [h('div.dial-end'), h('div.dial-end')];
-  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => draw('path', { d: line((i / TICKS) * LENGTH, 84, 100) }));
+  let ends = [h('div.dial-end'), h('div.dial-end')];
+  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => draw('path', { d: line((i / TICKS) * LENGTH, INNER, OUTER) }));
   const knob = knobShape();
-  const stems = draw('g', { class: 'dial-stems' });
+  let stems = draw('g', { class: 'dial-stems' });
   const wheel = draw('g', {}, draw('g', { class: 'dial-ticks' }, ...ticks), knob);
   const svg = draw('svg', { 'aria-hidden': 'true' }, wheel, stems);
   const worth = h('div.dial-zones');
-  const tags = h('div.dial-tags');
-  const el = h(`div.dial${onPlace ? '.placing.free' : ''}`, svg, worth, tags, ...ends);
+  let tags = h('div.dial-tags');
+  const el = h('div.dial', svg, worth, tags, ...ends);
 
   let view = { pins: [] };
   let size = { cx: 0, cy: 0, r: 0, em: 0 };
@@ -121,8 +143,10 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
   let marked = null;    // the spot it's at or on its way to
   let landed = false;
   let frame = 0;        // the light
-  let glide = 0;        // the knob, following someone else's hand
-  let goal = 0;
+  let motion = 0;       // the knob, turning by itself
+  let goal = 0;         // where to
+  let swinging = false; // at its own pace, not following someone else's hand
+  let shown = false;
   let drawn = '';
   let finger = null;
   let mine = null;      // where it was last put here, until word comes back
@@ -133,33 +157,62 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     ticks.forEach((tick, i) => {
       const at = (i / TICKS) * LENGTH;
       const zone = landed ? zoneAt(zones, at, marked) : -1;
-      tick.setAttribute('class', landed ? (zone >= 0 ? `zone-${zone}` : '') : at <= upTo + 0.5 ? 'lit' : '');
+      const lit = at <= upTo + 0.5;
+      // The light on its way to the spot is brightest at the front.
+      const cls = zone >= 0 ? `zone-${zone}` : landed || !lit ? '' : light != null && at > upTo - 1.5 ? 'lit front' : 'lit';
+      if (tick.getAttribute('class') === cls) return;
+      tick.setAttribute('class', cls);
+      // Everything spreads out from the spot when the light lands.
+      const wait = landed ? `${Math.round(Math.abs(at - marked) * (zone >= 0 ? 14 : 5))}ms` : '';
+      tick.style.transitionDelay = wait;
+      tick.style.animationDelay = wait;
     });
+    el.classList.toggle('blank', follows() && !landed && light == null);
     el.classList.toggle('idle', !turned && !(follows() && (landed || light != null)));
   }
 
+  function stay() {
+    cancelAnimationFrame(motion);
+    motion = 0;
+    swinging = false;
+  }
+
   function turnTo(at) {
-    cancelAnimationFrame(glide);
-    glide = 0;
+    stay();
     knobAt = at;
     paint();
   }
 
-  /** What's sent is a few places a second, so the knob makes its own way from one to the next. */
-  function glideTo(at) {
+  /** Moves the knob every frame. `next(now)` says where it's got to, and that's it once it's at the goal. */
+  function move(at, next) {
+    stay();
+    if (Math.abs(at - knobAt) < 0.1 || reducedMotion()) return turnTo(at);
     goal = at;
-    if (glide || Math.abs(goal - knobAt) < 0.1) return;
-    if (reducedMotion()) return turnTo(at);
-    let last = performance.now();
     const step = () => {
-      const now = performance.now();
-      const near = Math.abs(goal - knobAt) < 0.1;
-      knobAt = near ? goal : knobAt + (goal - knobAt) * (1 - Math.exp((last - now) / 60));
-      last = now;
-      glide = near ? 0 : requestAnimationFrame(step);
+      knobAt = next(performance.now());
+      if (Math.abs(goal - knobAt) < 0.1) return turnTo(goal);
+      motion = requestAnimationFrame(step);
       paint();
     };
-    glide = requestAnimationFrame(step);
+    motion = requestAnimationFrame(step);
+  }
+
+  /** What's sent is a few places a second, so the knob makes its own way from one to the next. */
+  function followTo(at) {
+    if (motion && !swinging) return void (goal = at);
+    let last = performance.now();
+    move(at, (now) => {
+      const to = knobAt + (goal - knobAt) * (1 - Math.exp((last - now) / 60));
+      last = now;
+      return to;
+    });
+  }
+
+  function swingTo(at) {
+    if (motion && swinging && goal === at) return;
+    const [from, began] = [knobAt, performance.now()];
+    move(at, (now) => from + (at - from) * easeInOut(Math.min(1, Math.max(0, (now - began) / SWING_MS))));
+    swinging = Boolean(motion);
   }
 
   /** The knob goes along with the light if it isn't showing where somebody put it. */
@@ -169,49 +222,65 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     light = null;
     landed = true;
     el.classList.add('landed');
-    if (follows()) knobAt = marked;
+    if (follows()) swingTo(marked);
     paint();
     drawZones();
   }
 
-  /** Slows down as it gets there. */
+  /** If it's lit already the light goes back to the start first, so it's seen setting off. */
   function wind(ms) {
     const began = performance.now();
+    const [from, knobFrom] = [turned ? knobAt : 0, knobAt];
+    const back = from || (follows() && knobFrom) ? Math.min(BACK_MS, ms / 4) : 0;
+    if (follows()) stay();
     const step = () => {
-      const t = Math.min(1, (performance.now() - began) / ms);
-      light = marked * (1 - (1 - t) ** 3);
-      if (follows()) knobAt = light;
+      const gone = performance.now() - began;
+      const t = Math.min(1, (gone - back) / (ms - back));
+      const left = t < 0 ? 1 - easeInOut(gone / back) : 0;
+      light = t < 0 ? from * left : marked * homeIn(t);
+      if (follows()) knobAt = t < 0 ? knobFrom * left : light;
       if (t < 1) { paint(); frame = requestAnimationFrame(step); } else land();
     };
     step();
   }
 
+  /** Puts the light out, for a new clue or before it sets off for somewhere else. */
+  function unmark() {
+    cancelAnimationFrame(frame);
+    el.classList.remove('landed');
+    light = null;
+    landed = false;
+    leave(...worth.children);
+  }
+
+  function say(i, text = '') {
+    if (ends[i].textContent === text) return;
+    const next = h('div.dial-end', text);
+    if (ends[i].textContent) { ends[i].after(next); leave(ends[i]); } else ends[i].replaceWith(next);
+    ends[i] = next;
+  }
+
   function show(next) {
-    view = { at: null, rest: null, spot: null, wind: 0, pins: [], names: false, ...next };
-    [view.top, view.bottom].forEach((text, i) => { if (ends[i].textContent !== (text ?? '')) ends[i].textContent = text ?? ''; });
+    view = { at: null, swing: false, rest: null, spot: null, wind: 0, pins: [], names: false, ...next };
+    [view.top, view.bottom].forEach((text, i) => say(i, text ?? ''));
     // Word of where it was a moment ago mustn't pull it back out of the hand that's moved it since.
     if (mine && (view.at === mine.at || Date.now() > mine.until)) mine = null;
+    if (view.spot !== marked) unmark();
     if (!finger && !mine) {
       if (view.at != null) {
-        const first = !turned;
         turned = true;
-        if (first) turnTo(view.at); else glideTo(view.at);
-      } else if (marked == null) {
+        if (view.swing) swingTo(view.at); else if (shown) followTo(view.at); else turnTo(view.at);
+      } else {
         turned = false;
-        turnTo(view.rest ?? 0);
+        if (!follows() || view.spot == null) (shown ? swingTo : turnTo)(view.rest ?? 0);
       }
     }
     if (view.spot !== marked) {
-      cancelAnimationFrame(frame);
-      el.classList.remove('landed');
-      light = null;
-      landed = false;
       marked = view.spot;
-      worth.replaceChildren();
-      if (marked == null) paint();
-      else if (view.wind > 0 && !reducedMotion()) wind(view.wind);
-      else land();
+      if (marked != null) { if (view.wind > 0 && !reducedMotion()) wind(view.wind); else land(); }
     }
+    paint();
+    shown = true;
     fit();
   }
 
@@ -264,10 +333,13 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
       const off = i ? (zones[i - 1][0] + reach) / 2 : 0;
       return [...new Set([marked - off, marked + off])].filter((at) => at > 3 && at < LENGTH - 3).map((at) => {
         const [x, y] = [Math.cos(angleOf(at)), Math.sin(angleOf(at))].map((n) => n * (r + em * 0.65));
-        return h(`span.zone-${i}`, { style: `left: ${cx + x}px; top: ${cy + y}px` }, String(points));
+        return [i, points, `left: ${cx + x}px; top: ${cy + y}px`];
       });
     });
-    worth.replaceChildren(...labels);
+    // Only moved, if they're there already, so they don't come in twice.
+    const there = [...worth.children].filter((label) => !label.classList.contains('leaving'));
+    if (there.length === labels.length) return labels.forEach(([, , style], n) => there[n].setAttribute('style', style));
+    worth.append(...labels.map(([i, points, style]) => h(`span.zone-${i}`, { style }, String(points))));
   }
 
   /** Names go down the side their mark is on, close against the dial. */
@@ -275,9 +347,15 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     const { cx, cy, r, em } = size;
     const out = r + em * 1.45;
     const chips = view.pins.map((pin) => h(`div.seat-${pin.colour}`, pin.name));
-    tags.replaceChildren(...chips);
-    stems.replaceChildren();
-    if (!chips.length) return;
+    if (!chips.length && !tags.children.length) return;
+    const [oldTags, oldStems] = [tags, stems];
+    tags = h('div.dial-tags', ...chips);
+    stems = draw('g', { class: 'dial-stems' });
+    oldTags.after(tags);
+    oldStems.after(stems);
+    if (!chips.length) return leave(oldTags, oldStems);
+    oldTags.remove();
+    oldStems.remove();
     const tall = chips[0].offsetHeight;
     for (const side of [-1, 1]) {
       const here = view.pins.map((pin, i) => i).filter((i) => (view.pins[i].at < LENGTH / 2 ? -1 : 1) === side);
@@ -292,11 +370,14 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
         chips[i].style.top = `${y}px`;
         chips[i].style[side < 0 ? 'right' : 'left'] = `${cx + gap}px`;
         const a = angle(i);
+        // The dot goes in the middle of the mark.
+        const [dotX, dotY] = [Math.cos(a), Math.sin(a)].map((n) => (n * r * (INNER + OUTER)) / 200);
         stems.append(draw('path', {
           class: `seat-${view.pins[i].colour}`,
+          pathLength: 1,
           // It goes on under the name, so there's never a gap between them.
-          d: `M${cx + Math.cos(a) * r * 0.86} ${cy + Math.sin(a) * r * 0.86}L${cx + Math.cos(a) * (r + em * 0.3)} ${cy + Math.sin(a) * (r + em * 0.3)}L${cx + side * (gap + em * 0.6)} ${y}`,
-        }), draw('circle', { class: `seat-${view.pins[i].colour}`, cx: cx + Math.cos(a) * r * 0.86, cy: cy + Math.sin(a) * r * 0.86, r: em * 0.2 }));
+          d: `M${cx + dotX} ${cy + dotY}L${cx + Math.cos(a) * (r + em * 0.3)} ${cy + Math.sin(a) * (r + em * 0.3)}L${cx + side * (gap + em * 0.6)} ${y}`,
+        }), draw('circle', { class: `seat-${view.pins[i].colour}`, cx: cx + dotX, cy: cy + dotY, r: em * 0.2 }));
       });
     }
   }
@@ -307,7 +388,7 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
   function stop() {
     resizer?.disconnect();
     cancelAnimationFrame(frame);
-    cancelAnimationFrame(glide);
+    stay();
   }
 
   if (!onPlace) return { el, show, fit, stop };
@@ -351,7 +432,7 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     }
     finger.moved = true;
   };
-  for (const [name, value] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(LENGTH), 'aria-valuenow': String(LENGTH / 2) })) el.setAttribute(name, value);
+  const SLIDER = { role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(LENGTH), 'aria-valuenow': String(LENGTH / 2) };
   const free = () => el.classList.contains('free');
   el.addEventListener('pointerdown', (e) => {
     if (!free() || finger) return;
@@ -378,8 +459,17 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
   return {
     el, show, fit,
     /** Where it is, or is on its way to. */
-    at: () => (turned ? Math.round(glide ? goal : knobAt) : null),
-    /** Whether it can be turned. Taking that away takes it out of their hand. */
+    at: () => (turned ? Math.round(motion ? goal : knobAt) : null),
+    /** Whether it's theirs to turn at all this time. If not, it's only to look at. */
+    offer(on) {
+      if (on === el.classList.contains('placing')) return;
+      el.classList.toggle('placing', on);
+      for (const [name, value] of Object.entries(SLIDER)) if (on) el.setAttribute(name, value); else el.removeAttribute(name);
+      el.removeAttribute('aria-valuetext');
+      this.setFree(on);
+      if (!on) el.removeAttribute('aria-disabled');
+    },
+    /** Whether it can be turned just now. Taking that away takes it out of their hand. */
     setFree(on) {
       if (on === free()) return;
       if (!on && finger) letGo();

@@ -8,7 +8,7 @@ import android.util.Log
 import com.castgame.engine.BundledGames
 import com.castgame.engine.GameDefinition
 import com.castgame.engine.Room
-import com.castgame.engine.UnfinishedGame
+import com.castgame.engine.RoomGlance
 import com.castgame.server.Audio
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
@@ -29,8 +29,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** A game that was stopped part-way and can be carried on. */
-data class StoppedGame(val game: UnfinishedGame, val stoppedAt: Long)
+/**
+ * A room that was left with people in it and can be carried on. [game] is the one they were part-way
+ * through, if any, and [others] is everyone in it but the host, or in the room if there wasn't one.
+ */
+data class LeftRoom(val game: String?, val others: List<String>, val leftAt: Long)
 
 /** What the host's page will open on, so the app can show the shape of it while it loads. */
 sealed interface FirstScreen {
@@ -49,7 +52,7 @@ data class Hosting(
 
 /**
  * Runs the game server on this phone while a room is open. The room is saved to app storage
- * as it changes, so a game survives the app being closed: [start] picks it back up.
+ * as it changes, so it survives the app being closed: [start] picks it back up.
  */
 class GameHost private constructor(context: Context) {
 
@@ -79,6 +82,10 @@ class GameHost private constructor(context: Context) {
     private val _company = MutableStateFlow(false)
     /** True while anyone but the host is connected. */
     val company: StateFlow<Boolean> = _company.asStateFlow()
+
+    private val _others = MutableStateFlow(false)
+    /** True while anyone but the host has a place in the room, connected or not: they'd lose it if hosting stopped. */
+    val others: StateFlow<Boolean> = _others.asStateFlow()
 
     private var awayJob: Job? = null
 
@@ -129,43 +136,56 @@ class GameHost private constructor(context: Context) {
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refreshAddress()
     }
 
-    /** The unfinished game in the saved room, if there is one. Reads a small file. */
-    fun stoppedGame(): StoppedGame? {
-        val game = runCatching { store.load() }.getOrNull()?.let(Room::unfinishedGame) ?: return null
-        return StoppedGame(game, saved.lastModified())
+    private fun savedRoom(): RoomGlance? = runCatching { store.load() }.getOrNull()?.let(Room::glance)
+
+    /**
+     * The saved room, if it's worth asking whether to carry on: a game was left unfinished, or people
+     * were here not long ago. Reads a small file.
+     */
+    fun leftRoom(): LeftRoom? {
+        val room = savedRoom()?.takeIf { it.others.isNotEmpty() } ?: return null
+        // One saved by an older version doesn't say, but the file has a date.
+        val leftAt = room.lastCompany.takeIf { it > 0 } ?: saved.lastModified()
+        val game = room.unfinished
+        if (game == null && System.currentTimeMillis() - leftAt > SAME_EVENING_MS) return null
+        return LeftRoom(game?.name, game?.others ?: room.others, leftAt)
     }
 
-    /** What the page will open on after [start] with the same [pickGame]. Ask first: starting changes what's saved. */
-    fun firstScreen(pickGame: Boolean): FirstScreen {
-        val room = if (pickGame && savedAnotherDay) null else runCatching { store.load() }.getOrNull()?.let(Room::glance)
+    /** What the page will open on after [start] with the same [fresh]. Ask first: starting changes what's saved. */
+    fun firstScreen(fresh: Boolean): FirstScreen {
+        val room = if (fresh) null else savedRoom()
         return when {
             // In a new room it's only the host.
-            room == null || pickGame || room.atShelf ->
+            room == null || room.atShelf ->
                 FirstScreen.Shelf(app.assets.list("web/games")?.size ?: 0, room?.people?.coerceAtLeast(1) ?: 1)
             else -> FirstScreen.Game
         }
     }
 
-    private val savedAnotherDay get() = System.currentTimeMillis() - saved.lastModified() > SAME_EVENING_MS
+    /** True while there's a TV or somebody else to go straight back to. */
+    fun isLive(casting: Boolean): Boolean = hosting.value != null && (company.value || casting)
 
     /** True while the room being hosted has a game that isn't over. */
     val gameInProgress: Boolean get() = server?.gameInProgress == true
 
     /**
-     * Starts hosting, carrying on whatever was saved. With [pickGame], any saved game is
-     * dropped and the host picks a new one. The people stay, so guests don't have to scan
-     * again, unless the room is from another day.
+     * Starts hosting, carrying on whatever was saved or is running already. With [fresh], that's over
+     * first: the people, their wins and any game go, and there's a new join code. A room nobody has
+     * used is kept, as someone may have been sent the link to it.
      */
-    fun start(pickGame: Boolean = false) {
+    fun start(fresh: Boolean = false) {
         scope.launch {
             lock.withLock {
                 _failed.value = false
-                if (server != null) {
-                    if (pickGame) server?.backToShelf()
-                    publish()
-                    return@withLock
+                val running = server
+                if (running != null) {
+                    if (!fresh || running.unused) {
+                        publish()
+                        return@withLock
+                    }
+                    shutDown(running, ended = true)
                 }
-                if (pickGame && savedAnotherDay) store.clear()
+                if (fresh && savedRoom()?.unused != true) store.clear()
                 try {
                     val started = GameServer(
                         games = games ?: BundledGames.load().also { games = it },
@@ -173,7 +193,6 @@ class GameHost private constructor(context: Context) {
                         store = store,
                     )
                     started.setAudio(_audio.value)
-                    if (pickGame) started.backToShelf()
                     started.start()
                     server = started
                     // In case a switch was flipped while it was starting.
@@ -183,6 +202,7 @@ class GameHost private constructor(context: Context) {
                         launch { started.audio.collect(::keepAudio) }
                         launch { started.tv.collect { _tv.value = it } }
                         launch { started.company.collect { _company.value = it } }
+                        launch { started.others.collect { _others.value = it } }
                         launch { started.tvCode.collect { _tvCode.value = it } }
                     }
                     app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
@@ -193,39 +213,46 @@ class GameHost private constructor(context: Context) {
                 } catch (e: Exception) {
                     Log.e(TAG, "Couldn't start hosting", e)
                     _failed.value = true
+                    // It may still be up from the room before.
+                    if (server == null) HostService.stop(app)
                 }
             }
         }
     }
 
-    /** Stops hosting. The room stays saved and can be carried on later. */
-    fun stop() {
+    /** Stops hosting. The room stays saved and can be carried on later, unless it has [ended]. */
+    private fun stop(ended: Boolean) {
         scope.launch {
             lock.withLock {
-                val running = server ?: return@withLock
-                runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
-                runCatching { running.stop() }
-                // The file's date is when hosting stopped, not when someone last made a move.
-                saved.setLastModified(System.currentTimeMillis())
-                serverJob?.cancel()
-                _tv.value = GameServer.IDLE
-                _company.value = false
-                _tvCode.value = TvCode.LOBBY
-                server = null
-                _hosting.value = null
+                shutDown(server ?: return@withLock, ended)
                 HostService.stop(app)
             }
         }
     }
 
-    /** Stops hosting and closes the app. */
-    fun quit() {
-        _quit.tryEmit(Unit)
-        stop()
+    /** Leaves [HostService] up, as there may be another room to come. Call with [lock] held. */
+    private suspend fun shutDown(running: GameServer, ended: Boolean) {
+        // First, so the host doesn't see their own page being told that it's over.
+        _hosting.value = null
+        runCatching { app.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback) }
+        runCatching { running.stop(ended) }
+        if (ended) store.clear()
+        serverJob?.cancel()
+        _tv.value = GameServer.IDLE
+        _company.value = false
+        _others.value = false
+        _tvCode.value = TvCode.LOBBY
+        server = null
     }
 
-    /** True if stopping now would interrupt something: somebody else here, a game on, or a TV ([casting]). */
-    fun inUse(casting: Boolean): Boolean = company.value || gameInProgress || casting
+    /** Ends the room and closes the app. */
+    fun quit() {
+        _quit.tryEmit(Unit)
+        stop(ended = true)
+    }
+
+    /** True while hosting shouldn't stop by itself: somebody else is here, there's a game on, or a TV ([casting]). */
+    private fun inUse(casting: Boolean): Boolean = company.value || gameInProgress || casting
 
     /**
      * The app has gone to the background. Opening it is enough to start hosting, so this stops it
@@ -240,7 +267,7 @@ class GameHost private constructor(context: Context) {
                 delay(60_000)
                 idle = if (inUse(casting())) 0 else idle + 1
             }
-            stop()
+            stop(ended = false)
         }
     }
 
@@ -267,7 +294,7 @@ class GameHost private constructor(context: Context) {
         private const val PREF_SOUNDS = "sounds"
         private const val PREF_MUSIC = "music"
 
-        /** How long a stopped room keeps its people when the host starts something new. */
+        /** How long after people were last here it's still worth asking about them. */
         private const val SAME_EVENING_MS = 12 * 60 * 60 * 1000L
 
         private const val IDLE_MINUTES = 10

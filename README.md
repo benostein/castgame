@@ -12,7 +12,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
-- **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
+- **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. The host can swap the numbers rounds for more letters. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
 - **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
 - **Mistitled** - everyone draws something odd, each from their own secret prompt, then the drawings go up on the TV one at a time without their titles. 3 to 8 players. Make up a title that could pass for the real one, then try to spot the real one among everyone else's. The artist picks the fake they like best.
 - **Harmony** - there's a secret spot on a dial between two opposites, like "Breakfast" and "Punishment". Write a clue that belongs right there, and everyone else talks it over and turns the dial to where they think it is. The nearer you get, the more you score. 2 to 8 players: all together for a target, in two teams, or everyone for themselves with a dial each.
@@ -48,11 +48,11 @@ Then `./gradlew installDebug` with the phone connected over USB.
 
 ## Word list
 
-ENABLE, plus the British spellings in 12dicts' 2of4brif list, the newer words in its 3of6game list, and a few of our own that none of them have, like OK. The lists are in the public domain. `tools/build_words.py` builds the bundled list from them. It isn't the official Scrabble dictionary, which is copyrighted.
+ENABLE, plus the British spellings in 12dicts' 2of4brif list, the newer words in its 3of6game list, the everyday words in [SCOWL](https://wordlist.aspell.net), and some of our own that none of them have, like OK. SCOWL is copyright Kevin Atkinson, used under its licence (`engine/src/main/resources/words/SCOWL-LICENSE.txt`), and the others are in the public domain. `tools/build_words.py` builds the bundled list from them. It isn't the official Scrabble dictionary, which is copyrighted.
 
 Countdown's conundrums are the nine-letter words in 2of4brif that have a meaning and no anagrams, less some that aren't for family play. `tools/build_conundrums.py` builds that list.
 
-The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 172,000 playable words have one.
+The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them, along with some of our own from `tools/meanings.txt`. About 105,000 of the 174,000 playable words have one.
 
 ## Pictures
 

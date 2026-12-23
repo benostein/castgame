@@ -15,6 +15,11 @@ import android.os.PowerManager
 import com.castgame.MainActivity
 import com.castgame.R
 import com.castgame.cast.CastController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Keeps the app alive while it's hosting. Guests' phones talk to the server in this process,
@@ -26,6 +31,7 @@ class HostService : Service() {
     // is off, and then guests' moves wouldn't arrive. Both are held only while hosting.
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,9 +46,16 @@ class HostService : Service() {
         wifiLock = applicationContext.getSystemService(WifiManager::class.java)
             .createWifiLock(mode, "castgame:hosting")
             .apply { setReferenceCounted(false) }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.hosting_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+        // What its button does changes when somebody joins.
+        scope.launch { GameHost.get(this@HostService).others.collect { manager.notify(NOTIFICATION_ID, notification(it)) } }
     }
 
     override fun onDestroy() {
+        scope.cancel()
         runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
         runCatching { wifiLock?.takeIf { it.isHeld }?.release() }
         super.onDestroy()
@@ -54,24 +67,7 @@ class HostService : Service() {
             GameHost.get(this).quit() // which stops this service too
             return START_NOT_STICKY
         }
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.hosting_channel), NotificationManager.IMPORTANCE_LOW),
-        )
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, HostService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.hosting_title))
-            .setContentText(getString(R.string.hosting_text))
-            .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, getString(R.string.hosting_stop), stop).build())
-            .setOngoing(true)
-            .build()
+        val notification = notification(others = GameHost.get(this).others.value)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } else {
@@ -82,6 +78,26 @@ class HostService : Service() {
         runCatching { wifiLock?.acquire() }
         // If the system kills the process there's no server to keep alive; the app restores the room when reopened.
         return START_NOT_STICKY
+    }
+
+    /** With [others] in the room, stopping is worth asking about, and that's up to the app. */
+    private fun notification(others: Boolean): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = if (others) PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        ) else PendingIntent.getService(
+            this, 1, Intent(this, HostService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.hosting_title))
+            .setContentText(getString(R.string.hosting_text))
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, getString(R.string.hosting_stop), stop).build())
+            .setOngoing(true)
+            .build()
     }
 
     companion object {

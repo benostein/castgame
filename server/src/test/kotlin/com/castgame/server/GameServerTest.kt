@@ -75,6 +75,10 @@ class GameServerTest {
         while (true) next("state").let { if (until(it)) return it }
     }
 
+    /** Waits for the TV to be sent something that satisfies [until]. It's told just after the phones, so they may know first. */
+    private suspend fun GameServer.tvState(until: (String) -> Boolean): String =
+        withTimeout(5_000) { tv.first { it != null && until(it) }!! }
+
     private suspend fun open(server: GameServer, path: String = server.joinPath) =
         client.webSocketSession("ws://127.0.0.1:${server.port}/ws${path.removePrefix("/")}")
 
@@ -124,8 +128,7 @@ class GameServerTest {
         assertEquals(waiter.id, after.getValue("public").jsonObject.getValue("turn").jsonPrimitive.content)
 
         // The TV hears too, with nothing private in it.
-        val tv = server.tv.value!!
-        assertTrue(tv.contains("\"lastMove\""))
+        val tv = server.tvState { "\"lastMove\":{" in it }
         assertFalse(tv.contains("\"rack\""))
         assertFalse(tv.contains(host.secret))
     }
@@ -141,7 +144,7 @@ class GameServerTest {
         host.socket.send(Frame.Text("""{"t":"start"}"""))
         listOf(host, ann, cy).forEach { seat -> seat.socket.state { it.phase() == "game" } }
         fun JsonObject.lines() = getValue("private").jsonObject.getValue("page").jsonArray.size
-        val tv = server.tv.value
+        val tv = server.tvState { "\"phase\":\"game\"" in it }
 
         // Only Ann's screen has anything new on it.
         ann.socket.send(Frame.Text("""{"t":"act","a":{"type":"stroke","s":[0,1,200,100,100,50,50]}}"""))
@@ -150,7 +153,7 @@ class GameServerTest {
         // One that's only just connected sets its clock by it, so it needs the time it is now.
         fun JsonObject.now() = getValue("now").jsonPrimitive.content.toLong()
         delay(20)
-        val (old, fresh) = listOf(tv!!, server.tvNow()!!).map { Json.parseToJsonElement(it).jsonObject }
+        val (old, fresh) = listOf(tv, server.tvNow()!!).map { Json.parseToJsonElement(it).jsonObject }
         assertTrue(fresh.now() > old.now())
         assertEquals(old - "now", fresh - "now")
 
@@ -172,8 +175,8 @@ class GameServerTest {
         assertEquals("true", host.socket.next("state").sounds())
         server.setAudio(Audio(sounds = false))
         host.socket.state { it.sounds() == "false" }
-        assertTrue(server.tv.value!!.contains("\"sounds\":false"))
-        assertTrue(server.tv.value!!.contains("\"music\":true"))
+        val tv = server.tvState { "\"sounds\":false" in it }
+        assertTrue(tv.contains("\"music\":true"))
     }
 
     @Test
@@ -256,23 +259,39 @@ class GameServerTest {
         Unit
     }
 
+    /** Nobody's left waiting for a room that won't be back, and the code for it doesn't get them into the next. */
     @Test
-    fun pickingSomethingElseKeepsTheRoomAndItsPeople() = runBlocking {
+    fun endingARoomTellsEveryoneItIsOver() = runBlocking {
         val first = server()
-        val host = join(first, "Ben", host = true)
+        join(first, "Ben", host = true)
         val guest = join(first, "Ann")
-        host.socket.send(Frame.Text(PICK))
-        host.socket.send(Frame.Text("""{"t":"start"}"""))
-        guest.socket.state { it.phase() == "game" }
-        first.stop()
+        first.stop(ended = true)
+        assertTrue(guest.socket.next("refused").getValue("reason").jsonPrimitive.content.startsWith("The host has stopped."))
+        assertEquals(GameServer.IDLE, first.tv.value)
+        store.clear()
 
         val second = server()
-        second.backToShelf()
-        assertFalse(second.gameInProgress)
-        assertEquals(first.joinPath, second.joinPath)
-        val back = join(second, "", secret = guest.secret)
-        assertEquals(guest.id, back.id)
-        assertEquals("room", back.socket.state { true }.phase())
+        assertTrue(second.unused)
+        assertNotEquals(first.joinPath, second.joinPath)
+        val late = open(second, first.joinPath)
+        late.send(Frame.Text("""{"t":"join","name":"Ann","secret":"${guest.secret}"}"""))
+        late.next("refused")
+        Unit
+    }
+
+    /** Someone whose phone has gone to sleep would still lose their place. */
+    @Test
+    fun someoneAwayStillCountsAsOthers() = runBlocking {
+        val server = server()
+        join(server, "Ben", host = true)
+        assertFalse(server.others.value)
+        val guest = join(server, "Ann")
+        withTimeout(5_000) { server.company.first { it } }
+        guest.socket.close()
+        withTimeout(5_000) { server.company.first { !it } }
+        assertTrue(server.others.value)
+        server.stop()
+        assertTrue(server().others.value)
     }
 
     /** With everyone drawing at once, saving each line would keep a phone busy. */
@@ -347,7 +366,7 @@ class GameServerTest {
         assertTrue(tv.value!!.contains("\"showCode\":false"))
         showCode(true)
         code(TvCode.SHOWN)
-        withTimeout(5_000) { tv.first { it!!.contains("\"showCode\":true") } }
+        tvState { "\"showCode\":true" in it }
         return host
     }
 
@@ -360,7 +379,7 @@ class GameServerTest {
         val host = server.withCodeUp()
         server.showCode(false)
         server.code(TvCode.HIDDEN)
-        withTimeout(5_000) { server.tv.first { it!!.contains("\"showCode\":false") } }
+        server.tvState { "\"showCode\":false" in it }
 
         // Back at the shelf it's on the join screen, and it doesn't come back with the next game.
         server.showCode(true)
@@ -378,7 +397,7 @@ class GameServerTest {
         val server = server().also { it.codeFor = 500.milliseconds }
         server.withCodeUp()
         server.code(TvCode.HIDDEN)
-        withTimeout(5_000) { server.tv.first { it!!.contains("\"showCode\":false") } }
+        server.tvState { "\"showCode\":false" in it }
         Unit
     }
 

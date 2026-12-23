@@ -1,6 +1,6 @@
 // Bits of Harmony that phones and the TV both draw.
 
-import { addStyle, phaseAge, playerOf, playingWith, standingsWhen, teamColour } from '../../shared/ui.js';
+import { addStyle, phaseAge, playerOf, playingWith, reducedMotion, standingsWhen, teamColour } from '../../shared/ui.js';
 import { loadDialStyle } from './dial.js';
 
 /** How far each zone goes from the spot, and what it's worth. As in Harmony.kt. */
@@ -28,6 +28,20 @@ export const guessers = (pub) => playingWith(pub, pub.giver);
 /** Everyone against a target, rather than each other. */
 export const together = (pub) => Boolean(pub.target);
 
+/** Gives the dial the colour from dialColour. It fades from one to the next. */
+export function tint(dial, colour) {
+  for (const cls of [...dial.el.classList]) if (cls.startsWith('seat-') && cls !== colour) dial.el.classList.remove(cls);
+  if (colour) dial.el.classList.add(colour);
+}
+
+/** Changes the clue, and fades the new one in. */
+export function sayClue(el, clue = '') {
+  if (el.textContent === clue) return false;
+  el.textContent = clue;
+  if (!reducedMotion()) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  return true;
+}
+
 /** The class for the colour of the dial: the team's whose it is or, if it's `you` turning your own, yours. */
 export function dialColour(state, you) {
   const p = state.public;
@@ -36,6 +50,12 @@ export function dialColour(state, you) {
   if (team) return `seat-${teamColour(state, team.players)}`;
   return you ? `seat-${playerOf(state, you).colour}` : '';
 }
+
+/**
+ * A guess can be between two marks on the dial, but its dot goes on one. That's the one nearer the spot, as
+ * the spot is always on a mark and so this never puts a guess in a different zone.
+ */
+export const onMark = (at, spot) => at + (at % 2) * Math.sign(spot - at);
 
 /**
  * What the dial shows of this clue so far. A shared one stays where it was put, for everyone to see how near
@@ -59,7 +79,7 @@ export function dialView(state) {
     names: tv && !shared,
     pins: tv && revealing && age >= PINS_MS ? pins.map(({ id, at }) => {
       const { name, colour } = playerOf(state, id);
-      return { at, colour, name };
+      return { at: onMark(at, p.spot), colour, name };
     }) : [],
   };
 }

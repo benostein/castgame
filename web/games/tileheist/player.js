@@ -2,7 +2,7 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, finalScores, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
@@ -30,7 +30,8 @@ export function mount(root, api) {
   const demo = h('div');
   const countdown = h('div.th-countdown');
   const ready = h('div.th-ready', team, demo, countdown);
-  const el = h('div.th.th-player', bar.el, ready, word, frame, h('div.th-under', buttons, feed), scores);
+  const result = h('div.th-result', { hidden: true });
+  const el = h('div.th.th-player', bar.el, ready, result, word, frame, h('div.th-under', buttons, feed), scores);
   root.append(el);
 
   const pub = () => state.public;
@@ -81,13 +82,14 @@ export function mount(root, api) {
     return true;
   }
 
-  // The grid is as big as it can be and still leave the scores on screen.
+  // The grid is as big as it can be and still leave the scores on screen, unless that's too small to use.
   function fit() {
     if (!state?.public || pub().phase === 'ready') return;
     const others = [...el.children].filter((c) => c !== frame).reduce((sum, c) => sum + c.offsetHeight, 0);
-    // At the end the scores matter more, so on a small phone the grid gives way to them.
-    const least = pub().over ? 140 : 220;
-    const px = Math.floor(Math.min(el.clientWidth - 16, Math.max(least, el.clientHeight - others - 8)));
+    const across = el.clientWidth - 16;
+    const left = el.clientHeight - others - 8;
+    // With a lot of scores over it at the end it has to be scrolled to anyway, so it may as well be big.
+    const px = Math.floor(Math.min(across, left >= 220 ? left : pub().over ? across : 220));
     board.el.style.width = `${px}px`;
     board.el.style.height = `${px}px`;
     board.resize(px);
@@ -137,8 +139,9 @@ export function mount(root, api) {
 
     ready.hidden = p.phase !== 'ready';
     bar.el.hidden = p.phase !== 'play';
-    scores.hidden = p.phase === 'ready';
-    word.hidden = p.phase === 'ready';
+    scores.hidden = p.phase !== 'play';
+    word.hidden = p.phase !== 'play';
+    result.hidden = !p.over;
     frame.hidden = p.phase === 'ready';
     if (before !== p.phase) {
       if (p.phase === 'play') {
@@ -149,7 +152,7 @@ export function mount(root, api) {
       feed.hidden = false;
     }
     if (p.over) {
-      fill(word, h('span.th-spelt', sidesTitle(state)));
+      fill(result, finalScores(state, standings(p).map((s) => ({ players: s.players, score: s.tiles })), { title: sidesTitle(state) }));
       fill(feed, p.longest && `Longest word: ${p.longest.word}, by ${p.longest.id === state.you ? 'you' : playerOf(state, p.longest.id).name}`);
     } else {
       fill(feed, newest && h('span', h('b', nameFor(state, newest.id)), ` ${newest.word}`));
