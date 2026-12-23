@@ -53,6 +53,7 @@ let state = null;
 let lastRev = -1;
 let game = null;      // { key, view, module } for the mounted game module
 let loading = null;
+let fetched = null;   // the last game picked, once its files have been asked for
 let invited = null;   // who was already here when the code went up beside the game. Null while it's down
 let heard = null;     // the state the last sounds were about
 let due = [];         // timers for what's coming up: ticks, and whatever a game shows as time passes
@@ -60,6 +61,8 @@ const played = new Set();   // which of those have been, so an update arriving j
 
 const TICKS = 5;
 const LATE_MS = 150;
+/** How long it takes to get ahead with the sound. */
+const BRACE_MS = 250;
 /** A tune that goes round and round stops this long before time's up, as the ticks would get lost in it. */
 const MAKE_WAY_MS = (TICKS + 1) * 1000;
 /** The join screen goes quiet once nothing has happened there for this long. Someone may have just left it on. */
@@ -129,7 +132,7 @@ function handle(msg) {
     heard = state;
     due.forEach(clearTimeout);
     lobbyMusic();
-    if (state.room.phase === 'setup') makeAhead(state.room);
+    if (state.room.phase === 'setup') fetchAhead(state.room); else fetched = null;
     renderRoom();
   }
 }
@@ -159,6 +162,26 @@ function lobbyMusic(after = 0) {
   if (!after) return music.play({ tune: lobbyTune });
   music.prepare({ tune: lobbyTune });
   lobbyStart = setTimeout(() => music.play({ tune: lobbyTune, fade: 2 }), after);
+}
+
+/**
+ * What the player gets has to come through this page, so if it's too busy to pass any on there's a gap in the music.
+ * Wait for this before anything big. Play what goes with that first, or it'll be late.
+ */
+function brace() {
+  sounds.brace();
+  return new Promise((done) => setTimeout(done, BRACE_MS));
+}
+
+/** Gets everything the picked game needs, while the host's still setting it up. */
+async function fetchAhead({ game: id }) {
+  if (fetched !== id) {
+    fetched = id;
+    await brace();
+    if (state?.room.phase !== 'setup' || state.room.game !== id) return;
+    getReady(id, 'tv');
+  }
+  makeAhead(state.room);
 }
 
 /** An old Chromecast takes ten seconds or more to make a tune, so it starts as soon as it's known which one. */
@@ -226,16 +249,17 @@ function gameSounds() {
     const key = `${name}:${at}`;
     // One that's only just due may have been cleared by this very update, so it still gets to play.
     if (wait < -LATE_MS || played.has(key)) continue;
+    // Handed over a little early, or it'd be heard late.
     due.push(setTimeout(() => {
       played.add(key);
       // Music that ends with the clock ticks already, in its own time.
-      if (name !== 'tick' || !music.counting()) sounds.play(name);
-    }, wait));
+      if (name !== 'tick' || !music.counting()) sounds.play(name, Math.max(0, at - hostNow(state)) / 1000);
+    }, wait - sounds.ahead * 1000));
   }
 }
 
 function unmountGame() {
-  game?.view.unmount?.();
+  game?.view?.unmount?.();
   game = null;
   played.clear();
   stage.replaceChildren();
@@ -328,7 +352,6 @@ function renderRoom() {
   // Who's in and who's sitting out only means something once a game is picked.
   renderChips(room.players, room.phase === 'setup');
   show('lobby');
-  if (picked) getReady(picked.id, 'tv');
 }
 
 /** The game on now. Changes when the same game is played again, so each one starts clean. */
@@ -337,25 +360,35 @@ const gameKey = () => `${state.room.game}:${state.room.round}`;
 function renderGame() {
   const id = state.room.game;
   const key = gameKey();
+  if (loading === key) return;
   if (game && game.key === key) {
     show('game');
     game.view.update(state);
     return gameSounds();
   }
-  if (loading === key) return;
   unmountGame();
   loading = key;
-  import(`../games/${id}/tv.js`).then((module) => {
-    // Another game may have been started while this one was loading.
-    if (loading !== key) return;
+  /** Another game may have been started since, or this one stopped. */
+  const wanted = () => {
+    if (loading !== key) return false;
+    if (state?.room.phase === 'game' && gameKey() === key) return true;
     loading = null;
-    if (!state || state.room.phase !== 'game' || gameKey() !== key) return;
-    game = { key, view: module.mount(stage), module };
+    return false;
+  };
+  import(`../games/${id}/tv.js`).then(async (module) => {
+    if (!wanted()) return;
+    game = { key, view: null, module };
+    gameSounds();
+    await brace();
+    if (!wanted()) return;
+    loading = null;
+    game.view = module.mount(stage);
     show('game');
     game.view.update(state);
-    gameSounds();
+    if (heard !== state) gameSounds();
   }).catch((e) => {
     console.error(e);
+    if (game?.key === key && !game.view) game = null;
     if (loading !== key) return;
     loading = null;
     // Most likely a game this page doesn't have yet, from an app that's newer than it.
