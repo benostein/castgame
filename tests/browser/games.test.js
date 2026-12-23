@@ -192,6 +192,78 @@ const tests = {
     await endGame(room, 'tileheist', 'Host wins');
   },
 
+  async highfive(room) {
+    const { phones, now, names } = room;
+    await room.pick('highfive');
+    await room.start();
+    const roller = () => names[now().public.player];
+    const button = (who, name) => phones[who].getByRole('button', { name });
+    const first = roller();
+    const other = Object.keys(phones).find((n) => n !== first);
+    await room.shot('highfive-start');
+
+    // Two quick taps are one roll, and the numbers wait for the dice to land.
+    await phones[first].getByRole('button', { name: 'Roll', exact: true }).dblclick();
+    await room.until(() => now().public.rolls === 1, 'the roll');
+    const die = (i) => phones[first].locator('.die').nth(i);
+    await phones[first].getByText('Tap the dice you want to keep').waitFor();
+    assert.equal(now().public.rolls, 1);
+    assert.equal(await phones[other].locator('.die:not(:disabled), .hf-box.open').count(), 0, "it isn't their turn");
+    assert.equal(await button(other, 'Roll again').isVisible(), false);
+
+    const before = now().public.dice;
+    await die(0).click();
+    await die(3).click();
+    await room.until(() => now().public.kept.length === 2, 'the dice to be kept');
+    assert.equal(await room.tv.locator('.die.kept').count(), 2);
+    await room.shot('highfive-keep', { tv: room.tv, roller: phones[first], other: phones[other] });
+    await button(first, /^Roll again/).click();
+    await room.until(() => now().public.rolls === 2, 'the second roll');
+    for (const i of [0, 3]) assert.equal(now().public.dice[i], before[i]);
+
+    // A box can be changed until it's scored.
+    const box = (name) => button(first, name);
+    await phones[first].locator('.hf-box.open').first().waitFor();
+    await box(/^Ones/).click();
+    await box(/^Chance/).click();
+    const total = now().public.dice.reduce((a, b) => a + b);
+    await room.shot('highfive-picked', { roller: phones[first] });
+    await button(first, `Score ${total}`).click();
+    await room.until(() => now().public.turn === 1, 'the turn to pass');
+    await room.tv.getByText(`scored ${total}`).waitFor();
+    await room.shot('highfive-scored');
+    await room.tv.getByText("'s turn").waitFor();
+    assert.equal(await room.tv.locator('.tv-heading .name').textContent(), roller());
+    await room.shot('highfive-next');
+
+    await skipWhoeverDrops(room, roller, () => now().public.turn);
+    await endGame(room, 'highfive', `${first} wins`);
+    assert.match(await phones[first].locator('.hf-over h2').textContent(), /^You win/);
+  },
+
+  async 'highfive in teams'(room) {
+    const { phones, now, names } = room;
+    await room.pick('highfive', { teams: 'two', timer: 45 });
+    await room.start();
+    const roller = () => names[now().public.player];
+    const seen = [];
+    for (let turn = 0; turn < 4; turn++) {
+      const who = roller();
+      seen.push(who);
+      await phones[who].getByRole('button', { name: 'Roll', exact: true }).click();
+      await phones[who].locator('.hf-box.open').first().waitFor();
+      if (turn === 1) await room.shot('highfive-teams', { tv: room.tv, roller: phones[who] });
+      await phones[who].getByRole('button', { name: /^Chance|^Sixes/ }).and(phones[who].locator('.open')).first().click();
+      await phones[who].getByRole('button', { name: /^Score/ }).click();
+      await room.until(() => now().public.turn === turn + 1, 'the turn to pass');
+    }
+    assert.equal(new Set(seen).size, 4, 'everyone on both teams has rolled');
+    assert.deepEqual(now().public.sides.map((side) => Object.keys(side.card).length), [2, 2]);
+    assert.ok(await room.tv.evaluate(() => window.heard.some((h) => h.from)), 'timed turns have music');
+    await endGame(room, 'highfive-teams', /( & .* wins?| tie)$/);
+    assert.equal(await phones.Host.locator('.scores li').count(), 2, 'a row for each team');
+  },
+
   async countdown(room) {
     const { phones, now, names } = room;
     await room.pick('countdown', { time: 30 });

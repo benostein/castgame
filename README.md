@@ -8,12 +8,13 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 
 ## Games
 
-<img src="docs/images/screenshots.png" alt="Screenshots of the four games: Crosstiles, Sketch It, Tile Heist and Countdown" width="100%">
+<img src="docs/images/screenshots.png" alt="Screenshots of four of the games: Crosstiles, Sketch It, Tile Heist and Countdown" width="100%">
 
 - **Crosstiles** - lay tiles crossword-style on a shared board. 2 to 4 players. The board is on the TV, your rack is on your phone. Words are checked as you place them (British and American spellings), the TV shows what a played word means, and there's an optional turn timer.
 - **Sketch It** - take turns drawing on your phone while everyone else guesses from the TV. 2 to 8 players. Type guesses on your phone, or shout them and the drawer picks who got it first. Easy words for children, harder ones for everyone else.
 - **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
 - **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
+- **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
 
 ## In this repo
 

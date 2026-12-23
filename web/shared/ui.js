@@ -135,15 +135,24 @@ const SCORE_ROW_MOST = 8.4;
  *   active  it's their turn
  *   got     a tick where the dot was
  *   won     they've won the game
+ * With `gains`, what a score goes up by floats off it. For games where that's one big moment at a time.
  */
-export function createScoreRows() {
+export function createScoreRows({ gains = false } = {}) {
   const el = h('div.tv-scores');
   const rows = new Map();   // the people in it -> its element
+  const shown = new Map();  // the same -> the score it last had
   const keyOf = (ids) => ids.join('+');
   let lineUp = '';
+
+  function gained(row, by) {
+    replay(row.querySelector('.points'), 'pop');
+    const gain = h('span.gain', `+${by}`);
+    row.append(gain);
+    setTimeout(() => gain.remove(), 1700);
+  }
+
   return {
     el,
-    row: (ids) => rows.get(keyOf(ids)),
     update(state, entries) {
       const key = entries.map((entry) => keyOf(entry.ids)).sort().join();
       if (key !== lineUp) {
@@ -168,6 +177,9 @@ export function createScoreRows() {
         fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
         extra.textContent = note;
         total.textContent = points(score);
+        const was = shown.get(keyOf(ids));
+        shown.set(keyOf(ids), score);
+        if (gains && was != null && score > was) gained(row, score - was);
       });
     },
   };

@@ -30,13 +30,12 @@ export function mount(root) {
   let ticker = 0;
   let turnKey = null;   // what the turn line last said, so it only animates when that changes
   let moveKey = null;   // which move the last-move panel shows
-  const shownScores = new Map();
 
   loadStyle();
   const board = createBoard();
   const turn = h('div.tv-heading');
   const clock = createClockBar();
-  const scores = createScoreRows();
+  const scores = createScoreRows({ gains: true });
   const move = h('div.ct-tv-move.tv-latest');
   root.append(h('div.ct.ct-tv.tv-split', board.el, h('div.tv-side', turn, clock.el, scores.el, move)));
 
@@ -55,17 +54,6 @@ export function mount(root) {
       ids: [id], score, active: !p.over && p.turn === id, won: p.over && p.winners.includes(id),
       note: p.over && adjustment ? signed(adjustment) : '',
     })));
-    for (const { id, score } of p.players) {
-      const was = shownScores.get(id);
-      if (was != null && score > was) {
-        const row = scores.row([id]);
-        replay(row.querySelector('.points'), 'pop');
-        const gain = h('span.gain', `+${score - was}`);
-        row.append(gain);
-        setTimeout(() => gain.remove(), 1700);
-      }
-      shownScores.set(id, score);
-    }
   }
 
   function update(next) {

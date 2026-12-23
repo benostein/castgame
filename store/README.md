@@ -50,7 +50,7 @@ Play asks for 3 to 8: one of the unfolded screen at 1:1, one unfolded at 4:3, an
 | --- | --- | --- |
 | `fold-01-games-night.png` | Unfolded 1:1 (required) | Unfolded |
 | `fold-02-scan-to-join.png` | Unfolded 4:3 (required) | Unfolded |
-| `fold-03-four-games.png` | Extra, 3:4 | Unfolded |
+| `fold-03-five-games.png` | Extra, 3:4 | Unfolded |
 | `fold-04-tile-heist.png` | Folded outer screen 10:16 (required) | Folded |
 | `fold-05-sketch-it.png` | Extra, 16:10 | Unfolded |
 

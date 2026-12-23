@@ -1,0 +1,84 @@
+/* High Five: the card, then the phone, then the TV. */
+
+/* ---------- The card ---------- */
+
+.hf-card { display: flex; }
+.hf-half { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hf-half + .hf-half { margin-left: 8px; }
+.hf-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; border-radius: 10px; background: var(--surface); text-align: left; white-space: nowrap; }
+.hf-box + .hf-box { margin-top: 5px; }
+.hf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hf-points { flex: none; margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Done with. The number is what's worth reading. */
+.hf-box.filled .hf-name { color: var(--text-3); }
+.hf-box.hf-bonus { background: none; }
+.hf-box.hf-bonus:not(.filled) { color: var(--text-2); }
+.hf-box.hf-bonus:not(.filled) .hf-points { font-weight: 400; }
+
+/* ---------- Phone ---------- */
+
+.hf-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hf-play { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; overflow-y: auto; }
+.hf-play > * { flex: none; }
+/* Five across, with room for the rings. */
+.hf-player .dice { font-size: 56px; font-size: min(16vw, 72px); }
+.hf-hint { height: 34px; margin: 4px 0 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; }
+.hf-player .hf-card { flex: 1 0 auto; max-height: 420px; }
+.hf-player .hf-box { min-height: 36px; padding: 0 12px; font-size: 15px; font-weight: 400; color: var(--text); }
+.hf-player .hf-box:active:not(:disabled) { transform: none; }
+/* What it would score now. Blue because it can be tapped. */
+.hf-player .hf-box.open { background: var(--surface-2); }
+.hf-player .hf-box.open .hf-points { color: var(--accent-soft); }
+.hf-player .hf-box.nothing .hf-points { color: var(--text-3); }
+.hf-player .hf-box.picked { background: var(--accent); color: var(--on-accent); }
+.hf-player .hf-box.picked .hf-points { color: inherit; }
+
+.hf-buttons { display: flex; margin-top: 12px; height: 56px; }
+.hf-buttons button { flex: 1; min-height: 56px; padding: 0 8px; }
+.hf-buttons button + button { margin-left: 8px; }
+.hf-buttons small { margin-left: 8px; font-size: 14px; font-weight: 400; opacity: 0.7; }
+.hf-buttons small:empty { display: none; }
+/* Someone else's turn. They keep their space, so nothing moves when it's yours. */
+.hf-buttons.away { visibility: hidden; }
+.hf-watching { height: 56px; margin-top: 12px; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+.hf-over { display: flex; flex-direction: column; padding: 12px 16px; overflow-y: auto; }
+.hf-over h2 { font-size: 24px; font-weight: 500; color: var(--text); margin: 8px 0 12px; }
+
+/* ---------- TV ---------- */
+
+/* Its parts are all placed by hand, so it needs a size of its own. */
+.hf-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.hf-tv .tv-board { display: flex; flex-direction: column; }
+/* Room for the rings, which would otherwise be over the edge some TVs cut off. */
+.hf-tv .dice { flex: none; justify-content: space-between; padding: 1.4vh 1.4vh 0; font-size: 14.4vh; }
+.hf-tv .die { margin: 0; }
+.hf-call { flex: none; height: 10.6vh; display: flex; align-items: center; justify-content: center; font-size: var(--tv-text); color: var(--text-2); }
+.hf-call.cheer { font-size: var(--tv-title); font-weight: 600; color: var(--seat); }
+.hf-call.cheer.fresh { animation: hf-cheer 600ms var(--ease-out); }
+.hf-tv .hf-card { flex: 1; min-height: 0; }
+.hf-tv .hf-half + .hf-half { margin-left: 2vh; }
+.hf-tv .hf-box { padding: 0 2.2vh; border-radius: 1.6vh; font-size: var(--tv-text); transition: background-color 300ms ease-out; }
+.hf-tv .hf-box + .hf-box { margin-top: 1vh; }
+.hf-tv .hf-points { margin-left: 1.4vh; }
+/* Still to fill, so what everyone's shouting about. TVs crush dark greys, so the done ones aren't too dim. */
+.hf-tv .hf-box:not(.filled):not(.hf-bonus) { background: var(--surface-3); }
+.hf-tv .hf-box.filled .hf-name { color: var(--text-2); }
+.hf-tv .hf-box.just { background: var(--seat); color: var(--tile-ink); animation: hf-just 500ms var(--ease-out); }
+.hf-tv .hf-box.just .hf-name { color: inherit; }
+.hf-last b { display: block; font-size: var(--tv-heading); line-height: 1.2; }
+
+@keyframes hf-cheer {
+  0% { transform: scale(0.6); opacity: 0; }
+  50% { transform: scale(1.12); opacity: 1; }
+  100% { transform: none; }
+}
+@keyframes hf-just {
+  0% { transform: none; }
+  35% { transform: scale(1.05); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-call.cheer.fresh, .hf-tv .hf-box.just { animation: none; }
+}

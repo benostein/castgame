@@ -41,6 +41,7 @@ class GameRulesTest {
         "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
+        "highfive" to Bot { me, public, private -> highFive(me, public, private) },
     )
 
     @Test
@@ -258,6 +259,17 @@ class GameRulesTest {
                 move("choose") { put("word", private.getValue("words").jsonArray.last()); put("done", true) }
             }
             else -> null
+        }
+    }
+
+    /** Rolls, keeps the first die and rolls again, then takes whatever scores the most. */
+    private fun highFive(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("player") != me) return null
+        val kept = public.getValue("kept").jsonArray
+        return when (public.getValue("rolls").jsonPrimitive.int) {
+            0 -> move("roll") { put("keep", JsonArray(emptyList())) }
+            1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }) }
+            else -> move("score") { put("box", private.view("choices").maxBy { it.value.jsonPrimitive.int }.key) }
         }
     }
 
