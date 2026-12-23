@@ -32,7 +32,7 @@
   </main>
   <script type="module">
     // With the sound they make, so it can be checked against what's on screen.
-    import { createSounds } from '../shared/sound.js';
+    import { createSounds } from '../shared/speaker.js';
     import { PICK_UP_MS } from '../shared/throw.js';
     import { fill } from '../shared/client.js';
     import { createDice } from '../shared/dice.js';
@@ -40,6 +40,7 @@
 
     const $ = (id) => document.getElementById(id);
     const sounds = createSounds();
+    sounds.prepare();
     let count = 5;
     let size = 64;
     let values = [];

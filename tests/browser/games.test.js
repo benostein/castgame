@@ -71,6 +71,8 @@ const tests = {
       if (rack.includes('?') && pairs(rack).length) break;
       await room.send('Host', { t: 'end' });
     }
+    // The join screen's tune is cut short, and the game's own comes in after it.
+    await room.until(() => room.tv.evaluate(() => window.heard.slice(window.heard.map((h) => Boolean(h.cut)).lastIndexOf(true) + 1).some((h) => h.from) && window.heard.some((h) => h.cut)), 'music, with no turn timer');
     const first = turn();
     const phone = phones[first];
     const sheet = phone.locator('#sheet');

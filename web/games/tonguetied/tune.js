@@ -13,7 +13,10 @@ const Bb = 'Bb2 D3 F3 D3';
 const down = 'D3 C3 Bb2 A2';
 const chords = { Dm: 'F4 A4', Gm: 'G4 Bb4', A: 'E4 G4', Bb: 'F4 Bb4' };
 
-const under = (bass, over) => [['bass', 0.46, walk(...bass)], ['pluck', 0.24, stab(...over.map((c) => chords[c]))], ['hat', 0.1, '..x.']];
+const under = (bass, over) => [
+  ['bass', 0.46, walk(...bass)], ['pluck', 0.24, stab(...over.map((c) => chords[c]))], ['hat', 0.1, '..x.'],
+  ['glow', 0.15, over.map((c, bar) => [bar * 4, chords[c], 3.7])], ['shaker', 0.14, 'o.xo'], ['kick', 0.18, 'x.......'],
+];
 
 const parts = {
   walk: { beats: 16, lines: under([Dm, Gm, A, down], ['Dm', 'Gm', 'A', 'Dm']) },
@@ -21,6 +24,7 @@ const parts = {
     beats: 32,
     lines: [
       ...under([Dm, Gm, A, down, Dm, Bb, A, Dm], ['Dm', 'Gm', 'A', 'Dm', 'Dm', 'Bb', 'A', 'Dm']),
+      ['bell', 0.16, [[6.5, 'Bb5'], [7, 'G5'], [15, 'F5']]],
       ['pluck', 0.42, [[2, 'A4'], [2.5, 'D5'], [3, 'F5'], [10, 'E5'], [10.5, 'C#5'], [11, 'A4'], [18, 'A4'], [18.5, 'D5'], [19, 'E5'], [22, 'D5'], [26, 'C#5'], [26.5, 'E5'], [27, 'A4'], [30, 'D5']]],
     ],
   },
@@ -28,6 +32,7 @@ const parts = {
     beats: 32,
     lines: [
       ...under([Bb, Gm, Dm, A, Bb, Gm, A, down], ['Bb', 'Gm', 'Dm', 'A', 'Bb', 'Gm', 'A', 'Dm']),
+      ['bell', 0.16, [[10.5, 'A5'], [11, 'D6'], [26.5, 'E6'], [27, 'C#6']]],
       ['pluck', 0.42, [[2, 'D5'], [3, 'Bb4'], [6, 'G4'], [6.5, 'Bb4'], [7, 'D5'], [14, 'E5'], [14.5, 'G5'], [15, 'E5'], [18, 'F5'], [19, 'D5'], [22, 'Bb4'], [22.5, 'D5'], [23, 'G5'], [30, 'A4']]],
       ['block', 0.12, '......x.......x.'],
     ],
@@ -61,7 +66,7 @@ const ORDERS = [
 ];
 
 export default {
-  gain: 0.075,
+  gain: 0.065,
   beat: 0.58,
   parts,
   order: (seconds) => ORDERS.reduce((best, next) => (Math.abs(next[0] - seconds) < Math.abs(best[0] - seconds) ? next : best))[1],

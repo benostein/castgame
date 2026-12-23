@@ -117,7 +117,7 @@ test('times', () => {
 test('every sound is audible and never clips', () => {
   for (const name of Object.keys(SOUNDS)) {
     let peak = 0;
-    for (const v of render(name, 8000)) {
+    for (const v of render(name, 8000).flatMap((ear) => [...ear])) {
       assert.ok(Number.isFinite(v), name);
       peak = Math.max(peak, Math.abs(v));
     }

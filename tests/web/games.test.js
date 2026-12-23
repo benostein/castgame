@@ -16,7 +16,7 @@ import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
-import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
+import { arrange, hits, mix, perform, pitch, RATE, renderPart } from '../../web/shared/music.js';
 import { loudest, SOUNDS } from '../../web/shared/sound.js';
 import lobbyTune from '../../web/tv/tune.js';
 
@@ -219,7 +219,7 @@ test('Mistitled goes through who was fooled, then the real title, before any poi
 const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
 const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
 
-test('music only plays while the clock is running', async () => {
+test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
     ['tonguetied', 'describe'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
@@ -234,7 +234,8 @@ test('music only plays while the clock is running', async () => {
     const phase = 'play';
     assert.equal(music({ phase, timer: 60, deadline: 1, paused: false }).on, true, id);
     assert.equal(music({ phase, timer: 60, deadline: null, paused: true }).on, false, id);
-    assert.equal(music({ phase, timer: 0, deadline: null, paused: false }), null, `${id}: turns aren't timed`);
+    assert.equal(music({ phase, timer: 60, deadline: null, paused: false }).on, false, `${id}: nobody's turn is running`);
+    assert.equal(music({ phase, timer: 0, deadline: null, paused: false }).on, true, `${id}: turns aren't timed`);
   }
   const take = await import(new URL('doubletake/tv.js', folder));
   assert.equal(take.music({ phase: 'taken', paused: false }).on, true, 'on through to the next card');
@@ -266,12 +267,46 @@ test('every note in every tune can be played, in its own part and under the winn
           if (note) assert.ok(pitch(note) > 20 && pitch(note) < RATE / 4, `${name} ${note}`);
         }
       }
-      const samples = renderPart(tune, name, tune.beat);
-      assert.ok(samples.every(Number.isFinite), name);
-      const level = loudest(samples, RATE);
-      assert.ok(level > 0.01 && level < winner * 1.1, `${name} is at ${20 * Math.log10(level)} dB`);
+      for (const [ear, samples] of renderPart(tune, name, tune.beat).entries()) {
+        assert.ok(samples.every(Number.isFinite), name);
+        const level = loudest(samples, RATE);
+        assert.ok(level > 0.01 && level < winner * 1.1, `${name} is at ${20 * Math.log10(level)} dB in ear ${ear}`);
+      }
     }
   }
+});
+
+test('a whole tune fits on one track, and one that goes round has no gap or jump where it joins', async () => {
+  for (const [id, tune] of [['the join screen', lobbyTune], ...await Promise.all(games.map(async (game) => [game, await tuneOf(game)]))]) {
+    const ends = typeof tune.order === 'function';
+    const { parts, beat } = arrange(tune, 60);
+    const { opening, body } = mix(tune, parts, beat, ends);
+    const length = Math.round(beats(tune, parts) * beat * RATE) * 2;
+    if (ends) assert.ok(body.length > length && !opening.length, `${id} rings on after its end`);
+    else {
+      assert.equal(body.length, length, id);
+      assert.ok(opening.length > 0 && opening.length < length, id);
+      // The first time round is the same as any other, less what's still ringing from the time before.
+      assert.ok(opening.some((v, i) => v !== body[i]), id);
+      assert.ok(Math.abs(body[opening.length - 2] - opening[opening.length - 2]) < 40, `${id} jumps after its opening`);
+      assert.ok(Math.abs(body[0] - body[length - 2]) < 1500, `${id} jumps by ${body[0] - body[length - 2]}`);
+    }
+    // Any louder and adding the parts together could go off the end of what 16 bits hold.
+    assert.ok(body.reduce((most, v) => Math.max(most, Math.abs(v)), 0) < 32767 * 0.9, id);
+  }
+});
+
+test('notes are played a little differently each time, but never out of time, and the clock keeps steady', () => {
+  const played = perform(lobbyTune, 'second', lobbyTune.beat);
+  assert.deepEqual(perform(lobbyTune, 'second', lobbyTune.beat), played, 'the same part comes out the same');
+  const written = perform(lobbyTune, 'second', lobbyTune.beat, false);
+  assert.equal(played.length, written.length);
+  played.forEach(([who, , , when, force, side], i) => {
+    assert.ok(Math.abs(when - written[i][3]) < 0.02, `${who} is ${when - written[i][3]} seconds out`);
+    if (who === 'tick') assert.equal(when, written[i][3]);
+    assert.ok(Math.abs(force / written[i][4] - 1) < 0.5 && Math.abs(side) <= 1, who);
+  });
+  assert.ok(new Set(played.filter(([who]) => who === 'shaker').map((n) => n[4])).size > 10, 'no two shakes the same');
 });
 
 /** Countdown, part-way through showing everyone's answers. */

@@ -45,8 +45,8 @@ export function sounds(was, now) {
 /** Only heard by someone who takes nearly all of their turn. */
 export const tickTo = (p) => (p.phase === 'play' ? p.deadline : null);
 
-/** Only when turns are timed. It carries on from one to the next, as starting again each time would grate. */
-export const music = (p) => (p.timer ? { tune, on: p.phase === 'play' && Boolean(p.deadline) && !p.paused } : null);
+/** All the way through a round, timed or not. It carries on from one turn to the next, as starting again each time would grate. */
+export const music = (p) => ({ tune, on: p.phase === 'play' && !p.paused && (!p.timer || Boolean(p.deadline)) });
 
 /** What to draw of a meld: its cards, with null where some are folded away. A joker always shows, as it's there to be taken. */
 export const folded = (meld) => (meld.length > FOLD_OVER && !meld.some(isJoker) ? [meld[0], null, meld[meld.length - 1]] : meld);

@@ -122,6 +122,64 @@ export function addRoom(out, rate) {
   }
 }
 
+// The room. What goes in is smeared out, then goes round eight loops of different lengths that feed each
+// other, losing a bit each time and the top first. Lengths with nothing in common, or it would ring.
+// The lengths are for 24000 samples a second, which is what the music has.
+const SMEARS = [71, 53, 189, 139];
+const LOOPS = [443, 499, 563, 641, 701, 773, 853, 929];
+const FADES = 1.1;    // seconds to die away
+const KEEPS = 0.72;   // how much of the top is left each time round
+const HALL = 0.32;
+
+/**
+ * Adds the room to both ears, from `sent`. There's nothing bright in it, so it's worked out for every other
+ * sample and the ones between are filled in, in half the time.
+ */
+export function addHall([left, right], sent, rate) {
+  const size = rate / 24000;
+  const same = (share) => 1 - (1 - share) ** (1 / size);   // the same filter, whatever the rate
+  const [keeps, low] = [same(KEEPS), same(0.08)];
+  const smears = SMEARS.map((n) => ({ line: new Float32Array(Math.round(n * size)), at: 0 }));
+  const loops = LOOPS.map((n, k) => ({ line: new Float32Array(Math.round(n * size)), at: 0, low: 0, keep: 10 ** (-6 * n / 24000 / FADES), way: k & 2 ? -HALL : HALL }));
+  let rumble = 0;
+  let wasL = 0;
+  let wasR = 0;
+  for (let i = 0; i + 2 < sent.length; i += 2) {
+    const heard = (sent[i] + sent[i + 1]) / 2;
+    rumble += low * (heard - rumble);
+    let v = heard - rumble;   // nothing low, or it all goes to mud
+    for (let k = 0; k < 4; k++) {
+      const s = smears[k];
+      const old = s.line[s.at];
+      const next = v + old * 0.62;
+      s.line[s.at] = next;
+      v = old - next * 0.62;
+      if (++s.at === s.line.length) s.at = 0;
+    }
+    let sum = 0;
+    let l = 0;
+    let r = 0;
+    for (let k = 0; k < 8; k++) {
+      const loop = loops[k];
+      loop.low += keeps * (loop.line[loop.at] - loop.low);
+      sum += loop.low;
+      if (k & 1) r += loop.low * loop.way; else l += loop.low * loop.way;
+    }
+    sum *= 0.25;
+    for (let k = 0; k < 8; k++) {
+      const loop = loops[k];
+      loop.line[loop.at] = (loop.low - sum) * loop.keep + v;
+      if (++loop.at === loop.line.length) loop.at = 0;
+    }
+    left[i + 1] += (wasL + l) / 2;
+    left[i + 2] += l;
+    right[i + 1] += (wasR + r) / 2;
+    right[i + 2] += r;
+    wasL = l;
+    wasR = r;
+  }
+}
+
 /** How loud the loudest tenth of a second is. Not the peak: a click peaks high but sounds quiet. */
 export function loudest(out, rate) {
   const window = Math.round(rate / 10);
@@ -134,32 +192,43 @@ export function loudest(out, rate) {
   return Math.sqrt(most / window);
 }
 
-/** The samples for a sound, from -1 to 1. */
+/** How much of the room comes back with each sound. None on a phone, where it'd only blur it. */
+const ROOMY = 0.5;
+const DRY = ['nudge'];
+
+/** The samples for a sound, from -1 to 1: [left, right]. */
 export function render(name, rate = 48000) {
   const { level, hits } = SOUNDS[name];
-  const out = new Float32Array(Math.ceil(Math.max(...hits.map((h) => h.at + tail(h.ring))) * rate));
+  const hall = !DRY.includes(name);
+  const out = new Float32Array(Math.ceil((Math.max(...hits.map((h) => h.at + tail(h.ring))) + (hall ? 0.7 : 0)) * rate));
   const random = createNoise();
   for (const h of hits) strike(out, h, rate, random);
+  const sent = out.map((v) => v * ROOMY);
   addRoom(out, rate);
-  const gain = 10 ** (level / 20) / loudest(out, rate);
-  const end = Math.round(rate * 0.01);
-  for (let i = 0; i < out.length; i++) out[i] *= gain * Math.min(1, (out.length - 1 - i) / end);
-  return out;
+  const ears = [out, out.slice()];
+  if (hall) addHall(ears, sent, rate);
+  const gain = 10 ** (level / 20) / Math.max(...ears.map((ear) => loudest(ear, rate)));
+  const end = Math.round(rate * 0.05);
+  for (const ear of ears) for (let i = 0; i < ear.length; i++) ear[i] *= gain * Math.min(1, (ear.length - 1 - i) / end);
+  return ears;
 }
 
-const SAME_SOUND_MS = 120;
+/** Several people at once would otherwise stack up into one loud hit. */
+export const SAME_SOUND_MS = 120;
+
+/** Nobody hits a bar exactly as hard twice, and an exact repeat is what gets tiring. */
+export const force = () => 1 - Math.random() * 0.2;
 
 /**
- * Plays sounds on this page. Browsers keep a page quiet until it's been tapped, so every tap
- * makes sure it's awake: iPhones also put it back to sleep after a call or a spell in the background.
- *
- * With `ambient`, iPhones treat it as background sound: the silent switch mutes it, and it isn't
- * meant to stop someone's music. For phones, not the TV.
+ * Plays sounds on a phone. The TV has its own way (speaker.js). Browsers keep a page quiet until it's been
+ * tapped, so every tap makes sure it's awake: iPhones also put it back to sleep after a call or a spell in
+ * the background. iPhones treat it as background sound: the silent switch mutes it, and it isn't meant to
+ * stop someone's music.
  */
-export function createSounds({ ambient = false } = {}) {
+export function createSounds() {
   const Context = window.AudioContext || window.webkitAudioContext;
   const buffers = new Map();   // sound name -> AudioBuffer
-  const last = new Map();      // sound name -> when it was last due, in ms
+  const last = new Map();      // sound name -> when it last played, in ms
   let context = null;
   let on = true;
 
@@ -167,7 +236,7 @@ export function createSounds({ ambient = false } = {}) {
     if (!Context) return;
     if (!context) {
       try {
-        if (ambient && navigator.audioSession) navigator.audioSession.type = 'ambient';
+        if (navigator.audioSession) navigator.audioSession.type = 'ambient';
         context = new Context();
       } catch {
         return;   // no sound card, or too many pages using it: the game's fine without
@@ -179,47 +248,31 @@ export function createSounds({ ambient = false } = {}) {
 
   function buffer(name) {
     if (!buffers.has(name)) {
-      const samples = render(name, context.sampleRate);
-      const made = context.createBuffer(1, samples.length, context.sampleRate);
-      made.getChannelData(0).set(samples);
+      const ears = render(name, context.sampleRate);
+      const made = context.createBuffer(2, ears[0].length, context.sampleRate);
+      ears.forEach((ear, side) => made.getChannelData(side).set(ear));
       buffers.set(name, made);
     }
     return buffers.get(name);
   }
 
   return {
-    wake,
-    /** What everything here plays through, once there is one. The music shares it. */
-    get context() { return context; },
-    /** Works every sound out ahead of time, in small steps, so the first one isn't late on a slow TV. */
-    prepare() {
-      const names = Object.keys(SOUNDS);
-      const next = () => {
-        if (!context || !names.length) return;
-        buffer(names.shift());
-        setTimeout(next, 50);
-      };
-      next();
-    },
     /** The host's "Sound effects" switch. */
     enable(value) { on = value; },
-    /** Plays a sound now, or `after` seconds from now. */
-    play(name, after = 0) {
+    play(name) {
       if (!on || !context) return;
       // Asleep. Better to miss this one than have it turn up late.
       if (context.state !== 'running') return wake();
-      // Several people at once would otherwise stack up into one loud hit.
-      const due = performance.now() + after * 1000;
-      if (Math.abs(due - (last.get(name) ?? -Infinity)) < SAME_SOUND_MS) return;
-      last.set(name, due);
+      const now = performance.now();
+      if (now - (last.get(name) ?? -Infinity) < SAME_SOUND_MS) return;
+      last.set(name, now);
       const source = context.createBufferSource();
       source.buffer = buffer(name);
-      // Nobody hits a bar exactly as hard twice, and an exact repeat is what gets tiring.
-      const force = context.createGain();
-      force.gain.value = 1 - Math.random() * 0.2;
-      source.connect(force);
-      force.connect(context.destination);
-      source.start(context.currentTime + after);
+      const gain = context.createGain();
+      gain.gain.value = force();
+      source.connect(gain);
+      gain.connect(context.destination);
+      source.start();
     },
   };
 }
