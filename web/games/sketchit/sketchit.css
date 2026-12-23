@@ -77,9 +77,10 @@
 .si-big { font-size: 22px; font-weight: 500; margin: 8px 0 0; }
 
 /* The drawer */
-.si-banner { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 2px 4px 10px; }
+.si-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
 .si-the-word { font-size: 26px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; }
+/* The words line up with the clock above. The rest is room for a thumb. */
+button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; padding-right: 4px; text-align: right; }
 .si-pad-frame { flex: 1; min-height: 0; }
 .si-drawer-info { flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 40px; justify-content: center; font-size: 14px; color: var(--text-2); padding: 0 4px; }
 .si-last-guess { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
@@ -112,17 +113,6 @@
 .si-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .si-tv-canvas { width: 100%; height: 100%; }
 .si-tv .sk-page { border-radius: 2.4vh; }
-.si-tv-note {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  transform: translateY(-50%);
-  text-align: center;
-  font-size: var(--tv-text);
-  font-weight: 500;
-  color: #6b6760;
-}
 
 /* As tall for the reveal as for the drawing, so the scores stay where they are. */
 .si-tv-top { min-height: 34vh; }

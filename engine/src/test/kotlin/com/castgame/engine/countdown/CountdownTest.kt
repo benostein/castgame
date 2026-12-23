@@ -360,16 +360,34 @@ class CountdownTest {
     }
 
     @Test
-    fun aWrongGoLocksYouOutForAWhile() {
+    fun aWrongGuessAtTheConundrumPutsYouOut() {
         val s = conundrum()
-        ok(s.word("ann", 0, 1, 2, 3, 4, 5, 6, 7, 8, now = 1_000))
+        ok(s.word("ann", 0, 1, 2, 3, 4, 5, 6, 7, 8))
         assertEquals(Phase.THINK, s.state.phase)
-        assertEquals(6_000L, s.privateView("ann").jsonObject["lockedUntil"]!!.jsonPrimitive.long)
-        assertEquals("Not yet", no(s.word("ann", 8, 7, 6, 5, 4, 3, 2, 1, 0, now = 5_999)))
-        assertFalse("lockedUntil" in s.privateView("bob").jsonObject)
-        ok(s.word("ann", 8, 7, 6, 5, 4, 3, 2, 1, 0, now = 6_000))
-        assertEquals(10, s.state.scores["ann"])
-        assertEquals(GARBLED, no(conundrum().word("ann", 0, 1, 2)))
+        assertEquals("true", s.privateView("ann").jsonObject.text("out"))
+        assertEquals("false", s.privateView("bob").jsonObject.text("out"))
+        assertEquals("You've had your guess", no(s.word("ann", 8, 7, 6, 5, 4, 3, 2, 1, 0, now = 40_000)))
+        ok(s.word("bob", 8, 7, 6, 5, 4, 3, 2, 1, 0, now = 41_000))
+        assertEquals(listOf(0, 10, 0), s.scores())
+    }
+
+    @Test
+    fun theConundrumEndsOnceEveryoneIsOut() {
+        val s = conundrum()
+        for (id in people) {
+            assertEquals(Phase.THINK, s.state.phase)
+            ok(s.word(id, 0, 1, 2, 3, 4, 5, 6, 7, 8))
+        }
+        assertEquals(Phase.REVEAL, s.state.phase)
+        assertEquals(listOf(0, 0, 0), s.scores())
+        assertEquals("EDUCATION", s.pub()["best"]!!.jsonObject.text("word"))
+    }
+
+    @Test
+    fun aGuessAtTheConundrumNeedsAllNineLetters() {
+        val s = conundrum()
+        assertEquals(GARBLED, no(s.word("ann", 0, 1, 2)))
+        assertTrue(s.state.out.isEmpty())
     }
 
     // ---------- Picking ----------

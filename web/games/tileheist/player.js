@@ -14,6 +14,7 @@ export function mount(root, api) {
   let count = -1;      // words played when last drawn
   let note = null;     // what your last word did or why it was refused, shown until you start another
   let noteTimer = 0;
+  let played = false;  // once they've played a word they know how
 
   loadStyle(() => fit());
   const bar = createStatusBar();
@@ -59,7 +60,7 @@ export function mount(root, api) {
     } else if (note) {
       fill(word, h('span.th-spelt.good', note.word), h('span.th-note', note.text));
     } else {
-      fill(word, h('span.th-note', mySide() < 0 ? watchingLine(state) : 'Drag across the letters'));
+      fill(word, h('span.th-note', mySide() < 0 ? watchingLine(state) : played ? '' : 'Drag across the letters'));
     }
   }
 
@@ -98,7 +99,7 @@ export function mount(root, api) {
     const side = mySide();
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : null;
     const tiles = side >= 0 ? p.sides[side].tiles : 0;
-    if (side < 0) bar.say('Watching'); else bar.say(`${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`, sideColour(state, side));
+    if (side >= 0) bar.say(`${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`, sideColour(state, side));
     countdown.textContent = p.paused ? 'Paused' : String(left ?? '');
     bar.time(state);
   }
@@ -134,6 +135,7 @@ export function mount(root, api) {
     if (p.phase !== 'play' || p.paused) tracer.clear();
     const newest = p.feed[p.feed.length - 1];
     if (count >= 0 && p.count > count && newest.id === state.you) {
+      played = true;
       note = { word: newest.word, text: newest.taken ? describePlay(newest) : 'Harder to steal now' };
       navigator.vibrate?.(newest.stolen ? [30, 40, 30] : 30);
       if (!word.querySelector('.th-length')) renderWord();

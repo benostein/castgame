@@ -42,7 +42,6 @@ export function mount(root) {
 
   loadStyle();
   const frame = h('div.si-tv-canvas');
-  const note = h('div.si-tv-note');   // over the paper while there's nothing to draw yet
   const who = h('div');
   const guessing = h('div.si-tv-guessing');
   const clock = createClockBar();
@@ -52,7 +51,7 @@ export function mount(root) {
   const guesses = h('div.tv-latest');
   const final = h('div.final', { hidden: true });
   const layout = h('div.tv-split',
-    h('div.tv-board', frame, note),
+    h('div.tv-board', frame),
     h('div.tv-side', h('div.si-tv-top', who, guessing, clock.el, word), scores.el, guesses));
   root.append(h('div.si.si-tv', layout, final));
   const view = createSketchView(frame);
@@ -93,16 +92,17 @@ export function mount(root) {
     const drawer = player(p.drawer);
     who.className = `tv-heading seat-${drawer.colour}`;
     who.replaceChildren(h('span.name', drawer.name),
-      p.phase === 'choose' ? ' is choosing' : p.phase === 'draw' ? ' is drawing' : ' drew');
+      p.phase === 'choose' ? ' is choosing' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
     // Only one team can guess, so say which.
     guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} guessing` : '';
 
-    word.className = `si-tv-word${p.phase === 'reveal' ? ' reveal' : ''}`;
-    if (p.phase === 'reveal') {
-      const text = p.word || '?';
-      const size = Math.min(ANSWER_MOST, WORD_WIDTH / (text.length * CAPITAL));
+    // Skipped before there was a word, there's nothing to show for it.
+    const reveal = p.phase === 'reveal' && Boolean(p.word);
+    word.className = `si-tv-word${reveal ? ' reveal' : ''}`;
+    if (reveal) {
+      const size = Math.min(ANSWER_MOST, WORD_WIDTH / (p.word.length * CAPITAL));
       refill(word, h('div.si-label', p.skipped ? 'Skipped' : 'It was'),
-        h('div.si-answer', { style: `font-size: ${size}vh` }, text), h('div.si-tv-got', whoGotIt()));
+        h('div.si-answer', { style: `font-size: ${size}vh` }, p.word), h('div.si-tv-got', whoGotIt()));
     } else if (p.phase === 'draw') {
       renderBlanks(blanks, p.blanks);
       blanks.style.fontSize = `${Math.min(BLANKS_MOST, WORD_WIDTH / blanksWidth(p.blanks))}vh`;
@@ -129,8 +129,6 @@ export function mount(root) {
     if (p.over) return fill(final, podium(state, standings(p)));
 
     view.show(p.strokes || [], { animate: p.phase === 'draw' });
-    note.hidden = p.phase !== 'choose';
-    note.textContent = p.phase === 'choose' ? `${player(p.drawer).name} is picking a word…` : '';
     renderSide();
     renderScores();
     renderClock();

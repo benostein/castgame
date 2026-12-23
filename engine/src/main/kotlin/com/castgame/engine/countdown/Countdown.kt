@@ -119,9 +119,6 @@ class Countdown(
         /** A skip this soon after a phase starts was meant for the one that had just ended by itself. */
         internal const val LATE_SKIP_MS = 1_000L
 
-        /** How long a wrong go at the conundrum keeps you from having another. */
-        internal const val LOCKOUT_MS = 5_000L
-
         internal const val MIN_WORD = 2
 
         /** More than anyone finds in a round. */
@@ -175,8 +172,8 @@ data class CountdownState(
     val chosen: Set<PlayerId> = emptySet(),
     /** Everyone's closest sum so far. */
     val sums: Map<PlayerId, Working> = emptyMap(),
-    /** Who has to wait before having another go at the conundrum, and until when. */
-    val lockedUntil: Map<PlayerId, Long> = emptyMap(),
+    /** Who has had their one guess at the conundrum and got it wrong. */
+    val out: Set<PlayerId> = emptySet(),
     val best: Best? = null,
     /** Points from this round, once it's over. Already in [scores]. */
     val gains: Map<PlayerId, Int> = emptyMap(),
@@ -399,13 +396,14 @@ class CountdownSession internal constructor(
     private fun solve(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         val tiles = parseTiles(action["tiles"])?.takeIf { it.size == state.letters.length }
             ?: return ActionResult.Rejected(GARBLED)
-        if ((state.lockedUntil[player] ?: 0L) > now) return ActionResult.Rejected("Not yet")
+        if (player in state.out) return ActionResult.Rejected("You've had your guess")
         if (spell(tiles) == state.conundrum) {
             state = state.copy(kept = mapOf(player to tiles))
             reveal(now)
         } else {
-            // Not a rejection, so their phone hears how long to wait.
-            state = state.copy(lockedUntil = state.lockedUntil + (player to now + Countdown.LOCKOUT_MS))
+            state = state.copy(out = state.out + player)
+            // Nobody left to get it.
+            if (state.out.containsAll(state.order)) reveal(now)
         }
         return ActionResult.Ok
     }
@@ -447,7 +445,7 @@ class CountdownSession internal constructor(
             kept = emptyMap(),
             chosen = emptySet(),
             sums = emptyMap(),
-            lockedUntil = emptyMap(),
+            out = emptySet(),
             best = null,
             gains = emptyMap(),
         )
@@ -601,6 +599,6 @@ class CountdownSession internal constructor(
             put("value", Numbers.result(s.numbers, it))
             put("away", away(it))
         }
-        s.lockedUntil[player]?.let { put("lockedUntil", it) }
+        if (round == Round.CONUNDRUM) put("out", player in s.out)
     }
 }
