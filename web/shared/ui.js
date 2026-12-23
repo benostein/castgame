@@ -65,8 +65,11 @@ export function refill(el, ...children) {
 const SLIDE = { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
 const sliding = new WeakMap();   // element -> its slide, so another one can take over part-way
 
+/** Quicker, for making way for something that's being dragged. */
+export const MAKE_WAY = { duration: 160, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+
 /** Makes a `change` that moves `els` about, like sorting a hand, and slides each from where it was to where it is now. */
-export function slide(els, change) {
+export function slide(els, change, how = SLIDE) {
   const before = [...els].map((el) => [el, el.getBoundingClientRect()]);
   for (const [el] of before) sliding.get(el)?.cancel();
   change();
@@ -77,7 +80,7 @@ export function slide(els, change) {
     if ((!x && !y) || !el.animate) continue;
     // One that's lifted, because it's picked, stays lifted all the way.
     const own = getComputedStyle(el).transform;
-    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], SLIDE));
+    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], how));
   }
 }
 

@@ -6,8 +6,11 @@
 // the square it's over. `point` passed to the callbacks is the finger (x, y) and the middle of
 // the floating tile (gx, gy).
 
+import { reducedMotion } from './ui.js';
+
 const THRESHOLD = 8;
 const LIFT = 40;
+const HOME_MS = 180;
 
 /**
  * createDrag(root, handlers) -> { cancel(), destroy() }
@@ -19,10 +22,12 @@ const LIFT = 40;
  *   frame(point)        -> true if it scrolled something, so the target needs working out again
  *   drop(point)
  *   end()               -> after a drop or a cancel
+ *   home(source)        -> where it is now if it's staying with whoever dragged it, for it to glide back to
  */
 export function createDrag(root, handlers) {
   let press = null;    // {id, x, y, source, touch}
-  let active = null;   // {id, holder, face, width, height, lift, x, y, raf}
+  let gliding = null;  // finishes the last one's way home
+  let active = null;   // {id, source, holder, face, width, height, lift, x, y, raf}
   let blockClickUntil = 0;
 
   const point = () => ({ x: active.x, y: active.y, gx: active.x, gy: active.y - active.lift });
@@ -50,6 +55,7 @@ export function createDrag(root, handlers) {
   function begin(e) {
     const { source, touch } = press;
     press = null;
+    gliding?.();
     try { root.setPointerCapture(e.pointerId); } catch (_) { /* the pointer has already gone */ }
     handlers.start(source);
     const { el, width, height } = handlers.ghost(source);
@@ -59,7 +65,7 @@ export function createDrag(root, handlers) {
     holder.style.height = `${height}px`;
     holder.append(el);
     document.body.append(holder);
-    active = { id: e.pointerId, holder, face: el, width, height, lift: touch ? LIFT : 0, x: e.clientX, y: e.clientY, raf: 0 };
+    active = { id: e.pointerId, source, holder, face: el, width, height, lift: touch ? LIFT : 0, x: e.clientX, y: e.clientY, raf: 0 };
     place();
     const loop = () => {
       if (!active) return;
@@ -80,14 +86,35 @@ export function createDrag(root, handlers) {
   function finish(dropped) {
     if (!active) return;
     const p = point();
+    const { source, holder, face, width, height } = active;
     cancelAnimationFrame(active.raf);
-    active.holder.remove();
     try { root.releasePointerCapture(active.id); } catch (_) { /* already released */ }
     active = null;
     // Some browsers still send a click to whatever the drag started on.
     blockClickUntil = Date.now() + 400;
     if (dropped) handlers.drop(p);
     handlers.end();
+    const home = !reducedMotion() && handlers.home?.(source);
+    // Nowhere to go if its screen has just been hidden, say because the round's over.
+    if (home?.getClientRects().length) glide(holder, face, home, width, height); else holder.remove();
+  }
+
+  /** The real one is hidden until this lands on it. Without its transition, so it's measured where it'll end up. */
+  function glide(holder, face, home, width, height) {
+    home.style.transition = 'none';
+    home.style.opacity = '0';
+    const box = home.getBoundingClientRect();
+    holder.style.transition = `transform ${HOME_MS}ms var(--ease-out)`;
+    holder.style.transform = `translate3d(${box.left + (box.width - width) / 2}px, ${box.top + (box.height - height) / 2}px, 0)`;
+    face.style.transform = 'none';
+    const landed = () => {
+      clearTimeout(timer);
+      gliding = null;
+      home.style.transition = home.style.opacity = '';
+      holder.remove();
+    };
+    const timer = setTimeout(landed, HOME_MS);
+    gliding = landed;
   }
 
   function onUp(e) {
@@ -120,6 +147,7 @@ export function createDrag(root, handlers) {
     },
     destroy() {
       finish(false);
+      gliding?.();
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('click', onClick, true);
       window.removeEventListener('pointermove', onMove);
