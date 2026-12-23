@@ -5,28 +5,31 @@
 /* In somebody's colour, if it's theirs. */
 .dial[class*='seat-'] { --dial: var(--seat); }
 .dial > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
-.dial-end { position: absolute; width: max-content; transform: translateX(-50%); font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
+.dial-end { position: absolute; width: max-content; transform: translateX(-50%); animation: dial-in 260ms 120ms ease-out backwards; font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
 
-.dial-ticks path { fill: none; stroke: #3a3d46; stroke-width: 4; stroke-linecap: round; }
-.dial-ticks .lit { stroke: var(--dial, var(--accent)); }
+.dial-ticks path { fill: none; stroke: #3a3d46; stroke-width: 4; stroke-linecap: round; transition: stroke 350ms ease-out; }
+.dial-ticks .lit { stroke: var(--dial, var(--accent)); transition-duration: 180ms; }
+.dial-ticks .front { stroke: #fff; transition-duration: 0ms; }
 .dial-knob .grip { fill: var(--tile); }
 .dial-knob .face { fill: #dcd7cb; }
-.dial-knob .pointer { fill: none; stroke: var(--dial, var(--accent)); stroke-width: 10; stroke-linecap: round; }
+.dial-knob .pointer { fill: none; stroke: var(--dial, var(--accent)); stroke-width: 10; stroke-linecap: round; transition: stroke 200ms ease-out, opacity 200ms ease-out; }
 /* Nobody has turned it yet. */
 .dial.idle .pointer { stroke: var(--tile-ink); }
-/* How near counts, brightest in the middle. */
+/* Nobody can see where it's pointing. */
+.dial.blank .pointer { opacity: 0; }
+/* How near counts, brightest in the middle. They swell as the light spreads out, and never go dark on the way. */
 .dial-ticks .zone-0 { stroke: #fff; }
 .dial-ticks .zone-1 { stroke: var(--accent-soft); }
 .dial-ticks .zone-2 { stroke: #3560cf; }
-.dial-ticks .zone-0, .dial-ticks .zone-1, .dial-ticks .zone-2 { animation: dial-land 500ms var(--ease-out); }
-.dial-zones span { position: absolute; transform: translate(-50%, -50%); font-size: 0.9em; line-height: 1; font-weight: 600; color: #fff; text-shadow: 0 0 0.2em #000, 0 0 0.2em #000, 0 0 0.2em #000; animation: dial-tag 420ms var(--ease-out); }
-.dial-zones .zone-1 { color: var(--accent-soft); }
-.dial-zones .zone-2 { color: #7f9ff0; }
+.dial-ticks .zone-0, .dial-ticks .zone-1, .dial-ticks .zone-2 { transition-duration: 200ms; animation: dial-land 520ms ease-out; }
+.dial-zones span { position: absolute; transform: translate(-50%, -50%); font-size: 0.9em; line-height: 1; font-weight: 600; color: #fff; text-shadow: 0 0 0.2em #000, 0 0 0.2em #000, 0 0 0.2em #000; animation: dial-pop 360ms 80ms var(--ease-out) backwards; }
+.dial-zones .zone-1 { color: var(--accent-soft); animation-delay: 160ms; }
+.dial-zones .zone-2 { color: #7f9ff0; animation-delay: 260ms; }
 
 /* Everyone's marks: a line out to their name. */
-.dial-stems path { fill: none; stroke: var(--seat); stroke-width: 0.14em; stroke-linecap: round; stroke-linejoin: round; }
-.dial-stems circle { fill: var(--seat); stroke: #000; stroke-width: 0.08em; }
-.dial-tags div { position: absolute; padding: 0.1em 0.45em; border-radius: 0.4em; font-size: 0.9em; line-height: 1.2; transform: translateY(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--seat); color: var(--tile-ink); font-weight: 600; animation: dial-tag 420ms var(--ease-out); }
+.dial-stems path { fill: none; stroke: var(--seat); stroke-width: 0.14em; stroke-linecap: round; stroke-linejoin: round; animation: dial-reach 320ms 80ms var(--ease-out) backwards; }
+.dial-stems circle { fill: var(--seat); stroke: #000; stroke-width: 0.08em; animation: dial-in 160ms ease-out; }
+.dial-tags div { position: absolute; padding: 0.1em 0.45em; border-radius: 0.4em; font-size: 0.9em; line-height: 1.2; transform: translateY(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--seat); color: var(--tile-ink); font-weight: 600; animation: dial-in 260ms 240ms ease-out backwards; }
 
 /* Turning it yourself. Anywhere on it will do, so a thumb needn't cover it. */
 .dial.placing { touch-action: none; }
@@ -35,9 +38,16 @@
 .dial.held .grip { fill: #fff; }
 .dial.placing:focus-visible .face { stroke: var(--accent-soft); stroke-width: 4; }
 
-@keyframes dial-land { from { stroke-width: 8; opacity: 0; } to { stroke-width: 4; opacity: 1; } }
-@keyframes dial-tag { from { opacity: 0; } to { opacity: 1; } }
+/* The old clue's, making way. */
+.dial .leaving { opacity: 0; animation: dial-out 180ms ease-out; }
+
+@keyframes dial-land { 0%, 100% { stroke-width: 4; } 35% { stroke-width: 7; } }
+@keyframes dial-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes dial-reach { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 0; } }
+@keyframes dial-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dial-out { from { opacity: 1; } to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .dial-ticks path[class], .dial-zones span, .dial-tags div { animation: none; }
+  .dial-ticks path[class], .dial-zones span, .dial-tags div, .dial-stems *, .dial-end, .dial .leaving { animation: none; }
+  .dial-ticks path, .dial-knob .pointer { transition: none; }
 }

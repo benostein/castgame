@@ -83,7 +83,10 @@ class Harmony(private val lines: List<Line>) : GameDefinition {
         return List(count) { i ->
             val (line, spare) = List(2) { shuffled[(i * 2 + it) % shuffled.size] }
             // Always on one of the dial's marks, so the zones either side of it are the same.
-            Card(line, spare, spot = MARK * rng.nextInt(EDGE / MARK, (LENGTH - EDGE) / MARK + 1))
+            val spots = (EDGE..LENGTH - EDGE step MARK).toList()
+            val spot = spots.random(rng)
+            // Somewhere else altogether, so a swap is a fresh start.
+            Card(line, spare, spot, spareSpot = spots.filter { pointsFor(it, spot) == 0 }.random(rng))
         }
     }
 
@@ -151,9 +154,11 @@ enum class Phase { WRITE, GUESS, REVEAL, OVER }
 @Serializable
 data class Card(
     val line: Line,
-    /** What [line] can be swapped for, once. The spot stays put, so nobody can swap for an easier one. */
+    /** What [line] can be swapped for, once, along with [spareSpot] for [spot]. */
     val spare: Line?,
     val spot: Int,
+    /** A game saved by an older version has none, and keeps the spot it had. */
+    val spareSpot: Int = spot,
     val clue: String? = null,
 )
 
@@ -300,7 +305,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     private fun swap(at: Int): ActionResult {
         val card = state.cards[at]
-        setCard(at, card.copy(line = card.spare ?: return ActionResult.Rejected("You've already swapped this one"), spare = null))
+        val spare = card.spare ?: return ActionResult.Rejected("You've already swapped this one")
+        setCard(at, card.copy(line = spare, spot = card.spareSpot, spare = null))
         return ActionResult.Ok
     }
 

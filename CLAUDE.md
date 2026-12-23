@@ -132,15 +132,15 @@ Rounds are letters, numbers or the conundrum, each going `PICK` -> `THINK` -> `R
 
 A clue for a hidden spot between two opposites, our own version: none of Wavelength's name, cards, dial or scoring. The lines are ours, in `engine/src/main/resources/harmony/lines.txt`. The best ones are particular and a bit silly, and most things could go somewhere in the middle.
 
-People on the same side share one dial and talk it over; people who aren't each have their own and guess in secret. That makes three ways to play (`WAY`): everyone together for a `target`, two teams, or solo. Together is one side in `sides` with everyone on it, and two people always play that way: against each other, one would do better by spoiling the other's clue. They all win or nobody does.
+People on the same side share one dial and talk it over; people who aren't each have their own and guess in secret, so until the reveal the TV's has no pointer. That makes three ways to play (`WAY`): everyone together for a `target`, two teams, or solo. Together is one side in `sides` with everyone on it, and two people always play that way: against each other, one would do better by spoiling the other's clue. They all win or nobody does.
 
-`WRITE` comes once, at the start, when everyone writes all their clues against one clock. Then it's `GUESS` -> `REVEAL` for each clue, and one that nobody wrote is left out. A dial can be swapped once for another with the same spot, so nobody can swap for an easier one. Where a dial has got to counts even if nobody said they were ready.
+`WRITE` comes once, at the start, when everyone writes all their clues against one clock. Then it's `GUESS` -> `REVEAL` for each clue, and one that nobody wrote is left out. A dial can be swapped once, for another pointing somewhere else altogether. Where a dial has got to counts even if nobody said they were ready.
 
 A shared dial is sent several times a second while it's being turned (`live` in `dial.js`, `held` in the action), and only one person can have hold of it. Moving it clears `ready`, and saying ready names the place that's being agreed to, in case it has just moved.
 
-The zones and their points are `ZONES`, in `Harmony.kt` and `common.js`. Only the clue giver sees them before the reveal. On your own the clue giver gets the same as whoever was closest, so a good clue never leaves them behind.
+The zones and their points are `ZONES`, in `Harmony.kt` and `common.js`. Only the clue giver sees them before the reveal, and only while the others are guessing: someone writing just needs to see where it's pointing. On your own the clue giver gets the same as whoever was closest, so a good clue never leaves them behind.
 
-`scores` already include the clue at the start of the reveal, so screens hold them back until the TV has shown the zones (`pointsOut` in `common.js`). `dial.js` and `dial.css` are the dial, the zones and names round it and the turning, and know nothing about the game: move them to `shared/` when another game wants a guess between two ends.
+`scores` already include the clue at the start of the reveal, so screens hold them back until the TV has shown the zones (`pointsOut` in `common.js`). `dial.js` and `dial.css` are the dial, the zones and names round it and the turning, and know nothing about the game: move them to `shared/` when another game wants a guess between two ends. One dial goes all through the writing and another all through the clues, turning and fading from what it had to what it has next, so what's around it keeps its room when it's empty. Nothing on it goes dark on the way to being lit, or it looks like a flash.
 
 ## Tongue Tied
 
