@@ -1,5 +1,5 @@
-// Something to doodle to, going round for as long as someone's drawing. Our own tune, in G. It leaves
-// plenty of gaps, as people are thinking and calling things out over it.
+// Something to doodle to. Our own tune, in G. It leaves plenty of gaps, as people are thinking and calling
+// things out over it, until the last few seconds, when the clock comes in and it climbs to the end.
 
 const oom = (...chords) => chords.flatMap(([low, high, chord], bar) => [[bar * 4, low], [bar * 4 + 2, high]].map(([at, note]) => [at, note, 0.5]));
 const pah = (...chords) => chords.flatMap(([, , chord], bar) => [[bar * 4 + 1, chord, 0.2], [bar * 4 + 3, chord, 0.2]]);
@@ -35,6 +35,42 @@ const parts = {
     ],
   },
   rest: { beats: 16, lines: under(G, Em, C, D) },
+  /** A bar to breathe, before going round again. */
+  fill: { beats: 4, lines: [['bass', 0.5, [[0, 'D3', 0.5], [2, 'A2', 0.5]]], ['block', 0.2, '..x...x.x.......'], ['hat', 0.12, '..x.']] },
+  /** Time's getting on: the clock can be heard under it. */
+  hurry: {
+    beats: 16,
+    lines: [
+      ...under(Em, C, Am, D),
+      ['pluck', 0.6, [[0, 'E5'], [0.5, 'G5'], [1.5, 'B4'], [4, 'E5'], [4.5, 'G5'], [5.5, 'C5'], [8, 'C5'], [8.5, 'E5'], [9.5, 'A4'], [12, 'D5'], [12.5, 'F#5'], [13.5, 'A5']]],
+      ['tick', 0.2, 'x...'],
+    ],
+  },
+  end: {
+    beats: 12,
+    lines: [
+      ['bass', 0.55, [...[0, 1, 2, 3].map((at) => [at, 'D3', 0.5]), ...[4, 5, 6, 7].map((at) => [at, 'D2 D3', 0.5]), ...[8, 9, 10].map((at) => [at, 'D2 D3', 0.5]), [11, 'G2 G3', 1]]],
+      ['pluck', 0.5, [[0, 'A4 C5'], [2, 'A4 C5'], [4, 'B4 D5'], [6, 'B4 D5'], [8, 'C5 E5'], [9, 'C5 E5'], [10, 'C5 F#5'], [10.5, 'C5 F#5']]],
+      ['bar', 0.4, [[11, 'G4 B4 D5 G5', 1.5]]],
+      ['tick', 0.42, 'x...'], ['tock', 0.36, '..x.'],
+      ['snare', 0.16, `${'.'.repeat(32)}o.o.o.o.ooxx....`],
+    ],
+  },
 };
 
-export default { gain: 0.085, beat: 0.56, parts, order: ['rest', 'first', 'second'] };
+/**
+ * One for each choice of drawing time in SketchIt.kt. They're all at exactly the same speed, so the TV can
+ * get the tune ready while someone's picking a word, before it knows how long they'll have.
+ */
+const ORDERS = [
+  [60, ['rest', 'first', 'second', 'hurry', 'end']],
+  [80, ['rest', 'first', 'fill', 'second', 'first', 'hurry', 'end']],
+  [120, ['rest', 'first', 'second', 'fill', 'first', 'rest', 'fill', 'second', 'fill', 'hurry', 'hurry', 'end']],
+];
+
+export default {
+  gain: 0.085,
+  beat: 5 / 9,
+  parts,
+  order: (seconds) => ORDERS.reduce((best, next) => (Math.abs(next[0] - seconds) < Math.abs(best[0] - seconds) ? next : best))[1],
+};

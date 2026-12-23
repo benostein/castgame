@@ -13,7 +13,7 @@
 // everything else stays under it.
 
 // Few notes, from one chord, so any that overlap sound fine together.
-const [D4, G4, B4, D5, G5] = [293.66, 392.0, 493.88, 587.33, 783.99];
+const [G3, D4, G4, B4, D5, G5] = [196.0, 293.66, 392.0, 493.88, 587.33, 783.99];
 
 // How the bar is made: how softly it starts (seconds), how much of the brighter ring on top is
 // heard, and how much of the mallet landing. Turning any of these up makes it harsher.
@@ -27,6 +27,8 @@ const hit = (at, f, v, ring) => ({ at, f, v, ring });
 export const SOUNDS = {
   // Someone did something.
   join: { level: -28, hits: [hit(0, D5, 1, 0.22)] },
+  /** A game picked from the shelf. One short knock, lower than the join screen's melody, or it would pass for part of it. */
+  pick: { level: -27, hits: [hit(0, G3, 1, 0.07), hit(0, D4, 0.6, 0.05)] },
   play: { level: -30, hits: [hit(0, G4, 1, 0.11)] },
   /** A play worth looking up for: the same note, then a jump up. */
   good: { level: -27, hits: [hit(0, G4, 0.7, 0.1), hit(0.09, D5, 1, 0.2)] },

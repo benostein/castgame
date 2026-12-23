@@ -49,11 +49,36 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('crosstiles', null, { move: 0 }), ['start']);
   assert.deepEqual(await sounds('crosstiles', { move: 1 }, { move: 2, lastMove: { type: 'play', bonus: 0 } }), ['play', 'turn']);
   assert.deepEqual(await sounds('crosstiles', { move: 2 }, { move: 2 }), []);
-  assert.deepEqual(await sounds('sketchit', { turn: 0, correct: [] }, { turn: 0, correct: [{}], phase: 'draw' }), ['good']);
+  assert.deepEqual(await sounds('crosstiles', { move: 1 }, { move: 2, lastMove: { type: 'timeout' } }), ['end', 'turn']);
+  const lastMove = { type: 'play', bonus: 0 };
+  assert.deepEqual(await sounds('crosstiles', { move: 2, lastMove }, { move: 3, lastMove, over: true }), ['win'], 'stopped by the host');
+  const draw = { turn: 0, phase: 'draw', correct: [], feed: [], blanks: '___' };
+  assert.deepEqual(await sounds('sketchit', null, { turn: 0, phase: 'choose' }), ['start']);
+  assert.deepEqual(await sounds('sketchit', { turn: 0, phase: 'choose' }, draw), ['start']);
+  assert.deepEqual(await sounds('sketchit', draw, { ...draw, strokes: [[0]] }), [], 'another line');
+  assert.deepEqual(await sounds('sketchit', draw, { ...draw, feed: [{ id: 'a', text: 'cat' }] }), ['play']);
+  assert.deepEqual(await sounds('sketchit', draw, { ...draw, blanks: '_a_' }), ['play']);
+  assert.deepEqual(await sounds('sketchit', draw, { ...draw, correct: [{}] }), ['good']);
+  assert.deepEqual(await sounds('sketchit', draw, { ...draw, correct: [{}], phase: 'reveal' }), ['good', 'end']);
+  assert.deepEqual(await sounds('sketchit', { ...draw, phase: 'reveal' }, { turn: 1, phase: 'choose' }), ['turn']);
   assert.deepEqual(await sounds('sketchit', { turn: 0 }, { over: true }), ['win']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
+  assert.deepEqual(await sounds('countdown', null, { index: 0, phase: 'pick' }), ['start']);
+  assert.deepEqual(await sounds('countdown', { index: 0, phase: 'reveal' }, { index: 1, phase: 'pick' }), ['turn']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
+});
+
+test('Countdown can be heard turning things over', async () => {
+  const { cues } = await import(new URL('countdown/tv.js', folder));
+  const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
+  const shown = reveal(0).public;
+  assert.deepEqual(heard(shown), [['play', 1500], ['play', 5500], ['good', 10_500]]);
+  assert.deepEqual(heard({ ...shown, answers: [{ points: 0 }] }), [['play', 1500]], 'nobody scored');
+  assert.deepEqual(heard({ ...shown, round: 'conundrum' }), []);
+  assert.deepEqual(cues({ ...shown, deadline: null }), [], 'paused');
+  const deal = heard({ phase: 'deal', time: 7000, deadline: Date.now(), numbers: [1, 2, 3, 4, 5, 6] });
+  assert.deepEqual(deal.map(([name]) => name), [...Array(6).fill('play'), 'good']);
 });
 
 const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
@@ -66,10 +91,14 @@ test('music only plays while the clock is running', async () => {
     assert.equal(music({ phase, paused: true }).on, false, id);
     assert.equal(music({ phase: 'reveal', paused: false }).on, false, id);
   }
+  const { music } = await import(new URL('crosstiles/tv.js', folder));
+  assert.equal(music({ timer: 60, deadline: 1, paused: false }).on, true);
+  assert.equal(music({ timer: 60, deadline: null, paused: true }).on, false);
+  assert.equal(music({ timer: 0, deadline: null, paused: false }), null, 'turns aren\'t timed');
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
-  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['tileheist', [120, 180, 300]]]) {
+  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]]]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {
       const { parts, beat } = arrange(tune, seconds);
@@ -81,7 +110,7 @@ test('tunes that end with the clock fill it exactly, at close to their own speed
 
 test('every note in every tune can be played, in its own part and under the winner', async () => {
   const winner = 10 ** (SOUNDS.win.level / 20);
-  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'sketchit', 'tileheist'].map(tuneOf))]) {
+  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'crosstiles', 'sketchit', 'tileheist'].map(tuneOf))]) {
     for (const [name, { beats: long, lines }] of Object.entries(tune.parts)) {
       for (const line of lines) {
         for (const [at, note] of hits(line, long)) {
