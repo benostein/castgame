@@ -214,6 +214,10 @@ export function createMusic(sounds) {
     const from = context.currentTime + (until ? (until - time - Date.now()) / 1000 : 0.1);
     const out = context.createGain();
     out.connect(context.destination);
+    if (wanted.fade) {
+      out.gain.setValueAtTime(0, context.currentTime);
+      out.gain.linearRampToValueAtTime(1, context.currentTime + wanted.fade);
+    }
     current = { ...wanted, ...arrange(tune, time / 1000), context, out, next: 0, due: from, sources: new Set(), ready };
   }
 
@@ -278,6 +282,7 @@ export function createMusic(sounds) {
     /**
      * What should be playing from now on: {tune}, or for one with an ending {tune, time, until},
      * where it lasts `time` ms and finishes at `until` on this device's clock. Null for silence.
+     * With `fade`, it takes that many seconds to come in.
      * Asking for what's already playing leaves it be.
      */
     play(next) {
@@ -290,6 +295,19 @@ export function createMusic(sounds) {
       if (!wanted) return;
       timer = setInterval(step, CHECK_MS);
       step();
+    },
+    /** Drops back for a moment, so a sound can be heard over it. */
+    dip() {
+      if (!current) return;
+      const { gain } = current.out;
+      const now = current.context.currentTime;
+      const level = gain.value;
+      const low = Math.min(level, 0.45);
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(level, now);
+      gain.linearRampToValueAtTime(low, now + 0.04);
+      gain.setValueAtTime(low, now + 0.2);
+      gain.linearRampToValueAtTime(1, now + 0.8);
     },
     /** True while a tune with an ending can be heard. It says when time's nearly up, so nothing else has to. */
     counting: () => Boolean(current?.until),

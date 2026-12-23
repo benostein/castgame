@@ -68,9 +68,9 @@ export function mount(root, api) {
       main.replaceChildren();
       main.scrollTop = 0;
       screen = { key, ...SCREENS[mode()]() };
-      if (mode() === 'pick') api.nudge();
+      if (mode() === 'pick' || mode() === 'choose') api.nudge();
       // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      else if (changed && (mode() === pub().round || mode() === 'choose')) navigator.vibrate?.(60);
+      else if (changed && mode() === pub().round) navigator.vibrate?.(60);
     }
     screen.update();
     renderTop();

@@ -3,16 +3,27 @@
 import { h } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, ranked, replay, resultTitle } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
+import tune from './tune.js';
 
-/** See "Sounds" in CLAUDE.md. No ticking here: it would come round every turn. */
+/** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
   if (!was) return [['start']];
   if (was.move === now.move) return [];
+  // The host stopped it. The last move has been heard already.
+  if (now.over && JSON.stringify(was.lastMove) === JSON.stringify(now.lastMove)) return [['win']];
   const next = now.over ? ['win', 0.9] : ['turn', 0.9];
+  // What the ticks were leading up to.
+  if (now.lastMove?.type === 'timeout') return [['end'], next];
   // Passing and swapping leave nothing on the board to hear.
   if (now.lastMove?.type !== 'play') return [[next[0]]];
   return [[now.lastMove.bonus ? 'good' : 'play'], next];
 }
+
+/** Only heard by someone who takes nearly all of their turn. */
+export const tickTo = (p) => (p.over ? null : p.deadline);
+
+/** Only when turns are timed. It carries on from one to the next, as starting again each time would grate. */
+export const music = (p) => (p.timer ? { tune, on: Boolean(p.deadline) && !p.paused } : null);
 
 export function mount(root) {
   let state = null;
