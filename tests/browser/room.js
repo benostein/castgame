@@ -58,23 +58,36 @@ function standInForApp(status) {
 }
 
 /**
- * Runs in every frame before its page does. Keeps a note of the music the TV plays: when it starts, whether
- * that's part-way in, and when it's cut short.
+ * Runs in every frame before its page does. Keeps a note of the music that's heard: when it starts, whether that's
+ * part-way in, and when it's cut short. The desk only says so once the player's going. And says so if there's ever
+ * more than one player, or one that's left with something in it: it makes no odds here, but it spoils the sound on a
+ * Chromecast, or silences it.
  */
 function listenIn() {
   window.heard = [];
-  const { play, pause } = HTMLMediaElement.prototype;
-  const music = (el) => el.dataset.kind === 'music';
-  HTMLMediaElement.prototype.play = function () {
-    const at = this.currentTime;
-    const playing = play.call(this);
-    if (music(this)) playing.then(() => window.heard.push({ from: Date.now(), joined: at > 0.05 }), () => {});
-    return playing;
+  window.Worker = class extends window.Worker {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener('message', ({ data }) => {
+        if (data.t === 'began') window.heard.push({ from: Date.now(), joined: data.joined });
+        if (data.t === 'cut') window.heard.push({ cut: true });
+      });
+    }
   };
-  HTMLMediaElement.prototype.pause = function () {
-    if (music(this) && !this.paused) window.heard.push({ cut: true });
-    return pause.call(this);
+  const players = [];
+  window.Audio = class extends window.Audio {
+    constructor(...args) {
+      super(...args);
+      players.push(this);
+      if (players.length > 1) console.error('There should only be one player, as a Chromecast stops for each of the others');
+    }
   };
+  let told = false;
+  setInterval(() => {
+    const held = players.find((el) => el.paused && el.hasAttribute('src'));
+    if (held && !told) console.error("A player is paused with something in it, which silences a Chromecast");
+    told = Boolean(held);
+  }, 50);
 }
 
 /**
