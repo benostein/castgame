@@ -3,22 +3,29 @@
 // The host's phone decides how they land. This throws them (throw.js has how that goes) and they come to
 // rest showing it. One die is 1em across, so set font-size on `el` to size them.
 //
-// Each is a real cube, thrown up the screen from whoever's holding the phone. That's less work for an old
-// Chromecast than it sounds: the faces are drawn once, and after that it's only moving pictures about.
-// At rest only the front of each is there at all.
+// In the air each is drawn afresh for every frame, on a small canvas of its own (cube.js). At rest it's only
+// a square with pips on, and there's nothing going on.
 
 import { h } from './client.js';
 import { addStyle, reducedMotion } from './ui.js';
+import { drawDie, then, turned } from './cube.js';
 import { flight, landsAfter, PICK_UP_MS } from './throw.js';
 
-const SIDES = ['front', 'back', 'left', 'right', 'up', 'down'];
 /** How much bigger a die looks for each die it's off the table, as it's nearer to you. */
 const NEARER = 0.24;
 const HOP_MS = 620;
+/** Between one die jumping for joy and the next. */
+const HOP_GAP_MS = 75;
+/** How big the canvas is, in dice. The stylesheet has the same. */
+const CANVAS = 1.5;
+/** In the shade, against the cream of the rest. */
+const DARK = [150, 140, 122];
+/** Drawn a little finer than it's shown, as it's bigger in the air. */
+const FINER = 1.2;
 /** A busy phone can start a throw late, and stopping one before it's done would snap the last die flat. */
 const SPARE_MS = 60;
 
-/** A number to show on each side of a die with `n` on the front. Opposite sides add up to seven. */
+/** A number to show on each side of a die with `n` on the front: front, back, left, right, up and down. Opposite sides add up to seven. */
 export function sidesOf(n, random = Math.random) {
   const others = [1, 2, 3].filter((low) => low !== n && low !== 7 - n).map((low) => (random() < 0.5 ? low : 7 - low));
   if (random() < 0.5) others.reverse();
@@ -42,12 +49,11 @@ export function sidesOf(n, random = Math.random) {
 export function createDice({ count = 5, onTap, onLanded } = {}) {
   addStyle(new URL('./dice.css', import.meta.url));
   const dice = Array.from({ length: count }, (_, i) => {
-    const sides = SIDES.map((side) => h(`span.side.${side}`));
-    const cube = h('span.cube', sides);
-    // Fading has to be done from outside the cube: on the cube itself it would squash it flat.
-    const hold = h('span.hold', cube);
+    const face = h('span.face');
+    const canvas = h('canvas');
+    const hold = h('span.hold', face, canvas);
     const el = h(onTap ? 'button.die.blank' : 'div.die.blank', onTap && { type: 'button', onclick: () => onTap(i) }, h('span.place'), hold);
-    return { el, hold, cube, sides, moving: [] };
+    return { el, hold, face, canvas, moving: [], flying: null };
   });
   const el = h('div.dice', dice.map((die) => die.el));
   let values = [];
@@ -55,21 +61,58 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
   let inHand = new Map();   // the place of each die picked up -> when it's out of sight
   let inAir = false;
   let timers = [];
+  let frame = 0;
 
   const later = (ms, act) => timers.push(setTimeout(act, ms));
 
-  /** Starts some movement in place of any there was. `parts` are [element, keyframes, timing]. */
-  function move(die, ...parts) {
+  /** Fades or moves one as a whole, in place of anything it was doing. */
+  function move(die, frames, timing) {
     die.moving.forEach((animation) => animation.cancel());
-    die.moving = parts.map(([part, frames, timing]) => part.animate(frames, timing));
+    die.moving = frames ? [die.hold.animate(frames, timing)] : [];
   }
 
   /** Back to a flat die at rest, or an empty place. */
   function rest(die, n) {
     move(die);
+    die.flying = null;
     die.el.classList.remove('flying');
     die.el.classList.toggle('blank', !n);
-    die.sides[0].className = `side front f${n || 0}`;
+    die.face.className = `face f${n || 0}`;
+  }
+
+  /**
+   * Draws one for as long as it's in the air. `at(ms)` is where it is by then: { x, y, near, turn }, with
+   * how far it is from its place in dice, how big it looks, and which way it's turned.
+   */
+  function launch(die, n, from, at) {
+    const { fontSize } = getComputedStyle(die.el);
+    const size = parseFloat(fontSize) * Math.min(window.devicePixelRatio || 1, 2) * FINER;
+    die.canvas.width = die.canvas.height = Math.ceil(size * CANVAS);
+    const style = getComputedStyle(die.face);
+    die.flying = {
+      at, size,
+      began: performance.now() + from,
+      values: sidesOf(n),
+      ctx: die.canvas.getContext('2d'),
+      colours: { lit: style.backgroundColor.match(/\d+/g).slice(0, 3).map(Number), dark: DARK, pip: style.getPropertyValue('--tile-ink').trim() },
+    };
+    die.el.classList.add('flying');
+    draw(die, performance.now());
+    if (!frame) frame = requestAnimationFrame(drawAll);
+  }
+
+  function draw(die, now) {
+    const { at, began, size, values: sides, ctx, colours } = die.flying;
+    const { x, y, near, turn } = at(Math.max(0, now - began));
+    die.canvas.style.transform = `translate3d(${x.toFixed(3)}em, ${y.toFixed(3)}em, 0) scale(${near.toFixed(3)})`;
+    drawDie(ctx, size, sides, turn, colours);
+  }
+
+  function drawAll() {
+    const now = performance.now();
+    const flying = dice.filter((die) => die.flying);
+    flying.forEach((die) => draw(die, now));
+    frame = flying.length ? requestAnimationFrame(drawAll) : 0;
   }
 
   function label(i) {
@@ -105,10 +148,10 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
       if (inHand.has(i) || !values[i]) continue;
       inHand.set(i, now + PICK_UP_MS);
       if (reducedMotion()) continue;
-      move(dice[i], [dice[i].hold, [
+      move(dice[i], [
         { transform: 'translateY(0) scale(1)', opacity: 1 },
         { transform: 'translateY(0.7em) scale(0.86)', opacity: 0 },
-      ], { duration: PICK_UP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }]);
+      ], { duration: PICK_UP_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
     }
     dice.forEach((_, i) => label(i));
   }
@@ -119,26 +162,23 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
     die.el.classList.remove('blank');
     if (reducedMotion()) {
       rest(die, values[i]);
-      return move(die, [die.hold, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' }]);
+      return move(die, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
     }
-    sidesOf(values[i]).forEach((face, s) => { die.sides[s].className = `side ${SIDES[s]} f${face}`; });
-    die.el.classList.add('flying');
     // Up the screen, a little to one side, turning over the way it's going.
     const lean = (Math.random() - 0.5) * 0.5;
     const twist = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.12);
     const [x, y] = [Math.sin(lean), Math.cos(lean)];
     const { from, points } = flight(n);
-    const long = points[points.length - 1].at;
-    const frames = points.map(({ at, height, turn, go }) => {
-      const near = 1 + height * NEARER;
-      return {
-        offset: at / long,
-        transform: `perspective(5em) translate3d(${(x * go).toFixed(3)}em, ${(y * go).toFixed(3)}em, 0em) scale3d(${near.toFixed(3)}, ${near.toFixed(3)}, ${near.toFixed(3)}) translateZ(-0.5em) rotateZ(${(turn * twist).toFixed(1)}deg) rotate3d(${y.toFixed(3)}, ${(-x).toFixed(3)}, 0, ${(-turn).toFixed(1)}deg)`,
-      };
+    launch(die, values[i], from, (ms) => {
+      const next = points.findIndex(({ at }) => at > ms);
+      const b = points[next < 0 ? points.length - 1 : next];
+      const a = points[next < 0 ? points.length - 1 : Math.max(0, next - 1)];
+      const u = b.at > a.at ? (ms - a.at) / (b.at - a.at) : 0;
+      const part = (what) => a[what] + (b[what] - a[what]) * u;
+      const [go, turn] = [part('go'), part('turn')];
+      return { x: x * go, y: y * go, near: 1 + part('height') * NEARER, turn: then(turned([y, -x, 0], -turn), turned([0, 0, 1], turn * twist)) };
     });
-    move(die,
-      [die.cube, frames, { duration: long, delay: from, fill: 'backwards' }],
-      [die.hold, [{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay: from, fill: 'backwards' }]);
+    move(die, [{ opacity: 0 }, { opacity: 1 }], { duration: 80, delay: from, fill: 'backwards' });
   }
 
   function land() {
@@ -191,22 +231,20 @@ export function createDice({ count = 5, onTap, onLanded } = {}) {
       if (reducedMotion()) return;
       dice.forEach((die, i) => {
         if (!values[i]) return;
-        sidesOf(values[i]).forEach((face, s) => { die.sides[s].className = `side ${SIDES[s]} f${face}`; });
-        die.el.classList.add('flying');
-        const steps = 12;
-        move(die, [die.cube, Array.from({ length: steps + 1 }, (_, step) => {
-          const u = step / steps;
+        launch(die, values[i], i * HOP_GAP_MS, (ms) => {
+          const u = Math.min(1, ms / HOP_MS);
           const height = 4 * u * (1 - u);
-          const near = 1 + height * 0.2;
-          return { transform: `perspective(5em) translate3d(0em, ${(-0.3 * height).toFixed(3)}em, 0em) scale3d(${near}, ${near}, ${near}) translateZ(-0.5em) rotateZ(0deg) rotate3d(1, 0, 0, ${360 * u}deg)` };
-        }), { duration: HOP_MS, delay: i * 75 }]);
-        const [jump] = die.moving;
-        jump.onfinish = () => { if (die.moving[0] === jump) rest(die, values[i]); };
+          return { x: 0, y: -0.3 * height, near: 1 + height * 0.2, turn: turned([1, 0, 0], 360 * u) };
+        });
+        const { flying } = die;
+        setTimeout(() => { if (die.flying === flying) rest(die, values[i]); }, i * HOP_GAP_MS + HOP_MS);
       });
     },
     destroy() {
       stop();
-      dice.forEach((die) => move(die));
+      dice.forEach((die) => { move(die); die.flying = null; });
+      cancelAnimationFrame(frame);
+      frame = 0;
     },
   };
 }

@@ -9,29 +9,17 @@
 /* Where it goes: all there is until it's rolled, and what's left behind when it's picked up. */
 .die .place { position: absolute; top: 0.02em; right: 0.02em; bottom: 0.02em; left: 0.02em; border-radius: 0.2em; background: var(--surface); }
 
-.die .hold, .die .cube { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.die .hold, .die .face { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 /* Over every empty place, not only its own. */
 .die .hold { z-index: 1; }
-.die .cube { transform-style: preserve-3d; }
-.die.blank .cube { visibility: hidden; }
-.die .side { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 0.2em; background-color: var(--tile); --pip: var(--tile-ink) 0.095em, transparent 0.107em; }
-/* So the corners soften as it comes to rest, rather than jumping. */
-.die .front { transition: border-radius 140ms ease-out; }
-/* Only the front, flat, unless it's moving: crisper, and nothing for a slow TV to keep track of. */
-.die .side:not(.front) { display: none; }
-.die.flying .cube { will-change: transform; }
-/* Square in the air. Round corners would leave holes where three sides meet, and bites out of the outline.
-   Whatever faces away isn't drawn. */
-.die.flying .side { display: block; border-radius: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.flying .front { transform: translateZ(0.5em); }
-.flying .back { transform: rotateY(180deg) translateZ(0.5em); }
-/* A little darker round the sides, so the edges show. */
-.flying .left { transform: rotateY(-90deg) translateZ(0.5em); background-color: #d8d2c5; }
-.flying .right { transform: rotateY(90deg) translateZ(0.5em); background-color: #d8d2c5; }
-.flying .up { transform: rotateX(90deg) translateZ(0.5em); background-color: #c9c2b3; }
-.flying .down { transform: rotateX(-90deg) translateZ(0.5em); background-color: #e2dccf; }
+.die .face { border-radius: 0.2em; background-color: var(--tile); --pip: var(--tile-ink) 0.095em, transparent 0.107em; }
+.die.blank .face { visibility: hidden; }
+/* Drawn while it's in the air (cube.js), with room to turn. */
+.die canvas { display: none; position: absolute; top: -0.25em; left: -0.25em; width: 1.5em; height: 1.5em; will-change: transform; }
+.die.flying canvas { display: block; }
+.die.flying .face { visibility: hidden; }
 
-/* Pips are painted on, so a face is one thing to draw rather than eight. */
+/* Pips are painted on, so a die is one thing to draw rather than seven. */
 .f1 { background-image: radial-gradient(circle at 50% 50%, var(--pip)); }
 .f2 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }
 .f3 { background-image: radial-gradient(circle at 27% 27%, var(--pip)), radial-gradient(circle at 50% 50%, var(--pip)), radial-gradient(circle at 73% 73%, var(--pip)); }

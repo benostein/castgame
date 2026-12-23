@@ -1,5 +1,5 @@
 // How a throw of dice goes: when each one hits the table, how high it bounces, how far it has left to
-// travel and turn. Only sums, with nothing about how they're drawn (dice.js) or what they sound like
+// travel and turn. Only sums, with nothing about how they're drawn (cube.js) or what they sound like
 // (sound.js), so that the two agree and both can be tested without a browser.
 //
 // It's how real dice go. In the air a die keeps its speed and its spin, and it only loses some of each
