@@ -161,7 +161,8 @@ const tests = {
 
     await skipWhoeverDrops(room, turn, () => now().public.move);
     await endGame(room, 'crosstiles', `${first} wins`);
-    assert.match(await phone.locator('.ct-sheet h2').textContent(), /^You win/);
+    assert.match(await phone.locator('.result h2').textContent(), /^You win/);
+    await boardUnderTheResult(phone, '.board');
   },
 
   async rummy(room) {
@@ -504,6 +505,7 @@ const tests = {
     await room.until(() => now().public.count === 1, 'the word');
     await room.shot('tileheist-play');
     await endGame(room, 'tileheist', 'Host wins');
+    await boardUnderTheResult(phones.Host, '.th-board');
   },
 
   async highfive(room) {
@@ -1245,6 +1247,14 @@ async function scoresFitAShortPhone(phone) {
     return under;
   });
   assert.ok(hidden <= 1, `the last of the final scores is ${hidden}px out of reach`);
+}
+
+/** A board that's left up at the end is there to look back over, so the result isn't on top of it. */
+async function boardUnderTheResult(phone, board) {
+  const result = await phone.locator('.result').boundingBox();
+  const under = await phone.locator(board).boundingBox();
+  assert.ok(under.y >= result.y + result.height, 'the result is over the board');
+  assert.ok(under.width >= 200, `the board is only ${under.width}px wide`);
 }
 
 /** The host stops the game from the menu, and everyone sees who won. */

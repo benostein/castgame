@@ -116,8 +116,6 @@
 }
 
 .ct-scores { display: flex; align-items: stretch; gap: 6px; flex: none; }
-/* Keeps its space, so the board stays where it is. */
-.ct-scores.behind { visibility: hidden; }
 .ct-score {
   flex: 1;
   min-width: 0;
@@ -266,38 +264,16 @@
 .ct-actions .tool.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); }
 .ct-actions .tool.armed .icon { color: var(--danger); }
 
-.ct-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.72);
-  z-index: 5;
-  animation: fade-in 220ms ease-out;
-}
-.ct-sheet {
-  width: min(340px, 92%);
-  max-height: 96%;
-  overflow: auto;
-  background: var(--surface-2);
-  border-radius: var(--radius-l);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  animation: sheet-in 320ms var(--ease-out);
-}
-.ct-sheet h2 { font-size: 22px; font-weight: 500; color: var(--text); margin: 0; text-wrap: balance; }
-.ct-sheet p { margin: 0; color: var(--text-2); }
 .ct-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .ct-letters button { min-height: 48px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
-.ct-sheet .result { padding: 0; }
-.ct-sheet .scores { padding: 0; background: none; }
-.ct-sheet .adjust { flex: none; margin-left: 10px; font-size: 12px; color: var(--text-2); }
+
+/* Once it's over: the result, then the board in what's left. On a short phone it scrolls instead of getting too small. */
+.ct-player.over { overflow-y: auto; }
+.ct-player.over .ct-board-area { flex: 1 0 220px; }
+/* A finger on the board scrolls too, until it's zoomed in and there's more of it to move to. */
+.ct-player.over .ct-board-wrap:not(.zoomed) { touch-action: pan-y; }
+.ct-result { flex: none; padding: 0 8px; }
+.ct-result .adjust { flex: none; margin-left: 10px; font-size: 12px; color: var(--text-2); }
 
 @keyframes tile-dealt {
   from { transform: translateY(14px) scale(0.9); opacity: 0; }
@@ -311,14 +287,6 @@
 @keyframes hurry-beat {
   from { transform: translateX(-50%) scale(1.12); }
   to { transform: translateX(-50%); }
-}
-@keyframes sheet-in {
-  from { transform: translateY(16px) scale(0.97); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 /* ---------- TV ---------- */
@@ -343,6 +311,6 @@
 .ct-tv-move .definition { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tv-small); white-space: normal; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-hurry, .ct-tv-move.fresh * { animation: none; }
+  .tile, .ct-rack-tile.dealt, .points.pop, .ct-hurry, .ct-tv-move.fresh * { animation: none; }
   .ct-board-wrap.easing .board { transition: none; }
 }
