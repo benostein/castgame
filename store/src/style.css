@@ -83,8 +83,6 @@ body { font-family: "Store Sans", sans-serif; -webkit-font-smoothing: antialiase
 iframe { display: block; border: 0; background: #000; }
 .screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; color: #fff; overflow: hidden; }
 .piece { overflow: hidden; }
-/* A piece that's in front of something else. */
-.lifted { border-radius: 20px; box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.6); }
 .piece iframe { background: none; transform-origin: 0 0; }
 
 /* ---- README strip ------------------------------------------------------------ */

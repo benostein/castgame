@@ -17,13 +17,22 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Pink | `#CB4985` | `#6D2345` |
 | Orange | `#F36F08` | `#904008` |
 | Magenta | `#B254B9` | `#5E2A62` |
-| Sky | `#028FB9` | `#004963` |
+| Sky | `#03A8E6` | `#0E6287` |
 | Leaf | `#50AF0B` | `#2D650B` |
 | Amber | `#F2A70C` | `#855901` |
 
-Most are at the same settings: OKLCH lightness 0.6 and chroma 0.175 for the background, 0.38 and 0.11 for its shadow. **Anything between coral and green has to be lighter**, and as strong as sRGB goes, as orange, yellow and lime turn to brown and olive when they're dark: orange is 0.69, leaf 0.67 and amber 0.78, with shadows 0.22 to 0.28 darker. Go by eye rather than the numbers.
+Three things make a colour fit, and `GameIconsTest` checks each ✓:
 
-There's a gap of about 20 degrees of hue between any two, or they look like the same colour on a phone. That leaves no room for an eleventh, so it would have to differ in lightness. Where sRGB can't reach that chroma, take the most it has. Green and teal are already there, so don't bring the others down to match: next to a green that's as strong as it gets, a coral at the same chroma looks washed out.
+- **It's clean.** As strong as the screen can show, or OKLCH chroma 0.17 at least, and light enough for its hue. Most are at lightness 0.6, but orange and lime turn to brown and olive there: they need 0.66, and anything near yellow 0.76. The check is a floor, so look at it too.
+- **It's nobody else's.** At least 0.085 from every other background in OKLab, and 0.12 from the app's blue. Closer than that and two games look the same on a phone. Pick the colour for how it looks, not to keep the numbers even.
+- **Its shadow is the same colour, darker**, by 0.2 to 0.3 of lightness.
+
+These have already passed, so take one of them for the next game and move it up to the table above:
+
+| Spare | Colour | Shadow |
+|---|---|---|
+| Mint | `#12D1B1` | `#228370` |
+| Rose | `#FD617F` | `#963A4B` |
 
 The pieces use these and nothing else ✓:
 
@@ -33,7 +42,7 @@ The pieces use these and nothing else ✓:
 | Ink | `#17181C` | Marks on the pieces, and whatever holds or wears one: a rack, a mask |
 | Yellow | `#F2C744` | The one piece to look at |
 
-Yellow gets lost on amber, so that's for an icon whose yellow is on top of another piece. White does too, on all three light ones, so their store slides have ink text.
+Yellow gets lost on amber, so that's for an icon whose yellow is on top of another piece. White does too, on any background lighter than 0.65, so its store slide has ink text.
 
 ## Drawing
 
@@ -42,7 +51,8 @@ Yellow gets lost on amber, so that's for an icon whose yellow is on top of anoth
 - Everything sits in one group with `rotate(-8 60 60)` ✓. A piece can turn further inside it.
 - Keep the pieces at least 10 from the edge, and don't crop them.
 - Piece corners are 6, or 8 on something as long as a rack. Ink lines are 4 to 6 wide ✓ with round ends.
-- Depth is one hard shadow: the same shape, 4 lower, in the background's shadow colour ✓. The exception is a piece that touches another at a point, like a pen on paper: turn its shadow about 3 degrees around that point instead, so the two meet there and it doesn't look like it's hovering. No gradients, blur, transparency, outlines or shading ✓.
+- Two cream pieces shouldn't overlap, as there's nothing to tell them apart: put the yellow one between them.
+- Depth is one hard shadow: the same shape, 4 lower, however it's turned (`translate(0 4)` before its `rotate`), in the background's shadow colour ✓. The exception is a piece that touches another at a point, like a pen on paper: turn its shadow about 3 degrees around that point instead, so the two meet there and it doesn't look like it's hovering. No gradients, blur, transparency, outlines or shading ✓.
 - Draw letters as paths ✓. It's loaded as an `<img>`, which can't use our font.
 
 ## Before you finish

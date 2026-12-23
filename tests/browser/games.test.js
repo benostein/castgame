@@ -1174,6 +1174,22 @@ async function crowdTheDial(room) {
   await room.shot('full-harmony-reveal', { tv });
 }
 
+/** With a lot of people or a phone on its side, the final scores have to scroll. */
+async function scoresFitAShortPhone(phone) {
+  const hidden = await phone.locator('.stage').evaluate((stage) => {
+    const rows = stage.querySelectorAll('.result .scores > *, .result > *');
+    if (!rows.length) return 0;
+    const was = stage.style.cssText;
+    stage.style.cssText = 'flex: none; height: 130px';
+    const last = rows[rows.length - 1];
+    last.scrollIntoView({ block: 'end' });
+    const under = last.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom;
+    stage.style.cssText = was;
+    return under;
+  });
+  assert.ok(hidden <= 1, `the last of the final scores is ${hidden}px out of reach`);
+}
+
 /** The host stops the game from the menu, and everyone sees who won. */
 async function endGame(room, name, title) {
   const { phones, tv } = room;
@@ -1182,6 +1198,7 @@ async function endGame(room, name, title) {
   await phones.Host.getByRole('button', { name: 'Play again' }).waitFor();
   await tv.getByText(title).first().waitFor();
   await room.shot(`${name}-over`);
+  await scoresFitAShortPhone(phones.Host);
 }
 
 /** The host inside the app: from the first time they open it to picking a game. */

@@ -58,8 +58,8 @@
 
 .si-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
 
-/* A bit narrower than the drawing over it was. */
-.si-main > .result { padding-left: 4px; padding-right: 4px; }
+/* A bit narrower than the drawing over it was. Eight people don't fit on a short phone. */
+.si-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-left: 4px; padding-right: 4px; }
 
 /* Choosing a word */
 .si-choose, .si-waiting { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; overflow-y: auto; }

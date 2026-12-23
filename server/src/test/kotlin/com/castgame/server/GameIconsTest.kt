@@ -2,6 +2,13 @@ package com.castgame.server
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.atan2
+import kotlin.math.cbrt
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,6 +80,81 @@ class GameIconsTest {
             assertTrue("${game.name} isn't tilted", all.any { it.getAttribute("transform") == "rotate(-8 60 60)" })
             for (width in all.map { it.getAttribute("stroke-width") }.filter { it.isNotEmpty() }) {
                 assertTrue("${game.name}: line width $width", width.toDouble() in 4.0..6.0)
+            }
+        }
+    }
+
+    // ---------- Colours that fit ----------
+
+    @Test
+    fun `backgrounds are clean, not muddy`() {
+        // What this is for: they passed for colours while everything had to be equally dark.
+        for (muddy in listOf("#C16302", "#6C8E03", "#9C7C03")) assertTrue(muddy, Colour.of(muddy).problem() != null)
+        for (back in backgrounds.keys) assertEquals(back, null, Colour.of(back).problem())
+    }
+
+    @Test
+    fun `no two backgrounds look the same, or like the app's blue`() {
+        val all = backgrounds.keys.toList()
+        for ((i, a) in all.withIndex()) {
+            for (b in all.drop(i + 1)) assertTrue("$a and $b are too close", Colour.of(a).from(Colour.of(b)) >= 0.085)
+            assertTrue("$a is too close to the app's blue", Colour.of(a).from(Colour.of("#2D6BFF")) >= 0.12)
+        }
+    }
+
+    @Test
+    fun `shadows are their background, darker`() {
+        for ((back, shadow) in backgrounds) {
+            val (a, b) = Colour.of(back) to Colour.of(shadow)
+            assertTrue("$shadow under $back", a.lightness - b.lightness in 0.2..0.3)
+            val apart = Math.abs(a.hue - b.hue).let { minOf(it, 360 - it) }
+            assertTrue("$shadow is another colour from $back", apart < 12)
+        }
+    }
+
+    /** A colour in OKLab, where the same distance looks about as different whichever two colours it's between. */
+    private class Colour(val lightness: Double, private val a: Double, private val b: Double) {
+        val hue = (Math.toDegrees(atan2(b, a)) + 360) % 360
+        private val chroma = hypot(a, b)
+
+        fun from(o: Colour) = sqrt((lightness - o.lightness).pow(2) + (a - o.a).pow(2) + (b - o.b).pow(2))
+
+        /** Why it would look dull, or null. The numbers are in the guide. */
+        fun problem(): String? {
+            val lightest = when (hue) { in 65.0..115.0 -> 0.76; in 40.0..150.0 -> 0.66; else -> 0.5 }
+            val strongest = generateSequence(0.4) { it - 0.001 }.first { onScreen(lightness, it, hue) }
+            return when {
+                lightness < lightest -> "too dark for its hue: $lightness, not $lightest"
+                chroma < minOf(0.17, strongest * 0.85) -> "too grey: $chroma"
+                else -> null
+            }
+        }
+
+        companion object {
+            fun of(hex: String): Colour {
+                val (r, g, b) = listOf(1, 3, 5).map { hex.substring(it, it + 2).toInt(16) / 255.0 }
+                    .map { if (it <= 0.04045) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
+                val l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459945 * b)
+                val m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+                val s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+                return Colour(
+                    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+                    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+                    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+                )
+            }
+
+            /** Whether a screen can show it. */
+            private fun onScreen(lightness: Double, chroma: Double, hue: Double): Boolean {
+                val (a, b) = Math.toRadians(hue).let { chroma * cos(it) to chroma * sin(it) }
+                val l = (lightness + 0.3963377774 * a + 0.2158037573 * b).pow(3)
+                val m = (lightness - 0.1055613458 * a - 0.0638541728 * b).pow(3)
+                val s = (lightness - 0.0894841775 * a - 1.291485548 * b).pow(3)
+                return listOf(
+                    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+                    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+                    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+                ).all { it in -0.0001..1.0001 }
             }
         }
     }

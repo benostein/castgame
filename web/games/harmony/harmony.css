@@ -7,6 +7,7 @@
 .hm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; }
 .hm-main > h2, .hm-waiting h2 { flex: none; margin: 4px 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; color: var(--text); }
 .hm-main .hint { flex: none; }
+.hm-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .hm-main .dial { flex: 1; font-size: 16px; }
 .hm-main .dial-end { font-size: 18px; }
 
@@ -46,5 +47,3 @@
 .hm-tv-total b { margin-right: 2vh; font-size: 10vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
 .hm-tv-total .note { margin-right: 2vh; font-weight: 600; color: var(--good); }
 .hm-tv-total .note:empty { display: none; }
-.final .hm-tv-total { margin: 4vh 0 0; }
-.final .hm-tv-total b { font-size: 16vh; }

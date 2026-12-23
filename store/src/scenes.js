@@ -47,11 +47,11 @@
       at('left:36px; top:458px', bit(s, s.letters, { width: 468 })),
     ].join(''),
 
-    // The board running off the edges and fading out behind a rack of tiles.
+    // The board running off the edges, with a rack of tiles in front. It fades out behind them unless `fade` is false.
     board: (s) => [
       at('left:-60px; top:236px; transform:rotate(-7deg)', bit(s, s.board, { width: 760 })),
-      at(`left:0; right:0; bottom:0; height:290px; background:linear-gradient(transparent, ${S.looks[s.look].bg} 52%)`, ''),
-      at('left:28px; bottom:56px', `<div class="lifted">${bit(s, s.rack, { width: 484 })}</div>`),
+      s.fade === false ? '' : at(`left:0; right:0; bottom:0; height:290px; background:linear-gradient(transparent, ${S.looks[s.look].bg} 52%)`, ''),
+      at('left:28px; bottom:56px', `<div class="lifted" style="filter:drop-shadow(0 7px 0 ${S.looks[s.look].shadow})">${bit(s, s.rack, { width: 484 })}</div>`),
     ].join(''),
 
     // A card from the TV and one from a phone, big enough to play.

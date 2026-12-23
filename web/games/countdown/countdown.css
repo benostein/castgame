@@ -93,7 +93,8 @@
 
 /* What everyone came up with, beside their score */
 .cd .said { flex: none; margin-left: auto; padding-left: 8px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.cd .said + .gain { margin-left: 0; }
+/* Nobody has a gain if nobody scored. */
+.cd .said + .gain, .cd .said + .points { margin-left: 0; }
 .cd .said.won { font-weight: 600; color: var(--text); }
 
 /* In a full room the scores run off a small phone; the host can still reach this. */

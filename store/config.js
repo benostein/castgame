@@ -9,7 +9,7 @@ const JUST_THE_CODE = '#lobby-hint, #lobby-players, #lobby-next, #lobby-last { d
 
 window.STORE = {
   // Slide backgrounds. `bg` is any CSS background; `text`, `sub` and `em` colour the headline, subline and
-  // *emphasised* words. `glow` is the light the TV throws. The games' colours are from docs/game-icons.md.
+  // *emphasised* words. `glow` is the light the TV throws, and `shadow` is under a piece in front. The games' colours are from docs/game-icons.md.
   looks: {
     night: {
       bg: 'radial-gradient(120% 70% at 50% 62%, #10296B 0%, #0A1738 60%, #070F26 100%)',
@@ -20,14 +20,14 @@ window.STORE = {
       bg: 'radial-gradient(110% 60% at 50% 75%, #437BFF 0%, #2D6BFF 50%, #1F5AEA 100%)',
       text: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', em: '#FFDD6B',
     },
-    crosstiles: { bg: '#02985F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    crosstiles: { bg: '#02985F', shadow: '#00502F', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
-    mistitled: { bg: '#028FB9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    mistitled: { bg: '#03A8E6', text: '#17181C', sub: '#17181C', em: '#17181C' },
     tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     harmony: { bg: '#F36F08', text: '#17181C', sub: '#17181C', em: '#17181C' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
-    rummy: { bg: '#50AF0B', text: '#17181C', sub: '#17181C', em: '#17181C' },
+    rummy: { bg: '#50AF0B', shadow: '#2D650B', text: '#17181C', sub: '#17181C', em: '#17181C' },
     highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
@@ -153,7 +153,8 @@ window.STORE = {
       sub: 'Only you can see the cards on your phone.',
       scene: 'board',
       state: 'rummy',
-      board: { pick: '.rm-tv-table' },
+      board: { pick: '.rm-tv-table', css: '.rm-tv-piles { display: none !important; }' },
+      fade: false,
       rack: { name: 'Maya', pick: '.rm-hand' },
     },
     {

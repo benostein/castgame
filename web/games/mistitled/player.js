@@ -146,6 +146,8 @@ export function mount(root, api) {
           if (send(text) === false) return;
           titled = true;
           box.input.blur();
+          // The same as before, so there won't be any news of it.
+          if (text.toLowerCase() === priv().title?.toLowerCase()) { editing = false; render(); }
         },
       });
       const again = h('button.quiet', { onclick: () => { editing = true; render(); box.input.focus(); } }, 'Change it');
