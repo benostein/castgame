@@ -392,8 +392,8 @@ class CountdownTest {
 
     // ---------- Picking ----------
 
-    private fun start(length: String = "normal"): CountdownSession {
-        val options = JsonObject(game.defaultOptions + ("length" to JsonPrimitive(length)))
+    private fun start(length: String = "normal", numbers: String = "on"): CountdownSession {
+        val options = JsonObject(game.defaultOptions + ("length" to JsonPrimitive(length)) + ("numbers" to JsonPrimitive(numbers)))
         return game.create(people, options, Random(5), 0) as CountdownSession
     }
 
@@ -492,6 +492,14 @@ class CountdownTest {
             // Nobody answered anything, so nobody won.
             assertEquals(0, s.pub()["winners"]!!.jsonArray.size)
         }
+    }
+
+    @Test
+    fun withoutNumbersThereAreMoreLettersRounds() {
+        for ((length, letters) in listOf("short" to 2, "normal" to 6, "long" to 9)) {
+            assertEquals(List(letters) { Round.LETTERS } + Round.CONUNDRUM, start(length, numbers = "off").state.rounds)
+        }
+        assertTrue(Round.NUMBERS in start().state.rounds)
     }
 
     @Test
