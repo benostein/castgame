@@ -60,6 +60,45 @@ const tests = {
     await room.until(() => room.tv.evaluate(() => window.heard.some((h) => h.from)), "the join screen's tune, over the result");
   },
 
+  // Early for the same reason.
+  async 'running out of time in Crosstiles'(room) {
+    const { phones, now, names, tv } = room;
+    const turn = () => names[now().public.turn];
+    // Dealt again until whoever's first has a word to put down.
+    for (;;) {
+      await room.pick('crosstiles', { timer: 60 });
+      await room.start();
+      if (pairs(room.secret(turn()).rack).length) break;
+      await room.send('Host', { t: 'end' });
+    }
+    const first = turn();
+    const phone = phones[first];
+    const other = phones[Object.keys(phones).find((name) => name !== first)];
+    const { rack } = room.secret(first);
+    // By letter, as the phone keeps its tiles in an order of its own.
+    for (const i of pairs(rack)[0]) await phone.locator('.ct-rack').getByRole('button', { name: rack[i], exact: true }).first().click();
+    await room.until(() => room.secret(first).preview?.playable, 'a word to go down');
+    // Nobody else sees it until it's played.
+    for (const page of [tv, other]) assert.equal(await page.locator('.board .tile').count(), 0);
+    // Theirs is still there if their page reloads.
+    await phone.evaluate(() => window.location.reload());
+    await room.until(async () => await phone.locator('.tile.pending').count() === 2, 'the tiles to come back');
+    const hurry = phone.locator('.ct-hurry');
+    assert.equal(await hurry.isVisible(), false);
+
+    await hurry.filter({ hasText: /^\d+ seconds left$/ }).waitFor({ timeout: 60_000 });
+    assert.equal(await phone.locator('.ct-meta .timer').isVisible(), false, "it's only said once");
+    assert.equal(await other.locator('.ct-hurry').isVisible(), false);
+    await room.shot('crosstiles-hurry', { tv, player: phone, other });
+
+    await room.until(() => now().public.move === 1, 'time to run out', 15_000);
+    assert.equal(now().public.lastMove.type, 'play');
+    for (const page of [tv, other]) assert.equal(await page.locator('.board .tile').count(), 2);
+    assert.ok(now().public.players.find((p) => names[p.id] === first).score > 0);
+    await hurry.waitFor({ state: 'hidden' });
+    await room.shot('crosstiles-time-up', { tv, player: phone, other });
+  },
+
   async crosstiles(room) {
     const { phones, now, names } = room;
     const turn = () => names[now().public.turn];
@@ -147,14 +186,21 @@ const tests = {
     };
     await room.shot('rummy-take', { tv, host: phone, guest: other });
 
-    // Buttons that can't do anything yet say why.
-    await button('Lay down').click({ force: true });
-    await says(phone, 'Take a card first');
-    await button('Discard', other).click({ force: true });
+    // The pack and the pile say whose turn it is, and nothing above the hand moves when a card comes.
+    await other.locator('.rm-pile').click({ force: true });
     await says(other, `It's ${first}'s turn`);
+    const handBox = () => phone.locator('.rm-hand').boundingBox();
+    const before = [await handBox(), (await phone.locator('.rm-hand .rm-card').first().boundingBox()).width];
 
-    await button('Take the top card of the pack').click();
+    // The second of two quick taps is on Lay down by then, and it's ignored.
+    await button('Take the top card of the pack').evaluate((el) => el.click());
+    await button('Lay down').waitFor();
+    await button('Lay down').evaluate((el) => el.click());
+    assert.equal(await phone.locator('#toast.visible').count(), 0);
     await phone.locator('.rm-hand .rm-card').nth(7).waitFor();
+    await room.sleep(450);
+    assert.deepEqual([await handBox(), (await phone.locator('.rm-hand .rm-card').first().boundingBox()).width], before);
+    assert.match(await phone.locator('.rm-hand .new').getAttribute('aria-label'), /, just taken$/);
     const meld = threeOf(room.secret(first).hand);
     await card(meld[0]).click();
     await button('Lay down').click({ force: true });
@@ -187,21 +233,27 @@ const tests = {
     await says(phone, 'You can only discard one card');
     await room.sleep(450);
     await card(second).click();
-    const { x, y } = await phone.locator('.rm-piles').boundingBox();
+    const { x, y, height } = await phone.locator('.rm-actions').boundingBox();
     const from = await card(left).boundingBox();
     await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await room.page.mouse.down();
-    await room.page.mouse.move(x + 20, y + 40, { steps: 8 });
+    await room.page.mouse.move(x + 20, y + height / 2, { steps: 8 });
     await room.page.mouse.up();
     await room.sleep(450);
     assert.equal(turn(), first, 'nothing was discarded');
+    assert.equal(await phone.locator('.drag-holder').count(), 0);
+    assert.equal(await card(left).evaluate((el) => getComputedStyle(el).opacity), '1', "it's back in the hand");
 
     // Sorting slides the cards, and a picked one stays lifted all the way.
+    // The new card goes in with the others first, without changing how they're sorted.
+    const ranks = () => phone.locator('.rm-hand .rm-card').evaluateAll((els) => els.map((el) => el.dataset.card));
     const ends = await phone.locator('.rm-hand').evaluate((hand) => {
       hand.parentElement.querySelector('.tool').click();
       return hand.querySelector('.picked').getAnimations().map((a) => a.effect.getKeyframes().slice(-1)[0].transform);
     });
     assert.ok(ends.every((to) => to !== 'none'), `a picked card ends up at ${ends}`);
+    const suits = (await ranks()).filter((c) => c[0] !== '?').map((c) => 'SHCD'.indexOf(c[1]));
+    assert.deepEqual(suits, [...suits].sort(), 'back in their suits');
     await room.sleep(400);
     await card(left).click();
 
@@ -1102,6 +1154,7 @@ async function fullTable({ tv, now, shot }) {
     mount(el).update({ ...state, clockOffset: 0 });
   }, { ...now(), public: crowded });
   await shot('rummy-full-table', { tv });
+  assert.equal(await tv.locator('#crowded .rm-tv-board.bare').count(), 0);
   const cutOff = await tv.locator('#crowded .rm-tv-table').evaluate((el) => {
     const { bottom, right } = el.getBoundingClientRect();
     return [...el.querySelectorAll('.rm-card')].filter((c) => c.getBoundingClientRect().bottom > bottom + 1 || c.getBoundingClientRect().right > right + 1).length;

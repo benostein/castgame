@@ -67,7 +67,7 @@ export function mount(root) {
     const p = state.public;
     if (!p) return;
     const last = p.lastMove;
-    board.update(p, { pending: p.pending, seat: last ? player(last.player).colour : null });
+    board.update(p, { seat: last ? player(last.player).colour : null });
 
     const nextTurn = p.over ? `over:${p.winners}` : `turn:${p.turn}`;
     if (p.over) {

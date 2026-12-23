@@ -155,7 +155,8 @@ window.STORE = {
       state: 'rummy',
       board: { pick: '.rm-tv-table', css: '.rm-tv-piles { display: none !important; }' },
       fade: false,
-      rack: { name: 'Maya', pick: '.rm-hand' },
+      // In one row, or it'd cover the cards behind it.
+      rack: { name: 'Maya', pick: '.rm-hand', css: '.rm-hand { grid-template-columns: repeat(6, minmax(0, 52px)) !important; height: auto !important; }' },
     },
     {
       id: 'double-take',

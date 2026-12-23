@@ -3,8 +3,8 @@
 
 Source: WordNet 3.1 database files (https://wordnet.princeton.edu/download, licence in
 engine/src/main/resources/words/WORDNET-LICENSE.txt). Each word in our word list gets the
-commonest meaning WordNet has for it. Plurals, past tenses and so on point at their base word
-("planes" -> "plane"). Words WordNet doesn't know simply have no meaning to show.
+commonest meaning WordNet has for it, unless tools/meanings.txt has one of ours. Plurals, past tenses and so on point at their base word
+("planes" -> "plane"). Words neither of them knows simply have no meaning to show.
 
   python3 -I tools/build_definitions.py path/to/wordnet/dict
 
@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 RESOURCES = Path(__file__).resolve().parent.parent / "engine/src/main/resources/words"
+OURS = Path(__file__).resolve().parent / "meanings.txt"
 WORDS = RESOURCES / "words.txt.gz"
 OUT = RESOURCES / "definitions.txt.gz"
 LONGEST = 110  # one or two lines on the TV
@@ -64,6 +65,21 @@ def load(dict_dir):
     return index, glosses, exceptions
 
 
+def load_ours():
+    """-> our meanings by word, and the base word of each form that's listed with one"""
+    meanings, forms = {}, {}
+    for number, line in enumerate(OURS.read_text(encoding="utf-8").splitlines(), 1):
+        if not line or line.startswith("#"):
+            continue
+        names, colon, text = line.partition(": ")
+        word, *others = names.split(", ")
+        if not colon or not text or word in meanings or len(text) > LONGEST:
+            sys.exit(f"{OURS.name}:{number} is too long, there twice or not \"word: meaning\": {line}")
+        meanings[word] = text
+        forms.update(dict.fromkeys(others, word))
+    return meanings, forms
+
+
 def tidy(gloss):
     """The meaning without its example sentences, cut to a line or two."""
     parts = [p.strip() for p in gloss.split(";")]
@@ -100,6 +116,11 @@ def base(word, index, exceptions):
         found = exceptions[pos].get(word)
         if found and found in index[pos]:
             return found
+    return stripped(word, index)
+
+
+def stripped(word, index):
+    """The word left once an ending is taken off, if it's in the index."""
     for _, pos in PARTS:
         for ending, replacement in ENDINGS[pos]:
             if word.endswith(ending) and len(word) > len(ending) + 1:
@@ -113,6 +134,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     index, glosses, exceptions = load(Path(sys.argv[1]))
+    ours, forms = load_ours()
     with gzip.open(WORDS, "rt", encoding="ascii") as f:
         words = f.read().lower().split()
 
@@ -121,17 +143,24 @@ def main():
 
     def lookup(lemma):
         if lemma not in cache:
-            cache[lemma] = meaning(lemma, index, glosses)
+            cache[lemma] = ours.get(lemma) or meaning(lemma, index, glosses)
         return cache[lemma]
 
     listed = set(words)
+    if unknown := {*ours, *forms} - listed:
+        sys.exit(f"Not in the word list: {' '.join(sorted(unknown))}")
+    # The two-letter ones list all their forms, or "gied" would be a judo suit.
+    short = {word for word in ours if len(word) == 2}
+    plain = {pos: ours.keys() - short for _, pos in PARTS}
     for word in words:
-        text = lookup(word)
+        text = None if word in forms else lookup(word)
         if text:
             lines.append(f"{word.upper()}\t{text}")
             direct += 1
             continue
-        lemma = base(word, index, exceptions)
+        lemma = forms.get(word) or base(word, index, exceptions) or stripped(word, plain)
+        if lemma in short and word not in forms:
+            lemma = None
         if lemma and lookup(lemma):
             if lemma in listed:
                 lines.append(f"{word.upper()}\t={lemma.upper()}")

@@ -144,13 +144,13 @@ class BundledWordsTest {
     fun theBundledListHasBritishAndAmericanSpellings() {
         val words = BundledWords.load()
         for (w in listOf("COLOUR", "COLOR", "FAVOURITE", "REALISE", "REALIZE", "CENTRE", "AA")) assertTrue(w, w in words)
-        for (w in listOf("", "A", "XQZ", "colour")) assertFalse(w, w in words)
+        for (w in listOf("", "A", "XQZ", "colour", "KM", "LTD", "APPROX")) assertFalse(w, w in words)
     }
 
     @Test
     fun theBundledListHasNewerWordsAndTheShortOnesPeopleTry() {
         val words = BundledWords.load()
-        for (w in listOf("OK", "QI", "ZA", "ZEN", "EW", "APP", "BLOG", "TEXTED", "EMOJI")) assertTrue(w, w in words)
+        for (w in listOf("OK", "QI", "ZA", "ZEN", "EW", "APP", "BLOG", "TEXTED", "EMOJI", "GNASHER", "RAMEN", "NUMPTY", "ONESIE", "MOJITO")) assertTrue(w, w in words)
     }
 }
 
@@ -169,8 +169,15 @@ class BundledDefinitionsTest {
     }
 
     @Test
-    fun wordsWordNetDoesNotKnowHaveNothing() {
-        assertEquals(null, definitions.define("ZA"))
+    fun ourOwnMeaningsComeFirst() {
+        assertEquals("a silly person", definitions.define("NUMPTY"))
+        assertEquals("(numpty) a silly person", definitions.define("NUMPTIES"))
+        assertEquals(true, definitions.define("DONER")?.startsWith("a kebab"))
+    }
+
+    @Test
+    fun wordsWithNoMeaningHaveNothing() {
+        assertEquals(null, definitions.define("BACKTRACE"))
         assertEquals(null, definitions.define("ZZZZ"))
         assertEquals(null, definitions.define("A"))
     }
