@@ -54,6 +54,12 @@
       at('left:28px; bottom:56px', `<div class="lifted">${bit(s, s.rack, { width: 484 })}</div>`),
     ].join(''),
 
+    // A card from the TV and one from a phone, big enough to play.
+    pair: (s) => [
+      at('left:20px; top:226px', bit(s, s.tvs, { width: 400 })),
+      at('right:20px; top:592px', bit(s, s.phones, { width: 340 })),
+    ].join(''),
+
     // Everyone's names.
     names: (s) => at('left:40px; top:256px', bit(s, s.names, { width: 460 })),
 

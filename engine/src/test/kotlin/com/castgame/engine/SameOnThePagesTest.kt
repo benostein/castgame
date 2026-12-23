@@ -9,6 +9,7 @@ import com.castgame.engine.rummy.Melds
 import com.castgame.engine.highfive.Box
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.highfive.Scoring
+import com.castgame.engine.doubletake.Deck
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -136,6 +137,12 @@ class SameOnThePagesTest {
         val app = names("@JavascriptInterface fun (\\w+)", "app/src/main/java/com/castgame/MainActivity.kt")
         assertTrue("No bridge in MainActivity.kt", app.isNotEmpty())
         assertEquals(app, names("bridge\\??\\.(\\w+)\\(", "web/player/app.js"))
+    }
+
+    @Test
+    fun picturesForEveryCard() {
+        val pictures = Regex("""^  \['""", RegexOption.MULTILINE).findAll(File(root, "web/games/doubletake/pictures.js").readText())
+        assertEquals(Deck.PICTURES, pictures.count())
     }
 
     @Test

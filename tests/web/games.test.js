@@ -1,6 +1,6 @@
 // What the room and the TV count on from every game's pages, then each game's own sums and wording.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
@@ -10,6 +10,8 @@ import { dialColour, dialView, overTitle, standings as harmonyScores, ZONES } fr
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
 import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
+import { COLOURS, INK, layout, title as takeTitle } from '../../web/games/doubletake/card.js';
+import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
@@ -170,6 +172,16 @@ test('High Five knows how long until your turn', () => {
   assert.equal(turnsUntil({ ...alone, turn: 38 }, 'a'), null, "they've had their last");
 });
 
+test('Double Take is heard when a card turns up, is taken or goes', async () => {
+  const find = { phase: 'find', turned: 1 };
+  assert.deepEqual(await sounds('doubletake', { phase: 'ready', turned: 0 }, find), ['start']);
+  assert.deepEqual(await sounds('doubletake', find, find), [], 'a wrong tap');
+  assert.deepEqual(await sounds('doubletake', find, { phase: 'taken', turned: 1, taken: {} }), ['good']);
+  assert.deepEqual(await sounds('doubletake', find, { phase: 'taken', turned: 1, taken: null }), ['end']);
+  assert.deepEqual(await sounds('doubletake', { phase: 'taken', turned: 1 }, { phase: 'find', turned: 2 }), ['play']);
+  assert.deepEqual(await sounds('doubletake', { phase: 'taken' }, { phase: 'over', over: true }), ['win']);
+});
+
 test('Countdown can be heard turning things over', async () => {
   const { cues } = await import(new URL('countdown/tv.js', folder));
   const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
@@ -222,6 +234,10 @@ test('music only plays while the clock is running', async () => {
     assert.equal(music({ phase, timer: 60, deadline: null, paused: true }).on, false, id);
     assert.equal(music({ phase, timer: 0, deadline: null, paused: false }), null, `${id}: turns aren't timed`);
   }
+  const take = await import(new URL('doubletake/tv.js', folder));
+  assert.equal(take.music({ phase: 'taken', paused: false }).on, true, 'on through to the next card');
+  assert.equal(take.music({ phase: 'find', paused: true }).on, false);
+  assert.equal(take.music({ phase: 'ready', paused: false }).on, false);
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
@@ -405,4 +421,50 @@ test('Tongue Tied adds up a turn', () => {
   assert.deepEqual([...gains({ describer: 'a', cards: [{ how: 'got' }] })], [['a', 1]], 'in teams nobody says who');
   const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] }, public: { describer: 'a' } };
   assert.deepEqual([cards[0], cards[3], { how: 'got' }].map((card) => whatHappened(state, 'a', card)), ['You got it', 'Ann said “sand”', '']);
+});
+
+/** How far apart two colours are in brightness, the way WCAG counts it: 1 for the same, 21 for black and white. */
+function contrast(a, b) {
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const [dim, bright] = [light(a), light(b)].sort((x, y) => x - y);
+  return (bright + 0.05) / (dim + 0.05);
+}
+
+test('Double Take\'s pictures stand out from the card, and the lines on them from the colours', () => {
+  const card = readFileSync(new URL('../../web/shared/tokens.css', import.meta.url), 'utf8').match(/--tile: (#\w{6});/)[1];
+  assert.ok(contrast(INK, card) > 7, 'every picture has an ink outline');
+  for (const [name, colour] of Object.entries(COLOURS)) {
+    assert.ok(contrast(INK, colour) > 4.5, `ink on ${name}`);
+    assert.ok(contrast(card, colour) > 1.3, `${name} on the card`);
+  }
+  assert.equal(new Set(PICTURES.map(([name]) => name)).size, PICTURES.length);
+  for (const [name, colour, areas, blank, lines] of PICTURES) {
+    assert.ok(COLOURS[colour] && areas && lines, name);
+    // A browser stops drawing at the first thing it can't read, and says nothing.
+    for (const d of [areas, blank, lines]) assert.doesNotMatch(d, /[a-z],|[^\d\s,.a-z-]/i, name);
+  }
+});
+
+test('Double Take\'s pictures never touch each other or the edge, and are all big enough to tap', () => {
+  for (const many of [6, 8]) {
+    for (let card = 0; card < 300; card++) {
+      const pictures = Array.from({ length: many }, (_, i) => (card * 31 + i * (7 + (card % 11))) % 57);
+      const spots = layout(pictures);
+      spots.forEach((a, i) => {
+        assert.ok(Math.hypot(a.x, a.y) + a.r < 0.97, `${pictures} is off the edge`);
+        // On a card 340 across, which is a small phone.
+        assert.ok(a.r * 1.86 * 170 > 64, `${a.r} is too small for a finger`);
+        for (const b of spots.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) - 0.01, `${pictures} overlap`);
+      });
+    }
+  }
+});
+
+test('Double Take says who won', () => {
+  const state = (you, winners) => ({ you, room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] },
+    public: { winners, sides: [{ players: ['a'], score: 3 }, { players: ['b'], score: winners.length > 1 ? 3 : 1 }] } });
+  assert.equal(takeTitle(state(null, ['a'])), 'Ann wins');
+  assert.equal(takeTitle(state('b', ['a', 'b'])), 'You and Ann tie');
 });

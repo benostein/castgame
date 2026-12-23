@@ -22,7 +22,7 @@ npm run states       # plays the moments again, into states/ (needs the JDK, lik
 
 | To change | Edit |
 | --- | --- |
-| Headlines, sublines, slide order, what's shown | `config.js` > `slides`, `foldables` |
+| Headlines, sublines, slide order, what's shown | `config.js` > `slides`, `foldables`, and `spares` for slides only the README has |
 | What's hidden or enlarged on a page | `config.js`, a page's `css` |
 | Backgrounds and highlight colours | `config.js` > `looks` |
 | What's typed, tapped or traced on a phone | `config.js`, a phone's `act` (listed in `src/feed.js`) |
@@ -58,7 +58,7 @@ The device is sized like a Galaxy Z Fold (`FOLD_DP` in `src/app-ui.js`), and the
 
 ## Play's rules
 
-2 to 8 phone screenshots (there are 8, so a slide with `readmeOnly` is left out), each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
+2 to 8 phone screenshots (there are 8, so any more go in `spares`), each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
 
 ## README images
 

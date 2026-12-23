@@ -13,6 +13,7 @@ node --test "tests/web/*.test.js"  # tests for the pages' scripts, no install ne
 python3 -I tools/build_words.py <enable1.txt> <2of4brif.txt> <3of6game.txt>   # rebuild the word list, print the tile set
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
+python3 -I tools/build_pictures.py <phosphor package dir>    # rebuild Double Take's pictures
 (cd store && npm run render)       # the Play Store images, into store/out/
 ```
 
@@ -153,6 +154,14 @@ Yahtzee's rules, which grew out of Yacht, a public domain game. Yahtzee is someb
 People roll one at a time. In teams there's a card for each team and its people take turns to roll for it. Every side gets 13 turns, missed ones included. When time runs out or the host skips someone who's rolled, they get the best box they could; if they haven't, or nothing scores, a box stays empty.
 
 The dice are thrown and bounced by `web/shared/throw.js` and drawn in the air by `cube.js`, on canvas as CSS can't make a cube with round edges. `throw.js` also times the knocks in `sound.js`, so what's heard matches what's seen. Hold back anything that gives away how they landed until `onLanded`. A phone only shows the dice on its player's own turn. The rest of the time it's how long until their go, over their card laid out to read, so nothing looks like it wants tapping. When a box is filled the TV keeps it up for a moment (`HOLD_MS`) before the next person's card, unless they've already rolled. Phones wait for the last one too, so nobody's told who won before the TV has shown it. A roll leaves at least five seconds on the clock (`AFTER_ROLL_MS`), so time can't run out with the dice in the air. It also says how many rolls the phone had seen, so a second tap on slow Wi-Fi doesn't use up another.
+
+## Double Take
+
+Spot-the-match, our own version: none of Dobble's name, pictures or card layouts. Any two cards share exactly one picture (`Deck.kt` says how), so everyone has a match with the TV's card, and each is different. The phone never shows the TV's card while it can still be won, as looking from one to the other is the game.
+
+It's a race, so a tap says which card it was for (`turned`), and one that comes in after that card's gone is ignored rather than counted as wrong. Everyone gets one tap at each card: a wrong one puts you out until the next (`out`, which says which it was, so their phone can show it), or tapping them all would beat looking. It's an accepted move, as a rejected one can't change anything. A winner's old card goes to the bottom of the pile, so the pile never runs out and nothing comes back quickly.
+
+The pictures (`pictures.js`) are generated, all from one icon set and in one palette (`COLOURS` in `card.js`), so they look like one family. Every one has an ink outline, which is what makes it show up on the card, and the web tests check the contrast. What's inside the lines is either coloured or painted the colour of the card, never left empty, as a match has somebody's colour behind it. Saved games know a picture by its place in the list. `layout` in `card.js` scatters them, the same way every time for the same card.
 
 ## Sounds
 

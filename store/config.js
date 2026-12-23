@@ -29,6 +29,7 @@ window.STORE = {
     tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     rummy: { bg: '#6C8E03', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    doubletake: { bg: '#9C7C03', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -68,7 +69,12 @@ window.STORE = {
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      games: { name: 'Maya', pick: '.shelf', css: '.count { display: none !important; }' },
+      // Small enough for three rows, with the odd one in the middle.
+      games: {
+        name: 'Maya', pick: '.shelf',
+        css: `.count { display: none !important; } .shelf { padding: 0 58px; gap: 12px 22px !important; } .game-card .title { font-size: 16px !important; margin-top: 6px !important; }
+          .game-card:last-child:nth-child(odd) { grid-column: 1 / 3; width: calc(50% - 11px); justify-self: center; }`,
+      },
     },
     {
       id: '04-tile-heist',
@@ -136,10 +142,12 @@ window.STORE = {
           #lobby-players .dot { width: 28px !important; height: 28px !important; margin-right: 20px !important; }`,
       },
     },
+  ],
+
+  // More of the same that the store has no room for, as Play takes eight at most. For the README's row.
+  spares: [
     {
-      // Play takes eight phone screenshots at most, so this is only for the README.
       id: 'rummy',
-      readmeOnly: true,
       look: 'rummy',
       title: 'Lay sets and runs\n*on the TV*',
       sub: 'Only you can see the cards on your phone.',
@@ -147,6 +155,16 @@ window.STORE = {
       state: 'rummy',
       board: { pick: '.rm-tv-table' },
       rack: { name: 'Maya', pick: '.rm-hand' },
+    },
+    {
+      id: 'double-take',
+      look: 'doubletake',
+      title: 'One picture\n*is on both*',
+      sub: 'Be the first to spot it and the card\'s yours.',
+      scene: 'pair',
+      state: 'doubletake',
+      tvs: { pick: '.dt-tv-board .dt-card' },
+      phones: { name: 'Maya', pick: '.dt-frame .dt-card' },
     },
   ],
 
@@ -194,14 +212,14 @@ window.STORE = {
     },
     // Slides side by side, one for each game that has one, in the order the README lists them. Transparent around them, to suit
     // light and dark mode.
-    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy'], shrink: 0.6, gap: 24, scale: 1.25 },
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
   // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
   tv: {
     crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
-    tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive',
+    tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
   },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pictures</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <style>
+    /* Every picture on Double Take's cards, at the smallest a phone shows one and turned any way up. In
+       grey as well, for two that only their colour tells apart. */
+    main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+    h1 { font-size: 24px; margin: 0; }
+    h2 { font-size: 16px; margin: 28px 0 10px; }
+    p { color: var(--text-2); font-size: 14px; margin: 4px 0 0; }
+    .sheet { display: flex; flex-wrap: wrap; border-radius: var(--radius-m); background: var(--tile); color: var(--tile-ink); padding: 12px; }
+    .sheet.grey { filter: grayscale(1); }
+    .sheet div { width: 86px; margin: 4px 0; text-align: center; font-size: 11px; }
+    .sheet svg { display: block; width: 60px; height: 60px; margin: 0 auto 2px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pictures</h1>
+    <p>Look for two that could be mistaken for each other. They're made by tools/build_pictures.py.</p>
+    <h2>All of them</h2><div class="sheet" id="plain"></div>
+    <h2>Turned, in grey</h2><div class="sheet grey" id="grey"></div>
+    <h2>Some cards</h2><div class="cards" id="cards"></div>
+  </main>
+  <script type="module">
+    import { createCard, drawPicture, loadStyle } from '../games/doubletake/card.js';
+    import { PICTURES } from '../games/doubletake/pictures.js';
+
+    loadStyle();
+    PICTURES.forEach(([name], i) => {
+      for (const [id, turn] of [['plain', 0], ['grey', (i * 137) % 360]]) {
+        const box = document.createElement('div');
+        const picture = drawPicture(i);
+        picture.style.transform = `rotate(${turn}deg)`;
+        box.append(picture, id === 'plain' ? name : '');
+        document.getElementById(id).append(box);
+      }
+    });
+    for (let start = 0; start < 57; start += 8) {
+      for (const many of [8, 6]) {
+        document.getElementById('cards').append(createCard(Array.from({ length: many }, (_, i) => (start + i * 7) % 57)).el);
+      }
+    }
+  </script>
+</body>
+</html>

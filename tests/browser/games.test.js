@@ -860,6 +860,77 @@ const tests = {
     await room.until(() => names[now().room.waitingOn] !== 'Host', 'somebody else to be up');
   },
 
+  async doubletake(room) {
+    const { phones, now, tv, idOf } = room;
+    await room.pick('doubletake', { cards: 15 });
+    await room.start();
+    await room.shot('doubletake-ready');
+    await room.until(() => now().public.phase === 'find', 'the first card');
+    // Taps by the picture's name, like a finger would.
+    const { PICTURES } = await import('../../web/games/doubletake/pictures.js');
+    const picture = (name, id) => phones[name].getByRole('button', { name: PICTURES[id][0], exact: true });
+    const match = (name) => room.secret(name).card.find((id) => now().public.up.includes(id));
+    const misses = (name) => room.secret(name).card.filter((id) => !now().public.up.includes(id));
+    const scores = () => Object.fromEntries(now().public.sides.map((side) => [room.names[side.players[0]], side.score]));
+    await room.shot('doubletake-find');
+
+    // A wrong one puts them out until the next card, and nobody else. With two fingers down at once it's
+    // the first that counts, so that's the one marked.
+    const [first, second] = misses('Gwen').map((id) => PICTURES[id][0]);
+    await phones.Gwen.evaluate((names) => {
+      for (const name of names) document.querySelector(`.dt-picture[aria-label="${name}"]`).dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
+    }, [first, second]);
+    await phones.Gwen.getByText('Not that one').waitFor();
+    assert.deepEqual(await phones.Gwen.locator('.dt-picture.wrong').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label'))), [first]);
+    await room.shot('doubletake-wrong', { tv, host: phones.Host, guest: phones.Gwen });
+    await picture('Gwen', match('Gwen')).click();
+    assert.equal(now().public.phase, 'find', 'the right one is no use after that');
+
+    const up = now().public.up;
+    const gwens = match('Gwen');
+    await picture('Gus', match('Gus')).click();
+    await tv.getByText('got it').waitFor();
+    assert.equal(now().public.taken.id, idOf('Gus'));
+    await phones.Gwen.getByText(`Yours was the ${PICTURES[gwens][0]}`).waitFor();
+    await phones.Gus.getByText('You got it').waitFor();
+    await room.shot('doubletake-taken');
+    // The card he won is the one he plays with now.
+    await room.until(() => now().public.turned === 2, 'the next card');
+    assert.deepEqual(room.secret('Gus').card, up);
+    assert.equal(await phones.Gwen.locator('.dt-card.out, .dt-picture.wrong').count(), 0, 'Gwen is back in');
+    assert.deepEqual(scores(), { Host: 0, Gus: 1, Gwen: 0 });
+    await picture('Gus', match('Gus')).waitFor();
+    // It lands in his score, and leaves only the next one behind.
+    await tv.locator('.tv-score .points.dt-landed').waitFor();
+    assert.equal(await tv.locator('.tv-score').filter({ hasText: 'Gus' }).locator('.points').textContent(), '1');
+    assert.equal(await tv.locator('.dt-tv-board .dt-card').count(), 1);
+
+    // It's a race, so one that comes in just after someone else's is too late, and says nothing.
+    const late = match('Gwen');
+    await room.act('Host', { type: 'spot', turned: 2, picture: match('Host') });
+    await phones.Gwen.evaluate((a) => window.castgameDev.send({ t: 'act', a }), { type: 'spot', turned: 2, picture: late });
+    await room.until(() => now().public.turned === 3, 'the card after');
+    assert.deepEqual(scores(), { Host: 1, Gus: 1, Gwen: 0 });
+    assert.equal(await phones.Gwen.locator('#toast.visible').count(), 0);
+    assert.equal(await phones.Gwen.locator('.dt-card.out').count(), 0);
+    await endGame(room, 'doubletake', /^(Host and Gus|Gus and Host) tie$/);
+  },
+
+  async 'doubletake in teams'(room) {
+    const { phones, now, tv } = room;
+    await room.pick('doubletake');
+    await phones.Host.getByRole('button', { name: 'Two teams' }).click();
+    await room.start();
+    await phones.Gus.getByText(/^You're with /).waitFor();
+    await room.shot('doubletake-teams-ready');
+    await room.until(() => now().public.phase === 'find', 'the first card');
+    await room.act('Gus', { type: 'spot', turned: 1, picture: room.secret('Gus').card.find((id) => now().public.up.includes(id)) });
+    await tv.getByText('got it').waitFor();
+    assert.equal(await tv.locator('.tv-score').count(), 2, 'a row for each team');
+    await room.shot('doubletake-teams-taken');
+    await endGame(room, 'doubletake-teams', / & .* win$/);
+  },
+
   async 'joining late'(room) {
     const { page, phones, now, tv } = room;
     const code = tv.locator('#invite');

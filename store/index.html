@@ -13,7 +13,7 @@
   // index.html            all slides side by side, for review
   // index.html?slide=ID   one slide at its real size (what render.mjs screenshots)
   const S = window.STORE;
-  const phones = S.slides.map((s) => ({ ...s, size: 'phone' }));
+  const phones = [...S.slides, ...S.spares].map((s) => ({ ...s, size: 'phone' }));
   const folds = S.foldables.map(({ from, ...s }) => {
     const base = S.slides.find((x) => x.id === from);
     if (!base) throw new Error(`${s.id}: no slide "${from}" to copy`);

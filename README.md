@@ -19,6 +19,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Tongue Tied** - describe a word out loud without saying it, or any of the four you'd reach for first, while your side guesses. 2 to 8 players: two teams, everyone for themselves, or just the two of you playing for a joint score. The other side has the same card on their phones, and taps the word if you slip up. About 300 cards, all written for the game.
 - **Rummy** - collect sets and runs, and be the first to get rid of your cards. 2 to 6 players, over 1, 3 or 5 rounds. What's been laid is on the TV and your hand is on your phone. Whoever goes out scores what everyone else is holding. Jokers and a turn timer are optional.
 - **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
+- **Double Take** - there's a card of pictures on the TV and another on your phone, with exactly one picture on both. 2 to 8 players, on your own or in two teams. The first to spot theirs takes the card. No reading needed, so small children can play.
 
 ## In this repo
 
@@ -52,3 +53,7 @@ ENABLE, plus the British spellings in 12dicts' 2of4brif list, the newer words in
 Countdown's conundrums are the nine-letter words in 2of4brif that have a meaning and no anagrams, less some that aren't for family play. `tools/build_conundrums.py` builds that list.
 
 The short meanings shown on the TV after a play come from [WordNet](https://wordnet.princeton.edu/) 3.1, copyright Princeton University, used under the WordNet licence (`engine/src/main/resources/words/WORDNET-LICENSE.txt`). `tools/build_definitions.py` builds them. About 100,000 of the 172,000 playable words have one.
+
+## Pictures
+
+The pictures in Double Take are from [Phosphor Icons](https://phosphoricons.com), used under the MIT licence (`web/games/doubletake/PHOSPHOR-LICENSE.txt`), in our own colours. `tools/build_pictures.py` builds them.

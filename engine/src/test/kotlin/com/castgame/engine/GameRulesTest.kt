@@ -48,6 +48,7 @@ class GameRulesTest {
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
+        "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
     )
 
     @Test
@@ -369,6 +370,16 @@ class GameRulesTest {
             0 -> move("roll") { put("keep", JsonArray(emptyList())); put("rolls", 0) }
             1 -> move(if (kept.isEmpty()) "keep" else "roll") { put("keep", buildJsonArray { add(0) }); put("rolls", 1) }
             else -> move("score") { put("box", private.view("choices").maxBy { it.value.jsonPrimitive.int }.key) }
+        }
+    }
+
+    /** Whoever's asked first always sees it. Now and then nobody does, so the card goes. */
+    private fun doubleTake(public: JsonObject, private: JsonObject): JsonObject? {
+        val turned = public.getValue("turned").jsonPrimitive.int
+        if (public.text("phase") != "find" || turned % 5 == 0) return null
+        return move("spot") {
+            put("turned", turned)
+            put("picture", private.getValue("card").jsonArray.first { it in public.getValue("up").jsonArray })
         }
     }
 

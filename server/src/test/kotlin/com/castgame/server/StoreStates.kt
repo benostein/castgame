@@ -32,6 +32,8 @@ import com.castgame.engine.rummy.RummyState
 import com.castgame.engine.highfive.Box
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.highfive.HighFiveState
+import com.castgame.engine.doubletake.DoubleTake
+import com.castgame.engine.doubletake.DoubleTakeSession
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -104,6 +106,7 @@ private class StoreStates(private val store: File) {
         tongueTied()
         rummy()
         highFive()
+        doubleTake()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -397,6 +400,27 @@ private class StoreStates(private val store: File) {
         table.save("highfive")
     }
 
+    /** Nine cards in, with everyone looking for the next. */
+    private fun doubleTake() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val players = listOf("Maya", "Dad", "Gran", "Leo").map(table::id)
+        val game = DoubleTake()
+        table.start(game, game.create(players, JsonObject(emptyMap()), Random(12), table.now).snapshot())
+        table.pass(6_000)
+        for (who in listOf("Leo", "Maya", "Gran", "Maya", "Dad", "Leo", "Maya", "Gran", "Leo")) {
+            table.pass(3_000)
+            val s = table.playing(game) as DoubleTakeSession
+            table.act(who, buildJsonObject {
+                put("type", "spot")
+                put("turned", s.state.turned)
+                put("picture", s.state.held.getValue(table.id(who)).first { it in s.state.up!! })
+            })
+            table.pass(1_800)
+        }
+        table.pass(1_000)
+        table.save("doubletake")
+    }
+
     /** A word on the Crosstiles board. */
     private class Lay(val word: String, val r: Int, val c: Int, val down: Boolean = false) {
         /** The squares that still need a tile, and which. */
@@ -449,6 +473,9 @@ private class StoreStates(private val store: File) {
         private fun send(who: String, type: String) = send(who, buildJsonObject { put("t", type) })
 
         fun act(who: String, action: JsonObject) = send(who, buildJsonObject { put("t", "act"); put("a", action) })
+
+        /** A copy of the game as it stands, for working out a move. */
+        fun playing(game: GameDefinition): GameSession = game.restore(room.session!!.snapshot(), Random(1))
 
         fun start(game: GameDefinition, from: String) {
             games.getValue(game.id).from = from

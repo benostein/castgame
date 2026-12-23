@@ -9,6 +9,7 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -33,6 +34,7 @@ object BundledGames {
             TongueTied(BundledCards.load()),
             Rummy(),
             HighFive(),
+            DoubleTake(),
         )
     }
 }

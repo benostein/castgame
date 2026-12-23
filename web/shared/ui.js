@@ -137,6 +137,22 @@ export function winnersTitle(state, winners) {
   return resultTitle(names, names[0] === 'You' || sorted[0]?.length > 1);
 }
 
+/**
+ * What a get ready screen opens with: who you're with and who you're up against, if there are teams.
+ * `colour` is your side's, or missing if there's nobody to be with. Needs `sides` in the public view.
+ */
+export function lineUp(state) {
+  const { sides } = state.public;
+  const mine = sides.find((side) => side.players.includes(state.you));
+  if (!mine || !sides.some((side) => side.players.length > 1)) return { title: 'Get ready', against: '' };
+  const mates = mine.players.filter((id) => id !== state.you).map((id) => playerOf(state, id).name);
+  return {
+    title: mates.length ? `You're with ${joinNames(mates)}` : "You're on your own",
+    against: `against ${teamName(state, sides.find((side) => side !== mine).players)}`,
+    colour: teamColour(state, mine.players),
+  };
+}
+
 /** "Last game: Ann won Crosstiles", or '' if there hasn't been one. `you` is who's reading. */
 export function lastGameLine(room, you) {
   if (!room.last) return '';
@@ -233,6 +249,8 @@ export function createScoreRows({ gains = false } = {}) {
 
   return {
     el,
+    /** The row for `ids`, to send something to. */
+    row: (ids) => rows.get(keyOf(ids)),
     update(state, entries) {
       const key = entries.map((entry) => keyOf(entry.ids)).sort().join();
       if (key !== lineUp) {
@@ -461,7 +479,6 @@ export const countingDown = (state, label) =>
 
 /** The same for a game of `rounds`, with `index` for which one this is. */
 export const nextRoundLabel = (state) => countingDown(state, state.public.index + 1 < state.public.rounds ? 'Next round' : 'See who won');
-
 
 const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
