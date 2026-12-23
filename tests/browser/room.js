@@ -11,21 +11,15 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const shots = fileURLToPath(new URL('./shots/', import.meta.url));
 const SERVER = join(root, 'server/build/install/server/bin/server');
 
-// One at a time: two looking for a free port at once would both find the same one.
-let starting = Promise.resolve();
-const serve = () => {
-  const mine = starting.then(() => startServer());
-  starting = mine.catch(() => {});
-  return mine;
-};
-
 /**
- * Starts a server with an empty room and gives back the address of its dev page. Tests in another copy of
- * the repo can take the port it had just found free, so then it has another go.
+ * Starts a server with an empty room and gives back the address of its dev page. The port is a random one:
+ * a dev page left open on a usual one would bring its own guests to the room. If something else takes it
+ * first, it has another go.
  */
-async function startServer(tries = 5) {
+async function serve(tries = 5) {
   const dir = mkdtempSync(join(tmpdir(), 'castgame-'));
-  const server = spawn(SERVER, { cwd: root, env: { ...process.env, CASTGAME_DEV_DIR: dir } });
+  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const server = spawn(SERVER, { cwd: root, env: { ...process.env, CASTGAME_DEV_DIR: dir, CASTGAME_DEV_PORT: port } });
   const stop = () => { server.kill(); rmSync(dir, { recursive: true, force: true }); };
   const starts = new Promise((done, fail) => {
     let out = '';
@@ -44,7 +38,7 @@ async function startServer(tries = 5) {
     url = await starts;
   } catch (e) {
     stop();
-    if (tries > 1 && /Address already in use/.test(e.message)) return startServer(tries - 1);
+    if (tries > 1 && /Address already in use/.test(e.message)) return serve(tries - 1);
     throw e;
   }
   return { url, stop };
@@ -149,11 +143,13 @@ export async function openRoom(t, guests = 2, app = null) {
 
   // Everything the server sends out, as the dev page's own log hears it.
   const latest = new Map();
+  const heard = [];    // every message the server got
   page.on('websocket', (ws) => {
     if (!ws.url().endsWith('/ws-dev')) return;
     ws.on('framereceived', ({ payload }) => {
       const msg = JSON.parse(payload);
-      if (msg.t !== 'msg' || msg.in) return;
+      if (msg.t !== 'msg') return;
+      if (msg.in) return void heard.push(msg.text);
       const body = JSON.parse(msg.text);
       if (body.t === 'state') latest.set(msg.who, body);
     });
@@ -193,11 +189,17 @@ export async function openRoom(t, guests = 2, app = null) {
     now: () => latest.get('tv'),
     /** What only this person was last told. */
     secret: (name) => latest.get(idOf(name)).private,
-    /** Sends a message to the room as someone, then waits for word of what it changed. */
+    /** Sends a message to the room as someone, then waits for word of what it changed, if anything. */
     async send(name, msg) {
-      const { rev } = latest.get('tv');
+      const newest = () => Math.max(...[...latest.values()].map((state) => state.rev));
+      const rev = newest();
+      const text = JSON.stringify(msg);
+      const before = heard.length;
       await phones[name].evaluate((m) => window.castgameDev.send(m), msg);
-      await until(() => latest.get('tv').rev > rev, `an answer to ${JSON.stringify(msg)}`);
+      await until(() => heard.includes(text, before), `the server to get ${text}`);
+      // Only the people who'd see a difference are told, the TV last, and there may not be one.
+      for (let i = 0; i < 6 && newest() === rev; i++) await page.waitForTimeout(50);
+      await page.waitForTimeout(50);
     },
     act(name, a) { return this.send(name, { t: 'act', a }); },
     async pick(game, options) {
