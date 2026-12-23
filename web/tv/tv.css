@@ -121,6 +121,7 @@ html, body { overflow: hidden; }
 .final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .final .title { font-size: 8vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; text-align: center; }
 .final .total { font-size: 36vh; font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.final .needed { font-size: var(--tv-heading); color: var(--text-2); }
 .podium { width: 90vh; margin-top: 4vh; }
 .podium > div { display: flex; align-items: center; margin-bottom: 1vh; padding: 1.2vh 3vh; border-radius: 2vh; background: var(--surface); font-size: 4.2vh; animation: podium-in 500ms var(--ease-out) backwards; }
 .podium > .won { background: var(--surface-3); }
@@ -170,6 +171,7 @@ html, body { overflow: hidden; }
 .tv-score .won:empty, .tv-score .note:empty { display: none; }
 .tv-score .won .icon { display: block; width: 1.15em; height: 1.15em; margin-right: 0.25em; color: inherit; stroke-width: 2; }
 .tv-score .note { font-size: var(--tv-small); font-weight: 600; color: var(--text-2); }
+.tv-score .note.up { color: var(--good); }
 .tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; transform-origin: right center; }
 .tv-score .points.pop { animation: score-up 600ms var(--ease-out); }
 /* "+14" rising off a score that just went up, in the scorer's colour. */

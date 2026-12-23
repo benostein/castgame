@@ -1,6 +1,6 @@
 // Bits of Harmony that phones and the TV both draw.
 
-import { addStyle, phaseAge, playerOf, playingWith, standings as everyone, teamColour, winnersTitle } from '../../shared/ui.js';
+import { addStyle, phaseAge, playerOf, playingWith, standings as everyone, teamColour } from '../../shared/ui.js';
 import { loadDialStyle } from './dial.js';
 
 /** How far each zone goes from the spot, and what it's worth. As in Harmony.kt. */
@@ -80,11 +80,4 @@ export function standings(state) {
     return { ...e, gain: out ? made : 0, score: out ? e.score : e.score - made };
   });
   return everyone(p.sides ? { sides: list } : { players: list });
-}
-
-/** How it ended, as a heading. Everyone playing together either all win or nobody does. */
-export function overTitle(state) {
-  const { players, sides, target, winners } = state.public;
-  if (target) return !winners.length ? 'Not this time' : players.length > 2 ? 'Everyone wins' : 'You both win';
-  return winnersTitle(state, sides ? sides.map((side) => side.players).filter((team) => winners.includes(team[0])) : winners.map((id) => [id]));
 }

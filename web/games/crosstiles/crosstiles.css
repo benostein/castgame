@@ -273,6 +273,7 @@
 .ct-sheet p { margin: 0; color: var(--text-2); }
 .ct-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .ct-letters button { min-height: 48px; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 18px; border-radius: 8px; }
+.ct-sheet .result { padding: 0; }
 .ct-sheet .scores { padding: 0; background: none; }
 .ct-sheet .adjust { flex: none; margin-left: 10px; font-size: 12px; color: var(--text-2); }
 

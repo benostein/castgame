@@ -40,7 +40,7 @@ export function mount(root) {
   // While everyone draws.
   const wallClock = createClockBar();
   const pages = h('div.mt-tv-pages');
-  const wall = h('div.mt-tv-wall', h('div.tv-heading', 'Draw what\u2019s on your phone'), wallClock.el, pages);
+  const wall = h('div.mt-tv-wall', h('div.tv-heading', "Draw what's on your phone"), wallClock.el, pages);
   // One drawing at a time.
   const canvas = h('div.mt-tv-canvas');
   const label = h('div.mt-tv-label');
@@ -76,7 +76,7 @@ export function mount(root) {
     const { name, colour } = artistOf(state);
     heading.className = `tv-heading seat-${colour}`;
     if (p.phase === 'vote') fill(heading, 'Which is the real title?');
-    else fill(heading, h('span.name', name), p.phase === 'title' ? ' drew this' : '\u2019s drawing');
+    else fill(heading, h('span.name', name), p.phase === 'title' ? ' drew this' : "'s drawing");
   }
 
   const said = (text) => h(`div.mt-tv-said${text.length > 24 ? '.long' : ''}`, text);
@@ -122,13 +122,13 @@ export function mount(root) {
     }
     if (p.phase !== 'title' && part !== 'told') return;
     scores.update(state, standings(state).map((e) => (
-      { ids: [e.id], score: e.score, note: e.gain ? `+${e.gain}` : '', got: Boolean(p.ready?.includes(e.id)) })));
+      { ids: [e.id], score: e.score, gain: e.gain, got: Boolean(p.ready?.includes(e.id)) })));
   }
 
   function liked() {
     const p = state.public;
     if (p.favourite == null) return null;
-    return h('div.mt-tv-liked', h('p', `${artistOf(state).name}\u2019s favourite`), h('div.mt-tv-said', p.titles[p.favourite].text));
+    return h('div.mt-tv-liked', h('p', `${artistOf(state).name}'s favourite`), h('div.mt-tv-said', p.titles[p.favourite].text));
   }
 
   function render() {

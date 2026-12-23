@@ -10,7 +10,7 @@ import { render, SOUNDS } from '../../web/shared/sound.js';
 import { light, then, turned } from '../../web/shared/cube.js';
 import { sidesOf } from '../../web/shared/dice.js';
 import { flight, knocks, landsAfter, stops } from '../../web/shared/throw.js';
-import { isHost, isPlaying, lastGameLine, listNames, namesFor, nextRoundLabel, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
+import { createScreens, isHost, isPlaying, lastGameLine, listNames, namesFor, nextRoundLabel, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
 const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
@@ -146,4 +146,28 @@ test('who is reading, and what comes after a round', () => {
   assert.deepEqual(['a', 'b', 'c'].map((id) => [isPlaying(state(id)), isHost(state(id))]), [[true, true], [true, false], [false, false]]);
   assert.equal(nextRoundLabel(state('a')), 'Next round');
   assert.equal(nextRoundLabel(state('a', { index: 1, deadline: Date.now() + 8900 })), 'See who won (9)');
+});
+
+test('screens are built once, and again for a new turn or when time moves things on', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const log = [];
+  let [name, turn] = ['guess', 0];
+  const builder = (which) => () => {
+    log.push(`build ${which}`);
+    return { update: () => log.push('update'), tick: () => log.push('tick'), destroy: () => log.push(`destroy ${which}`) };
+  };
+  const screens = createScreens({ replaceChildren() {} }, { guess: builder('guess'), reveal: builder('reveal') }, {
+    mode: () => name, part: () => turn, each() {}, began: (now, was) => log.push(`${was} to ${now}`),
+  });
+  const heard = (act) => { log.length = 0; act(); return [...log]; };
+  const running = { deadline: 1 };
+  assert.deepEqual(heard(() => screens.update(running)), ['build guess', 'undefined to guess', 'update']);
+  assert.deepEqual(heard(() => screens.update(running)), ['update']);
+  assert.deepEqual(heard(() => t.mock.timers.tick(200)), ['tick']);
+  name = 'reveal';
+  assert.deepEqual(heard(() => t.mock.timers.tick(200)), ['destroy guess', 'build reveal', 'guess to reveal', 'update']);
+  turn = 1;
+  assert.deepEqual(heard(() => screens.update({ deadline: null })), ['destroy reveal', 'build reveal', 'reveal to reveal', 'update']);
+  assert.deepEqual(heard(() => t.mock.timers.tick(1000)), [], 'the clock has stopped');
+  assert.deepEqual(heard(() => screens.stop()), ['destroy reveal']);
 });

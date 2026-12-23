@@ -11,7 +11,7 @@ const count = (cards, how) => cards.filter((c) => c.how === how).length;
 /** How a turn's going: "4 right, 1 slip". */
 export function tally(cards) {
   const slips = count(cards, 'buzzed');
-  const right = `${count(cards, 'got') || 'None'} right`;
+  const right = `${count(cards, 'got') || 'none'} right`;
   return slips ? `${right}, ${slips} ${slips === 1 ? 'slip' : 'slips'}` : right;
 }
 

@@ -7,9 +7,10 @@
 
 import { fill, h } from '../../shared/client.js';
 import {
-  createStatusBar, createWarning, isPlaying, listNames, nameFor, playerOf, refill, scoreList, teamName, watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, listNames, nameFor, playerOf, refill, signed, teamName,
+  watchingLine,
 } from '../../shared/ui.js';
-import { dialColour, dialView, guessers, loadStyle, overTitle, pointsOut, standings, together, ZONES } from './common.js';
+import { dialColour, dialView, guessers, loadStyle, pointsOut, standings, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 
 /** As in Harmony.kt. */
@@ -19,14 +20,12 @@ const HOLD_MS = 1500;
 
 export function mount(root, api) {
   let state = null;
-  let screen = null;   // { key, update() }
-  let ticker = 0;
 
   const bar = createStatusBar();
   const warn = createWarning();
   const main = h('div.hm-main');
   root.append(h('div.hm.hm-player', bar.el, main));
-  loadStyle(() => screen?.fit?.());
+  loadStyle(() => screens.now()?.fit?.());
 
   const pub = () => state.public;
   const priv = () => state.private || {};
@@ -44,34 +43,18 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
-    const was = screen?.mode;
-    const now = mode();
-    // A second clue is a new screen, even though it's the same one.
-    const key = `${now}:${pub().turn}:${priv().written ?? ''}`;
-    if (screen?.key !== key) {
-      screen?.stop?.();
-      main.replaceChildren();
-      screen = { key, mode: now, ...BUILDERS[now]() };
-      if ((now === 'write' && was !== 'write') || now === 'guess') api.nudge();
-    }
-    screen.update();
-    renderTop();
-    clearInterval(ticker);
-    if (pub().deadline) ticker = setInterval(tick, 250);
+    screens.update(pub());
   }
 
   function tick() {
-    renderTop();
-    screen.tick?.();
-    if (pub().phase === 'reveal') screen.update();
-    else if (screen.mode !== 'waiting' && screen.mode !== 'watch' && !pub().ready.includes(state.you)) warn(state, `${pub().phase}:${pub().turn}`);
+    if (['write', 'guess'].includes(mode()) && !pub().ready.includes(state.you)) warn(state, `${pub().phase}:${pub().turn}`);
   }
 
   function renderTop() {
     const p = pub();
     bar.el.hidden = p.over;
     if (p.over) return;
-    if (p.phase === 'write') bar.say(screen.mode === 'waiting' ? 'Clues' : priv().clues > 1 ? `Clue ${priv().written + 1} of ${priv().clues}` : 'Write a clue');
+    if (p.phase === 'write') bar.say(mode() === 'waiting' ? 'Clues' : priv().clues > 1 ? `Clue ${priv().written + 1} of ${priv().clues}` : 'Write a clue');
     else if (p.giver === state.you) bar.say('Your clue', seat());
     else bar.say(`${playerOf(state, p.giver).name}'s clue`, playerOf(state, p.giver).colour);
     bar.time(state, { timed: p.phase !== 'reveal' });
@@ -85,9 +68,10 @@ export function mount(root, api) {
     /** A dial with the spot on it, and a box for the clue. */
     write() {
       const dial = createDial({ zones: ZONES });
-      const input = h('input', {
-        type: 'text', maxlength: MAX_CLUE, placeholder: 'Type a clue', 'aria-label': 'Your clue',
-        autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'done',
+      const { el: form, input } = createAnswerBox({
+        label: 'Your clue', placeholder: 'Type a clue', button: 'Done', most: MAX_CLUE,
+        attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true', enterkeyhint: 'done' },
+        act: (text) => api.send({ type: 'clue', text }),
       });
       const problem = h('p.hm-problem', { role: 'alert' });
       const swap = h('button.quiet', {
@@ -102,14 +86,7 @@ export function mount(root, api) {
       main.append(
         // Once they've done one, they know.
         priv().written ? '' : h('p.hint', "Write a clue that belongs where it's pointing. Only you can see this."),
-        dial.el, problem,
-        h('form.hm-write', {
-          onsubmit(e) {
-            e.preventDefault();
-            if (input.value.trim()) api.send({ type: 'clue', text: input.value });
-          },
-        }, input, h('button.primary', { type: 'submit' }, 'Done')),
-        swap);
+        dial.el, problem, form, swap);
       return {
         fit: dial.fit,
         update() {
@@ -166,7 +143,7 @@ export function mount(root, api) {
       }
       return {
         fit: dial.fit,
-        stop: dial.stop,
+        destroy: dial.stop,
         tick: draw,
         update() {
           heard = Date.now();
@@ -198,32 +175,23 @@ export function mount(root, api) {
       const dial = colour(createDial({ zones: ZONES }), dialColour(state, state.you));
       const result = h('div.hm-result');
       main.append(clueLine(), dial.el, result);
-      return {
-        fit: dial.fit,
-        update() {
-          dial.show(dialView(state));
-          if (pointsOut(state)) refill(result, outcome());
-        },
-      };
+      function update() {
+        dial.show(dialView(state));
+        if (pointsOut(state)) refill(result, outcome());
+      }
+      // It goes on as time passes, not as messages arrive.
+      return { fit: dial.fit, update, tick: update };
     },
 
     over() {
-      const box = h('div.hm-over');
-      main.append(box);
-      return {
-        update() {
-          fill(box, h('h2', overTitle(state)), together(pub())
-            ? h('p.hm-total', h('b', String(pub().sides[0].score)), `${pub().target} to win`)
-            : scoreList(state, standings(state)));
-        },
-      };
+      return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
 
   /** What this clue came to for whoever's reading. */
   function outcome() {
     const p = pub();
-    const made = (n, what) => [h(`b${n ? '' : '.none'}`, `+${n}`), what && h('span', what)];
+    const made = (n, what) => [h(`b${n ? '' : '.none'}`, signed(n) || '+0'), what && h('span', what)];
     if (p.sides) {
       if (p.dial == null) return [h('span', 'Nobody turned the dial')];
       return made(p.points, !together(p) && `for ${teamName(state, p.sides.find((side) => side.players.includes(p.giver)).players)}`);
@@ -234,15 +202,22 @@ export function mount(root, api) {
     return guessing() ? [h('span', "You didn't turn yours")] : [];
   }
 
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    // A second clue is a new screen, even though it's the same one.
+    part: () => `${pub().turn}:${priv().written ?? ''}`,
+    each: renderTop,
+    began(name, was) { if ((name === 'write' && was !== 'write') || name === 'guess') api.nudge(); },
+  });
+
   return {
     update,
     /** What's wrong with a clue goes by the box, where it stays until they change it. */
     showError(message) {
-      return screen?.error?.(message) || false;
+      return screens.now()?.error?.(message) || false;
     },
     unmount() {
-      clearInterval(ticker);
-      screen?.stop?.();
+      screens.stop();
       state = null;
       root.replaceChildren();
     },

@@ -15,8 +15,8 @@
 import { formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createWarning, isPlaying, nameFor, namesFor, playerOf, points, ranked, reducedMotion, replay, resultTitle, scoreList, slide, twoTap, watchingLine } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
+import { createWarning, finalScores, isPlaying, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
+import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
 import { createZoom } from './zoom.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -539,8 +539,7 @@ export function mount(root, api) {
       return;
     }
     overlay.replaceChildren(h('div.ct-sheet',
-      h('h2', resultTitle(namesFor(state, p.winners))),
-      scoreList(state, ranked(p.players), {
+      finalScores(state, ranked(p.players), {
         extra: ({ adjustment }) => (adjustment ? h('span.adjust', `${signed(adjustment)} for tiles left`) : null),
       }),
       h('button.quiet', { onclick: () => { resultsDismissed = true; showResults(false); } }, 'See the board')));

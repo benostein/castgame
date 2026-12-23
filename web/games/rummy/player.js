@@ -9,7 +9,7 @@
 import { fill, h } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, isHost, isPlaying, moveOnButton, namesFor, nextRoundLabel, playerOf, ranked, resultTitle, scoreList, slide, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, createWarning, finalScores, isHost, isPlaying, moveOnButton, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine } from '../../shared/ui.js';
 import { cardBack, cardFace, cardName, loadStyle, roundResult, sorted } from './cards.js';
 import { addTo, meldOf, swapInto } from './melds.js';
 
@@ -303,7 +303,7 @@ export function mount(root, api) {
     const p = pub();
     if (p.phase !== 'play') return bar.say('');
     if (!myTurn()) return bar.say(`${playerOf(state, p.turn).name}'s turn`, playerOf(state, p.turn).colour);
-    bar.say(p.drawn ? 'Discard a card to finish' : 'Your turn. Take a card');
+    bar.say(p.drawn ? 'Discard a card to finish' : 'Your turn. Take a card', playerOf(state, state.you).colour);
   }
 
   function tick() {
@@ -315,10 +315,8 @@ export function mount(root, api) {
   /** What happens after the game is up to the room, in the strip under this. */
   function renderResult() {
     const p = pub();
-    fill(result,
-      h('p.big', p.over ? resultTitle(namesFor(state, p.winners)) : roundResult(state)),
-      scoreList(state, ranked(p.players)),
-      !p.over && isHost(state) && next);
+    if (p.over) return fill(result, finalScores(state, standings(p)));
+    fill(result, h('p.big', roundResult(state)), scoreList(state, standings(p)), isHost(state) && next);
   }
 
   function render() {

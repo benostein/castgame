@@ -5,13 +5,11 @@
 
 .hm-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .hm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; }
-.hm-main h2 { flex: none; margin: 4px 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; color: var(--text); }
+.hm-main > h2, .hm-waiting h2 { flex: none; margin: 4px 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; color: var(--text); }
 .hm-main .hint { flex: none; }
 .hm-main .dial { flex: 1; font-size: 16px; }
 .hm-main .dial-end { font-size: 18px; }
 
-.hm-write { flex: none; display: flex; gap: 8px; }
-.hm-write input { flex: 1; min-width: 0; }
 .hm-problem { flex: none; min-height: 20px; margin: 4px 0 8px; font-size: 15px; color: var(--danger); }
 
 .hm-main .hm-clue { margin: 4px 0 14px; font-size: 30px; font-weight: 600; overflow-wrap: break-word; }
@@ -22,10 +20,7 @@
 .hm-result b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-tag 420ms var(--ease-out); }
 .hm-result b.none { color: var(--text-2); }
 
-.hm-waiting, .hm-over { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; overflow-y: auto; }
-
-.hm-total { margin: 0; display: flex; align-items: baseline; gap: 12px; font-size: 18px; color: var(--text-2); }
-.hm-total b { font-size: 48px; font-weight: 600; line-height: 1; color: var(--text); }
+.hm-waiting { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; overflow-y: auto; }
 
 /* ---------- TV ---------- */
 
@@ -46,7 +41,6 @@
 
 /* As tall without the clock, so the scores stay where they are. */
 .hm-tv-top { min-height: 24vh; }
-.hm-tv .tv-score .note { color: var(--good); }
 /* Everyone playing together: the one score, over who's in it. */
 .hm-tv-total { display: flex; align-items: baseline; margin-bottom: 3vh; font-size: var(--tv-text); color: var(--text-2); }
 .hm-tv-total b { margin-right: 2vh; font-size: 10vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }

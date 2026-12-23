@@ -3,8 +3,8 @@
 // the TV's card instead.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, lineUp, nameFor, playerOf, scoreList, watchingLine } from '../../shared/ui.js';
-import { createCard, createDemo, loadStyle, nameOf, standings, takenBy, title } from './card.js';
+import { createStatusBar, finalScores, lineUp, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
+import { createCard, createDemo, loadStyle, nameOf, takenBy } from './card.js';
 
 /** The clock only shows once it matters. Most cards are gone long before. */
 const LATE_SECONDS = 10;
@@ -116,7 +116,7 @@ export function mount(root, api) {
       if (p.phase === 'taken' && was.phase === 'find' && p.taken?.id === state.you) navigator.vibrate?.([30, 40, 30]);
       renderNote();
     } else {
-      fill(over, h('h2', title(state)), scoreList(state, standings(p)));
+      fill(over, finalScores(state, standings(p)));
     }
     if (was.phase === 'ready' && p.phase === 'find') navigator.vibrate?.(60);
     was = { phase: p.phase, out: priv().out != null };

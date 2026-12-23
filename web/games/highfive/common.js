@@ -2,7 +2,7 @@
 
 import { h } from '../../shared/client.js';
 import { landsAfter, PICK_UP_MS } from '../../shared/throw.js';
-import { addStyle, ranked } from '../../shared/ui.js';
+import { addStyle } from '../../shared/ui.js';
 
 /** Rolls in a turn, and what the top half needs for its bonus. The engine has the same (HighFive.kt, Scoring.kt). */
 export const ROLLS = 3;
@@ -65,9 +65,6 @@ export function turnsUntil(p, id) {
 
 /** Everything the last turn earned, whichever box it's in. */
 export const earned = (last) => last.points + last.extra + last.bonus;
-
-/** Everyone's scores, or the two teams', best first. */
-export const standings = (p) => ranked(p.sides);
 
 /**
  * A card: the numbers on the left with their bonus, everything else on the right. `onPick(box)` makes the

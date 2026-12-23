@@ -3,7 +3,7 @@
 // so the one you win is one you've seen.
 
 import { h } from '../../shared/client.js';
-import { addStyle, ranked, teamColour, winnersTitle } from '../../shared/ui.js';
+import { addStyle, teamColour } from '../../shared/ui.js';
 import { PICTURES } from './pictures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -18,13 +18,6 @@ export const COLOURS = {
 export const INK = '#17181c';
 
 export const nameOf = (picture) => PICTURES[picture][0];
-
-/** Sides with the most cards first. */
-export const standings = (pub) => ranked(pub.sides);
-
-/** Who won, as a heading. */
-export const title = (state) =>
-  winnersTitle(state, standings(state.public).filter((s) => s.players.some((id) => state.public.winners.includes(id))).map((s) => s.players));
 
 /** The side that took the card that's up: { players, score, colour }. Null if it hasn't been taken. */
 export function takenBy(state) {

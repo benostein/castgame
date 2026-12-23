@@ -54,8 +54,10 @@ export function mount(root) {
   function renderClock() {
     const p = state.public;
     if (p.phase === 'recap') others.textContent = p.deadline ? `Final scores in ${secondsLeft(p.deadline, state.clockOffset)}` : 'Paused';
-    clock.el.hidden = Boolean(p.last);
-    clock.show(state, { timed: p.paused || p.phase === 'describe', note: `Turn ${p.turn + 1} of ${p.turns}` });
+    // There's nothing to time until they start.
+    const timed = p.paused || p.phase === 'describe';
+    clock.el.hidden = Boolean(p.last) || !timed;
+    clock.show(state, { timed, note: `Turn ${p.turn + 1} of ${p.turns}` });
   }
 
   /** Who's up, and what everyone should be doing about it. */
@@ -67,7 +69,10 @@ export function mount(root) {
     else who.replaceChildren(h('span.name', describer.name), p.phase === 'ready' ? ' is up next' : ' is describing');
     if (p.phase === 'ready') others.textContent = "The clock starts when they're ready";
     // In teams most people have a part, so say whose guesses count. Otherwise it's only one who can't guess.
-    if (p.phase === 'describe') others.textContent = p.sides ? `${teamName(state, p.guessers)} guessing` : `${teamName(state, p.listeners)} listening for slips`;
+    if (p.phase === 'describe') {
+      const [ids, what] = p.sides ? [p.guessers, 'guessing'] : [p.listeners, 'listening for slips'];
+      others.textContent = `${teamName(state, ids)} ${ids.length > 1 ? 'are' : 'is'} ${what}`;
+    }
   }
 
   /** What's just happened, or what to do if nothing has. */

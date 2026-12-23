@@ -10,8 +10,8 @@ import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  countingDown, createAnswerBox, createStatusBar, createWarning, isHost, isPlaying, listNames, moveOnButton, msLeft, nameFor, namesFor,
-  resultTitle, scoreList, twoTap, watchingLine,
+  countingDown, createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, moveOnButton, msLeft, nameFor, namesFor,
+  scoreList, twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
 
@@ -20,8 +20,6 @@ const MAX_TITLE = 40;
 
 export function mount(root, api) {
   let state = null;
-  let screen = null;   // { key, update(), tick?(), destroy?() }
-  let ticker = 0;
 
   loadStyle();
   const bar = createStatusBar();
@@ -49,39 +47,14 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!pub()) return;
-    draw();
-    // Left running between updates, so somebody else's title arriving doesn't hold up the one sent at zero.
-    if (!pub().deadline) {
-      clearInterval(ticker);
-      ticker = 0;
-    } else if (!ticker) {
-      ticker = setInterval(tick, 200);
-    }
+    screens.update(pub());
   }
 
-  const keyNow = () => `${mode()}:${partOf(pub())}`;
-
-  function draw() {
-    const key = keyNow();
-    if (screen?.key !== key) {
-      const changed = Boolean(screen);
-      screen?.destroy?.();
-      main.replaceChildren();
-      main.scrollTop = 0;
-      screen = { key, ...SCREENS[mode()]() };
-      // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      if (changed && ['draw', 'title', 'vote'].includes(mode())) navigator.vibrate?.(60);
-    }
-    screen.update();
-    renderTop();
-  }
+  /** The parts with a clock that everyone's racing. */
+  const busy = () => ['draw', 'title', 'vote'].includes(mode());
 
   function tick() {
-    // The reveal opens up part-way through, with nothing new from the host.
-    if (screen.key !== keyNow()) return draw();
-    screen.tick?.();
-    renderTop();
-    if (['draw', 'title', 'vote'].includes(mode()) && !ready()) warn(state, partOf(pub()));
+    if (busy() && !ready()) warn(state, partOf(pub()));
   }
 
   function renderTop() {
@@ -89,8 +62,8 @@ export function mount(root, api) {
     // The result says it all.
     bar.el.hidden = p.over;
     if (p.over) return;
-    if (p.phase === 'draw') bar.say(progress(p) || 'Everyone\u2019s drawing');
-    else bar.say(mine() ? 'Your drawing' : `${artistOf(state).name}\u2019s drawing`, artistOf(state).colour);
+    if (p.phase === 'draw') bar.say(progress(p) || "Everyone's drawing");
+    else bar.say(mine() ? 'Your drawing' : `${artistOf(state).name}'s drawing`, artistOf(state).colour);
     bar.time(state, { timed: p.phase !== 'reveal', matters: !ready() });
   }
 
@@ -121,7 +94,7 @@ export function mount(root, api) {
     };
   }
 
-  const SCREENS = {
+  const BUILDERS = {
     /** Your prompt, the pad and its tools. */
     draw() {
       const prompt = h('p.mt-prompt.mt-capital', priv().prompt);
@@ -182,7 +155,7 @@ export function mount(root, api) {
         if (title !== had) editing = false;
         had = title;
         const settled = Boolean(title) && !editing;
-        kept.textContent = settled ? title : 'Fool people into thinking it\u2019s the real one';
+        kept.textContent = settled ? title : "Fool people into thinking it's the real one";
         kept.classList.toggle('mt-hint', !settled);
         again.hidden = !settled;
         box.el.hidden = settled;
@@ -241,11 +214,11 @@ export function mount(root, api) {
           view.show();
           const titling = pub().phase === 'title';
           line.textContent = !inGame() ? watchingLine(state)
-            : !mine() ? 'That\u2019s the real title! You\u2019ve found it.'
+            : !mine() ? "That's the real title! You've found it."
             : titling ? priv().prompt : 'Nobody made one up in time';
           // Who's left is worth more than what they're doing, once somebody's finished.
           const begun = pub().ready.length > 0;
-          note.update(inGame() && (begun || !titling), mine() && titling && !begun ? 'Everyone\u2019s making up a title for it' : '');
+          note.update(inGame() && (begun || !titling), mine() && titling && !begun ? "Everyone's making up a title for it" : '');
         },
         destroy: view.destroy,
       };
@@ -253,7 +226,7 @@ export function mount(root, api) {
 
     /** Not playing, and there's nothing up yet. */
     wait() {
-      main.append(h('div.mt-screen', h('p.mt-big', 'Everyone\u2019s drawing'), h('p.mt-hint', watchingLine(state)), scoreList(state, standings(state))));
+      main.append(h('div.mt-screen', h('p.mt-big', "Everyone's drawing"), h('p.mt-hint', watchingLine(state)), scoreList(state, standings(state))));
       return { update() {} };
     },
 
@@ -279,7 +252,7 @@ export function mount(root, api) {
             h('p.mt-label', 'The real title'),
             h('p.mt-big', pub().titles[pub().real].text),
             howYouDid().map((line) => h('p.mt-hint', line)),
-            scoreList(state, standings(state), { extra: (entry) => h('span.mt-gain', entry.gain ? `+${entry.gain}` : '') }),
+            scoreList(state, standings(state)),
             hosting() && h('div.mt-foot', next));
         },
       };
@@ -287,9 +260,7 @@ export function mount(root, api) {
 
     /** What happens next is up to the room, in the strip under this. */
     over() {
-      const box = h('div.mt-screen');
-      main.append(box);
-      return { update() { fill(box, h('p.mt-big', resultTitle(namesFor(state, pub().winners))), scoreList(state, standings(state))); } };
+      return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
 
@@ -310,11 +281,18 @@ export function mount(root, api) {
     return lines;
   }
 
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    part: () => partOf(pub()),
+    each: renderTop,
+    // Everyone starts together, and the TV has a sound for that, so phones only buzz.
+    began(name, was) { if (was && busy()) navigator.vibrate?.(60); },
+  });
+
   return {
     update,
     unmount() {
-      clearInterval(ticker);
-      screen?.destroy?.();
+      screens.stop();
       state = null;
       root.replaceChildren();
     },

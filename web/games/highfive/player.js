@@ -4,8 +4,8 @@
 import { fill, h, hostNow } from '../../shared/client.js';
 import { createDice } from '../../shared/dice.js';
 import { knocks, PICK_UP_MS } from '../../shared/throw.js';
-import { createStatusBar, createWarning, playerOf, reducedMotion, replay, say, scoreList, watchingLine, winnersTitle } from '../../shared/ui.js';
-import { createCard, heldUntil, isHighFive, loadStyle, ROLLS, standings, thrown, turnsUntil } from './common.js';
+import { createStatusBar, createWarning, finalScores, playerOf, reducedMotion, replay, say, standings, watchingLine } from '../../shared/ui.js';
+import { createCard, heldUntil, isHighFive, loadStyle, ROLLS, thrown, turnsUntil } from './common.js';
 
 /** Phones wait for the TV to show the last box before anyone's told who won. */
 export const resultAt = heldUntil;
@@ -142,7 +142,7 @@ export function mount(root, api) {
     if (!side) return;
 
     if (my) {
-      bar.say('Your turn');
+      bar.say('Your turn', playerOf(state, state.you).colour);
       dice.show(p.dice, { kept: more ? kept : [], canTap: more && p.rolls > 0 });
     }
     renderNote(side, choosing);
@@ -192,8 +192,7 @@ export function mount(root, api) {
     if (done) {
       dice.destroy();
       say(spoken, '');
-      const winners = p.sides.map((side) => side.players).filter((ids) => p.winners.includes(ids[0]));
-      fill(over, h('h2', winnersTitle(state, winners)), scoreList(state, standings(p)));
+      fill(over, finalScores(state, standings(p)));
       return;
     }
     const first = turn < 0;

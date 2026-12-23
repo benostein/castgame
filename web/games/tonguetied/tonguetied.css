@@ -69,8 +69,6 @@ button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 .tt-tv-board .clock-bar .time { font-size: 20vh; letter-spacing: -0.03em; }
 .tt-tv-board .clock-bar .bar { height: 1.4vh; border-radius: 0.7vh; margin-top: 2vh; }
 .tt-tv-board > .tt-tv-middle { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
-/* There from the start, so nothing moves when it does. */
-.tt-tv-board .clock-bar.untimed .time { display: block; visibility: hidden; }
 .tt-tv-shout { line-height: 1.25; font-size: var(--tv-heading); font-weight: 500; color: var(--accent-soft); text-align: center; }
 .tt-tv-card { padding: 4vh 3vh; border-radius: 3vh; background: var(--tile); color: var(--tile-ink); text-align: center; }
 .tt-tv-card > div { animation: tt-next 140ms var(--ease-out); }

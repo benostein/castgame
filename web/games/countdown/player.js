@@ -9,7 +9,7 @@
 import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import {
-  createStatusBar, createWarning, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, namesFor, nextRoundLabel, playerOf, resultTitle, say,
+  createScreens, createStatusBar, createWarning, finalScores, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, nextRoundLabel, playerOf, say,
   scoreList, watchingLine,
 } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
@@ -25,8 +25,6 @@ const MOST_TRIES = 3;
 
 export function mount(root, api) {
   let state = null;
-  let screen = null;   // { key, update(), tick?() }
-  let ticker = 0;
 
   loadStyle();
   const bar = createStatusBar();
@@ -54,37 +52,10 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!pub()) return;
-    draw();
-    // Left running between updates: starting it again on each one would hold up the word that's sent
-    // at zero, just when everyone else's are arriving.
-    if (!pub().deadline) {
-      clearInterval(ticker);
-      ticker = 0;
-    } else if (!ticker) {
-      ticker = setInterval(tick, 200);
-    }
-  }
-
-  function draw() {
-    const key = `${mode()}:${pub().index}`;
-    if (screen?.key !== key) {
-      const changed = Boolean(screen);
-      main.replaceChildren();
-      main.scrollTop = 0;
-      screen = { key, ...SCREENS[mode()]() };
-      if (mode() === 'pick' || mode() === 'choose') api.nudge();
-      // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      else if (changed && mode() === pub().round) navigator.vibrate?.(60);
-    }
-    screen.update();
-    renderTop();
+    screens.update(pub());
   }
 
   function tick() {
-    // The reveal opens up part-way through, with nothing new from the host.
-    if (screen.key !== `${mode()}:${pub().index}`) return draw();
-    screen.tick?.();
-    renderTop();
     const p = pub();
     if (p.phase === 'think' && inGame() && !priv().out) warn(state, p.index);
   }
@@ -108,7 +79,7 @@ export function mount(root, api) {
       return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.unseen', ' not a word'));
     };
     return scoreList(state, standings(state), {
-      extra: answers && ((entry) => [said(entry.id), h('span.gain', entry.gain ? `+${entry.gain}` : '')]),
+      extra: answers && ((entry) => said(entry.id)),
     });
   }
 
@@ -135,7 +106,7 @@ export function mount(root, api) {
   /** For the host, when someone's taking ages over their word or has wandered off. */
   const hurry = () => h('div.cd-next', moveOnButton(api, 'Show the answers'));
 
-  const SCREENS = {
+  const BUILDERS = {
     /** Your turn to choose the letters or numbers. */
     pick() {
       if (pub().round === 'numbers') {
@@ -400,16 +371,25 @@ export function mount(root, api) {
 
     /** What happens next is up to the room, in the strip under this. */
     over() {
-      const box = h('div.cd-screen');
-      main.append(box);
-      return { update() { fill(box, hero(h('p.cd-big.cd-won', resultTitle(namesFor(state, pub().winners)))), scoreboard()); } };
+      return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
+
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    part: () => pub().index,
+    each: renderTop,
+    began(name, was) {
+      if (name === 'pick' || name === 'choose') api.nudge();
+      // Everyone starts together, and the TV has a sound for that, so phones only buzz.
+      else if (was && name === pub().round) navigator.vibrate?.(60);
+    },
+  });
 
   return {
     update,
     unmount() {
-      clearInterval(ticker);
+      screens.stop();
       state = null;
       root.replaceChildren();
     },

@@ -4,7 +4,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine,
+  createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine,
 } from '../../shared/ui.js';
 import { loadStyle, mark, tally, whatHappened } from './common.js';
 
@@ -49,15 +49,10 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
-    if (screens.show(mode(), pub())) {
-      changed = performance.now();
-      if (mode() === 'start') api.nudge();
-    }
-    renderTop();
+    screens.update(pub());
   }
 
   function tick() {
-    renderTop();
     if (pub().phase === 'describe' && describing()) warn(state, pub().turn);
   }
 
@@ -198,13 +193,21 @@ export function mount(root, api) {
     /** After the last turn. It moves on by itself, or when the host's seen enough. */
     recap() {
       const screen = page(lastTurn);
-      if (player(state.you).host) main.append(h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores'));
+      if (isHost(state)) main.append(h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores'));
       return screen;
     },
 
-    over: () => page(() => finalScores(state, standings(pub()))),
+    over: () => ({ update: () => fill(main, finalScores(state, standings(pub()))) }),
   };
-  const screens = createScreens(main, BUILDERS, tick);
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    part: () => pub().turn,
+    each: renderTop,
+    began(name) {
+      changed = performance.now();
+      if (name === 'start') api.nudge();
+    },
+  });
 
   return {
     update,

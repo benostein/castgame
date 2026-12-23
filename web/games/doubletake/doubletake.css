@@ -64,8 +64,7 @@
 .dt-note b.bad { color: var(--danger); }
 .dt-note span { display: block; margin-top: 4px; }
 
-.dt-over { padding: 12px 16px; }
-.dt-over h2 { margin: 8px 4px 16px; font-size: 24px; font-weight: 500; color: var(--text); }
+.dt-over { padding: 0 16px; }
 
 @keyframes dt-win {
   from { transform: translateY(-25%) scale(0.8) rotate(-8deg); }

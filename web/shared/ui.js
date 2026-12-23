@@ -105,8 +105,18 @@ export function playingWith(pub, id) {
 /** Everyone's scores, or the teams' if there are any, best first. */
 export const standings = (pub) => ranked(pub.sides || pub.players);
 
+/**
+ * The same, for a game whose scores have what a round made (`gain`) in them from the start of its reveal.
+ * They're as they were until it's been `shown`, and once the game's over it's old news.
+ */
+export const standingsWhen = (shown, pub) => ranked((pub.sides || pub.players).map((entry) => (
+  { ...entry, gain: shown && !pub.over ? entry.gain : 0, score: shown ? entry.score : entry.score - entry.gain })));
+
 /** A score for display. They can go below zero, so this has a proper minus sign. */
 export const points = (n) => (n < 0 ? `−${-n}` : String(n));
+
+/** What a score has just gone up or down by: "+5", "−3", or '' if it hasn't. */
+export const signed = (n) => (n ? `${n > 0 ? '+' : ''}${points(n)}` : '');
 
 /** A trophy and how many games they've won in this room, or null if none yet. */
 export function winsTag(player) {
@@ -168,9 +178,10 @@ const peopleIn = (entry) => entry.players || [entry.id];
 /**
  * Everyone's scores on a phone, one to a row. `entries` are {id, score}, or {players: [ids], score} for
  * a team, in the order to show them. `extra(entry)` can add something between the name and the score,
- * and `text(score)` say it differently.
+ * and `text(score)` say it differently. If any of them has a `gain`, there's a column for it.
  */
 export function scoreList(state, entries, { extra, text = points } = {}) {
+  const gains = entries.some((entry) => entry.gain);
   return h('ul.scores', entries.map((entry) => {
     const ids = peopleIn(entry);
     return h(`li.seat-${teamColour(state, ids)}${ids.includes(state.you) ? '.you' : ''}`,
@@ -178,6 +189,7 @@ export function scoreList(state, entries, { extra, text = points } = {}) {
       // A team is one row for several people, so there's no one count to show.
       state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])),
       extra?.(entry),
+      gains && h('span.gain', signed(entry.gain)),
       h('span.points', text(entry.score)));
   }));
 }
@@ -189,20 +201,36 @@ const pointsWord = (n) => (n === 1 ? 'point' : 'points');
 /** Everyone was on the same side, so there's a score but nobody won. */
 const isTogether = (entries) => entries.length === 1;
 
-/** Who won a game that's over, as a heading, or what they got if they played together. `entries` as in scoreList. */
+/**
+ * Who won a game that's over, as a heading, or how they did if they all played together: against a `target`
+ * in the public view, or only for what they got. `entries` as in scoreList.
+ */
 export function whoWon(state, entries) {
-  if (isTogether(entries)) return `${teamName(state, peopleIn(entries[0]))} got ${points(entries[0].score)} ${pointsWord(entries[0].score)}`;
-  return winnersTitle(state, entries.filter((entry) => wonBy(state, entry)).map(peopleIn));
+  if (!isTogether(entries)) return winnersTitle(state, entries.filter((entry) => wonBy(state, entry)).map(peopleIn));
+  const [{ score, ...side }] = entries;
+  const ids = peopleIn(side);
+  if (!state.public.target) return `${teamName(state, ids)} got ${points(score)} ${pointsWord(score)}`;
+  if (!state.public.winners.length) return 'Not this time';
+  return ids.length > 2 ? 'Everyone wins' : 'You both win';
 }
 
-/** Who won and everyone's scores, on a phone. */
-export const finalScores = (state, entries) => [h('h2', whoWon(state, entries)), !isTogether(entries) && scoreList(state, entries)];
+const needed = ({ target }) => `You needed ${target}`;
+
+/** The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList. */
+export function finalScores(state, entries, options) {
+  return h('div.result', h('h2', whoWon(state, entries)),
+    !isTogether(entries) ? scoreList(state, entries, options)
+      : state.public.target && h('p', h('b', points(entries[0].score)), needed(state.public)));
+}
 
 /** Who won and everyone's scores, filling the TV, or the one score if they played together. `entries` as in scoreList. */
 export function podium(state, entries) {
   if (isTogether(entries)) {
     const [{ score, ...side }] = entries;
-    return [h('div.total', points(score)), h('div.title', `${pointsWord(score)} for ${teamName(state, peopleIn(side))}`)];
+    const total = h('div.total', points(score));
+    return state.public.target
+      ? [h('div.title', whoWon(state, entries)), total, h('div.needed', needed(state.public))]
+      : [total, h('div.title', `${pointsWord(score)} for ${teamName(state, peopleIn(side))}`)];
   }
   const won = (entry) => wonBy(state, entry);
   return [
@@ -227,7 +255,8 @@ const SCORE_ROW_MOST = 8.4;
  * slide when someone overtakes. `update` takes them in the order to show them:
  *   ids     whose row it is: one person, or a team
  *   score   left out if it isn't theirs alone
- *   note    something short after the name, like what they just got
+ *   gain    what they've just made, after the name
+ *   note    something else short to go there
  *   active  it's their turn
  *   got     a tick where the dot was
  *   won     they've won the game
@@ -242,7 +271,7 @@ export function createScoreRows({ gains = false } = {}) {
 
   function gained(row, by) {
     replay(row.querySelector('.points'), 'pop');
-    const gain = h('span.gain', `+${by}`);
+    const gain = h('span.gain', signed(by));
     row.append(gain);
     setTimeout(() => gain.remove(), 1700);
   }
@@ -263,7 +292,7 @@ export function createScoreRows({ gains = false } = {}) {
       }
       const pitch = Math.min(SCORE_ROW_MOST, SCORES_MOST / entries.length);
       el.style.height = `${pitch * entries.length}vh`;
-      entries.forEach(({ ids, score, note = '', active, got, won }, place) => {
+      entries.forEach(({ ids, score, gain, note = '', active, got, won }, place) => {
         const row = rows.get(keyOf(ids));
         const away = ids.every((id) => playerOf(state, id).connected === false);
         row.className = `tv-score seat-${teamColour(state, ids)}${active ? ' active' : ''}${got ? ' got' : ''}${won ? ' won' : ''}${away ? ' away' : ''}`;
@@ -273,7 +302,8 @@ export function createScoreRows({ gains = false } = {}) {
         name.textContent = teamName(state, ids);
         // A team is one row for several people, so there's no one count to show.
         fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
-        extra.textContent = note;
+        extra.className = `note${gain > 0 ? ' up' : ''}`;
+        extra.textContent = signed(gain) || note;
         total.textContent = score == null ? '' : points(score);
         const was = shown.get(keyOf(ids));
         shown.set(keyOf(ids), score);
@@ -291,7 +321,7 @@ export function scoreEntries(pub, gained, more) {
   return standings(pub).map((entry) => {
     const ids = peopleIn(entry);
     const gain = ids.reduce((sum, id) => sum + (gained.get(id) || 0), 0);
-    return { ids, score: entry.score, note: gain ? `${gain > 0 ? '+' : ''}${points(gain)}` : '', ...more(ids) };
+    return { ids, score: entry.score, gain, ...more(ids) };
   });
 }
 
@@ -328,34 +358,57 @@ export function optionRow(label, list, value, canEdit, onPick) {
 // ---------- Screens ----------
 
 /**
- * A game's screens on a phone, when it goes in turns. Each is built once for a turn and then updated in
- * place: rebuilding would swap a button under someone's thumb, or close the keyboard.
- * `builders` has a function for each, which adds to `el` and returns {update(), destroy()?}. `tick` is
- * called twice a second while a clock's running.
+ * A game's screens on a phone, when it goes in turns or rounds. Each is built once and then updated in place:
+ * rebuilding would swap a button under someone's thumb, or close the keyboard.
+ *
+ * `builders` has a function for each, which adds to `el` and returns {update(), tick()?, destroy()?}. Then:
+ *   mode()            which one it should be now
+ *   part()            which turn or round it's for: a new one is built afresh
+ *   each()            after every update, and as time passes: the line along the top
+ *   began(name, was)  a new one's up. `was` is the name of the one before, or undefined for the first
+ *   tick()            while a clock's running
+ * Time passing can be enough for a new screen, as when the TV gets to the end of a reveal.
  */
-export function createScreens(el, builders, tick) {
+export function createScreens(el, builders, { mode, part, each, began, tick }) {
   let screen = null;
   let ticker = 0;
-  function stop() {
+  function stopClock() {
     clearInterval(ticker);
-    screen?.destroy?.();
+    ticker = 0;
+  }
+  const isNew = () => screen?.key !== `${mode()}:${part()}`;
+  function draw() {
+    if (isNew()) {
+      const [name, was] = [mode(), screen?.name];
+      screen?.destroy?.();
+      el.replaceChildren();
+      el.scrollTop = 0;
+      screen = { key: `${name}:${part()}`, name, ...builders[name]() };
+      began?.(name, was);
+    }
+    screen.update();
+    each();
+  }
+  function pass() {
+    if (isNew()) return draw();
+    screen.tick?.();
+    each();
+    tick?.();
   }
   return {
-    /** True if it's a new one. */
-    show(name, { turn, deadline }) {
-      const key = `${name}:${turn}`;
-      const isNew = screen?.key !== key;
-      if (isNew) {
-        stop();
-        el.replaceChildren();
-        screen = { key, ...builders[name]() };
-      }
-      screen.update();
-      clearInterval(ticker);
-      if (deadline) ticker = setInterval(tick, 500);
-      return isNew;
+    update({ deadline }) {
+      draw();
+      // Left running between updates. Starting again on each would hold up whatever's sent at zero, just when
+      // everyone else's are arriving.
+      if (!deadline) stopClock();
+      else if (!ticker) ticker = setInterval(pass, 200);
     },
-    stop,
+    /** What the builder of the one that's up gave back. */
+    now: () => screen,
+    stop() {
+      stopClock();
+      screen?.destroy?.();
+    },
   };
 }
 

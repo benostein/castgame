@@ -42,9 +42,8 @@
 .mt-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
 .mt-screen.mt-centre { justify-content: center; }
 .mt-screen .scores { margin-top: 8px; }
+.mt-main > .result { padding-left: 4px; padding-right: 4px; }
 .mt-screen .mt-foot { margin-top: auto; }
-.mt-gain { margin-left: auto; padding-left: 10px; color: var(--good); font-weight: 600; font-variant-numeric: tabular-nums; }
-.mt-gain + .points { margin-left: 0; min-width: 48px; }
 
 /* ---------- TV ---------- */
 
@@ -54,8 +53,8 @@
 /* A blank page each, while everyone draws. It turns to paper once they're done. */
 .mt-tv-wall { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
 .mt-tv-pages { display: flex; flex-wrap: wrap; justify-content: center; }
-.mt-tv-pages > div { width: 38vh; margin: 1vh 0.6vh 0; text-align: center; }
-.mt-tv-page { width: 21vh; height: 21vh; margin: 0 auto; border-radius: 2.4vh; background: var(--surface-2); display: flex; align-items: center; justify-content: center; transition: background-color 300ms ease-out; }
+.mt-tv-pages > div { width: 38vh; margin: 0.6vh 0.6vh 0; text-align: center; }
+.mt-tv-page { width: 25vh; height: 25vh; margin: 0 auto; border-radius: 2.4vh; background: var(--surface-2); display: flex; align-items: center; justify-content: center; transition: background-color 300ms ease-out; }
 .mt-tv-page .icon { width: 10vh; height: 10vh; color: #178a57; stroke-width: 3; opacity: 0; transform: scale(0.8); transition: opacity 200ms ease-out, transform 300ms var(--ease-out); }
 .mt-tv-pages .ready .mt-tv-page { background: var(--tile); }
 .mt-tv-pages .ready .icon { opacity: 1; transform: none; }
@@ -92,7 +91,6 @@
 /* Two to a row, so everyone fits even if they all fell for it. */
 .mt-tv-names.many > span { width: 47%; margin-right: 3%; font-size: var(--tv-text); }
 
-.mt-tv .tv-score .note { color: var(--good); }
 .mt-tv-liked { margin-top: 4vh; }
 .mt-tv-liked .mt-tv-said { margin-top: 0.6vh; font-size: 4.8vh; }
 

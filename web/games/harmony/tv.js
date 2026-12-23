@@ -3,8 +3,8 @@
 // up around it, and the points go on.
 
 import { fill, h } from '../../shared/client.js';
-import { createClockBar, createScoreRows, playerOf, podium } from '../../shared/ui.js';
-import { dialColour, dialView, guessers, loadStyle, overTitle, PINS_MS, pointsOut, SPOT_MS, standings, together, ZONES } from './common.js';
+import { createClockBar, createScoreRows, playerOf, podium, signed } from '../../shared/ui.js';
+import { dialColour, dialView, guessers, loadStyle, PINS_MS, pointsOut, SPOT_MS, standings, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 import tune from './tune.js';
 
@@ -96,7 +96,7 @@ export function mount(root) {
     // Together there's one score, over a list of who's done what they have to.
     total.hidden = !together(p);
     if (together(p)) {
-      fill(total, h('b', String(all[0].score)), h('span.note', all[0].gain ? `+${all[0].gain}` : ''), h('span', `${p.target} to win`));
+      fill(total, h('b', String(all[0].score)), h('span.note', signed(all[0].gain)), h('span', `${p.target} to win`));
       return scores.update(state, p.players.map(({ id }) => ({ ids: [id], got: busy(p) && at.includes(id) && p.ready.includes(id), active: p.phase !== 'write' && id === p.giver })));
     }
     scores.update(state, all.map((e) => {
@@ -105,8 +105,8 @@ export function mount(root) {
       const done = doing.filter((id) => p.ready?.includes(id)).length;
       const got = busy(p) && done > 0 && done === doing.length;
       // A team is one row, so it says how many of them there are to come.
-      const note = p.phase === 'reveal' ? (e.gain ? `+${e.gain}` : '') : p.sides && done && !got ? `${done} of ${doing.length}` : '';
-      return { ids, score: e.score, note, got, active: p.phase !== 'write' && ids.includes(p.giver) };
+      const note = busy(p) && p.sides && done && !got ? `${done} of ${doing.length}` : '';
+      return { ids, score: e.score, gain: e.gain, note, got, active: p.phase !== 'write' && ids.includes(p.giver) };
     }));
   }
 
@@ -125,11 +125,7 @@ export function mount(root) {
       clearInterval(ticker);
       layout.hidden = p.over;
       final.hidden = !p.over;
-      if (p.over) {
-        return fill(final, together(p)
-          ? [h('div.title', overTitle(state)), h('div.hm-tv-total', h('b', String(p.sides[0].score)), h('span', `${p.target} to win`))]
-          : podium(state, standings(state)));
-      }
+      if (p.over) return fill(final, podium(state, standings(state)));
       render();
       if (!p.deadline) return;
       // The reveal goes on as time passes, not as messages arrive.

@@ -58,9 +58,12 @@
 
 .si-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
 
+/* A bit narrower than the drawing over it was. */
+.si-main > .result { padding-left: 4px; padding-right: 4px; }
+
 /* Choosing a word */
-.si-choose, .si-waiting, .si-over { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; overflow-y: auto; }
-.si-choose h2, .si-over h2 { font-size: 24px; font-weight: 500; color: var(--text); margin: 8px 0 0; }
+.si-choose, .si-waiting { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; overflow-y: auto; }
+.si-choose h2 { font-size: 24px; font-weight: 500; color: var(--text); margin: 8px 0 0; }
 .si-words { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .si-word {
   min-height: 76px;
@@ -124,7 +127,6 @@ button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; 
 .si-tv-word .si-answer { margin: 0.4vh 0 0.8vh; color: var(--accent-soft); animation: si-pop 500ms var(--ease-out); transform-origin: 0 50%; }
 .si-tv-got { font-size: var(--tv-text); }
 
-.si-tv .tv-score .note { color: var(--good); }
 .si-tv .si-guess-line { animation: si-rise 300ms var(--ease-out); }
 .si-tv .si-guess-line b { color: var(--seat); }
 .si-tv .si-shout { display: block; min-height: 0; font-size: var(--tv-text); font-weight: 500; color: var(--accent-soft); }

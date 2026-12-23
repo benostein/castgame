@@ -2,7 +2,7 @@
 
 import { h } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, ranked, replay, resultTitle } from '../../shared/ui.js';
-import { createBoard, describeMove, loadStyle, signed, tilesLeft } from './board.js';
+import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
 import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -58,7 +58,7 @@ export function mount(root) {
     // In the order they play until the game's over, then highest first.
     scores.update(state, (p.over ? ranked(p.players) : p.players).map(({ id, score, adjustment }) => ({
       ids: [id], score, active: !p.over && p.turn === id, won: p.over && p.winners.includes(id),
-      note: p.over && adjustment ? signed(adjustment) : '',
+      gain: p.over ? adjustment : 0,
     })));
   }
 

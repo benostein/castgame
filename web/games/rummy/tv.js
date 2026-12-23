@@ -2,7 +2,7 @@
 // everyone has left. Between rounds, what they were left holding.
 
 import { fill, h } from '../../shared/client.js';
-import { createClockBar, createScoreRows, playerOf, podium, ranked, replay } from '../../shared/ui.js';
+import { createClockBar, createScoreRows, playerOf, podium, replay, standings } from '../../shared/ui.js';
 import { cardBack, cardFace, cardName, loadStyle } from './cards.js';
 import { isJoker } from './melds.js';
 import tune from './tune.js';
@@ -176,7 +176,8 @@ export function mount(root) {
     // In the order they play, so you can see who's next.
     scores.update(state, p.players.map(({ id, score, cards }) => ({
       ids: [id], score, active: p.turn === id,
-      note: p.phase === 'play' ? `${cards} ${cards === 1 ? 'card' : 'cards'}` : id === p.out ? `+${p.gain}` : '',
+      gain: p.phase !== 'play' && id === p.out ? p.gain : 0,
+      note: p.phase === 'play' ? `${cards} ${cards === 1 ? 'card' : 'cards'}` : '',
     })));
   }
 
@@ -201,7 +202,7 @@ export function mount(root) {
       clearInterval(ticker);
       layout.hidden = p.over;
       final.hidden = !p.over;
-      if (p.over) return fill(final, podium(state, ranked(p.players)));
+      if (p.over) return fill(final, podium(state, standings(p)));
       const playing = p.phase === 'play';
       piles.hidden = !playing;
       if (playing) {

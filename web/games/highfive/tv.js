@@ -3,8 +3,8 @@
 
 import { fill, h, hostNow } from '../../shared/client.js';
 import { createDice } from '../../shared/dice.js';
-import { createClockBar, createScoreRows, playerOf, podium, replay } from '../../shared/ui.js';
-import { BOXES, boxName, createCard, earned, heldUntil, isHighFive, loadStyle, ROLLS, standings, thrown, throwTime } from './common.js';
+import { createClockBar, createScoreRows, playerOf, podium, replay, standings } from '../../shared/ui.js';
+import { BOXES, boxName, createCard, earned, heldUntil, isHighFive, loadStyle, ROLLS, thrown, throwTime } from './common.js';
 import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */

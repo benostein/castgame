@@ -89,7 +89,7 @@ export function mount(root) {
     who.replaceChildren(h('span.name', drawer.name),
       p.phase === 'choose' ? ' is choosing' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
     // Only one team can guess, so say which.
-    guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} guessing` : '';
+    guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} ${guessers(p).length > 1 ? 'are' : 'is'} guessing` : '';
 
     // Skipped before there was a word, there's nothing to show for it.
     const reveal = p.phase === 'reveal' && Boolean(p.word);

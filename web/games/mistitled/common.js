@@ -1,6 +1,6 @@
 // Bits of Mistitled that phones and the TV both use.
 
-import { addStyle, playerOf, ranked, timedReveal } from '../../shared/ui.js';
+import { addStyle, playerOf, standingsWhen, timedReveal } from '../../shared/ui.js';
 
 // The reveal on the TV: a beat, then the titles one at a time, then another beat before the points go up.
 // Mistitled.kt leaves the same time for each, so change both together.
@@ -25,12 +25,7 @@ export const stepsShown = (state) => (state.public.phase === 'reveal' ? timing.s
 export const revealTimes = (p) => timing.times(p, p.steps.length);
 
 /** Everyone with the scores it's fair to show right now, best first. */
-export function standings(state) {
-  const held = !revealed(state);
-  // What the last drawing brought is old news once the game is over.
-  return ranked(state.public.players.map((p) => (
-    { id: p.id, gain: held || state.public.over ? 0 : p.gain, score: held ? p.score - p.gain : p.score })));
-}
+export const standings = (state) => standingsWhen(revealed(state), state.public);
 
 /** Everyone who found the real title, whether they picked it or typed it. */
 export const foundBy = (p) => [...p.titles[p.real].votes, ...p.knew];

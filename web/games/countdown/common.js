@@ -1,7 +1,7 @@
 // Bits of Countdown that phones and the TV both draw.
 
 import { h } from '../../shared/client.js';
-import { addStyle, listNames, namesFor, ranked, timedReveal } from '../../shared/ui.js';
+import { addStyle, listNames, namesFor, standingsWhen, timedReveal } from '../../shared/ui.js';
 
 // The reveal on the TV: a beat, then the answers one at a time, then another beat before the points go
 // up. Countdown.kt leaves the same time for each, so change both together.
@@ -33,12 +33,7 @@ export function answersShown(state) {
 }
 
 /** Players with the scores it's fair to show right now, best first. Ties keep the picking order. */
-export function standings(state) {
-  const held = !revealed(state);
-  // What the last round added is old news once the game is over.
-  return ranked(state.public.players.map((p) => (
-    { id: p.id, gain: held || state.public.over ? 0 : p.gain, score: held ? p.score - p.gain : p.score })));
-}
+export const standings = (state) => standingsWhen(revealed(state), state.public);
 
 /** "3 away", "Exactly" */
 export const describeAway = (away) => (away ? `${away} away` : 'Exactly');

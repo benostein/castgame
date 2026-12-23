@@ -9,7 +9,7 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, standings, teamName,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, signed, standings, teamName,
   twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
@@ -45,12 +45,10 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
-    if (screens.show(mode(), pub()) && mode() === 'choose') api.nudge();
-    renderTop();
+    screens.update(pub());
   }
 
   function tick() {
-    renderTop();
     if (pub().phase === 'draw' && drawing()) warn(state, pub().turn);
   }
 
@@ -192,7 +190,7 @@ export function mount(root, api) {
           const drawer = p.drawer;
           fill(results,
             p.correct.length
-              ? scoreList(state, p.correct.map((c) => ({ id: c.id, score: c.points })), { text: (n) => `+${n}` })
+              ? scoreList(state, p.correct.map((c) => ({ id: c.id, score: c.points })), { text: signed })
               : !p.skipped && h('p.si-hint', 'Nobody got it.'),
             p.drawerPoints > 0 && h('p.si-hint', `${nameOf(drawer)} ${drawer === state.you ? 'get' : 'gets'} +${p.drawerPoints} for drawing it`),
           );
@@ -203,17 +201,16 @@ export function mount(root, api) {
 
     /** Final scores. */
     over() {
-      const box = h('div.si-over');
-      main.append(box);
-      return {
-        update() {
-          fill(box, finalScores(state, standings(pub())));
-        },
-      };
+      return { update() { fill(main, finalScores(state, standings(pub()))); } };
     },
   };
 
-  const screens = createScreens(main, BUILDERS, tick);
+  const screens = createScreens(main, BUILDERS, {
+    mode, tick,
+    part: () => pub().turn,
+    each: renderTop,
+    began(name) { if (name === 'choose') api.nudge(); },
+  });
 
   /** Guessing, shouting or just watching: blanks, the drawing, and what everyone's guessed. */
   function watcherScreen(kind) {

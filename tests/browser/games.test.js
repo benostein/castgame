@@ -326,13 +326,13 @@ const tests = {
     await phones[drawer].locator('.si-word').first().click();
     await phones[mate].getByText('Shout out your guesses!').waitFor();
     await phones[rivals[0]].getByText(`Only ${mate} can guess this one`).waitFor();
-    await room.tv.getByText(`${mate} guessing`).waitFor();
+    await room.tv.getByText(`${mate} is guessing`).waitFor();
     await room.shot('sketchit-teams-draw');
     await phones[drawer].getByRole('button', { name: `${mate} got it` }).click();
     await phones[drawer].getByRole('button', { name: 'Tap again to confirm' }).click();
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
     await endGame(room, 'sketchit-teams', / & .* win$/);
-    assert.match(await phones[mate].locator('.si-over h2').textContent(), /^You & .* win$/);
+    assert.match(await phones[mate].locator('.result h2').textContent(), /^You & .* win$/);
     assert.equal(await phones[mate].locator('.scores li').count(), 2, 'a row for each team');
   },
 
@@ -500,7 +500,7 @@ const tests = {
 
     await skipWhoeverDrops(room, roller, () => now().public.turn);
     await endGame(room, 'highfive', `${first} wins`);
-    assert.match(await phones[first].locator('.hf-over h2').textContent(), /^You win/);
+    assert.match(await phones[first].locator('.result h2').textContent(), /^You win/);
   },
 
   async 'highfive in teams'(room) {
@@ -751,7 +751,7 @@ const tests = {
     await phones[describer].getByText(`${listener} will be listening for slips`).waitFor();
     await room.shot('tonguetied-ready', everyone(room));
     await tapped(room, phones[describer], 'Start');
-    await room.tv.getByText(`${listener} listening for slips`).waitFor();
+    await room.tv.getByText(`${listener} is listening for slips`).waitFor();
 
     // Two of them have the card, and it's nowhere else.
     const { word } = room.secret(describer).card;
@@ -805,7 +805,7 @@ const tests = {
     const [speaker, mate, ...rivals] = [describer, ...guessers, ...listeners].map((id) => names[id]);
     assert.equal(rivals.length, 2);
     await tapped(room, phones[speaker], 'Start');
-    await room.tv.getByText(`${mate} guessing`).waitFor();
+    await room.tv.getByText(`${mate} is guessing`).waitFor();
     await tapped(room, phones[speaker], 'Got it');
     await room.until(() => now().public.cards.length === 1, 'the point');
     await tapped(room, phones[speaker], 'Got it');
@@ -1268,7 +1268,7 @@ async function hostInTheApp(room) {
 }
 
 /** Each has a Chrome and a server to itself, so it's as many as the machine has room for. */
-const AT_ONCE = Math.max(3, Math.floor(availableParallelism() / 2));
+const AT_ONCE = Math.max(3, availableParallelism() - 4);
 
 describe('on the real pages', { concurrency: AT_ONCE }, () => {
   test('every game is played here', () => {

@@ -2,8 +2,8 @@
 // one, how many are left and the scores. At the end, the final scores.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createClockBar, createScoreRows, playerOf, podium, reducedMotion, replay } from '../../shared/ui.js';
-import { createCard, createDemo, loadStyle, standings, takenBy } from './card.js';
+import { createClockBar, createScoreRows, playerOf, podium, reducedMotion, replay, standings } from '../../shared/ui.js';
+import { createCard, createDemo, loadStyle, takenBy } from './card.js';
 import tune from './tune.js';
 
 /** When to say how long is left. Most cards are gone long before. */
@@ -106,7 +106,7 @@ export function mount(root) {
     if (flying) return;
     const got = (side) => Boolean(p.taken && side.players.includes(p.taken.id));
     const shown = p.sides.map((side) => ({ ...side, score: side.score - (got(side) ? 1 : 0), got: got(side) }));
-    scores.update(state, standings({ sides: shown }).map((side) => ({ ids: side.players, score: side.score, active: side.got, note: side.got ? '+1' : '' })));
+    scores.update(state, standings({ sides: shown }).map((side) => ({ ids: side.players, score: side.score, active: side.got, gain: side.got ? 1 : 0 })));
   }
 
   function renderHeading() {

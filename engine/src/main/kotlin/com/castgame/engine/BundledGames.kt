@@ -3,13 +3,13 @@ package com.castgame.engine
 import com.castgame.engine.countdown.BundledConundrums
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.rummy.Rummy
-import com.castgame.engine.highfive.HighFive
-import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -18,7 +18,10 @@ import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.BundledDefinitions
 import com.castgame.engine.words.BundledWords
 
-/** Every game, in the order they're on the shelf. The app, the dev server and GameRulesTest all use this list. */
+/**
+ * Every game, in the order they're on the shelf, two to a row. Games in similar colours aren't next to each other
+ * or one above the other. The app, the dev server and GameRulesTest all use this list.
+ */
 object BundledGames {
     /** Reads the word lists, so it takes a moment: call it off the main thread, and keep what it returns. */
     fun load(): List<GameDefinition> {
@@ -27,14 +30,14 @@ object BundledGames {
         return listOf(
             Crosstiles(words, definitions),
             SketchIt(BundledSketchWords.load()),
-            Mistitled(BundledPrompts.load()),
-            TileHeist(words),
             Countdown(words, definitions, BundledConundrums.load()),
+            TileHeist(words),
+            Mistitled(BundledPrompts.load()),
             Harmony(BundledLines.load()),
             TongueTied(BundledCards.load()),
             Rummy(),
-            HighFive(),
             DoubleTake(),
+            HighFive(),
         )
     }
 }

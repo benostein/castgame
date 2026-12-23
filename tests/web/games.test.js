@@ -6,11 +6,12 @@ import { answersShown, revealed, roundResult, standings } from '../../web/games/
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
-import { dialColour, dialView, overTitle, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
+import { dialColour, dialView, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
 import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
-import { COLOURS, INK, layout, title as takeTitle } from '../../web/games/doubletake/card.js';
+import { whoWon } from '../../web/shared/ui.js';
+import { COLOURS, INK, layout } from '../../web/games/doubletake/card.js';
 import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
@@ -378,10 +379,10 @@ test("Harmony's dial shows a guess where it was left", () => {
 });
 
 test('playing Harmony together, everyone wins or nobody does', () => {
-  const title = (more) => overTitle(ringing(0, { over: true, ...more }));
+  const title = (more) => { const state = ringing(0, { over: true, ...more }); return whoWon(state, harmonyScores(state)); };
   assert.equal(title(sharing({ winners: ['a', 'b', 'c'] })), 'Everyone wins');
   assert.equal(title(sharing({ winners: [] })), 'Not this time');
-  assert.equal(title({ ...sharing({ winners: ['a', 'b'] }), players: [{ id: 'a' }, { id: 'b' }] }), 'You both win');
+  assert.equal(title(sharing({ winners: ['a', 'b'], sides: [{ players: ['a', 'b'], score: 16 }] })), 'You both win');
   assert.equal(title({ winners: ['b'] }), 'Bob wins');
   assert.equal(title({ sides: [{ players: ['a', 'b'] }, { players: ['c'] }], winners: ['a', 'b'] }), 'Ann & Bob win');
 });
@@ -415,7 +416,7 @@ test('a finger turns the dial to where it is, and past the end is the end', () =
 test('Tongue Tied adds up a turn', () => {
   const cards = [{ how: 'got', by: 'b' }, { how: 'passed' }, { how: 'got', by: 'c' }, { how: 'buzzed', by: 'd', said: 'sand' }, { how: 'unsolved' }];
   assert.equal(tally(cards), '2 right, 1 slip');
-  assert.equal(tally([]), 'None right');
+  assert.equal(tally([]), 'none right');
   assert.deepEqual([...gains({ describer: 'a', cards })], [['a', 1], ['b', 1], ['c', 1]]);
   assert.deepEqual([...gains({ describer: 'b', cards: [], last: { describer: 'a', cards } })], [['a', 1], ['b', 1], ['c', 1]], 'still there while the next person gets ready');
   assert.deepEqual([...gains({ describer: 'a', cards: [{ how: 'got' }] })], [['a', 1]], 'in teams nobody says who');
@@ -460,11 +461,4 @@ test('Double Take\'s pictures never touch each other or the edge, and are all bi
       });
     }
   }
-});
-
-test('Double Take says who won', () => {
-  const state = (you, winners) => ({ you, room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] },
-    public: { winners, sides: [{ players: ['a'], score: 3 }, { players: ['b'], score: winners.length > 1 ? 3 : 1 }] } });
-  assert.equal(takeTitle(state(null, ['a'])), 'Ann wins');
-  assert.equal(takeTitle(state('b', ['a', 'b'])), 'You and Ann tie');
 });
