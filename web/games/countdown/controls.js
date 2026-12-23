@@ -1,6 +1,6 @@
 // Buttons and messages that the letters and numbers screens share.
 
-import { fill, h } from '../../shared/client.js';
+import { h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 
 const SAME_TAP_MS = 700;
@@ -40,12 +40,6 @@ export function onTap(el, act) {
     if (e.detail !== 0 && performance.now() - handled < SAME_TAP_MS) return;
     act();
   });
-}
-
-/** Changes a message only when it's different, so a screen reader isn't told the same thing again and again. */
-export function say(el, ...content) {
-  const text = content.map((c) => (typeof c === 'string' ? c : c.textContent)).join('');
-  if (el.textContent !== text) fill(el, ...content);
 }
 
 /**

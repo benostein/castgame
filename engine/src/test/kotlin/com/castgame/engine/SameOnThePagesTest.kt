@@ -2,6 +2,9 @@ package com.castgame.engine
 
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
+import com.castgame.engine.highfive.Box
+import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.highfive.Scoring
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -70,6 +73,15 @@ class SameOnThePagesTest {
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
             assertEquals(game, time.choices.map { (seconds) -> seconds.int }, arranged)
         }
+    }
+
+    @Test
+    fun highFivesCard() {
+        val common = "games/highfive/common.js"
+        val boxes = Regex("""^  \['(\w+)', '""", RegexOption.MULTILINE).findAll(File(root, "web/$common").readText()).map { it.groupValues[1] }.toList()
+        assertEquals(Box.entries.map { it.key }, boxes)
+        assertEquals(HighFive.ROLLS.toLong(), constant(common, "ROLLS"))
+        assertEquals(Scoring.BONUS_FROM.toLong(), constant(common, "BONUS_FROM"))
     }
 
     /** The browser tests have a stand-in for the app, so a method missing from the real one would only show on a phone. */

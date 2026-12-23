@@ -24,6 +24,7 @@ window.STORE = {
     sketchit: { bg: '#8A65DC', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tileheist: { bg: '#03919D', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    highfive: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -57,9 +58,9 @@ window.STORE = {
       phone: { act: [{ type: ['.join input', 'Gran'] }] },
     },
     {
-      id: '03-four-games',
+      id: '03-five-games',
       look: 'night',
-      title: 'Four games\n*to choose from*',
+      title: 'Five games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
@@ -141,7 +142,7 @@ window.STORE = {
     { id: 'fold-01-games-night', from: '01-games-night', size: 'foldSquare', scene: 'foldTogether' },
     { id: 'fold-02-scan-to-join', from: '02-scan-to-join', size: 'foldWide', scene: 'foldTogether' },
     {
-      id: 'fold-03-four-games', from: '03-four-games', size: 'foldPortrait', scene: 'foldOpen',
+      id: 'fold-03-five-games', from: '03-five-games', size: 'foldPortrait', scene: 'foldOpen',
       state: 'lobby', phone: { name: 'Maya', css: '.shelf ~ *, .count { display: none !important; }' },
     },
     { id: 'fold-04-tile-heist', from: '04-tile-heist', size: 'foldTall', scene: 'foldShut' },
@@ -182,7 +183,7 @@ window.STORE = {
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
   // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
-  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown' },
+  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', highfive: 'highfive' },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
   sizes: {

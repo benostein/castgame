@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- High Five: a yellow five landing in front of two other dice. -->
+<rect width="120" height="120" fill="#CB4985"/>
+<g transform="rotate(-8 60 60)">
+<g fill="#6D2345"><rect x="16" y="22" width="40" height="40" rx="6" transform="rotate(-10 36 42)"/><rect x="66" y="18" width="40" height="40" rx="6" transform="rotate(14 86 38)"/><rect x="34" y="50" width="54" height="54" rx="6"/></g>
+<g fill="#F1EDE4"><rect x="16" y="18" width="40" height="40" rx="6" transform="rotate(-10 36 38)"/><rect x="66" y="14" width="40" height="40" rx="6" transform="rotate(14 86 34)"/></g>
+<g fill="#17181C"><g transform="rotate(-10 36 38)"><circle cx="46" cy="27" r="4.5"/><circle cx="26" cy="47" r="4.5"/></g><g transform="rotate(14 86 34)"><circle cx="75" cy="23" r="4.5"/><circle cx="86" cy="34" r="4.5"/><circle cx="97" cy="45" r="4.5"/></g></g>
+<rect x="34" y="46" width="54" height="54" rx="6" fill="#F2C744"/>
+<g fill="#17181C"><circle cx="48" cy="60" r="5"/><circle cx="74" cy="60" r="5"/><circle cx="61" cy="73" r="5"/><circle cx="48" cy="86" r="5"/><circle cx="74" cy="86" r="5"/></g>
+</g></svg>

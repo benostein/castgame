@@ -8,9 +8,9 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, listNames, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, createWarning, listNames, msLeft, namesFor, playerOf, resultTitle, say, scoreList, watchingLine } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
-import { actionButton, iconButton, say, setEnabled } from './controls.js';
+import { actionButton, iconButton, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
 import { createSums } from './sums.js';
 
@@ -102,7 +102,7 @@ export function mount(root, api) {
       if (!a || p.round === 'conundrum') return h('span.said');
       const cls = a.points ? '.won' : '';
       if (p.round === 'numbers') return h(`span.said${cls}`, `${a.value} \u00b7 ${describeAway(a.away)}`);
-      return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.cd-unseen', ' not a word'));
+      return a.valid ? h(`span.said${cls}`, a.word) : h('span.said', h('s', a.word), h('span.unseen', ' not a word'));
     };
     return scoreList(state, standings(state), {
       extra: answers && ((entry) => [said(entry.id), h('span.gain', entry.gain ? `+${entry.gain}` : '')]),
@@ -185,7 +185,7 @@ export function mount(root, api) {
 
     letters() {
       const found = h('div.cd-found');
-      const spoken = h('p.cd-unseen', { role: 'status' });
+      const spoken = h('p.unseen', { role: 'status' });
       const keep = actionButton('button.primary', 'Keep', keepWord);
       let order = [];     // the host's list, newest first, so the one just kept is always in sight
       let waiting = [];   // kept here, but the host hasn't said it has them

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
+import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
@@ -69,6 +70,57 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
 });
 
+test('High Five is heard when the dice land and when a box is filled', async () => {
+  const play = (was, now) => sounds('highfive', was, now);
+  const rolled = { turn: 3, rolls: 1, dice: [1, 2, 3, 4, 6], kept: [] };
+  const scored = { type: 'score', box: 'ones', points: 3, extra: 0, bonus: 0 };
+  assert.deepEqual(await play(null, { turn: 0, rolls: 0 }), ['start']);
+  assert.deepEqual(await play({ turn: 3, rolls: 0 }, rolled), ['roll5']);
+  assert.deepEqual(await play(rolled, { ...rolled, kept: [1] }), ['keep']);
+  assert.deepEqual(await play(rolled, { ...rolled }), [], 'something else about the room');
+  assert.deepEqual(await play(rolled, { turn: 3, rolls: 2, dice: [4, 4, 4, 4, 4], kept: [0, 1] }), ['roll3', 'good']);
+  const next = (last) => play(rolled, { turn: 4, rolls: 0, last: { ...scored, ...last } });
+  assert.deepEqual(await next(), ['play']);
+  assert.deepEqual(await next({ bonus: 35 }), ['good']);
+  assert.deepEqual(await next({ box: 'five', points: 50 }), ['good']);
+  assert.deepEqual(await next({ box: 'five', points: 0 }), ['play']);
+  assert.deepEqual(await next({ type: 'timeout' }), ['end']);
+  assert.deepEqual(await next({ type: 'skipped', box: null }), []);
+  assert.deepEqual(await play(rolled, { ...rolled, rolls: 0, over: true }), ['win'], 'stopped by the host');
+});
+
+test("High Five's last box stays up before what's next", async () => {
+  const { cues } = await import(new URL('highfive/tv.js', folder));
+  const { resultAt } = await import(new URL('highfive/player.js', folder));
+  const sides = [{ players: ['a'] }, { players: ['b'] }];
+  const p = { sides, turn: 4, rolls: 0, last: { at: 1000 }, over: false };
+  assert.deepEqual(cues(p), [['turn', 1000 + HOLD_MS]]);
+  assert.deepEqual(cues({ ...p, rolls: 1 }), [], "whoever's next didn't wait");
+  assert.deepEqual(cues({ ...p, turn: 0, last: null }), [], 'nobody has been yet');
+  const over = { ...p, turn: 26, over: true };
+  assert.deepEqual(cues(over), [['win', 1000 + HOLD_MS]]);
+  assert.equal(resultAt(over), 1000 + HOLD_MS, 'phones say who won when the TV does');
+  assert.deepEqual(cues({ ...p, over: true }), [], 'the host stopped it');
+  assert.equal(resultAt({ ...p, over: true }), 0);
+});
+
+test('High Five knows which dice were thrown', () => {
+  assert.equal(BOXES.length, 13);
+  assert.deepEqual(thrown({ dice: [1, 2, 3, 4, 5], kept: [1, 3] }), [0, 2, 4]);
+  assert.equal(isHighFive([2, 2, 2, 2, 2]), true);
+  assert.equal(isHighFive([2, 2, 2, 2, 3]), false);
+  assert.equal(isHighFive([]), false);
+});
+
+test('High Five knows how long until your turn', () => {
+  const alone = { turn: 4, sides: [{ players: ['a'] }, { players: ['b'] }, { players: ['c'] }] };
+  assert.deepEqual(['b', 'c', 'a'].map((id) => turnsUntil(alone, id)), [0, 1, 2]);
+  // a, d, b, d, c, d, a...
+  const teams = { turn: 1, sides: [{ players: ['a', 'b', 'c'] }, { players: ['d'] }] };
+  assert.deepEqual(['d', 'b', 'c', 'a'].map((id) => turnsUntil(teams, id)), [0, 1, 3, 5]);
+  assert.equal(turnsUntil({ ...alone, turn: 38 }, 'a'), null, "they've had their last");
+});
+
 test('Countdown can be heard turning things over', async () => {
   const { cues } = await import(new URL('countdown/tv.js', folder));
   const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
@@ -95,6 +147,10 @@ test('music only plays while the clock is running', async () => {
   assert.equal(music({ timer: 60, deadline: 1, paused: false }).on, true);
   assert.equal(music({ timer: 60, deadline: null, paused: true }).on, false);
   assert.equal(music({ timer: 0, deadline: null, paused: false }), null, 'turns aren\'t timed');
+  const five = await import(new URL('highfive/tv.js', folder));
+  assert.equal(five.music({ timer: 45, deadline: 1, paused: false }).on, true);
+  assert.equal(five.music({ timer: 45, deadline: null, paused: true }).on, false);
+  assert.equal(five.music({ timer: 0, deadline: null, paused: false }), null, 'turns aren\'t timed');
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
@@ -110,7 +166,7 @@ test('tunes that end with the clock fill it exactly, at close to their own speed
 
 test('every note in every tune can be played, in its own part and under the winner', async () => {
   const winner = 10 ** (SOUNDS.win.level / 20);
-  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'crosstiles', 'sketchit', 'tileheist'].map(tuneOf))]) {
+  for (const tune of [lobbyTune, ...await Promise.all(['countdown', 'crosstiles', 'highfive', 'sketchit', 'tileheist'].map(tuneOf))]) {
     for (const [name, { beats: long, lines }] of Object.entries(tune.parts)) {
       for (const line of lines) {
         for (const [at, note] of hits(line, long)) {

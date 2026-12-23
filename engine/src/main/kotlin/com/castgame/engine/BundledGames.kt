@@ -3,6 +3,7 @@ package com.castgame.engine
 import com.castgame.engine.countdown.BundledConundrums
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
+import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -20,6 +21,7 @@ object BundledGames {
             SketchIt(BundledSketchWords.load()),
             TileHeist(words),
             Countdown(words, definitions, BundledConundrums.load()),
+            HighFive(),
         )
     }
 }

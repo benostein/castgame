@@ -29,8 +29,8 @@
       at('right:26px; top:612px', phone(on(s, { tall: 480, ...s.phone }), { width: 316 })),
     ].join(''),
 
-    // The games, off the shelf in the app.
-    games: (s) => at('left:36px; top:266px', bit(s, s.games, { width: 468 })),
+    // The games, off the shelf in the app. Narrow enough for three rows of them.
+    games: (s) => at('left:88px; top:236px', bit(s, s.games, { width: 364 })),
 
     // Just the phone, as big as it goes.
     phone: (s) => at('left:32px; top:216px', phone(on(s, { tall: 690, ...s.phone }), { width: 476 })),

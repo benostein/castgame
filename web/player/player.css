@@ -51,6 +51,9 @@ button.primary:disabled { background: var(--button, var(--surface-2)); color: va
 /* Looks disabled, but can still be tapped to hear why. */
 button[aria-disabled="true"] { background: var(--button, var(--surface-2)); color: var(--text-3); cursor: default; }
 button.quiet { background: none; color: var(--text-2); min-height: 44px; padding: 0 12px; font-size: 14px; }
+/* For screen readers only */
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* A two-tap button waiting for its second tap. */
 button.armed:not(.primary) { color: var(--danger); }
 
