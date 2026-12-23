@@ -19,7 +19,7 @@
 
 import { fill, h, hostNow } from '../shared/client.js';
 import { createMusic, createSounds } from '../shared/speaker.js';
-import { lastGameLine, winsTag } from '../shared/ui.js';
+import { getReady, lastGameLine, winsTag } from '../shared/ui.js';
 import lobbyTune from './tune.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
@@ -328,6 +328,7 @@ function renderRoom() {
   // Who's in and who's sitting out only means something once a game is picked.
   renderChips(room.players, room.phase === 'setup');
   show('lobby');
+  if (picked) getReady(picked.id, 'tv');
 }
 
 /** The game on now. Changes when the same game is played again, so each one starts clean. */

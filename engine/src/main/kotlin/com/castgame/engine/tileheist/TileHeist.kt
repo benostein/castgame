@@ -67,6 +67,8 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
     override fun restore(snapshot: String, rng: Random): GameSession =
         TileHeistSession(Json.decodeFromString(TileHeistState.serializer(), snapshot), words)
 
+    override fun prepare() = words.prepare()
+
     companion object {
         /** Seconds to play for. */
         val TIME = GameOption("time", "Time", 180, 120 to "2 min", 180 to "3 min", 300 to "5 min")

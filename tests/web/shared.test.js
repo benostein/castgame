@@ -36,6 +36,19 @@ test('simplifying a line keeps its shape and drops the rest', () => {
   assert.deepEqual(simplify([[0, 0], [5, 8], [10, 0]], 1), [[0, 0], [5, 8], [10, 0]]);
 });
 
+test('the player page asks for all its scripts up front', () => {
+  const page = new URL('../../web/player/index.html', import.meta.url);
+  const asked = [...readFileSync(page, 'utf8').matchAll(/rel="modulepreload" href="(.+?)"/g)].map(([, href]) => new URL(href, page).href);
+  const needed = new Set();
+  const follow = ({ href }) => {
+    if (needed.has(href)) return;
+    needed.add(href);
+    for (const [, from] of readFileSync(new URL(href), 'utf8').matchAll(/^(?:import|export)[^;]*? from '(\..+?)'/gm)) follow(new URL(from, href));
+  };
+  follow(new URL('player.js', page));
+  assert.deepEqual(asked.sort(), [...needed].sort());
+});
+
 test('no text on the TV is too small to read from the sofa', () => {
   const web = new URL('../../web/', import.meta.url);
   const games = readdirSync(new URL('games/', web)).map((id) => `games/${id}/${id}.css`);

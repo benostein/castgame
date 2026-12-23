@@ -40,6 +40,12 @@ interface GameDefinition {
     ): GameSession
 
     fun restore(snapshot: String, rng: Random): GameSession
+
+    /**
+     * Gets anything that's slow to read out of the way, like the word list. The app calls it in the background
+     * once the room is open. A game that starts before then just waits for it.
+     */
+    fun prepare() {}
 }
 
 /**

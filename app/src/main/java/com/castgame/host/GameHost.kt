@@ -49,7 +49,7 @@ data class Hosting(
 
 /**
  * Runs the game server on this phone while a room is open. The room is saved to app storage
- * every time it changes, so a game survives the app being closed: [start] picks it back up.
+ * as it changes, so a game survives the app being closed: [start] picks it back up.
  */
 class GameHost private constructor(context: Context) {
 
@@ -59,7 +59,7 @@ class GameHost private constructor(context: Context) {
     private val saved = File(app.filesDir, "room.json")
     @Volatile private var server: GameServer? = null
     private var serverJob: Job? = null
-    /** Kept once loaded, as reading the word lists takes a moment. */
+    /** Kept once loaded, with the word lists they've read. */
     private var games: List<GameDefinition>? = null
 
     private val _hosting = MutableStateFlow<Hosting?>(null)
@@ -188,6 +188,8 @@ class GameHost private constructor(context: Context) {
                     app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
                     HostService.start(app)
                     publish()
+                    // The shelf doesn't need the word lists, so opening the app doesn't wait for them.
+                    scope.launch { runCatching { games?.forEach { it.prepare() } }.onFailure { Log.e(TAG, "Couldn't get the games ready", it) } }
                 } catch (e: Exception) {
                     Log.e(TAG, "Couldn't start hosting", e)
                     _failed.value = true

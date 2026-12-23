@@ -3,19 +3,29 @@ package com.castgame.engine.words
 /** Says whether a word (upper case, A-Z) may be played. */
 fun interface WordList {
     operator fun contains(word: String): Boolean
+
+    /** Reads the list, if it hasn't been yet, so the first word isn't kept waiting for it. */
+    fun prepare() {}
 }
 
 /** A one-line meaning for a word (upper case), if there is one. */
 fun interface Definitions {
     fun define(word: String): String?
+
+    /** The same as [WordList.prepare]. */
+    fun prepare() {}
 }
 
 /**
  * The word list in order, so it can be searched as well as looked up in: each letter added to a
- * prefix narrows the run of words that could still follow.
+ * prefix narrows the run of words that could still follow. [read] is only called once a word is wanted.
  */
-class Lexicon(words: Collection<String>) : WordList {
-    private val sorted: Array<String> = words.toTypedArray().apply { sort() }
+class Lexicon(read: () -> Collection<String>) : WordList {
+    constructor(words: Collection<String>) : this({ words })
+
+    private val sorted: Array<String> by lazy { read().toTypedArray().apply { sort() } }
+
+    override fun prepare() { sorted }
 
     val size: Int get() = sorted.size
 

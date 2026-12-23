@@ -18,7 +18,7 @@ const root = join(here, '..'); // the slides show the pages in web/, so serve th
 const out = join(here, 'out');
 const PORT = 4321;
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 
 /** The player and TV pages as they are, except that they get their state from feed.js and don't wait for Google's Cast script. */
 const fed = (html) => html
