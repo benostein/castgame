@@ -43,16 +43,16 @@ internal class DevServer(webDir: File, private val saved: File, private val seat
         server.joinUrl = "http://${lanAddress() ?: "localhost"}:${server.port}${server.joinPath}"
     }
 
-    fun stop() {
+    fun stop(ended: Boolean = false) {
         tools.release()
-        runBlocking { server.stop() }
+        runBlocking { server.stop(ended) }
     }
 
     /** The same address with a new room. Real phones have to scan the new code. */
     @Synchronized
     fun startFreshRoom() {
         val port = server.port
-        stop()
+        stop(ended = true)
         saved.delete()
         seats.delete()
         server = newServer()

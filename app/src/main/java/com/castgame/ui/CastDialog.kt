@@ -210,13 +210,6 @@ private fun DeviceRow(route: MediaRouter.RouteInfo, onClick: () -> Unit) {
 /** The TV's name, its volume, what it plays, and a way to stop casting. */
 @Composable
 private fun CastControlsSheet(deviceName: String, cast: CastController, onDismiss: () -> Unit) {
-    val volume by cast.volume.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val host = remember { GameHost.get(context) }
-    val audio by host.audio.collectAsStateWithLifecycle()
-    // While dragging, follow the finger rather than the TV's (slightly behind) reports.
-    var dragging by remember { mutableStateOf<Float?>(null) }
-
     CastSheetFrame(onDismiss) { close ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_cast_connected), contentDescription = null, tint = Accent, modifier = Modifier.size(28.dp))
@@ -232,21 +225,7 @@ private fun CastControlsSheet(deviceName: String, cast: CastController, onDismis
                 Text("Casting", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
-            Icon(painterResource(R.drawable.ic_volume), contentDescription = "TV volume", tint = Color.White)
-            CastSlider(
-                value = dragging ?: volume,
-                onValueChange = {
-                    dragging = it
-                    cast.setVolume(it)
-                },
-                onValueChangeFinished = { dragging = null },
-                modifier = Modifier.weight(1f).padding(start = 16.dp),
-            )
-        }
-        // The same two are in the menu over a game (renderMenu in player.js).
-        SwitchRow("Music", audio.music, Modifier.padding(top = 12.dp)) { host.setAudio(audio.copy(music = it)) }
-        SwitchRow("Sound effects", audio.sounds) { host.setAudio(audio.copy(sounds = it)) }
+        SoundControls(cast)
         Button(
             onClick = { close { cast.stop() } },
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
@@ -256,6 +235,41 @@ private fun CastControlsSheet(deviceName: String, cast: CastController, onDismis
             Text("Stop casting", style = MaterialTheme.typography.labelLarge)
         }
     }
+}
+
+/** Just the sound, for the menu over a game, where stopping casting is a button of its own. */
+@Composable
+internal fun SoundSheet(cast: CastController, onDismiss: () -> Unit) {
+    CastSheetFrame(onDismiss) {
+        Text("Sound", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
+        SoundControls(cast)
+    }
+}
+
+/** The TV's volume, and whether it plays music and sound effects. */
+@Composable
+private fun SoundControls(cast: CastController) {
+    val volume by cast.volume.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val host = remember { GameHost.get(context) }
+    val audio by host.audio.collectAsStateWithLifecycle()
+    // While dragging, follow the finger rather than the TV's (slightly behind) reports.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 24.dp)) {
+        Icon(painterResource(R.drawable.ic_volume), contentDescription = "TV volume", tint = Color.White)
+        CastSlider(
+            value = dragging ?: volume,
+            onValueChange = {
+                dragging = it
+                cast.setVolume(it)
+            },
+            onValueChangeFinished = { dragging = null },
+            modifier = Modifier.weight(1f).padding(start = 16.dp),
+        )
+    }
+    SwitchRow("Music", audio.music, Modifier.padding(top = 12.dp)) { host.setAudio(audio.copy(music = it)) }
+    SwitchRow("Sound effects", audio.sounds) { host.setAudio(audio.copy(sounds = it)) }
 }
 
 /** The whole row is the switch, so it's an easy tap. */

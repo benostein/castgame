@@ -22,6 +22,9 @@ export const status = () => current;
 
 export const ready = () => bridge?.ready();
 export const cast = () => bridge?.cast();
+/** The TV's volume, and whether it plays music and sound effects. */
+export const sound = () => bridge?.sound();
+export const stopCasting = () => bridge?.stopCasting();
 export const invite = () => bridge?.invite();
 export const about = () => bridge?.about();
 export const stopHosting = () => bridge?.stop();

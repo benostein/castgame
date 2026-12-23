@@ -159,7 +159,7 @@ const closeRename = () => { renaming = false; render(); };
 function showRename() {
   renaming = true;
   showNameForm('rename', {
-    value: me().name,
+    value: unnamed() ? '' : me().name,
     submit: 'Save',
     onSubmit: (name) => {
       if (name === me().name) return closeRename();
@@ -185,6 +185,8 @@ function pickGame(id) {
 }
 
 const me = () => state.room.players.find((p) => p.id === state.you);
+/** The host hasn't said who they are yet. Others see "The host", which is odd to read about yourself. */
+const unnamed = () => host.inApp && !rememberedName();
 const hostPlayer = () => state.room.players.find((p) => p.host);
 const picked = () => state.room.games.find((g) => g.id === state.room.game);
 /** How many can play, as on a board game's box: a people icon and "2-4". Read out in full. */
@@ -206,7 +208,7 @@ function playerList(extra, row) {
     const custom = row?.(p) || {};
     return h(`li.seat-${p.colour}${p.connected ? '' : '.away'}${fresh ? '.new' : ''}${custom.cls || ''}`, custom.attrs,
       h('span.dot'),
-      h('span.name', p.name),
+      h('span.name', p.id === state.you && unnamed() ? 'You' : p.name),
       winsTag(p),
       p.host && h('span.host', { title: 'Host', 'aria-label': 'Host', role: 'img' }, icon('crown')),
       p.id === state.you && h('button.rename', {
@@ -228,12 +230,14 @@ function gameIcon(id) {
   return icons.get(id);
 }
 
+const canCast = () => host.inApp && host.status().tv !== 'none';
+
 const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'), castButton());
 
-/** In the corner of every screen the host sees, as in any app that casts. */
+/** In the corner of every screen the host sees, as in any app that casts. During a game it's in the menu. */
 function castButton() {
   const { tv } = host.status();
-  if (!host.inApp || tv === 'none') return null;
+  if (!canCast()) return null;
   const label = { off: 'Cast to a TV', connecting: 'Connecting to the TV', on: 'Casting' }[tv];
   return h(`button.cast.${tv}`, { 'aria-label': label, onclick: host.cast }, icon('cast'));
 }
@@ -339,11 +343,14 @@ function renderRoom() {
     })),
     last && h('p.hint.last-game', last),
     host.inApp && h('div.small-print',
-      room.players.length > 1 && h('button.quiet', { onclick: host.stopHosting }, 'Stop hosting'),
+      hasSomethingToStop() && h('button.quiet', { onclick: host.stopHosting }, 'Stop hosting'),
       h('button.quiet', { onclick: host.about }, 'About CastGame')),
     step,
   );
 }
+
+/** Stopping lets the TV go and clears the room, so it's only there when there's one or the other to do. */
+const hasSomethingToStop = () => state.room.players.length > 1 || me().wins > 0 || ['connecting', 'on'].includes(host.status().tv);
 
 /** A game is picked: the host sets it up and says who's playing. */
 function renderSetup() {
@@ -496,24 +503,25 @@ function renderAroundGame() {
   const isHost = me().host;
   if (!chrome.firstChild) {
     chrome.append(h('span.title', picked().name),
-      h('button.skip', { hidden: true, onclick: () => client.send({ t: 'skip', id: state.room.waitingOn }) }),
       h('span.corner'),
       h('button.more', { 'aria-label': 'Game menu', 'aria-haspopup': 'dialog', onclick: openMenu }, icon('more')));
   }
-  const [, skip, corner, more] = chrome.children;
+  const [, corner, more] = chrome.children;
   // Only when they'd be different: a game can update many times a second, and a button that's
   // replaced under a finger never hears the tap.
   const { tv, code } = host.status();
   const shows = `${tv}/${code}/${over}`;
   if (corner.dataset.shows !== shows) {
     corner.dataset.shows = shows;
-    fill(corner, inviteButton(over), castButton());
+    // During a game casting is in the menu, which goes once it's over.
+    fill(corner, inviteButton(over), over && castButton());
   }
-  // Their phone has dropped and the game's stuck on them, so this is out here rather than in the menu.
-  const gone = !over && isHost && heldUpBy();
-  skip.hidden = !gone || gone.connected;
-  if (!skip.hidden) skip.textContent = `Skip ${gone.name}`;
   more.hidden = !isHost || over;
+  // Their phone has dropped and the game's stuck on them: skipping them is in the menu, so it says to look.
+  const stuck = heldUpBy();
+  const gone = !more.hidden && stuck && !stuck.connected;
+  more.classList.toggle('look', Boolean(gone));
+  more.setAttribute('aria-label', gone ? `Game menu. ${stuck.name} is away` : 'Game menu');
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
   // Some games let the TV finish first, so what's next doesn't say it's over before the result does.
   clearTimeout(afterwards);
@@ -605,7 +613,7 @@ for (const type of ['touchend', 'touchcancel']) {
   });
 }
 
-/** The host's menu: move on without whoever it's waiting for, what the TV plays, or stop here. */
+/** The host's menu: moving on without whoever it's waiting for, inviting people, the TV and how it sounds, or stopping here. */
 function openMenu(e) {
   menuShows = '';
   openSheet(renderMenu, e.currentTarget);
@@ -614,23 +622,29 @@ function openMenu(e) {
 function renderMenu() {
   const { room } = state;
   const stuck = heldUpBy();
-  const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}`;
+  const { tv } = host.status();
+  const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}/${tv}`;
   // These slide over where they are, and keep the focus.
   for (const el of sheet.querySelectorAll('.switch')) el.setAttribute('aria-checked', String(state[el.dataset.plays] !== false));
   if (key === menuShows) return;
   menuShows = key;
   const act = (msg) => instead(() => client.send(msg));
-  // On the TV, so the menu stays up: they'll hear whether it's what they wanted.
+  // In the app these are in its own sheet, with the TV's volume. A browser can't have that, so they're here.
+  // The menu stays up: they'll hear whether it's what they wanted.
   const toggle = (plays, label) => h('button.switch', {
     role: 'switch', 'aria-checked': String(state[plays] !== false), 'data-plays': plays,
     onclick: () => client.send({ t: 'audio', [plays]: state[plays] === false }),
   }, label, h('span.track'));
   fillSheet(picked().name,
+    !host.inApp && h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
-    h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
-    h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
-    h('button.quiet', { onclick: closeSheet }, 'Keep playing'));
+    ...(!canCast() ? []
+      : tv === 'on' ? [
+        h('button', { onclick: instead(host.sound) }, 'Sound'),
+        h('button', { onclick: instead(host.stopCasting) }, 'Stop casting'),
+      ] : [h('button', { onclick: instead(host.cast) }, tv === 'off' ? 'Cast to a TV' : 'Connecting to the TV')]),
+    h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'));
 }
 
 sheet.addEventListener('click', (e) => { if (e.target === sheet) putAway(); });

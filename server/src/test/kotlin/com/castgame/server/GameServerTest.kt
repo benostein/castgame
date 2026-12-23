@@ -259,23 +259,39 @@ class GameServerTest {
         Unit
     }
 
+    /** Nobody's left waiting for a room that won't be back, and the code for it doesn't get them into the next. */
     @Test
-    fun pickingSomethingElseKeepsTheRoomAndItsPeople() = runBlocking {
+    fun endingARoomTellsEveryoneItIsOver() = runBlocking {
         val first = server()
-        val host = join(first, "Ben", host = true)
+        join(first, "Ben", host = true)
         val guest = join(first, "Ann")
-        host.socket.send(Frame.Text(PICK))
-        host.socket.send(Frame.Text("""{"t":"start"}"""))
-        guest.socket.state { it.phase() == "game" }
-        first.stop()
+        first.stop(ended = true)
+        assertTrue(guest.socket.next("refused").getValue("reason").jsonPrimitive.content.startsWith("The host has stopped."))
+        assertEquals(GameServer.IDLE, first.tv.value)
+        store.clear()
 
         val second = server()
-        second.backToShelf()
-        assertFalse(second.gameInProgress)
-        assertEquals(first.joinPath, second.joinPath)
-        val back = join(second, "", secret = guest.secret)
-        assertEquals(guest.id, back.id)
-        assertEquals("room", back.socket.state { true }.phase())
+        assertTrue(second.unused)
+        assertNotEquals(first.joinPath, second.joinPath)
+        val late = open(second, first.joinPath)
+        late.send(Frame.Text("""{"t":"join","name":"Ann","secret":"${guest.secret}"}"""))
+        late.next("refused")
+        Unit
+    }
+
+    /** Someone whose phone has gone to sleep would still lose their place. */
+    @Test
+    fun someoneAwayStillCountsAsOthers() = runBlocking {
+        val server = server()
+        join(server, "Ben", host = true)
+        assertFalse(server.others.value)
+        val guest = join(server, "Ann")
+        withTimeout(5_000) { server.company.first { it } }
+        guest.socket.close()
+        withTimeout(5_000) { server.company.first { !it } }
+        assertTrue(server.others.value)
+        server.stop()
+        assertTrue(server().others.value)
     }
 
     /** With everyone drawing at once, saving each line would keep a phone busy. */
