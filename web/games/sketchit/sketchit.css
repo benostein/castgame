@@ -34,7 +34,7 @@
   white-space: nowrap;
   animation: si-pop 400ms var(--ease-out);
 }
-.si-chip .dot, .si-tv-score .dot {
+.si-chip .dot {
   border-radius: 50%;
   background: var(--seat);
   flex: none;
@@ -48,7 +48,7 @@
   to { transform: none; opacity: 1; }
 }
 @keyframes si-rise {
-  from { transform: translateY(2vh); opacity: 0; }
+  from { transform: translateY(-2vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
@@ -110,9 +110,6 @@
 /* ---------- TV ---------- */
 
 .si-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-
-.si-tv-layout { display: flex; height: 100%; padding: 5vh; }
-.si-tv-left { position: relative; flex: none; width: 90vh; height: 90vh; }
 .si-tv-canvas { width: 100%; height: 100%; }
 .si-tv .sk-page { border-radius: 2.4vh; }
 .si-tv-note {
@@ -122,44 +119,29 @@
   width: 100%;
   transform: translateY(-50%);
   text-align: center;
-  font-size: 4vh;
+  font-size: var(--tv-text);
   font-weight: 500;
   color: #6b6760;
 }
 
-.si-tv-side { flex: 1; min-width: 0; margin-left: 5vh; display: flex; flex-direction: column; }
-.si-tv-head { flex: none; }
-.si-tv-who { font-size: 4.6vh; font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.si-tv-who .name { color: var(--seat); }
-.si-tv-progress { margin-top: 0.8vh; font-size: 2.4vh; color: var(--text-2); }
+/* As tall for the reveal as for the drawing, so the scores stay where they are. */
+.si-tv-top { min-height: 34vh; }
+.si-tv-guessing { margin: -1.4vh 0 2.6vh; font-size: var(--tv-text); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-tv-guessing:empty { display: none; }
+.si-tv-word { height: 9vh; margin-bottom: 2vh; display: flex; align-items: center; white-space: nowrap; }
+.si-tv-word .si-blanks { flex-wrap: nowrap; justify-content: flex-start; }
+.si-tv-word .si-slot { flex: none; margin: 0 0.06em; }
+.si-tv-word .si-mark, .si-tv-word .si-gap { flex: none; }
+.si-tv-word.reveal { display: block; height: auto; }
+.si-tv-word .si-label { font-size: var(--tv-small); }
+.si-tv-word .si-answer { margin: 0.4vh 0 0.8vh; color: var(--accent-soft); animation: si-pop 500ms var(--ease-out); transform-origin: 0 50%; }
+.si-tv-got { font-size: var(--tv-text); }
 
-.si-tv-word { flex: none; margin-top: 4vh; min-height: 13vh; font-size: 6vh; }
-.si-tv-word .si-blanks { justify-content: flex-start; }
-.si-tv-word .si-slot { margin: 0 0.06em; }
-.si-tv-word .si-count { font-size: 2.4vh; margin-top: 1.2vh; text-align: left; }
-.si-tv-word.reveal .si-label { font-size: 2.6vh; }
-.si-tv-word.reveal .si-answer { font-size: 7.5vh; margin-top: 0.6vh; color: var(--accent-soft); animation: si-pop 500ms var(--ease-out); }
-
-.si-tv-clock { margin-top: 3vh; font-size: 4.4vh; transition: opacity 300ms ease-out; }
-.si-tv-clock.off { opacity: 0; }
-.si-tv-guesses { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 2vh 0; }
-.si-tv-guesses .si-chips { justify-content: flex-start; margin-bottom: 1vh; }
-.si-tv-guesses .si-chip { font-size: 2.6vh; padding: 0.8vh 2vh 0.8vh 1.6vh; margin: 0 1.2vh 1.2vh 0; }
-.si-tv-guesses .si-chip .dot { width: 1.6vh; height: 1.6vh; margin-right: 1.2vh; }
-.si-tv-guesses .si-guess-line { font-size: 2.8vh; line-height: 1.5; animation: si-rise 300ms var(--ease-out); }
-.si-tv-guesses .si-guess-line b { color: var(--seat); }
-.si-tv-guesses .si-shout { font-size: 3.6vh; font-weight: 500; color: var(--accent-soft); }
-.si-tv-guesses .si-hint { font-size: 2.8vh; }
-
-.si-tv-scores { flex: none; display: flex; flex-direction: column; }
-.si-tv-score { display: flex; align-items: center; padding: 0.9vh 0; font-size: 3vh; border-top: 1px solid var(--line); }
-.si-tv-score .dot { width: 1.6vh; height: 1.6vh; margin-right: 1.6vh; }
-.si-tv-score .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.si-tv-score.drawing .name { color: var(--seat); }
-.si-tv-score.away .name { color: var(--text-3); }
-.si-tv-score .gain { margin-left: 1.6vh; font-size: 2.4vh; font-weight: 600; color: var(--good); }
-.si-tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.si-tv .tv-score .note { color: var(--good); }
+.si-tv .si-guess-line { animation: si-rise 300ms var(--ease-out); }
+.si-tv .si-guess-line b { color: var(--seat); }
+.si-tv .si-shout { display: block; min-height: 0; font-size: var(--tv-text); font-weight: 500; color: var(--accent-soft); }
 
 @media (prefers-reduced-motion: reduce) {
-  .si-slot.fresh, .si-chip, .si-got, .si-tv-guesses .si-guess-line, .si-tv-word.reveal .si-answer { animation: none; }
+  .si-slot.fresh, .si-chip, .si-got, .si-tv .si-guess-line, .si-tv-word .si-answer { animation: none; }
 }

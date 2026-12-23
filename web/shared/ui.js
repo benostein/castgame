@@ -121,6 +121,58 @@ export function podium(state, entries) {
   ];
 }
 
+// The rows beside a board, in vh. Eight people take up a bit over half the screen, which leaves a game
+// the rest. Up to five get as much room as they'd want.
+const SCORES_MOST = 46;
+const SCORE_ROW_MOST = 8.4;
+
+/**
+ * Everyone's scores on the TV, beside a board. Rows are built once per line-up and then moved, so they
+ * slide when someone overtakes. `update` takes them in the order to show them:
+ *   ids     whose row it is: one person, or a team
+ *   score
+ *   note    something short after the name, like what they just got
+ *   active  it's their turn
+ *   got     a tick where the dot was
+ *   won     they've won the game
+ */
+export function createScoreRows() {
+  const el = h('div.tv-scores');
+  const rows = new Map();   // the people in it -> its element
+  const keyOf = (ids) => ids.join('+');
+  let lineUp = '';
+  return {
+    el,
+    row: (ids) => rows.get(keyOf(ids)),
+    update(state, entries) {
+      const key = entries.map((entry) => keyOf(entry.ids)).sort().join();
+      if (key !== lineUp) {
+        lineUp = key;
+        rows.clear();
+        for (const { ids } of entries) {
+          rows.set(keyOf(ids), h('div', h('span.dot'), icon('check'), h('span.name'), h('span.won'), h('span.note'), h('span.points')));
+        }
+        fill(el, [...rows.values()]);
+      }
+      const pitch = Math.min(SCORE_ROW_MOST, SCORES_MOST / entries.length);
+      el.style.height = `${pitch * entries.length}vh`;
+      entries.forEach(({ ids, score, note = '', active, got, won }, place) => {
+        const row = rows.get(keyOf(ids));
+        const away = ids.every((id) => playerOf(state, id).connected === false);
+        row.className = `tv-score seat-${teamColour(state, ids)}${active ? ' active' : ''}${got ? ' got' : ''}${won ? ' won' : ''}${away ? ' away' : ''}`;
+        row.style.height = `${pitch * 0.88}vh`;
+        row.style.transform = `translateY(${place * pitch}vh)`;
+        const [, , name, wins, extra, total] = row.children;
+        name.textContent = teamName(state, ids);
+        // A team is one row for several people, so there's no one count to show.
+        fill(wins, state.public.over && ids.length === 1 && winsTag(playerOf(state, ids[0])));
+        extra.textContent = note;
+        total.textContent = points(score);
+      });
+    },
+  };
+}
+
 /** What someone who isn't in this game is told. */
 export function watchingLine(state) {
   const self = state.room.players.find((p) => p.id === state.you);
@@ -188,15 +240,22 @@ export function createWarning() {
   };
 }
 
-/** The time left on the TV, over a bar that empties. It's as big as the font size it's given. */
-export function createClockBar(cls) {
+/**
+ * The time left on the TV, over a bar that empties. `note` goes at the other end of the line, for how
+ * far through the game is. It's on its own when nothing's `timed`.
+ */
+export function createClockBar() {
   const time = h('div.time');
+  const aside = h('div.note');
   const left = h('div.left');
-  const el = h(`div.clock-bar.${cls}`, time, h('div.bar', left));
+  const el = h('div.clock-bar', h('div.line', time, aside), h('div.bar', left));
   return {
     el,
-    show(state, { matters = true } = {}) {
+    show(state, { matters = true, timed = true, note = '' } = {}) {
       const p = state.public;
+      el.classList.toggle('untimed', !timed);
+      aside.textContent = note;
+      if (!timed) return;
       if (p.paused) time.textContent = 'Paused';
       if (!p.deadline) return;
       const seconds = secondsLeft(p.deadline, state.clockOffset);

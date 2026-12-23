@@ -1,6 +1,6 @@
 // Run with: node --test "tests/web/*.test.js"
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { work } from '../../web/games/countdown/sums.js';
 import { formatTime, secondsLeft } from '../../web/shared/client.js';
@@ -30,6 +30,18 @@ test('strokes are sent the way the engine reads them', () => {
 test('simplifying a line keeps its shape and drops the rest', () => {
   assert.deepEqual(simplify([[0, 0], [5, 0], [10, 0]], 1), [[0, 0], [10, 0]]);
   assert.deepEqual(simplify([[0, 0], [5, 8], [10, 0]], 1), [[0, 0], [5, 8], [10, 0]]);
+});
+
+test('no text on the TV is too small to read from the sofa', () => {
+  const web = new URL('../../web/', import.meta.url);
+  const games = readdirSync(new URL('games/', web)).map((id) => `games/${id}/${id}.css`);
+  const css = Object.fromEntries(['tv/tv.css', ...games].map((file) => [file, readFileSync(new URL(file, web), 'utf8')]));
+  const smallest = Number(css['tv/tv.css'].match(/--tv-small: ([\d.]+)vh/)[1]);
+  assert.ok(smallest >= 3.4);
+  // Only the TV is sized in vh.
+  for (const [file, text] of Object.entries(css)) {
+    for (const [rule, size] of text.matchAll(/(?:font-size|--tv-\w+): ([\d.]+)vh/g)) assert.ok(Number(size) >= smallest, `${rule} in ${file}`);
+  }
 });
 
 test('names and results read as sentences', () => {
