@@ -12,7 +12,7 @@ const PREMIUM_CLASS = { d: 'dl', t: 'tl', D: 'dw', T: 'tw', '*': 'start' };
  * extras: { pending: [{r, c, letter, blank}], cursor: {r, c, down} | null, seat: colour index of the last mover }
  */
 export function createBoard(onCell) {
-  const el = h('div.board');
+  const el = h('div.board', { 'data-printed': '' });
   let cells = null;
   let shown = [];   // per square: { tile: 'A' | 'a' (blank) | '', kind: 'set' | 'last' | 'pending' }
   let size = 0;

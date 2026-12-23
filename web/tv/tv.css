@@ -1,6 +1,17 @@
 /* TV shell: splash, lobby with the join code, and the stage a game draws on.
    Sized in vh so it looks the same on 720p and 1080p Chromecasts. */
 
+/* Every size of text on the TV, so it's the same in each game and can be read from the sofa. Nothing is
+   smaller than --tv-small, except what's printed on a board. Things there's only one of, like
+   Countdown's target, can be bigger. */
+:root {
+  --tv-small: 3.4vh;    /* what you can do without: how far through it is, what a word means */
+  --tv-text: 3.8vh;     /* names, guesses, notes */
+  --tv-heading: 5.6vh;  /* what's going on */
+  --tv-title: 6.4vh;    /* how it went */
+  --tv-clock: 8vh;
+}
+
 html, body { overflow: hidden; }
 
 #game, #lobby, #splash {
@@ -22,7 +33,7 @@ html, body { overflow: hidden; }
 }
 #splash .logo { width: 14.8vh; height: 14.8vh; }
 #splash .title { margin-top: 3vh; font-size: 5.2vh; font-weight: 500; letter-spacing: -0.01em; }
-#splash .hint { margin-top: 1vh; font-size: 2.4vh; color: #8f8f8f; }
+#splash .hint { margin-top: 1vh; font-size: var(--tv-small); color: #8f8f8f; }
 
 #lobby {
   display: grid;
@@ -37,14 +48,14 @@ html, body { overflow: hidden; }
 .qr-card.empty { visibility: hidden; }
 
 .lobby-side { min-width: 0; }
-.brand { display: flex; align-items: center; gap: 1.6vh; font-size: 3vh; font-weight: 500; color: var(--text-2); }
+.brand { display: flex; align-items: center; gap: 1.6vh; font-size: var(--tv-small); font-weight: 500; color: var(--text-2); }
 .brand .logo { width: 5vh; height: 5vh; }
 .lobby-side h1 { margin: 4vh 0 0; font-size: 7vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
-.lobby-side p { margin: 2vh 0 0; font-size: 3vh; color: var(--text-2); max-width: 30em; white-space: pre-line; }
-.lobby-side #lobby-last { margin-top: 1.4vh; font-size: 2.8vh; }
+.lobby-side p { margin: 2vh 0 0; font-size: var(--tv-small); color: var(--text-2); max-width: 30em; white-space: pre-line; }
+.lobby-side #lobby-last { margin-top: 1.4vh; }
 .lobby-side #lobby-last:empty { display: none; }
 /* Tall enough for the icon from the start, so picking a game doesn't move anything. */
-#lobby-next { display: flex; align-items: center; margin-top: 3vh; font-size: 3.4vh; font-weight: 500; height: 10vh; }
+#lobby-next { display: flex; align-items: center; margin-top: 3vh; font-size: var(--tv-text); font-weight: 500; height: 10vh; }
 #lobby-next img { width: 10vh; height: 10vh; margin-right: 2.4vh; border-radius: 2.4vh; }
 
 #lobby-players { margin-top: 5vh; display: flex; flex-wrap: wrap; min-height: 8.6vh; }
@@ -55,7 +66,7 @@ html, body { overflow: hidden; }
   background: var(--surface-2);
   border-radius: 999px;
   padding: 1.4vh 2.6vh 1.4vh 2vh;
-  font-size: 3.2vh;
+  font-size: var(--tv-small);
   transition: color 200ms ease-out, opacity 200ms ease-out;
   animation: chip-in 500ms var(--ease-out);
 }
@@ -90,11 +101,11 @@ html, body { overflow: hidden; }
 }
 #invite.up { visibility: visible; transform: none; transition: transform 700ms var(--ease-out), visibility 0s; }
 #invite .qr-card { width: 58vh; height: 58vh; }
-#invite h2 { margin: 3vh 0 0; font-size: 5.6vh; font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
-#invite p { margin: 1.2vh 0 0; font-size: 2.8vh; color: var(--text-2); white-space: pre-line; }
+#invite h2 { margin: 2.4vh 0 0; font-size: var(--tv-heading); font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
+#invite p { margin: 1.2vh 0 0; font-size: var(--tv-small); color: var(--text-2); white-space: pre-line; }
 /* One line, with the latest first: whoever doesn't fit has had their moment. */
-#invite .arrived { display: flex; flex-wrap: wrap; height: 7vh; margin-top: 2vh; overflow: hidden; }
-#invite .chip { background: var(--surface-3); font-size: 2.8vh; padding: 1vh 2.2vh 1vh 1.8vh; }
+#invite .arrived { display: flex; flex-wrap: wrap; height: 7vh; margin-top: 1.4vh; overflow: hidden; }
+#invite .chip { background: var(--surface-3); padding: 1vh 2.2vh 1vh 1.8vh; }
 #invite > * { opacity: 0; transform: translateY(3vh); transition: opacity 0s linear 450ms, transform 0s linear 450ms; }
 #invite.up > * { opacity: 1; transform: none; transition: opacity 400ms ease-out, transform 700ms var(--ease-out); }
 #invite.up > .qr-card { transition-delay: 100ms; }
@@ -102,6 +113,9 @@ html, body { overflow: hidden; }
 #invite.up > p { transition-delay: 240ms; }
 
 /* ---------- Pieces games share (ui.js) ---------- */
+
+/* Elsewhere it goes by the size of the name it's next to, which would be too small here. */
+.wins { font-size: var(--tv-small); }
 
 /* Who won and everyone's scores. Eight people fit, even with a long title. */
 .final { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -114,21 +128,65 @@ html, body { overflow: hidden; }
 .podium .wins { margin-left: 2.2vh; }
 .podium .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* The time left over a bar that empties. The game sets the font size. */
-.clock-bar { flex: none; }
-.clock-bar .time { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+/* A square board on the left, and beside it a heading, the clock, the scores and the latest news, in
+   that order. Some TVs cut off the edges of the picture, so nothing sits within 5% of them. */
+.tv-split { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; padding: 5vh 5vw; }
+.tv-board { position: relative; flex: none; width: 90vh; height: 90vh; }
+.tv-side { flex: 1; min-width: 0; margin-left: 5vh; display: flex; flex-direction: column; }
+.tv-side > * { flex: none; }
+
+/* "Ann is drawing". A long name gives way to the rest of it. */
+.tv-heading { display: flex; margin-bottom: 2.6vh; font-size: var(--tv-heading); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; white-space: pre; }
+.tv-heading .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--seat); }
+.tv-heading.over { display: block; font-size: var(--tv-title); letter-spacing: -0.02em; white-space: normal; }
+
+/* The time left over a bar that empties. */
+.clock-bar { margin-bottom: 3vh; }
+.clock-bar .line { display: flex; align-items: baseline; justify-content: space-between; }
+.clock-bar .time { font-size: var(--tv-clock); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.clock-bar .note { font-size: var(--tv-small); color: var(--text-2); }
 .clock-bar .bar { height: 0.8vh; margin-top: 1.4vh; border-radius: 0.4vh; background: var(--surface-2); overflow: hidden; }
 .clock-bar .left { height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform 250ms linear; }
 .clock-bar.low .time { color: var(--danger); }
 .clock-bar.low .left { background: var(--danger); }
+.clock-bar.untimed .time, .clock-bar.untimed .bar { display: none; }
 
+/* A card each. JS sets the heights, so eight people fit as well as two. */
+.tv-scores { position: relative; }
+.tv-score { position: absolute; top: 0; left: 0; width: 100%; display: flex; align-items: center; padding: 0 2.4vh; border: 0.4vh solid transparent; border-radius: 1.6vh; background: var(--surface); font-size: var(--tv-text); transition: transform 500ms var(--ease-in-out), border-color 300ms ease-out, background-color 300ms ease-out; }
+.tv-score.active { border-color: var(--seat); background: var(--surface-2); }
+.tv-score.won { background: var(--surface-3); }
+.tv-score .dot { flex: none; width: 2vh; height: 2vh; margin: 0 2.1vh 0 0.7vh; border-radius: 50%; background: var(--seat); }
+/* Got it: a tick where the dot was. */
+.tv-score .icon { display: none; width: 3.4vh; height: 3.4vh; margin-right: 1.4vh; color: var(--good); stroke-width: 3.5; }
+.tv-score.got > .icon { display: block; animation: tick-in 500ms var(--ease-out); }
+.tv-score.got > .dot { display: none; }
+.tv-score .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-score.away .name { color: var(--text-3); }
+.tv-score .won, .tv-score .note { display: flex; flex: none; margin-left: 1.8vh; }
+.tv-score .won:empty, .tv-score .note:empty { display: none; }
+.tv-score .won .icon { display: block; width: 1.15em; height: 1.15em; margin-right: 0.25em; color: inherit; stroke-width: 2; }
+.tv-score .note { font-size: var(--tv-small); font-weight: 600; color: var(--text-2); }
+.tv-score .points { margin-left: auto; padding-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* What just happened, newest first. One that doesn't fit wraps into a second column, off the side, so
+   none is ever cut through the middle. */
+.tv-side > .tv-latest { flex: 1; min-height: 0; margin-top: 3vh; display: flex; flex-flow: column wrap; overflow: hidden; font-size: var(--tv-text); line-height: 1.25; color: var(--text-2); }
+.tv-latest > * { flex: none; width: 100%; margin-bottom: 0.8vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-latest b { font-weight: 600; color: var(--seat, var(--text)); }
+
+@keyframes tick-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
 @keyframes podium-in {
   from { transform: translateY(2vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium > div { animation: none; }
+  .podium > div, .tv-score.got > .icon { animation: none; }
+  .tv-score { transition: none; }
   #invite, #invite.up, #invite > *, #invite.up > * { transform: none; }
   #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
   #invite.up { opacity: 1; transition: opacity 200ms ease-out, visibility 0s; }

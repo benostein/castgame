@@ -53,6 +53,9 @@ export function letterCount(blanks) {
   return [...blanks].filter((ch) => ch !== ' ' && ch !== '-' && ch !== "'").length;
 }
 
+/** How wide the blanks are, in em: the sizes are in sketchit.css, with the TV's margins. */
+export const blanksWidth = (blanks) => [...blanks].reduce((sum, ch) => sum + (ch === '_' || /\p{L}/u.test(ch) ? 1.02 : 0.6), 0);
+
 /** Who can guess: everyone but the drawer or, in teams, the rest of the drawer's team. */
 export function guessers(pub) {
   const team = pub.sides?.find((side) => side.players.includes(pub.drawer));

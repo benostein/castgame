@@ -114,14 +114,16 @@ const tests = {
 
     // Guesses already up stay as they are while the drawing goes on and more come in: one that's
     // taken out and put back plays its entrance again.
+    // The phone has the right one too, with the latest last. The TV has a tick by their score for that.
     const up = '.si-chip, .si-guess-line';
-    const screens = [room.tv, phones[b]];
-    for (const page of screens) assert.equal(await page.locator(up).evaluateAll((els) => els.map((el) => { el.marked = true; }).length), 2);
+    const screens = [[room.tv, [false, true]], [phones[b], [true, true, false]]];
+    for (const [page, after] of screens) assert.equal(await page.locator(up).evaluateAll((els) => els.map((el) => { el.marked = true; }).length), after.length - 1);
+    assert.equal(await room.tv.locator('.tv-score.got .name').textContent(), a);
     await drawLine(30);
     await guess(b, 'rubbish');
-    for (const page of screens) {
+    for (const [page, after] of screens) {
       await page.getByText('rubbish').waitFor();
-      assert.deepEqual(await page.locator(up).evaluateAll((els) => els.map((el) => Boolean(el.marked))), [true, true, false]);
+      assert.deepEqual(await page.locator(up).evaluateAll((els) => els.map((el) => Boolean(el.marked))), after);
     }
     await guess(b, word);
     await phones[b].getByText('The word was').waitFor();
@@ -472,6 +474,22 @@ describe('on the real pages', { concurrency: 3 }, () => {
   test('hosting from the app', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 0, { tv: 'off', wifi: true, bottom: 24 });
     await hostInTheApp(room);
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Any game in the list, with no need to add it here.
+  test('a full room of long names can be read from the sofa', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    for (const [i, name] of Object.keys(room.phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    for (const { id } of room.now().room.games) {
+      await room.pick(id);
+      await room.start();
+      await room.tv.locator('#game > *').first().waitFor();
+      await room.shot(`full-${id}`, { tv: room.tv });
+      if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
+      await room.send('Host', { t: 'end' });
+      if (room.now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+    }
     assert.deepEqual(room.errors, []);
   });
 
