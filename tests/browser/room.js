@@ -72,6 +72,48 @@ function listenIn() {
 }
 
 /**
+ * Runs in the TV's page. Says what somebody on the sofa couldn't read: text that's too small, cut through
+ * the middle or too near the edge. It doesn't mind how a game looks otherwise. `data-printed` lets
+ * what's part of a board be small, like the points on a tile.
+ */
+function hardToRead() {
+  const vh = window.innerHeight / 100;
+  const vw = window.innerWidth / 100;
+  const smallest = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tv-small'));
+  const problems = new Set();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = texts.nextNode());) {
+    const text = node.data.trim();
+    const el = node.parentElement;
+    if (!text || el.closest('script, style')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (!box.height || getComputedStyle(el).visibility === 'hidden') continue;
+    // What's left of it once everything around it has cut off what doesn't fit.
+    let [top, bottom, left, right] = [box.top, box.bottom, box.left, box.right];
+    let faded = false;
+    for (let at = el; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (Number(style.opacity) < 0.1) faded = true;
+      if (style.overflowY === 'visible' || at === document.body || at === document.documentElement) continue;
+      const edge = at.getBoundingClientRect();
+      [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
+      [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
+    }
+    // Not there at all is fine: there wasn't room, and nobody can tell.
+    if (faded || bottom - top < 1 || right - left < 1) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize) / vh;
+    if (size < smallest - 0.05 && !el.closest('[data-printed]')) problems.add(`"${text}" is ${size.toFixed(1)}vh, under --tv-small`);
+    if (bottom - top < box.height * 0.75) problems.add(`"${text}" is cut through`);
+    // A letter doesn't fill the height of its line, so the line can go a little over.
+    const spare = box.height * 0.2;
+    if (left < 5 * vw - 1 || right > 95 * vw + 1 || top < 5 * vh - spare || bottom > 95 * vh + spare) problems.add(`"${text}" is too near the edge`);
+  }
+  return [...problems];
+}
+
+/**
  * Opens a room with the host and `guests` others. Everyone is known by their name: Host, Gus, Gwen...
  * Closes itself when the test ends, which fails if any page had an error.
  *
@@ -160,12 +202,16 @@ export async function openRoom(t, guests = 2, app = null) {
       await page.getByRole('region', { name: title }).getByRole('button', { name: yes ? 'Go offline' : 'Go online' }).click();
       await until(() => latest.get('tv').room.players.find((p) => names[p.id] === name).connected === !yes, `${name} to drop`);
     },
-    /** Pictures of the TV and two phones, or of the pages in `who`, to look at if something fails. */
+    /**
+     * Pictures of the TV and two phones, or of the pages in `who`, to look at if something fails. Anything
+     * on the TV that's hard to read counts as an error.
+     */
     async shot(name, who = { tv: frames.TV, host: phones.Host, guest: phones.Gus }) {
       await page.waitForTimeout(600);   // for whatever's sliding in
       mkdirSync(shots, { recursive: true });
       for (const [title, frame] of Object.entries(who)) {
         await (await frame.frameElement()).screenshot({ path: join(shots, `${name}-${title}.png`) });
+        if (frame === frames.TV) errors.push(...(await frame.evaluate(hardToRead)).map((problem) => `On the TV, ${name}: ${problem}`));
       }
     },
     errors,
