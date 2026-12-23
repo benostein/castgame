@@ -27,6 +27,7 @@ window.STORE = {
     harmony: { bg: '#C16302', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     countdown: { bg: '#D44B40', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    rummy: { bg: '#6C8E03', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -60,7 +61,7 @@ window.STORE = {
       phone: { act: [{ type: ['.join input', 'Gran'] }] },
     },
     {
-      id: '03-five-games',
+      id: '03-games',
       look: 'night',
       title: 'Five games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
@@ -134,6 +135,18 @@ window.STORE = {
           #lobby-players .dot { width: 28px !important; height: 28px !important; margin-right: 20px !important; }`,
       },
     },
+    {
+      // Play takes eight phone screenshots at most, so this is only for the README.
+      id: 'rummy',
+      readmeOnly: true,
+      look: 'rummy',
+      title: 'Lay sets and runs\n*on the TV*',
+      sub: 'Only you can see the cards on your phone.',
+      scene: 'board',
+      state: 'rummy',
+      board: { pick: '.rm-tv-table' },
+      rack: { name: 'Maya', pick: '.rm-hand' },
+    },
   ],
 
   // Foldable screenshots, rendered to out/foldable/. Same looks and moments as the phone slides.
@@ -144,7 +157,7 @@ window.STORE = {
     { id: 'fold-01-games-night', from: '01-games-night', size: 'foldSquare', scene: 'foldTogether' },
     { id: 'fold-02-scan-to-join', from: '02-scan-to-join', size: 'foldWide', scene: 'foldTogether' },
     {
-      id: 'fold-03-five-games', from: '03-five-games', size: 'foldPortrait', scene: 'foldOpen',
+      id: 'fold-03-games', from: '03-games', size: 'foldPortrait', scene: 'foldOpen',
       state: 'lobby', phone: { name: 'Maya', css: '.brand, .shelf ~ *, .count { display: none !important; } h1 { margin-top: 20px !important; }' },
     },
     { id: 'fold-04-tile-heist', from: '04-tile-heist', size: 'foldTall', scene: 'foldShut' },
@@ -180,12 +193,12 @@ window.STORE = {
     },
     // Slides side by side, one for each game that has one, in the order the README lists them. Transparent around them, to suit
     // light and dark mode.
-    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown'], shrink: 0.6, gap: 24, scale: 1.25 },
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
   // ../web/games/<id>/tv.png by `npm run render:tv`. Game id -> a moment from states/.
-  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony', tonguetied: 'tonguetied', mistitled: 'mistitled' },
+  tv: { crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony', tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy' },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
   sizes: {

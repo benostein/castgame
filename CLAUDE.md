@@ -33,7 +33,7 @@ Host WebView   --ws-->
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room on every change and runs timers. `DevServer.kt` runs it on a laptop, and `DevTools.kt` feeds `web/dev/`, for this machine only as it shows everyone's hands. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's screen is the player page in a WebView on `127.0.0.1`, all of it: the app adds only what a page can't do (casting, the join code, stopping), in sheets the page asks for through `castgameApp` (`web/player/app.js` and `PageBridge` in `MainActivity.kt`; change both together).
   Release builds are shrunk by R8 (`app/proguard-rules.pro`), and debug ones aren't. After adding a library, or anything looked up by name, try a release build on a device.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `sound.js` (see Sounds), `music.js` (see Music) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js`, `tv.js` and, if it has music, `tune.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `drag.js` (dragging a tile or a card on a phone), `sound.js` (see Sounds), `music.js` (see Music) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js`, `tv.js` and, if it has music, `tune.js`.
 - `store/` - builds the Play Store images. They show the real pages from `web/`, fed moments the engine made (`StoreStates.kt` in the server's tests), so re-render after a visible change, and run `npm run states` first if rules or views changed. `store/config.js` hides and picks out parts of pages by class name. See `store/README.md`.
 
 State sync is full snapshots with a revision number: players get `{room, public, private}`, the TV gets `{room, public}`, and the server adds `now`, `sounds` and `music` to both, and `joinUrl` and `showCode` to the TV's. Nobody is sent a state that only differs from their last by its time and revision, so when everyone draws at once each line goes to one phone. The TV gets it over the Cast channel `urn:x-cast:com.castgame.tv` (in `CastController` and `web/tv/tv.js`; change both together), because an HTTPS receiver can't reliably fetch from the phone's LAN address.
@@ -138,6 +138,14 @@ Turns go `READY` -> `DESCRIBE`, then straight to `READY` for the next person, wi
 
 Two people play together: one side, one score, nobody listening, so the describer taps their own slips. There's nobody to beat, so `winners` is empty and the result is just what they got (`whoWon` and `podium` do this for any game with a single side). A finished card's words go to the TV, so a card that shares one with an earlier card is never dealt in the same turn.
 
+## Rummy
+
+`Melds.kt` decides what can go on the table, and `melds.js` does the same so a phone's buttons can answer straight away. Change both together: the examples in `tests/shared/melds.json` go through each. A card is a code like `7H1`, with the pack it's from on the end, as five or more people play with two packs. A meld is just its cards in order, so where a joker sits in a run says what it stands for, and its place in the list is its id.
+
+A card taken off the pile is private from then on, so `lastMove` only says that it was taken and `tv.js` remembers what was on top. Someone skipped or out of time after taking a card has that one discarded. The round ends with nobody scoring if the pack runs out a third time (`TURN_OVERS`).
+
+Sizes on the TV go by the size of a card's number (`WIDE`, `TALL` and `SHOWING` in `tv.js`, the same as in `rummy.css`; change both together). When the table gets crowded, long runs show only their two ends before the cards get any smaller. Runs with a joker in them stay whole, as it's there to be taken.
+
 ## Sounds
 
 `web/shared/sound.js` makes every sound in code from one instrument, a soft wooden bar, so there are no audio files. The TV plays nearly everything. A phone only plays `nudge`, when it needs its player: anything else there would clash with the other phones or give away something private (Sketch It's "So close!").
@@ -152,7 +160,7 @@ Browsers stay silent until a page has been tapped, so a phone that's just reload
 
 ## Music
 
-Only the TV plays music, and in a game it means something: it's on while a clock is running, and quiet while people pick or read answers. The join screen has its own (`web/tv/tune.js`), until nothing has happened there for five minutes, and it comes back over the final scores once the winner has been heard. Crosstiles only has any when turns are timed, as a long game with no hurry in it would get tiring.
+Only the TV plays music, and in a game it means something: it's on while a clock is running, and quiet while people pick or read answers. The join screen has its own (`web/tv/tune.js`), until nothing has happened there for five minutes, and it comes back over the final scores once the winner has been heard. Crosstiles and Rummy only have any when turns are timed, as a long game with no hurry in it would get tiring.
 
 `web/shared/music.js` plays tunes made in code from the same wooden bar as the sounds, plus a few more instruments; its header says how one is written. A game's `tv.js` exports `music(public)`, which returns `{tune, on}`, or `{tune, on, time, until}` for one that ends with the clock. Those are worked out back from the end, so turning music on half-way, or a TV that connects late, comes in at the right place. While it's off, the TV gets the tune ready in small steps, as making it all at once would hold up an old Chromecast. While one plays it stands in for `start`, the ticks and `end`, so a game keeps those in `sounds` for when the music's off.
 

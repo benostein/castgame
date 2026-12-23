@@ -4,6 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { answersShown, revealed, roundResult, standings } from '../../web/games/countdown/common.js';
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
+import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
 import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
 import { dialColour, dialView, overTitle, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
@@ -75,6 +76,17 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('mistitled', title, { over: true }), ['win']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
+  const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
+  assert.deepEqual(await sounds('rummy', null, cards), ['start']);
+  assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, cards), [], 'taking a card');
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a'], ['b']] }), ['good']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, melds: [['a', 'b']] }), ['play']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, lastMove: { type: 'discard' } }), ['play', 'turn']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, lastMove: { type: 'timeout' } }), ['end', 'turn']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, phase: 'reveal', out: 'a' }), ['good']);
+  assert.deepEqual(await sounds('rummy', cards, { ...cards, move: 4, phase: 'reveal', out: null }), ['end'], 'the pack ran out');
+  assert.deepEqual(await sounds('rummy', { ...cards, phase: 'reveal' }, { ...cards, index: 1 }), ['turn']);
+  assert.deepEqual(await sounds('rummy', { ...cards, phase: 'reveal' }, { ...cards, phase: 'over', over: true }), ['win']);
   assert.deepEqual(await sounds('countdown', null, { index: 0, phase: 'pick' }), ['start']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'reveal' }, { index: 1, phase: 'pick' }), ['turn']);
   assert.deepEqual(await sounds('countdown', { index: 0, phase: 'pick' }, { index: 0, phase: 'think' }), ['start']);
@@ -151,10 +163,13 @@ test('music only plays while the clock is running', async () => {
     assert.equal(music({ phase, paused: true }).on, false, id);
     assert.equal(music({ phase: 'reveal', paused: false }).on, false, id);
   }
-  const { music } = await import(new URL('crosstiles/tv.js', folder));
-  assert.equal(music({ timer: 60, deadline: 1, paused: false }).on, true);
-  assert.equal(music({ timer: 60, deadline: null, paused: true }).on, false);
-  assert.equal(music({ timer: 0, deadline: null, paused: false }), null, 'turns aren\'t timed');
+  for (const id of ['crosstiles', 'rummy']) {
+    const { music } = await import(new URL(`${id}/tv.js`, folder));
+    const phase = 'play';
+    assert.equal(music({ phase, timer: 60, deadline: 1, paused: false }).on, true, id);
+    assert.equal(music({ phase, timer: 60, deadline: null, paused: true }).on, false, id);
+    assert.equal(music({ phase, timer: 0, deadline: null, paused: false }), null, `${id}: turns aren't timed`);
+  }
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
@@ -215,6 +230,19 @@ test('Countdown says who won a round', () => {
   const both = [{ id: 'b', points: 3 }, { id: 'a', points: 3 }];
   assert.equal(roundResult(reveal(0, { answers: both })), 'You and Bob get 3');
   assert.equal(roundResult(reveal(0, { answers: [] })), 'Nobody answered');
+});
+
+test('Rummy folds long runs before it shrinks the cards', () => {
+  const run = ['AS1', '2S1', '3S1', '4S1', '5S1', '6S1'];
+  const set = ['7S1', '7H1', '7D1'];
+  assert.deepEqual(arrangeTable([run, set]), { size: 6.4, melds: [run, set] });
+  const crowded = arrangeTable([run, run, run, ...Array(9).fill(set)]);
+  assert.deepEqual(crowded.melds[0], ['AS1', null, '6S1']);
+  assert.ok(crowded.size >= 3.4 && crowded.size < 6.4);
+  for (const [people, cards] of [[1, 11], [3, 8], [5, 8], [6, 8]]) {
+    assert.ok(arrangeHands(Array(people).fill(Array(cards).fill('AS1'))).size >= 3.4, `${people} people left with ${cards}`);
+  }
+  assert.deepEqual(folded(['4H1', '5H1', '?1', '7H1', '8H1']).length, 5, 'a joker is there to be taken');
 });
 
 test('Sketch It counts letters, not gaps', () => {

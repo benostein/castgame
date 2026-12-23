@@ -1,0 +1,107 @@
+/* Rummy: the cards, then the phone, then the TV. The TV part sticks to margins rather than flex gap,
+   because old Chromecasts run old browsers. */
+
+/* Everything about a card goes by the size of its number. tv.js has the same sizes, to work out what fits. */
+.rm-card {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 2.3em;
+  height: 3.1em;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0.32em;
+  background: var(--tile);
+  color: var(--tile-ink);
+  font-weight: 600;
+  line-height: 1;
+}
+.rm-card.red { color: #c9202f; }
+.rm-card svg { display: block; fill: currentColor; }
+.rm-card .corner { position: absolute; top: 0.2em; left: 0.1em; width: 1.15em; text-align: center; }
+.rm-card b { display: block; font-size: 1em; font-weight: 600; letter-spacing: -0.06em; }
+.rm-card .suit { width: 0.72em; height: 0.72em; margin: 0.08em auto 0; }
+.rm-card .pip { position: absolute; right: 0.2em; bottom: 0.2em; width: 1.15em; height: 1.15em; }
+.rm-card.joker .suit { width: 0.95em; height: 0.95em; margin-top: 0.05em; }
+.rm-card.joker { background: #f2c744; }
+/* A plain back, with a border like the ones on real cards */
+.rm-card.back { background: #2b4fa8; box-shadow: inset 0 0 0 0.16em var(--tile); }
+
+/* Each card covers most of the one before. The line down its edge keeps them apart. */
+.rm-meld { display: flex; flex: none; }
+.rm-meld .rm-card + .rm-card { margin-left: -0.95em; box-shadow: -0.06em 0 0 rgba(0, 0, 0, 0.35); }
+.rm-meld .rm-card:not(:last-child) .pip { display: none; }
+
+.rm-card.fresh { animation: rm-land 320ms var(--ease-out) backwards; }
+@keyframes rm-land {
+  from { opacity: 0; transform: translateY(-14%) scale(1.06); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Phone ---------- */
+
+.rm-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rm-play { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
+
+.rm-table { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; margin: 0 -6px; padding: 6px; border-radius: var(--radius-m); font-size: 17px; transition: background-color 150ms ease-out; }
+.rm-table.over { background: var(--surface-2); }
+.rm-table .rm-meld { margin: 0 10px 10px 0; min-height: 0; padding: 0; border-radius: 6px; background: none; font-size: inherit; }
+/* Somewhere the cards you've picked would go */
+.rm-table .rm-meld.fits { box-shadow: 0 0 0 3px var(--accent); }
+.rm-table .rm-meld.over { box-shadow: 0 0 0 4px var(--accent-soft); }
+
+.rm-piles { flex: none; display: flex; justify-content: center; padding: 10px 0 14px; font-size: 22px; }
+.rm-pile { width: 2.3em; height: 3.1em; min-height: 0; margin-left: 14px; padding: 0; border-radius: 0.32em; background: var(--surface); text-align: left; }
+.rm-piles > * { font-size: 22px; }
+.rm-piles > .ready { box-shadow: 0 0 0 3px var(--accent); }
+.rm-piles > .back.ready { box-shadow: inset 0 0 0 0.16em var(--tile), 0 0 0 3px var(--accent); }
+.rm-pile.over { box-shadow: 0 0 0 4px var(--accent-soft); }
+
+.rm-hand { flex: none; position: relative; display: grid; justify-content: center; gap: 6px; padding-top: 8px; }
+.rm-hand .rm-card { width: 100%; height: 66px; border-radius: 7px; font-size: 20px; touch-action: none; -webkit-touch-callout: none; transition: transform 150ms var(--ease-out), box-shadow 150ms ease-out; }
+.rm-hand .rm-card .corner { left: 2px; top: 5px; }
+.rm-hand .rm-card .pip { right: 4px; bottom: 4px; width: 20px; height: 20px; }
+.rm-hand .picked { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--accent); }
+.rm-hand .dealt { animation: rm-deal 300ms var(--ease-out) backwards; }
+/* The space a card left when you picked it up */
+.rm-hand .lifted { background: var(--surface-2); box-shadow: none; transform: none; transition: none; }
+.rm-hand .lifted > * { visibility: hidden; }
+@keyframes rm-deal {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+.rm-dragged { position: relative; width: 100%; height: 100%; }
+.rm-dragged .rm-card { width: 100%; height: 100%; border-radius: 7px; font-size: 20px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+.rm-dragged .more { position: absolute; top: -10px; right: -10px; min-width: 26px; padding: 5px 6px; border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; line-height: 16px; text-align: center; }
+
+.rm-actions { flex: none; display: grid; grid-template-columns: 0.7fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+.rm-actions button { padding: 0 6px; }
+
+.rm-watching { flex: none; margin: 8px 0; color: var(--text-2); font-size: 16px; text-align: center; text-wrap: balance; }
+
+.rm-result { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 16px 16px; }
+.rm-result .big { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; margin: 0; padding: 12px 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
+.rm-result > button { flex: none; margin-top: 12px; }
+
+/* ---------- TV ---------- */
+
+.rm-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.rm-tv-board { display: flex; flex-direction: column; }
+.rm-tv-table { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; margin-right: -2vh; }
+.rm-tv .rm-tv-table .rm-meld { margin: 0 0.45em 0.45em 0; }
+.rm-tv .rm-card.fold { width: 2em; padding: 0.9em 0.9em 0 0; text-align: center; }
+
+.rm-tv-piles { flex: none; display: flex; justify-content: center; font-size: 6.4vh; }
+.rm-tv-pile { width: 2.3em; height: 3.1em; margin-left: 3vh; border-radius: 0.32em; background: var(--surface); }
+
+.rm-tv-left { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: space-between; }
+.rm-tv-left > div { flex: none; margin-bottom: 2.4vh; animation: podium-in 500ms var(--ease-out) backwards; }
+.rm-tv-left .who { display: flex; align-items: baseline; margin-bottom: 0.8vh; font-size: var(--tv-text); line-height: 1.2; }
+.rm-tv-left .name { color: var(--seat); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-tv-left .left { margin-left: 2vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-card.fresh, .rm-hand .dealt, .rm-tv-left > div { animation: none; }
+  .rm-hand .rm-card { transition: none; }
+}

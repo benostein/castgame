@@ -1,5 +1,7 @@
 package com.castgame.engine
 
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Melds
 import com.castgame.engine.tileheist.Grid
 import com.castgame.engine.words.BundledWords
 import kotlin.random.Random
@@ -44,6 +46,7 @@ class GameRulesTest {
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
         "harmony" to Bot { me, public, private -> harmony(me, public, private) },
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
+        "rummy" to Bot { me, public, private -> rummy(me, public, private) },
     )
 
     @Test
@@ -144,14 +147,18 @@ class GameRulesTest {
         assertFalse("$about: skipped a finished game", stopped.skip(now))
 
         // Anyone on the Wi-Fi can send anything. It never crashes, and being told no changes nothing.
-        for (action in sent.flatMap(::garbled) + JsonObject(emptyMap())) for (id in listOf(players.first(), players.last(), "stranger")) {
-            val target = copy()
-            val before = target.snapshot()
+        var target = copy()
+        val before = target.snapshot()
+        for (action in recent(sent).flatMap(::garbled) + JsonObject(emptyMap())) for (id in listOf(players.first(), players.last(), "stranger")) {
             val result = target.handle(id, action, now)
             if (id == "stranger") assertTrue("$about: a stranger did $action", result is ActionResult.Rejected)
-            if (result is ActionResult.Rejected) assertEquals("$about: $action", before, target.snapshot())
+            // Still as it was after being told no, so it does for the next one too.
+            if (result is ActionResult.Rejected) assertEquals("$about: $action", before, target.snapshot()) else target = copy()
         }
     }
+
+    /** The last few moves and the last of each kind. A card game has hundreds, and trying them all at every step takes minutes. */
+    private fun recent(sent: Set<JsonObject>): Set<JsonObject> = sent.toList().takeLast(12).toSet() + sent.associateBy { it["type"] }.values
 
     /** A real move with each part missing, or swapped for something it shouldn't be. */
     private fun garbled(move: JsonObject): List<JsonObject> = move.keys.flatMap { key ->
@@ -333,6 +340,24 @@ class GameRulesTest {
             }
             else -> null
         }
+    }
+
+    /** Lays and adds whatever it can, then discards its highest card. */
+    private fun rummy(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("turn") != me) return null
+        if (!public.getValue("drawn").jsonPrimitive.boolean) return move("draw") { put("from", "pack") }
+        fun JsonElement.cards() = jsonArray.map { Card(it.jsonPrimitive.content) }
+        fun codes(cards: List<Card>) = buildJsonArray { cards.forEach { add(it.code) } }
+        val hand = private.getValue("hand").cards()
+        for ((a, b) in pairs(hand.size)) for (c in hand) {
+            val three = listOf(hand[a], hand[b], c)
+            if (three.distinct().size == 3 && Melds.of(three) != null) return move("lay") { put("cards", codes(three)) }
+        }
+        public.getValue("melds").jsonArray.forEachIndexed { i, meld ->
+            val fits = hand.firstOrNull { Melds.add(meld.cards(), listOf(it)) != null } ?: return@forEachIndexed
+            return move("add") { put("meld", i); put("cards", codes(listOf(fits))) }
+        }
+        return move("discard") { put("card", hand.maxBy { it.value }.code) }
     }
 
     private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }

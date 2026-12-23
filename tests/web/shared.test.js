@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { work } from '../../web/games/countdown/sums.js';
+import { addTo, meldOf, swapInto } from '../../web/games/rummy/melds.js';
 import { formatTime, secondsLeft } from '../../web/shared/client.js';
 import { decode, encode, MAX_STROKE_MS, simplify } from '../../web/shared/sketch/sketch.js';
 import { render, SOUNDS } from '../../web/shared/sound.js';
-import { lastGameLine, listNames, namesFor, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
+import { isHost, isPlaying, lastGameLine, listNames, namesFor, nextRoundLabel, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
 const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
@@ -88,4 +89,20 @@ test('people who played together are told what they got, not that they won', () 
   const together = (score) => whoWon(state, [{ players: ['a', 'b'], score }]);
   assert.deepEqual([together(9), together(1), together(-2)], ['You & Ann got 9 points', 'You & Ann got 1 point', 'You & Ann got −2 points']);
   assert.equal(whoWon(state, [{ id: 'a', score: 0 }, { id: 'b', score: 0 }]), 'Nobody scored');
+});
+
+test('melds match the engine', () => {
+  const cards = (text) => text.split(' ').filter(Boolean);
+  for (const example of examples('melds.json')) {
+    const result = example.of ? meldOf(cards(example.of))
+      : example.add ? addTo(cards(example.add), cards(example.cards)) : swapInto(cards(example.swap), example.cards);
+    assert.deepEqual(result, example.gives && cards(example.gives), JSON.stringify(example));
+  }
+});
+
+test('who is reading, and what comes after a round', () => {
+  const state = (you, more) => ({ you, clockOffset: 0, room: { players: [{ id: 'a', host: true }, { id: 'b' }, { id: 'c' }] }, public: { players: [{ id: 'a' }, { id: 'b' }], index: 0, rounds: 2, ...more } });
+  assert.deepEqual(['a', 'b', 'c'].map((id) => [isPlaying(state(id)), isHost(state(id))]), [[true, true], [true, false], [false, false]]);
+  assert.equal(nextRoundLabel(state('a')), 'Next round');
+  assert.equal(nextRoundLabel(state('a', { index: 1, deadline: Date.now() + 8900 })), 'See who won (9)');
 });

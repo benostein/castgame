@@ -141,7 +141,7 @@
 .reveal .cd-tv-middle { padding-top: 8vh; }
 .reveal .cd-tv-target { height: 12vh; margin-bottom: 4vh; font-size: 15vh; line-height: 12vh; }
 .reveal .cd-tv-below { flex: 1; min-height: 0; height: auto; display: flex; align-items: center; justify-content: center; }
-.cd-tv-answer, .cd-tv-outcome { animation: cd-rise 900ms var(--ease-out) backwards; }
+.cd-tv-answer, .cd-tv-outcome { animation: tv-in 900ms var(--ease-out) backwards; }
 .cd-tv-answer > * { display: block; }
 .cd-tv-answer .name { font-size: var(--tv-heading); font-weight: 500; color: var(--seat); }
 .cd-tv-answer b { font-size: 12vh; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -150,7 +150,7 @@
 
 .cd-tv-result { font-size: var(--tv-title); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 /* A beat behind who won, so that gets its moment first. */
-.cd-tv-lesson { margin-top: 5vh; animation: cd-rise 900ms 1800ms var(--ease-out) backwards; }
+.cd-tv-lesson { margin-top: 5vh; animation: tv-in 900ms 1800ms var(--ease-out) backwards; }
 .cd-tv-lesson h3 { margin: 0 0 1vh; font-size: var(--tv-small); font-weight: 500; color: var(--text-2); }
 .cd-tv-lesson b { font-size: 7vh; font-weight: 600; line-height: 1.2; }
 .cd-tv-lesson p { max-width: 130vh; margin: 1vh auto 0; font-size: var(--tv-small); color: var(--text-2); text-wrap: balance; }
@@ -168,11 +168,6 @@
 .cd-tv-score.kept .icon { display: block; }
 .cd-tv-score.kept .dot { display: none; }
 .cd-tv-score.away .name { color: var(--text-3); }
-
-@keyframes cd-rise {
-  from { opacity: 0; transform: translateY(1.6vh); }
-  to { opacity: 1; transform: none; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .cd-tile.fresh, .cd-tv-answer, .cd-tv-outcome, .cd-tv-lesson { animation: none; }

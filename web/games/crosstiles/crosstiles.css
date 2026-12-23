@@ -221,14 +221,7 @@
 .ct-rack-tile { touch-action: none; }
 .ct-rack-tile, .ct-player .tile.pending { -webkit-touch-callout: none; }
 
-/* The tile following your finger. The holder tracks the finger; the face scales smoothly. */
-.ct-drag {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 50;
-  pointer-events: none;
-}
+/* The tile following your finger. Its holder is in player.css; so is the way it scales. */
 .ct-drag-tile {
   position: relative;
   width: 100%;
@@ -237,7 +230,6 @@
   background: var(--tile);
   color: var(--tile-ink);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
-  transition: transform 140ms var(--ease-out);
 }
 .ct-drag-tile .letter { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 24px; font-weight: 600; line-height: 1; }
 .ct-drag-tile .value { position: absolute; right: 5px; bottom: 3px; font-size: 11px; font-weight: 600; opacity: 0.7; }
@@ -249,8 +241,6 @@
 .ct-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr 1.3fr; gap: 6px; min-height: 56px; }
 .ct-actions.two { grid-template-columns: 1fr 1.3fr; }
 .ct-actions button { padding: 0 6px; }
-.ct-actions .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--text-2); }
-.ct-actions .tool:not(:disabled):not([aria-disabled="true"]) .icon { color: var(--text); }
 .ct-actions .tool.armed { background: rgba(255, 90, 95, 0.14); color: var(--danger); }
 .ct-actions .tool.armed .icon { color: var(--danger); }
 
@@ -316,9 +306,6 @@
 .ct-tv .tile { animation-duration: 240ms; }
 .ct-tv .tile .value { font-size: calc(2.3 * var(--u)); opacity: 0.8; }
 
-/* A new turn or a new move slides in; everything else on the side stays still. */
-.ct-tv .tv-heading.fresh { animation: tv-in 420ms var(--ease-out); }
-
 .ct-tv .points { transform-origin: right center; }
 .ct-tv .points.pop { animation: score-pop 600ms var(--ease-out); }
 /* "+14" rising off a score that just went up, in the scorer's colour. */
@@ -344,10 +331,6 @@
 /* Two lines of it is plenty. */
 .ct-tv-move .definition { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--tv-small); white-space: normal; }
 
-@keyframes tv-in {
-  from { opacity: 0; transform: translateY(1.6vh); }
-  to { opacity: 1; transform: none; }
-}
 @keyframes gain {
   0% { opacity: 0; transform: translate(-6vh, 0); }
   15% { opacity: 1; transform: translate(-6vh, -1vh); }
@@ -356,6 +339,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .tv-heading.fresh, .ct-tv-move.fresh *, .gain { animation: none; }
-  .ct-drag-tile, .ct-board-wrap.easing .board { transition: none; }
+  .tile, .ct-sheet, .ct-overlay, .ct-rack-tile.dealt, .points.pop, .ct-tv-move.fresh *, .gain { animation: none; }
+  .ct-board-wrap.easing .board { transition: none; }
 }

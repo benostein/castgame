@@ -7,7 +7,7 @@
 
 import { fill, h } from '../../shared/client.js';
 import {
-  createStatusBar, createWarning, listNames, nameFor, playerOf, refill, scoreList, teamName, watchingLine,
+  createStatusBar, createWarning, isPlaying, listNames, nameFor, playerOf, refill, scoreList, teamName, watchingLine,
 } from '../../shared/ui.js';
 import { dialColour, dialView, guessers, loadStyle, overTitle, pointsOut, standings, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
@@ -30,7 +30,7 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const inGame = () => pub().players.some((p) => p.id === state.you);
+  const inGame = () => isPlaying(state);
   const guessing = () => guessers(pub()).includes(state.you);
   const seat = () => playerOf(state, state.you).colour;
 

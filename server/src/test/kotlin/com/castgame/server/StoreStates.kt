@@ -26,6 +26,9 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
 import com.castgame.engine.mistitled.Page
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Rummy
+import com.castgame.engine.rummy.RummyState
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -96,6 +99,7 @@ private class StoreStates(private val store: File) {
         countdown()
         harmony()
         tongueTied()
+        rummy()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -336,6 +340,35 @@ private class StoreStates(private val store: File) {
         table.act("Dad", buildJsonObject { put("type", "buzz"); put("n", done.size); put("i", snowman.all.indexOf("carrot")) })
         table.pass(1_000)
         table.save("tonguetied")
+    }
+
+    /** Maya's turn, with a run of clubs to lay and the last diamond for the queens. */
+    private fun rummy() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        fun cards(text: String) = text.split(" ").map { Card("${it}1") }
+        val melds = listOf("5H 6H 7H 8H", "QS QH QC", "AS 2S 3S", "TH TC TS", "3D 4D 5D 6D 7D").map(::cards)
+        val hands = mapOf("Leo" to "JS KD 2H", "Maya" to "7C 8C 9C QD KH", "Dad" to "4S 4C JD 9S", "Gran" to "8D 8S").mapValues { cards(it.value) }
+        val pile = cards("2C KS JH")
+        val used = (melds + hands.values + listOf(pile)).flatten()
+        check(used.toSet().size == used.size) { "A card is in two places" }
+        val order = listOf("Leo", "Maya", "Dad", "Gran")
+        val state = RummyState(
+            order = order.map(table::id),
+            rounds = 3,
+            jokers = false,
+            timerSeconds = 0,
+            scores = mapOf("Leo" to 31, "Maya" to 0, "Dad" to 0, "Gran" to 0).mapKeys { table.id(it.key) },
+            index = 1,
+            pack = (Card.packs(1, jokers = false) - used.toSet()).shuffled(Random(2)),
+            pile = pile,
+            hands = hands.mapKeys { table.id(it.key) },
+            melds = melds,
+            turn = 1,
+            moves = 40,
+        )
+        table.start(Rummy(), Json.encodeToString(RummyState.serializer(), state))
+        table.act("Maya", buildJsonObject { put("type", "draw"); put("from", "pile") })
+        table.save("rummy")
     }
 
     /** A word on the Crosstiles board. */

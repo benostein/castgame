@@ -8,7 +8,7 @@
 
 import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { countingDown, createStatusBar, createWarning, listNames, moveOnButton, msLeft, namesFor, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, createWarning, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, namesFor, nextRoundLabel, playerOf, resultTitle, scoreList, watchingLine } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, say, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
@@ -33,8 +33,8 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const inGame = () => pub().players.some((p) => p.id === state.you);
-  const isHost = () => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
+  const inGame = () => isPlaying(state);
+  const isHost = () => hosting(state);
 
   function mode() {
     const p = pub();
@@ -381,7 +381,7 @@ export function mount(root, api) {
       const box = h('div.cd-screen.cd-result');
       const next = moveOnButton(api);
       main.append(box);
-      const tick = () => { next.textContent = countingDown(state, pub().index + 1 < pub().rounds ? 'Next round' : 'See who won'); };
+      const tick = () => { next.textContent = nextRoundLabel(state); };
       return {
         tick,
         update() {

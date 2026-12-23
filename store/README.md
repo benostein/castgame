@@ -50,7 +50,7 @@ Play asks for 3 to 8: one of the unfolded screen at 1:1, one unfolded at 4:3, an
 | --- | --- | --- |
 | `fold-01-games-night.png` | Unfolded 1:1 (required) | Unfolded |
 | `fold-02-scan-to-join.png` | Unfolded 4:3 (required) | Unfolded |
-| `fold-03-five-games.png` | Extra, 3:4 | Unfolded |
+| `fold-03-games.png` | Extra, 3:4 | Unfolded |
 | `fold-04-tile-heist.png` | Folded outer screen 10:16 (required) | Folded |
 | `fold-05-sketch-it.png` | Extra, 16:10 | Unfolded |
 
@@ -58,11 +58,11 @@ The device is sized like a Galaxy Z Fold (`FOLD_DP` in `src/app-ui.js`), and the
 
 ## Play's rules
 
-2 to 8 phone screenshots, each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
+2 to 8 phone screenshots (there are 8, so a slide with `readmeOnly` is left out), each side 320 to 3840 px, 9:16 or 16:9. Feature graphic exactly 1024 x 500. Everything opaque, which these are. To be recommended, Play also wants screenshots to show the real app and headlines to take up no more than 20% of the image.
 
 ## README images
 
 `npm run render:readme` writes two images to `docs/images/` for the top-level README. Run it again after changing a slide they show.
 
 - `banner.png` (1280 x 640) also suits the repo's social preview (GitHub > Settings > Social preview).
-- `screenshots.png` is the slides listed in `readme.strip`, see-through around them so it works in light and dark mode.
+- `screenshots.png` is the slides listed in `readme.strip`, one for each game, see-through around them so it works in light and dark mode.

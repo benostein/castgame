@@ -3,7 +3,9 @@
 // looking at the describer. With two people there are no listeners, so the describer taps their own slips.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createScreens, createStatusBar, createWarning, finalScores, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine } from '../../shared/ui.js';
+import {
+  createScreens, createStatusBar, createWarning, finalScores, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine,
+} from '../../shared/ui.js';
 import { loadStyle, mark, tally, whatHappened } from './common.js';
 
 // Everything on the card and under it changes at once. A tap this soon after was meant for what was

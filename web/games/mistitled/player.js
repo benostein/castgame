@@ -9,7 +9,10 @@ import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
-import { countingDown, createAnswerBox, createStatusBar, createWarning, listNames, moveOnButton, msLeft, nameFor, namesFor, resultTitle, scoreList, twoTap, watchingLine } from '../../shared/ui.js';
+import {
+  countingDown, createAnswerBox, createStatusBar, createWarning, isHost, isPlaying, listNames, moveOnButton, msLeft, nameFor, namesFor,
+  resultTitle, scoreList, twoTap, watchingLine,
+} from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
 
 // The same as in Mistitled.kt.
@@ -28,8 +31,8 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const inGame = () => pub().players.some((p) => p.id === state.you);
-  const isHost = () => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
+  const inGame = () => isPlaying(state);
+  const hosting = () => isHost(state);
   const mine = () => pub().artist === state.you;
   const ready = () => Boolean(pub().ready?.includes(state.you));
 
@@ -113,7 +116,7 @@ export function mount(root, api) {
         const left = others.map(({ id }) => id);
         text.textContent = [before, on && left.length === 1 ? `Waiting for ${nameFor(state, left[0])}` : on && left.length ? `Waiting for ${left.length} people` : ''].filter(Boolean).join(' ');
         if (el.firstChild !== text) fill(el, text, go);
-        go.hidden = !(on && isHost() && left.length);
+        go.hidden = !(on && hosting() && left.length);
       },
     };
   }
@@ -277,7 +280,7 @@ export function mount(root, api) {
             h('p.mt-big', pub().titles[pub().real].text),
             howYouDid().map((line) => h('p.mt-hint', line)),
             scoreList(state, standings(state), { extra: (entry) => h('span.mt-gain', entry.gain ? `+${entry.gain}` : '') }),
-            isHost() && h('div.mt-foot', next));
+            hosting() && h('div.mt-foot', next));
         },
       };
     },

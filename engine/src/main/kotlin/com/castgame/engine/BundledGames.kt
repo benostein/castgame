@@ -7,6 +7,7 @@ import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
@@ -29,6 +30,7 @@ object BundledGames {
             Countdown(words, definitions, BundledConundrums.load()),
             Harmony(BundledLines.load()),
             TongueTied(BundledCards.load()),
+            Rummy(),
         )
     }
 }

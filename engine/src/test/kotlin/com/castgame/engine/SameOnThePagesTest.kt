@@ -4,12 +4,15 @@ import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.rummy.Card
+import com.castgame.engine.rummy.Melds
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tonguetied.TongueTied
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -40,6 +43,16 @@ class SameOnThePagesTest {
         for (example in shared("sums.json")) {
             val (x, op, y, result) = example.jsonArray.map { it.jsonPrimitive }
             assertEquals("$example", result.intOrNull, Numbers.apply(x.int, op.content.single(), y.int))
+        }
+    }
+
+    @Test
+    fun melds() {
+        for (example in shared("melds.json")) {
+            fun cards(key: String) = example.jsonObject[key]?.jsonPrimitive?.contentOrNull?.split(" ")?.filter { it.isNotEmpty() }?.map(::Card)
+            val more = cards("cards").orEmpty()
+            val result = cards("of")?.let(Melds::of) ?: cards("add")?.let { Melds.add(it, more) } ?: cards("swap")?.let { Melds.swap(it, more.single()) }
+            assertEquals("$example", cards("gives"), result)
         }
     }
 

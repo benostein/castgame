@@ -139,6 +139,8 @@ html, body { overflow: hidden; }
 /* "Ann is drawing". A long name gives way to the rest of it. */
 .tv-heading { display: flex; margin-bottom: 2.6vh; font-size: var(--tv-heading); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; white-space: pre; }
 .tv-heading .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--seat); }
+/* A new turn, say. Everything else beside the board stays still. */
+.tv-heading.fresh { animation: tv-in 420ms var(--ease-out); }
 .tv-heading.over { display: block; font-size: var(--tv-title); letter-spacing: -0.02em; white-space: normal; }
 
 /* The time left over a bar that empties. */
@@ -180,13 +182,17 @@ html, body { overflow: hidden; }
   from { transform: scale(0.4); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+@keyframes tv-in {
+  from { opacity: 0; transform: translateY(1.6vh); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes podium-in {
   from { transform: translateY(2vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium > div, .tv-score.got > .icon { animation: none; }
+  .podium > div, .tv-score.got > .icon, .tv-heading.fresh { animation: none; }
   .tv-score { transition: none; }
   #invite, #invite.up, #invite > *, #invite.up > * { transform: none; }
   #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }

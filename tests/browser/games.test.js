@@ -8,13 +8,24 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { describe, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { addTo, meldOf, rankOf, suitOf } from '../../web/games/rummy/melds.js';
 import { openRoom } from './room.js';
 
 const resources = new URL('../../engine/src/main/resources/', import.meta.url);
 const words = new Set(gunzipSync(readFileSync(new URL('words/words.txt.gz', resources))).toString().split('\n'));
 
+/** Three of these cards that make a set or a run, or undefined. */
+const threeOf = (hand) => hand.flatMap((a, i) => hand.slice(i + 1).flatMap((b, j) => hand.slice(i + j + 2).map((c) => [a, b, c]))).find(meldOf);
+
 /** Two of these letters that make a word, as places in the list. */
 const pairs = (letters) => letters.flatMap((a, i) => letters.flatMap((b, j) => (i !== j && words.has(a + b) ? [[i, j]] : [])));
+
+/** The card with the least to do with the others here, so a round doesn't go on for long. */
+const worst = (hand) => {
+  const near = (a, b) => a !== b && (a[0] === '?' || rankOf(a) === rankOf(b) || (suitOf(a) === suitOf(b) && Math.abs(rankOf(a) - rankOf(b)) <= 2));
+  const use = (card) => hand.filter((other) => near(card, other)).length;
+  return [...hand].sort((a, b) => use(a) - use(b))[0];
+};
 
 /** Each in a room and a server of its own, a few at once. */
 const tests = {
@@ -110,6 +121,134 @@ const tests = {
     await skipWhoeverDrops(room, turn, () => now().public.move);
     await endGame(room, 'crosstiles', `${first} wins`);
     assert.match(await phone.locator('.ct-sheet h2').textContent(), /^You win/);
+  },
+
+  async rummy(room) {
+    const { phones, now, names, tv } = room;
+    const turn = () => names[now().public.turn];
+    // Dealt again until whoever's first has something to lay.
+    for (;;) {
+      await room.pick('rummy', { timer: 120, jokers: 'on' });
+      await room.start();
+      if (threeOf(room.secret(turn()).hand)) break;
+      await room.send('Host', { t: 'end' });
+    }
+    const first = turn();
+    const phone = phones[first];
+    const other = phones[Object.keys(phones).find((name) => name !== first)];
+    const card = (code, page = phone) => page.locator(`.rm-hand [data-card="${code}"]`);
+    const button = (name, page = phone) => page.getByRole('button', { name, exact: true });
+    const says = async (page, text) => {
+      await page.locator('#toast.visible').filter({ hasText: text }).waitFor();
+      await page.locator('#toast').evaluate((el) => { el.classList.remove('visible'); el.textContent = ''; });
+    };
+    await room.shot('rummy-take', { tv, host: phone, guest: other });
+
+    // Buttons that can't do anything yet say why.
+    await button('Lay down').click({ force: true });
+    await says(phone, 'Take a card first');
+    await button('Discard', other).click({ force: true });
+    await says(other, `It's ${first}'s turn`);
+
+    await button('Take the top card of the pack').click();
+    await phone.locator('.rm-hand .rm-card').nth(7).waitFor();
+    const meld = threeOf(room.secret(first).hand);
+    await card(meld[0]).click();
+    await button('Lay down').click({ force: true });
+    await says(phone, 'You need 3 or 4 of a kind');
+    for (const code of meld.slice(1)) await card(code).click();
+    await room.shot('rummy-picked', { host: phone });
+    await button('Lay down').click();
+    await room.until(() => now().public.melds.length === 1, 'the meld');
+    assert.equal(await phone.locator('.rm-hand .rm-card').count(), 5);
+
+    // Dragging along the hand moves a card, and onto the pile discards it.
+    const [left, second] = await phone.locator('.rm-hand .rm-card').evaluateAll((els) => els.map((el) => el.dataset.card));
+    const drag = async (code, to) => {
+      const from = await card(code).boundingBox();
+      const end = await to.boundingBox();
+      await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await room.page.mouse.down();
+      await room.page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+    };
+    await drag(left, phone.locator('.rm-hand .rm-card').last());
+    await room.page.mouse.up();
+    assert.equal(await phone.locator('.rm-hand .rm-card').last().getAttribute('data-card'), left);
+    await room.sleep(450);
+
+    // Let go of between the hand and the table, or with others picked, it stays where it was.
+    await card(left).click();
+    await card(second).click();
+    await drag(left, phone.locator('.rm-pile'));
+    await room.page.mouse.up();
+    await says(phone, 'You can only discard one card');
+    await room.sleep(450);
+    await card(second).click();
+    const { x, y } = await phone.locator('.rm-piles').boundingBox();
+    const from = await card(left).boundingBox();
+    await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await room.page.mouse.down();
+    await room.page.mouse.move(x + 20, y + 40, { steps: 8 });
+    await room.page.mouse.up();
+    await room.sleep(450);
+    assert.equal(turn(), first, 'nothing was discarded');
+
+    // Sorting slides the cards, and a picked one stays lifted all the way.
+    const ends = await phone.locator('.rm-hand').evaluate((hand) => {
+      hand.parentElement.querySelector('.tool').click();
+      return hand.querySelector('.picked').getAnimations().map((a) => a.effect.getKeyframes().slice(-1)[0].transform);
+    });
+    assert.ok(ends.every((to) => to !== 'none'), `a picked card ends up at ${ends}`);
+    await room.sleep(400);
+    await card(left).click();
+
+    await drag(left, phone.locator('.rm-pile'));
+    await room.shot('rummy-dragging', { host: phone });
+    await room.page.mouse.up();
+    await room.until(() => now().public.pile === left && turn() !== first, 'the discard');
+    await room.shot('rummy-laid', { tv, host: phone, guest: phones[turn()] });
+
+    // On to the end of the round. Laying and discarding go straight to the host's phone, adding by tapping.
+    // The next person does it from a keyboard, and doesn't lose their place.
+    const next = phones[turn()];
+    await next.locator('.rm-pile').focus();
+    await next.locator('.rm-pile').press('Enter');
+    await room.until(() => now().public.drawn, 'the card off the pile');
+    assert.ok(await next.evaluate(() => document.activeElement.classList.contains('rm-pile')), 'still on the pile');
+
+    let added = false;
+    while (now().public.phase === 'play') {
+      const name = turn();
+      if (!now().public.drawn) { await room.act(name, { type: 'draw', from: 'pack' }); continue; }
+      const { hand, stuckWith } = room.secret(name);
+      const three = threeOf(hand);
+      if (three) { await room.act(name, { type: 'lay', cards: three }); continue; }
+      const { melds } = now().public;
+      const at = melds.findIndex((m) => hand.some((c) => addTo(m, [c])));
+      if (at < 0) { await room.act(name, { type: 'discard', card: worst(hand.filter((c) => c !== stuckWith || hand.length === 1)) }); continue; }
+      const fits = hand.find((c) => addTo(melds[at], [c]));
+      if (added) { await room.act(name, { type: 'add', meld: at, cards: [fits] }); continue; }
+      await card(fits, phones[name]).click();
+      await phones[name].locator('.rm-meld.fits').first().waitFor();
+      await room.shot('rummy-fits', { host: phones[name] });
+      await phones[name].locator('.rm-table .rm-meld').nth(at).click();
+      const both = button('Add it to the set', phones[name]);
+      await room.until(async () => now().public.melds[at].length > melds[at].length || await both.isVisible(), 'the card to go down');
+      if (await both.isVisible()) await both.click();
+      await room.until(() => now().public.melds[at].length > melds[at].length, 'the card to go down');
+      added = true;
+    }
+    await room.shot('rummy-reveal');
+    const { out } = now().public;
+    if (out) await tv.locator('.tv-heading').getByText(names[out]).waitFor();
+
+    await fullTable(room);
+    await phones.Host.getByRole('button', { name: /^Next round/ }).click();
+    await room.until(() => now().public.index === 1 && now().public.phase === 'play', 'the next round');
+    await room.sleep(1200);   // a skip in the first moment is taken for one meant for the round before
+    for (const [name, page] of Object.entries(phones)) assert.equal(await page.locator('.rm-hand .rm-card').count(), 7, `${name} is dealt in again`);
+    await skipWhoeverDrops(room, turn, () => now().public.move);
+    await endGame(room, 'rummy', out ? `${names[out]} wins` : 'Nobody scored');
   },
 
   async sketchit(room) {
@@ -770,6 +909,30 @@ async function zoomsTheBoard(room, phone) {
   await out();
 }
 
+/** More on the table than there's ever likely to be, drawn on the TV without having to play it. It still has to be readable. */
+async function fullTable({ tv, now, shot }) {
+  const before = now().public;
+  const melds = ['AS1 2S1 3S1 4S1 5S1 6S1 7S1', '9H1 TH1 JH1 QH1 KH1', '4H1 5H1 ?1 7H1 8H1', 'TC1 TD1 TS1 TH2', '2C1 3C1 4C1', 'KS1 KD1 KC1', '7D1 7C1 ?2',
+    '8C1 8D1 8S1 8H2', 'AD1 AC1 AH1', '2D1 3D1 4D1 5D1 6D1', 'JS1 JC1 JD1', '9S1 9C1 9D1', 'QS1 QC1 QD1', '6C1 6H1 6S2'].map((m) => m.split(' '));
+  const crowded = { ...before, phase: 'play', out: null, turn: before.players[0].id, drawn: true, pile: '5C1', melds };
+  await tv.evaluate(async (state) => {
+    const { mount } = await import(new URL('../games/rummy/tv.js', location.href));
+    const el = document.createElement('div');
+    el.id = 'crowded';
+    el.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;background:#000;z-index:5';
+    document.body.append(el);
+    document.getElementById('game').hidden = true;
+    mount(el).update({ ...state, clockOffset: 0 });
+  }, { ...now(), public: crowded });
+  await shot('rummy-full-table', { tv });
+  const cutOff = await tv.locator('#crowded .rm-tv-table').evaluate((el) => {
+    const { bottom, right } = el.getBoundingClientRect();
+    return [...el.querySelectorAll('.rm-card')].filter((c) => c.getBoundingClientRect().bottom > bottom + 1 || c.getBoundingClientRect().right > right + 1).length;
+  });
+  assert.equal(cutOff, 0, 'every card is on the table');
+  await tv.evaluate(() => { document.getElementById('crowded').remove(); document.getElementById('game').hidden = false; });
+}
+
 /** The host moves the game on when it's stuck on someone whose phone has dropped. Nobody else can. */
 async function skipWhoeverDrops(room, waitingOn, progress) {
   const { phones } = room;
@@ -973,6 +1136,12 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
       if (id === 'harmony') await crowdTheDial(room);
+      if (id === 'rummy') {
+        const playing = room.now().public.players.map((p) => room.names[p.id]);
+        const watcher = room.phones[Object.keys(room.phones).find((name) => !playing.includes(room.names[room.idOf(name)]))];
+        await watcher.locator('.rm-pile .rm-card').waitFor();
+        assert.equal(await watcher.locator('.rm-play button:visible').count(), 0, 'nothing for a watcher to tap');
+      }
       await room.send('Host', { t: 'end' });
       if (room.now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
     }

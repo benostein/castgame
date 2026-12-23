@@ -9,8 +9,8 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap,
-  watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, standings, teamName,
+  twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
 
@@ -29,7 +29,7 @@ export function mount(root, api) {
   const priv = () => state.private || {};
   const player = (id) => playerOf(state, id);
   const nameOf = (id) => nameFor(state, id);
-  const inGame = () => pub().players.some((p) => p.id === state.you);
+  const inGame = () => isPlaying(state);
   const drawing = () => pub().drawer === state.you;
 
   function mode() {

@@ -17,6 +17,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
 - **Harmony** - there's a secret spot on a dial between two opposites, like "Breakfast" and "Punishment". Write a clue that belongs right there, and everyone else talks it over and turns the dial to where they think it is. The nearer you get, the more you score. 2 to 8 players: all together for a target, in two teams, or everyone for themselves with a dial each.
 - **Tongue Tied** - describe a word out loud without saying it, or any of the four you'd reach for first, while your side guesses. 2 to 8 players: two teams, everyone for themselves, or just the two of you playing for a joint score. The other side has the same card on their phones, and taps the word if you slip up. About 300 cards, all written for the game.
+- **Rummy** - collect sets and runs, and be the first to get rid of your cards. 2 to 6 players, over 1, 3 or 5 rounds. What's been laid is on the TV and your hand is on your phone. Whoever goes out scores what everyone else is holding. Jokers and a turn timer are optional.
 
 ## In this repo
 

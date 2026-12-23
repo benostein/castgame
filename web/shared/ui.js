@@ -42,9 +42,34 @@ export function refill(el, ...children) {
   dropUntil(null);
 }
 
+const SLIDE = { duration: 320, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' };
+const sliding = new WeakMap();   // element -> its slide, so another one can take over part-way
+
+/** Makes a `change` that moves `els` about, like sorting a hand, and slides each from where it was to where it is now. */
+export function slide(els, change) {
+  const before = [...els].map((el) => [el, el.getBoundingClientRect()]);
+  for (const [el] of before) sliding.get(el)?.cancel();
+  change();
+  if (reducedMotion()) return;
+  for (const [el, was] of before) {
+    const is = el.getBoundingClientRect();
+    const [x, y] = [was.left - is.left, was.top - is.top];
+    if ((!x && !y) || !el.animate) continue;
+    // One that's lifted, because it's picked, stays lifted all the way.
+    const own = getComputedStyle(el).transform;
+    sliding.set(el, el.animate([{ transform: `translate(${x}px, ${y}px) ${own === 'none' ? '' : own}` }, { transform: own }], SLIDE));
+  }
+}
+
 // ---------- People and scores ----------
 
 export const playerOf = (state, id) => state.room.players.find((p) => p.id === id) || { name: 'Someone', colour: 0 };
+
+/** Whether whoever's reading is in this game, rather than watching it. For games with a list of `players`. */
+export const isPlaying = (state) => state.public.players.some((p) => p.id === state.you);
+
+/** Whether whoever's reading is the host. */
+export const isHost = (state) => Boolean(state.room.players.find((p) => p.id === state.you)?.host);
 
 /** Their name, or "You" for whoever's reading. The TV isn't anyone, so it always gets the name. */
 export const nameFor = (state, id) => (id === state.you ? 'You' : playerOf(state, id).name);
@@ -415,6 +440,10 @@ export const moveOnButton = (api, label = '') => h('button.primary', { onclick: 
 /** "Next round (12)": it goes on by itself in the end, so the host can see how long there is. */
 export const countingDown = (state, label) =>
   (state.public.deadline ? `${label} (${secondsLeft(state.public.deadline, state.clockOffset)})` : label);
+
+/** The same for a game of `rounds`, with `index` for which one this is. */
+export const nextRoundLabel = (state) => countingDown(state, state.public.index + 1 < state.public.rounds ? 'Next round' : 'See who won');
+
 
 const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses

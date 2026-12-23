@@ -108,7 +108,7 @@ if (args.includes('--serve')) {
     { id: banner.id, size: S.sizes.banner, file: '../../docs/images/banner.png' },
     { id: strip.id, size: stripSize, file: '../../docs/images/screenshots.png', clear: true },
   ] : [
-    ...S.slides.map((s) => ({ id: s.id, size: S.sizes.phone, file: `phone/${s.id}.png` })),
+    ...S.slides.filter((s) => !s.readmeOnly).map((s) => ({ id: s.id, size: S.sizes.phone, file: `phone/${s.id}.png` })),
     ...S.foldables.map((s) => ({ id: s.id, size: S.sizes[s.size], file: `foldable/${s.id}.png` })),
     { id: S.feature.id, size: S.sizes.feature, file: `${S.feature.id}.png` },
     { id: S.icon.id, size: S.sizes.icon, file: `${S.icon.id}.png` },
