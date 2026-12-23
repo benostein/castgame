@@ -14,7 +14,7 @@ import { actionButton, iconButton, say, setEnabled } from './controls.js';
 import { createSpeller } from './letters.js';
 import { createSums } from './sums.js';
 
-// The same as in Countdown.kt, as is the conundrum's five seconds below.
+// The same as in Countdown.kt.
 const MIN_WORD = 2;
 const MOST_AWAY = 10;
 const RESEND_MS = 700;
@@ -44,6 +44,7 @@ export function mount(root, api) {
     if (p.phase === 'pick') return p.round === 'conundrum' ? 'ready' : p.picker === state.you ? 'pick' : 'waiting';
     if (!inGame()) return 'watch';
     if (p.phase === 'choose') return priv().choosing ? 'choose' : 'chosen';
+    if (priv().out) return 'out';
     return p.round;
   }
 
@@ -82,7 +83,7 @@ export function mount(root, api) {
     screen.tick?.();
     renderTop();
     const p = pub();
-    if (p.phase === 'think' && inGame()) warn(state, p.index);
+    if (p.phase === 'think' && inGame() && !priv().out) warn(state, p.index);
   }
 
   function renderTop() {
@@ -177,7 +178,7 @@ export function mount(root, api) {
 
     ready() {
       main.append(h('div.cd-screen',
-        hero(h('p.cd-big', 'Last round: the conundrum'), h('p.cd-hint', 'One nine-letter word, all mixed up. A wrong go costs you 5 seconds.'), watching()),
+        hero(h('p.cd-big', 'Find the nine-letter word'), h('p.cd-hint', 'You only get one guess'), watching()),
         scoreboard()));
       return { update() {} };
     },
@@ -293,21 +294,18 @@ export function mount(root, api) {
     },
 
     conundrum() {
-      const note = h('p.cd-kept');
-      // The note counts down, which nobody wants read out every second. This says it once.
-      const spoken = h('p.cd-unseen', { role: 'status' });
       const go = actionButton('button.primary', 'Go', () => api.send({ type: 'word', tiles: word.tiles() }));
-      const word = speller({ above: [note, spoken], action: go, change: () => render() });
-      const wait = () => Math.max(0, Math.ceil(((priv().lockedUntil || 0) - (Date.now() + state.clockOffset)) / 1000));
-
+      const word = speller({ above: [], action: go, change: () => render() });
       function render() {
-        const left = wait();
-        note.classList.toggle('bad', left > 0);
-        say(note, left ? `Not that. Try again in ${left}` : '');
-        say(spoken, left ? 'Not that. Try again in 5 seconds.' : '');
-        setEnabled(go, !pub().paused && !left && word.tiles().length === pub().letters.length);
+        setEnabled(go, !pub().paused && word.tiles().length === pub().letters.length);
       }
-      return { update: render, tick: render };
+      return { update: render };
+    },
+
+    /** They guessed the conundrum wrong. The others may still be going. */
+    out() {
+      main.append(h('div.cd-screen', hero(h('p.cd-big', "That's not it"), h('p.cd-hint', "You're out for this round"), dealt())));
+      return { update() {} };
     },
 
     numbers() {

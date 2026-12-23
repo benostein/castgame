@@ -30,7 +30,6 @@ export function mount(root) {
 
   loadStyle();
   const frame = h('div.si-tv-canvas');
-  const note = h('div.si-tv-note');   // over the paper while there's nothing to draw yet
   const who = h('div.si-tv-who');
   const progress = h('div.si-tv-progress');
   const word = h('div.si-tv-word');
@@ -42,7 +41,7 @@ export function mount(root) {
   const scores = h('div.si-tv-scores');
   const final = h('div.final', { hidden: true });
   const layout = h('div.si-tv-layout',
-    h('div.si-tv-left', frame, note),
+    h('div.si-tv-left', frame),
     h('div.si-tv-side', h('div.si-tv-head', who, progress), word, clock.el, guesses, scores));
   root.append(h('div.si.si-tv', layout, final));
   const view = createSketchView(frame);
@@ -88,14 +87,14 @@ export function mount(root) {
     const drawer = player(p.drawer);
     who.className = `si-tv-who seat-${drawer.colour}`;
     who.replaceChildren(h('span.name', drawer.name),
-      p.phase === 'choose' ? ' is choosing a word' : p.phase === 'draw' ? ' is drawing' : ' drew');
+      p.phase === 'choose' ? ' is choosing a word' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
     // Only one team can guess, so say which.
     const guessing = p.sides && p.phase !== 'reveal' ? ` \u00b7 ${teamName(state, guessers(p))} guessing` : '';
     progress.textContent = `Drawing ${p.turn + 1} of ${p.turns}${guessing}`;
 
-    if (p.phase === 'reveal') {
+    if (p.phase === 'reveal' && p.word) {
       word.className = 'si-tv-word reveal';
-      refill(word, h('div.si-label', p.skipped ? 'Skipped' : 'It was'), h('div.si-answer', p.word || '?'));
+      refill(word, h('div.si-label', p.skipped ? 'Skipped' : 'It was'), h('div.si-answer', p.word));
     } else if (p.phase === 'draw') {
       word.className = 'si-tv-word';
       renderBlanks(blanks, p.blanks);
@@ -116,7 +115,7 @@ export function mount(root) {
         got.length && chips,
         p.aloud && p.phase === 'draw' && h('div.si-shout', 'Shout out your guesses!'),
         wrong,
-        p.phase === 'reveal' && !got.length && h('div.si-hint', p.skipped ? '' : 'Nobody got it'),
+        p.phase === 'reveal' && !got.length && !p.skipped && h('div.si-hint', 'Nobody got it'),
       );
     } else {
       guesses.replaceChildren();
@@ -133,8 +132,6 @@ export function mount(root) {
     if (p.over) return fill(final, podium(state, standings(p)));
 
     view.show(p.strokes || [], { animate: p.phase === 'draw' });
-    note.hidden = p.phase !== 'choose';
-    note.textContent = p.phase === 'choose' ? `${player(p.drawer).name} is picking a word…` : '';
     renderSide();
     renderScores();
     renderClock();

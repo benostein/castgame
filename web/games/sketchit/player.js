@@ -70,7 +70,7 @@ export function mount(root, api) {
     bar.el.hidden = p.over;
     if (p.over) return;
     const who = player(p.drawer);
-    if (p.phase === 'choose') bar.say(drawing() ? 'Your turn to draw' : `${who.name} is choosing`, who.colour);
+    if (p.phase === 'choose' && drawing()) bar.say('Your turn to draw', who.colour);
     else if (p.phase === 'draw') bar.say(drawing() ? "You're drawing" : `${who.name} is drawing`, who.colour);
     else bar.say(`Drawing ${p.turn + 1} of ${p.turns}`);
     bar.time(state, { timed: p.phase !== 'reveal', matters: p.phase === 'draw' });
@@ -108,9 +108,9 @@ export function mount(root, api) {
       main.append(box);
       return {
         update() {
-          box.replaceChildren(
+          fill(box,
             h('p.si-big', `${player(pub().drawer).name} is picking a word`),
-            h('p.si-hint', guessers(pub()).includes(state.you) ? 'Get ready to guess.' : sittingOut()),
+            !guessers(pub()).includes(state.you) && h('p.si-hint', sittingOut()),
             scoreboard(),
           );
         },
@@ -122,7 +122,7 @@ export function mount(root, api) {
     draw() {
       // For when nobody's going to get it: shows the word now rather than when the clock runs out.
       const giveUp = twoTap(`giveUp:${pub().turn}`, { label: 'Give up', spec: 'button.quiet.si-give-up', act: () => api.send({ type: 'giveUp' }) });
-      const word = h('div.si-banner', h('span.si-label', 'Draw'), h('span.si-the-word'), giveUp);
+      const word = h('div.si-banner', h('span.si-the-word'), giveUp);
       const frame = h('div.si-pad-frame');
       const info = h('div.si-drawer-info');
       main.append(word, frame);
@@ -159,7 +159,7 @@ export function mount(root, api) {
       return {
         update() {
           const p = pub();
-          word.children[1].textContent = priv().word || '';
+          word.firstChild.textContent = priv().word || '';
           if (p.aloud) {
             if (!info.firstChild) info.append(awardButton());
           } else {
@@ -167,7 +167,7 @@ export function mount(root, api) {
             const others = guessers(p).length;
             const last = p.feed[p.feed.length - 1];
             fill(info,
-              h('span', got.length ? `${got.length} of ${others} got it: ${got.join(', ')}` : 'Nobody has it yet'),
+              got.length > 0 && h('span', `${got.length} of ${others} got it: ${got.join(', ')}`),
               last && h('span.si-last-guess', `${player(last.id).name}: ${last.text}`));
           }
         },
@@ -196,14 +196,16 @@ export function mount(root, api) {
       return {
         update() {
           const p = pub();
+          // Skipped before there was a word, so there's nothing to show for it.
+          label.hidden = frame.hidden = !p.word;
           label.textContent = p.skipped ? 'Skipped' : 'The word was';
-          answer.textContent = p.word || 'Not chosen';
+          answer.textContent = p.word || 'Skipped';
           view.show(p.strokes || [], { animate: false });
           const drawer = p.drawer;
           fill(results,
             p.correct.length
               ? scoreList(state, p.correct.map((c) => ({ id: c.id, score: c.points })), { text: (n) => `+${n}` })
-              : h('p.si-hint', p.skipped ? 'On to the next one.' : 'Nobody got it.'),
+              : !p.skipped && h('p.si-hint', 'Nobody got it.'),
             p.drawerPoints > 0 && h('p.si-hint', `${nameOf(drawer)} ${drawer === state.you ? 'get' : 'gets'} +${p.drawerPoints} for drawing it`),
           );
         },
@@ -267,7 +269,9 @@ export function mount(root, api) {
         renderBlanks(blanks, p.blanks || '');
         count.textContent = `${letterCount(p.blanks || '')} letters`;
         view.show(p.strokes || []);
-        const correct = p.correct.map((c) => h(`span.si-chip.seat-${player(c.id).colour}`, h('span.dot'), `${nameOf(c.id)} got it`));
+        // Your own is the big one at the bottom.
+        const others = p.correct.filter((c) => c.id !== state.you);
+        const correct = others.map((c) => h(`span.si-chip.seat-${player(c.id).colour}`, h('span.dot'), `${player(c.id).name} got it`));
         const wrong = p.feed.slice(-4).map((g) => h('div.si-guess-line', h('b', nameOf(g.id)), ` ${g.text}`));
         refill(chips, correct);
         refill(feed, correct.length && chips, wrong);

@@ -272,7 +272,7 @@ function renderRoom() {
   const host = room.players.find((p) => p.host);
   lobbyTitle.textContent = joinUrl ? 'Scan to join' : 'Waiting for Wi-Fi';
   lobbyHint.textContent = joinUrl
-    ? "Join the session and play along\n(make sure you're on the same Wi-Fi)"
+    ? "Make sure you're on the same Wi-Fi"
     : "Connect the host's phone to Wi-Fi so others can join";
   lobbyLast.textContent = lastGameLine(room);
   const next = picked
