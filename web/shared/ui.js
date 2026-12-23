@@ -230,9 +230,13 @@ export function whoWon(state, entries) {
 
 const needed = ({ target }) => `You needed ${target}`;
 
-/** The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList. */
-export function finalScores(state, entries, options) {
-  return h('div.result', h('h2', whoWon(state, entries)),
+/**
+ * The last screen on a phone: who won and everyone's scores. `entries` and `options` as in scoreList, and a
+ * `title` for a game that has its own way of saying who won. A game with a board to look back over keeps it
+ * underneath.
+ */
+export function finalScores(state, entries, { title = whoWon(state, entries), ...options } = {}) {
+  return h('div.result', h('h2', title),
     !isTogether(entries) ? scoreList(state, entries, options)
       : state.public.target && h('p', h('b', points(entries[0].score)), needed(state.public)));
 }

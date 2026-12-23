@@ -12,7 +12,7 @@
 // replies with what the move would score. Play sends the tiles again, so what's played is
 // always what this screen shows.
 
-import { formatTime, h, secondsLeft } from '../../shared/client.js';
+import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
 import { createWarning, finalScores, isPlaying, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
@@ -31,7 +31,6 @@ export function mount(root, api) {
   let moveSeen = -1;
   let swapping = null;   // Set of slot ids while choosing tiles to swap
   let ticker = 0;
-  let resultsDismissed = false;
   let scoreKey = '';
   let drag = null;       // {slot, over: {r, c} | 'rack' | null, onBoard, inside} while a tile is being dragged
   const shownScores = new Map(); // player id -> score on screen, so a change can pop
@@ -47,8 +46,8 @@ export function mount(root, api) {
   const info = h('div.ct-info', { role: 'status' });
   const rack = h('div.ct-rack');
   const actions = h('div.ct-actions');
-  const overlay = h('div.ct-overlay', { hidden: true });
-  const shell = h('div.ct.ct-player', scores, h('div.ct-board-area', boardWrap, zoom, overlay), info, rack, actions);
+  const result = h('div.ct-result', { hidden: true });
+  const shell = h('div.ct.ct-player', scores, result, h('div.ct-board-area', boardWrap, zoom), info, rack, actions);
   root.append(shell);
 
   const view = createZoom(boardWrap, board.el, {
@@ -121,6 +120,7 @@ export function mount(root, api) {
   const inBounds = (r, c) => r >= 0 && c >= 0 && r < pub().size && c < pub().size;
 
   function drawZoom() {
+    boardWrap.classList.toggle('zoomed', view.zoomed);
     zoom.replaceChildren(icon(view.zoomed ? 'zoomOut' : 'zoomIn'));
     zoom.setAttribute('aria-label', view.zoomed ? 'Zoom out' : 'Zoom in');
   }
@@ -217,7 +217,7 @@ export function mount(root, api) {
 
   const dragger = createDrag(shell, {
     pick(target) {
-      if (view.moving || !state?.public || !inGame() || pub().over || swapping || !overlay.hidden) return null;
+      if (view.moving || !state?.public || !inGame() || pub().over || swapping) return null;
       const rackTile = target.closest('.ct-rack-tile');
       if (rackTile) {
         const slot = Number(rackTile.dataset.slot);
@@ -523,27 +523,17 @@ export function mount(root, api) {
     );
   }
 
-  /** The result has everyone's score on it, so the cards over the board give way while it's up. */
-  function showResults(on) {
-    overlay.hidden = !on;
-    scores.classList.toggle('behind', on);
-  }
-
-  function renderResults() {
+  /** Who won, where every game has it, with the board still there underneath to look back over. */
+  function renderResult() {
     const p = pub();
-    if (!p.over) {
-      resultsDismissed = false;
-      scores.classList.remove('behind');
-      overlay.hidden = true;
-      overlay.replaceChildren();
-      return;
-    }
-    overlay.replaceChildren(h('div.ct-sheet',
-      finalScores(state, ranked(p.players), {
-        extra: ({ adjustment }) => (adjustment ? h('span.adjust', `${signed(adjustment)} for tiles left`) : null),
-      }),
-      h('button.quiet', { onclick: () => { resultsDismissed = true; showResults(false); } }, 'See the board')));
-    showResults(!resultsDismissed);
+    shell.classList.toggle('over', p.over);
+    result.hidden = !p.over;
+    // It has everyone's score on it.
+    scores.hidden = p.over;
+    if (!p.over) return;
+    fill(result, finalScores(state, ranked(p.players), {
+      extra: ({ adjustment }) => (adjustment ? h('span.adjust', `${signed(adjustment)} for tiles left`) : null),
+    }));
   }
 
   function render() {
@@ -553,7 +543,6 @@ export function mount(root, api) {
     // A tile being dragged is in your hand, not on the board.
     const mine = drag ? placed.filter((t) => t.slot !== drag.slot) : placed;
     board.update(p, { pending: myTurn() ? mine : p.pending, cursor: myTurn() && !swapping ? cursor : null, seat: mover });
-    view.fit();
     renderScores();
     // Once it's over the room says what's next down here instead.
     info.hidden = p.over;
@@ -569,7 +558,9 @@ export function mount(root, api) {
       const last = p.lastMove ? `${describeMove(p.lastMove, player(p.lastMove.player).name)}. ` : '';
       info.replaceChildren(h('span.muted', `${last}${watchingLine(state)}`));
     }
-    renderResults();
+    renderResult();
+    // Last, as what's round the board decides how big it can be.
+    view.fit();
   }
 
   return {
