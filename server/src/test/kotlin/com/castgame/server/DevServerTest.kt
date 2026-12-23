@@ -80,7 +80,9 @@ class DevServerTest {
         val port = dev.server.port
         val before = dev.server.joinPath
         socket("/ws-dev").send(Frame.Text("""{"t":"fresh"}"""))
-        withTimeout(10_000) { while (dev.server.joinPath == before || dev.server.port == 0) delay(50) }
+        // It has its port a moment before it's listening on it.
+        fun listening() = runCatching { java.net.Socket("127.0.0.1", dev.server.port).close() }.isSuccess
+        withTimeout(10_000) { while (dev.server.joinPath == before || dev.server.port == 0 || !listening()) delay(50) }
         assertEquals(port, dev.server.port)
         assertNotEquals(before, socket("/ws-dev").next { it.str("t") == "hello" }.str("join"))
     }
@@ -95,7 +97,9 @@ class DevServerTest {
 
         val before = dev.server.joinPath
         first.send(Frame.Text("""{"t":"fresh"}"""))
-        withTimeout(10_000) { while (dev.server.joinPath == before || dev.server.port == 0) delay(50) }
+        // It has its port a moment before it's listening on it.
+        fun listening() = runCatching { java.net.Socket("127.0.0.1", dev.server.port).close() }.isSuccess
+        withTimeout(10_000) { while (dev.server.joinPath == before || dev.server.port == 0 || !listening()) delay(50) }
         assertEquals(JsonNull, socket("/ws-dev").next { it.str("t") == "hello" }.getValue("seats"))
     }
 
