@@ -4,6 +4,7 @@ import com.castgame.engine.ActionResult
 import com.castgame.engine.GARBLED
 import com.castgame.engine.Room
 import com.castgame.engine.sketch.Sketch
+import com.castgame.engine.words.Levels
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -354,7 +355,7 @@ class SketchItTest {
         val s = start(mapOf("time" to 5, "laps" to 9, "words" to "silly", "guessing" to "mime"))
         assertEquals(80, s.state.drawSeconds)
         assertEquals(1, s.state.laps)
-        assertEquals(SketchIt.LEVEL_MIXED, s.state.level)
+        assertEquals(Levels.MIXED, s.state.level)
         assertFalse(s.state.aloud)
     }
 

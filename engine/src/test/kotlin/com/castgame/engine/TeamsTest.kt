@@ -5,6 +5,9 @@ import com.castgame.engine.harmony.Line
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchWords
 import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tonguetied.Card
+import com.castgame.engine.tonguetied.Cards
+import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonElement
@@ -20,8 +23,12 @@ import org.junit.Test
 
 /** Teams in the room, whichever game they're for. */
 class TeamsTest {
-    private val games = listOf(TileHeist(Lexicon(listOf("CAT"))), SketchIt(SketchWords(listOf("cat", "dog", "sun"), listOf("pirate"), listOf("echo"))),
-        Harmony(listOf(Line("Up", "Down"), Line("Hot", "Cold"))))
+    private val games = listOf(
+        TileHeist(Lexicon(listOf("CAT"))),
+        SketchIt(SketchWords(listOf("cat", "dog", "sun"), listOf("pirate"), listOf("echo"))),
+        Harmony(listOf(Line("Up", "Down"), Line("Hot", "Cold"))),
+        TongueTied(Cards(listOf(Card("cat", listOf("pet"))), listOf(Card("echo", listOf("sound"))))),
+    )
     private val room = Room("token", "hostkey", games, Random(3))
     private val host = seat("Host")
 
@@ -154,5 +161,32 @@ class TeamsTest {
         room.handle(host, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "solo") }) }, 0)
         send("t" to "start")
         assertNull(sides())
+    }
+
+    @Test
+    fun someGamesAreInTeamsUnlessTheHostSaysOtherwise() {
+        val (a, b) = listOf("Ann", "Bob").map(::seat)
+        send("t" to "pick", "game" to "tonguetied")
+        assertNull("three can't make two pairs", room.teams())
+        val c = seat("Cy")
+        assertEquals(listOf(listOf(host, b), listOf(a, c)), room.teams())
+        room.handle(host, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "solo") }) }, 0)
+        assertNull(room.teams())
+        // And it's remembered for the next time.
+        send("t" to "unpick")
+        send("t" to "pick", "game" to "tonguetied")
+        assertNull(room.teams())
+    }
+
+    @Test
+    fun teamsTakeTurnsAndGetTheSameNumber() {
+        val order = Rota(listOf("a", "b", "c", "d", "e"), listOf(listOf("a", "b", "c"), listOf("d", "e")), laps = 1)
+        assertEquals(6, order.turns)
+        assertEquals("adbecd", (0 until 6).joinToString("") { order.person(it) })
+        val solo = Rota(listOf("a", "b", "c"), emptyList(), laps = 2)
+        assertEquals(6, solo.turns)
+        assertEquals("abcabc", (0 until 6).joinToString("") { solo.person(it) })
+        val scores = mapOf("a" to 5, "b" to -4, "c" to 0, "d" to 1, "e" to 1)
+        assertEquals("a team has what its people have between them", listOf("d", "e"), order.ahead(scores))
     }
 }

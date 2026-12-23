@@ -6,7 +6,7 @@ import { work } from '../../web/games/countdown/sums.js';
 import { formatTime, secondsLeft } from '../../web/shared/client.js';
 import { decode, encode, MAX_STROKE_MS, simplify } from '../../web/shared/sketch/sketch.js';
 import { render, SOUNDS } from '../../web/shared/sound.js';
-import { lastGameLine, listNames, namesFor, playerOf, points, ranked, resultTitle } from '../../web/shared/ui.js';
+import { lastGameLine, listNames, namesFor, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
 const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
@@ -81,4 +81,11 @@ test('every sound is audible and never clips', () => {
     }
     assert.ok(peak > 0.01 && peak < 1, `${name} peaks at ${peak}`);
   }
+});
+
+test('people who played together are told what they got, not that they won', () => {
+  const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] }, public: { winners: [] } };
+  const together = (score) => whoWon(state, [{ players: ['a', 'b'], score }]);
+  assert.deepEqual([together(9), together(1), together(-2)], ['You & Ann got 9 points', 'You & Ann got 1 point', 'You & Ann got −2 points']);
+  assert.equal(whoWon(state, [{ id: 'a', score: 0 }, { id: 'b', score: 0 }]), 'Nobody scored');
 });

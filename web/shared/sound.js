@@ -32,6 +32,8 @@ export const SOUNDS = {
   play: { level: -30, hits: [hit(0, G4, 1, 0.11)] },
   /** A play worth looking up for: the same note, then a jump up. */
   good: { level: -27, hits: [hit(0, G4, 0.7, 0.1), hit(0.09, D5, 1, 0.2)] },
+  /** Someone's been caught out, and has to stop. Low, twice: everything else either stays put or moves about higher up. */
+  wrong: { level: -24.5, hits: [hit(0, G3, 0.9, 0.08), hit(0.13, G3, 1, 0.2)] },
   turn: { level: -36, hits: [hit(0, D4, 1, 0.07)] },
   /** On your own phone. High, as phone speakers can't do low notes. */
   nudge: { level: -26, hits: [hit(0, G5, 0.75, 0.09), hit(0.13, G5, 1, 0.18)] },

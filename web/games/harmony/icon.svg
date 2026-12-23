@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Harmony: a dial, turned to the yellow mark. -->
-<rect width="120" height="120" fill="#CB4985"/>
+<rect width="120" height="120" fill="#C16302"/>
 <g transform="rotate(-8 60 60)">
-<circle cx="60" cy="66" r="31" fill="#6D2345"/>
+<circle cx="60" cy="66" r="31" fill="#673200"/>
 <circle cx="60" cy="62" r="31" fill="#F1EDE4"/>
 <path d="M29.600 92.400L25.300 96.700M17 62H11M29.600 31.600L25.300 27.300M60 19V13M103 62H109M90.400 92.400L94.700 96.700" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round"/>
 <path d="M69 53L77 45" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round"/>
-<g fill="#6D2345"><circle cx="93" cy="33" r="9"/></g>
+<g fill="#673200"><circle cx="93" cy="33" r="9"/></g>
 <circle cx="93" cy="29" r="9" fill="#F2C744"/>
 </g></svg>

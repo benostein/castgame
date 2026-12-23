@@ -3,14 +3,13 @@
 // shout). People not in this game see what guessers see, without the box, and so does the team that
 // isn't drawing.
 //
-// Each screen is built once per drawing and then updated in place: rebuilding would wipe the pad
-// mid-stroke and close the keyboard on every new stroke.
+// Each screen is built once per drawing (`createScreens`): rebuilding would wipe the pad mid-stroke.
 
 import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createStatusBar, createWarning, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap, watchingLine, winnersTitle,
+  createScreens, createStatusBar, createWarning, finalScores, nameFor, playerOf, refill, scoreList, standings, teamName, twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
 
@@ -18,8 +17,6 @@ const LEVELS = ['Easy', 'Medium', 'Hard'];
 
 export function mount(root, api) {
   let state = null;
-  let screen = null;   // { key, update(), destroy() }
-  let ticker = 0;
 
   loadStyle();
   const bar = createStatusBar();
@@ -47,18 +44,8 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
-    const key = `${mode()}:${pub().turn}`;
-    if (screen?.key !== key) {
-      screen?.destroy();
-      const build = BUILDERS[mode()];
-      main.replaceChildren();
-      screen = { key, ...build() };
-      if (mode() === 'choose') api.nudge();
-    }
-    screen.update();
+    if (screens.show(mode(), pub()) && mode() === 'choose') api.nudge();
     renderTop();
-    clearInterval(ticker);
-    if (pub().deadline) ticker = setInterval(tick, 500);
   }
 
   function tick() {
@@ -100,7 +87,6 @@ export function mount(root, api) {
                 h('span', word), mixed && h('small', LEVELS[i])))),
           );
         },
-        destroy() {},
       };
     },
 
@@ -116,7 +102,6 @@ export function mount(root, api) {
             scoreboard(),
           );
         },
-        destroy() {},
       };
     },
 
@@ -221,14 +206,13 @@ export function mount(root, api) {
       main.append(box);
       return {
         update() {
-          const { sides, winners: ids } = pub();
-          const winners = sides ? sides.map((side) => side.players).filter((team) => ids.includes(team[0])) : ids.map((id) => [id]);
-          box.replaceChildren(h('h2', winnersTitle(state, winners)), scoreboard());
+          fill(box, finalScores(state, standings(pub())));
         },
-        destroy() {},
       };
     },
   };
+
+  const screens = createScreens(main, BUILDERS, tick);
 
   /** Guessing, shouting or just watching: blanks, the drawing, and what everyone's guessed. */
   function watcherScreen(kind) {
@@ -295,8 +279,7 @@ export function mount(root, api) {
   return {
     update,
     unmount() {
-      clearInterval(ticker);
-      screen?.destroy();
+      screens.stop();
       state = null;
       root.replaceChildren();
     },

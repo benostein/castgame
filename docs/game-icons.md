@@ -6,7 +6,7 @@ Every game has a `web/games/<id>/icon.svg`. They sit side by side on the shelf, 
 
 ## Colours
 
-Each game takes one background nobody else is using ✓. They're all equally light, and none looks duller than the rest. Blue is missing on purpose: it's the app's own colour, for the logo and for buttons.
+Each game takes one background nobody else is using ✓. They're all equally light, and none looks duller than the rest. Blue is missing on purpose: it's the app's own colour, for the logo and for buttons. Sky and violet are as near to it as a game gets.
 
 | Background | Colour | Shadow |
 |---|---|---|
@@ -15,8 +15,13 @@ Each game takes one background nobody else is using ✓. They're all equally lig
 | Violet | `#8A65DC` | `#483376` |
 | Teal | `#03919D` | `#004C53` |
 | Pink | `#CB4985` | `#6D2345` |
+| Orange | `#C16302` | `#673200` |
+| Magenta | `#B254B9` | `#5E2A62` |
+| Sky | `#028FB9` | `#004963` |
+| Olive | `#6C8E03` | `#374A01` |
+| Mustard | `#9C7C03` | `#524001` |
 
-If they run out, add one at the same settings: OKLCH lightness 0.6 and chroma 0.175 for the background, 0.38 and 0.11 for its shadow. Only the hue changes. Where sRGB can't reach that chroma, take the most it has. Green and teal are already there, so don't bring the others down to match: next to a green that's as strong as it gets, a coral at the same chroma looks washed out.
+They're all at the same settings: OKLCH lightness 0.6 and chroma 0.175 for the background, 0.38 and 0.11 for its shadow. Only the hue changes, and there's a gap of about 25 degrees between any two, or they look like the same colour on a phone. That leaves no room for an eleventh, so it would have to differ in lightness, for a reason. Where sRGB can't reach that chroma, take the most it has. Green and teal are already there, so don't bring the others down to match: next to a green that's as strong as it gets, a coral at the same chroma looks washed out.
 
 The pieces use these and nothing else ✓:
 
@@ -25,6 +30,8 @@ The pieces use these and nothing else ✓:
 | Cream | `#F1EDE4` | The pieces: tiles, paper, cards |
 | Ink | `#17181C` | Marks on the pieces, and whatever holds or wears one: a rack, a mask |
 | Yellow | `#F2C744` | The one piece to look at |
+
+Yellow gets lost on mustard, so that's for an icon whose yellow is on top of another piece.
 
 ## Drawing
 

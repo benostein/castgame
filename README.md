@@ -15,6 +15,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Tile Heist** - everyone traces words on the same grid of letters at once. 2 to 8 players, on your own or in two teams the host picks. A word claims its tiles and a longer word steals them. Whoever holds the most when time runs out wins.
 - **Countdown** - make the longest word from nine letters, get closest to a target with six numbers, then race to unscramble the conundrum. 2 to 8 players, all playing every round on their phones. Only the best answer scores. The TV shows everyone's answers, and what the best one would have been.
 - **Harmony** - there's a secret spot on a dial between two opposites, like "Breakfast" and "Punishment". Write a clue that belongs right there, and everyone else talks it over and turns the dial to where they think it is. The nearer you get, the more you score. 2 to 8 players: all together for a target, in two teams, or everyone for themselves with a dial each.
+- **Tongue Tied** - describe a word out loud without saying it, or any of the four you'd reach for first, while your side guesses. 2 to 8 players: two teams, everyone for themselves, or just the two of you playing for a joint score. The other side has the same card on their phones, and taps the word if you slip up. About 300 cards, all written for the game.
 
 ## In this repo
 

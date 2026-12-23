@@ -1,0 +1,98 @@
+/* Tongue Tied: shared pieces, then the phone, then the TV. The TV part sticks to margins rather than flex
+   gap, because old Chromecasts run old browsers. */
+
+.tt-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.4em; height: 1.4em; }
+.tt-mark .icon { width: 100%; height: 100%; stroke-width: 3; }
+.tt-mark.got { color: var(--good); }
+.tt-mark.buzzed { color: var(--danger); }
+
+/* A new card comes every few seconds, so only its words change, and only just. */
+@keyframes tt-next {
+  from { opacity: 0.2; }
+}
+
+/* ---------- Phone ---------- */
+
+.tt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; }
+.tt-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; overflow-y: auto; }
+.tt-page h2 { margin: 8px 0 0; font-size: 24px; color: var(--text); }
+.tt-page h3 { margin: 12px 0 8px; font-size: 17px; font-weight: 500; color: var(--text); }
+.tt-page .scores { margin-top: 8px; }
+.tt-hint { margin: 0; font-size: 16px; line-height: 1.35; color: var(--text-2); }
+.tt-label { flex: none; margin: 0; font-size: 15px; text-align: center; color: var(--text-2); }
+button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
+
+/* The card: cream, like the tiles in the other games. */
+.tt-card { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 16px; border-radius: var(--radius-l); background: var(--tile); color: var(--tile-ink); text-align: center; overflow-wrap: break-word; }
+.tt-card.next .tt-text { animation: tt-next 140ms var(--ease-out); }
+.tt-card .tt-word { font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+.tt-off { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 18px; border-top: 2px solid rgba(23, 24, 28, 0.14); font-size: 26px; font-weight: 500; }
+
+.tt-card.short { padding: 10px 12px; }
+.tt-card.short .tt-word { font-size: 30px; }
+.tt-card.short .tt-off { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 12px; font-size: 20px; line-height: 1.1; }
+@media (max-height: 620px) {
+  .tt-card.short .tt-word { font-size: 26px; }
+  .tt-card.short .tt-off { gap: 6px; margin-top: 8px; padding-top: 8px; font-size: 17px; }
+}
+
+/* For a listener, every word on it is a button. */
+.tt-card.tap { justify-content: stretch; gap: 8px; padding: 10px; }
+.tt-card.tap button { flex: 1; min-height: 44px; background: rgba(23, 24, 28, 0.08); border-radius: 18px; font-size: 22px; }
+.tt-card.tap button:active { background: var(--danger); color: #fff; }
+.tt-card.tap .tt-word { flex: 1.5; font-size: 28px; }
+
+.tt-buttons { flex: none; display: flex; gap: 10px; }
+.tt-buttons button { flex: 1; min-height: 72px; }
+.tt-buttons .tt-got { flex: 1.6; font-size: 20px; }
+.tt-pass { flex: none; font-variant-numeric: tabular-nums; }
+.tt-names { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tt-names button { min-width: 0; min-height: 56px; display: flex; align-items: center; padding: 0 14px; font-size: 17px; }
+.tt-names button:only-child { grid-column: 1 / -1; justify-content: center; }
+.tt-names .dot { flex: none; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
+.tt-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tt-recap { list-style: none; margin: 0; padding: 4px 14px; border-radius: var(--radius-m); background: var(--surface); }
+.tt-recap li { display: flex; align-items: center; min-height: 52px; gap: 10px; }
+.tt-recap li > div { flex: 1; min-width: 0; }
+.tt-recap b { display: block; font-size: 17px; font-weight: 500; }
+.tt-recap small { font-size: 14px; color: var(--text-2); }
+.tt-recap button { flex: none; min-height: 44px; padding: 0 14px; font-size: 14px; }
+
+/* ---------- TV ---------- */
+
+.tt-tv-board { display: flex; flex-direction: column; }
+.tt-tv-board > * { flex: none; }
+.tt-tv-others { margin: -1.4vh 0 3vh; font-size: var(--tv-text); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The one thing everybody looks up for. */
+.tt-tv-board .clock-bar .time { font-size: 20vh; letter-spacing: -0.03em; }
+.tt-tv-board .clock-bar .bar { height: 1.4vh; border-radius: 0.7vh; margin-top: 2vh; }
+.tt-tv-board > .tt-tv-middle { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+/* There from the start, so nothing moves when it does. */
+.tt-tv-board .clock-bar.untimed .time { display: block; visibility: hidden; }
+.tt-tv-shout { line-height: 1.25; font-size: var(--tv-heading); font-weight: 500; color: var(--accent-soft); text-align: center; }
+.tt-tv-card { padding: 4vh 3vh; border-radius: 3vh; background: var(--tile); color: var(--tile-ink); text-align: center; }
+.tt-tv-card > div { animation: tt-next 140ms var(--ease-out); }
+.tt-tv-word { font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
+.tt-tv-what { display: flex; align-items: center; justify-content: center; margin-top: 1.4vh; font-size: var(--tv-heading); font-weight: 500; }
+/* On cream, the usual green and red are too pale. */
+.tt-tv-what .tt-mark { margin-right: 0.3em; width: 1.1em; height: 1.1em; }
+.tt-tv-what .tt-mark.got { color: #02805a; }
+.tt-tv-what .tt-mark.buzzed { color: #c4302b; }
+.tt-tv-what .tt-mark.passed { display: none; }
+
+.tt-tv-board > .tt-tv-last { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 3vh; border-top: 0.3vh solid var(--surface-3); }
+.tt-tv-tally { flex: none; font-size: var(--tv-heading); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-tv-cards { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; overflow: hidden; margin-top: 1.4vh; }
+.tt-tv-cards > div { flex: none; width: 100%; height: 7.6vh; display: flex; align-items: center; font-size: 4.6vh; white-space: nowrap; }
+.tt-tv-cards.many > div { width: 50%; height: 6.4vh; padding-right: 2vh; font-size: var(--tv-text); }
+.tt-tv-cards .tt-mark { margin-right: 0.5em; width: 1em; height: 1em; }
+.tt-tv-cards b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.tt-tv-cards span:last-child { flex: none; margin-left: 0.6em; color: var(--text-2); }
+/* No room for what was said as well, and it's on the phones. */
+.tt-tv-cards.many span:last-child { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-card.next .tt-text, .tt-tv-card > div { animation: none; }
+}

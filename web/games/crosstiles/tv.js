@@ -25,6 +25,12 @@ export const tickTo = (p) => (p.over ? null : p.deadline);
 /** Only when turns are timed. It carries on from one to the next, as starting again each time would grate. */
 export const music = (p) => (p.timer ? { tune, on: Boolean(p.deadline) && !p.paused } : null);
 
+/** Drops words off the end of a meaning until it fits in the lines it has. Some are long, and there may be less room than usual. */
+function shorten(el) {
+  const text = el?.lastChild;
+  while (text?.data.includes(' ', 1) && el.scrollHeight > el.clientHeight) text.data = `${text.data.slice(0, text.data.lastIndexOf(' ')).replace(/[…,;:]+$/, '')}…`;
+}
+
 export function mount(root) {
   let state = null;
   let ticker = 0;
@@ -107,6 +113,7 @@ export function mount(root) {
         last.bonus ? h('span', 'All seven', h('small', `+${last.bonus}`)) : null),
       last?.definition && h('div.definition', h('b', last.definedWord.toLowerCase()), ` ${last.definition}`),
     ].filter(Boolean));
+    shorten(move.querySelector('.definition'));
     move.classList.remove('fresh');
     if (animate && last) {
       // Each word follows the one before it.

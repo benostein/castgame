@@ -15,9 +15,16 @@ export function addStyle({ href }, onLoad) {
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/** Restarts a one-shot CSS animation on an element that's already on screen. */
+export function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
 /**
- * Like `fill`, except that whatever's there already and hasn't changed stays where it is. Every line
- * drawn is an update, and an element put back in the page plays its entrance again.
+ * Like `fill`, except that whatever's there already and hasn't changed stays where it is. A game
+ * can update many times a second, and an element put back in the page plays its entrance again.
  */
 export function refill(el, ...children) {
   let at = el.firstChild;
@@ -33,13 +40,6 @@ export function refill(el, ...children) {
     }
   }
   dropUntil(null);
-}
-
-/** Restarts a one-shot CSS animation on an element that's already on screen. */
-export function replay(el, cls) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
 }
 
 // ---------- People and scores ----------
@@ -65,14 +65,14 @@ export const teamColour = (state, ids) => playerOf(state, ids[0]).colour;
 export const ranked = (list, score = (it) => it.score) =>
   list.map((it, i) => ({ ...it, i })).sort((a, b) => score(b) - score(a) || a.i - b.i);
 
-/** Everyone's scores, or the two teams', best first. */
-export const standings = (pub) => ranked(pub.sides || pub.players);
-
 /** Everyone playing with `id`: the rest of their team or, if there aren't any, everyone else. */
 export function playingWith(pub, id) {
   const team = pub.sides?.find((side) => side.players.includes(id));
   return (team ? team.players : pub.players.map((p) => p.id)).filter((other) => other !== id);
 }
+
+/** Everyone's scores, or the teams' if there are any, best first. */
+export const standings = (pub) => ranked(pub.sides || pub.players);
 
 /** A score for display. They can go below zero, so this has a proper minus sign. */
 export const points = (n) => (n < 0 ? `−${-n}` : String(n));
@@ -135,11 +135,31 @@ export function scoreList(state, entries, { extra, text = points } = {}) {
   }));
 }
 
-/** Who won and everyone's scores, filling the TV. `entries` as in scoreList. */
+const wonBy = (state, entry) => peopleIn(entry).some((id) => state.public.winners.includes(id));
+
+const pointsWord = (n) => (n === 1 ? 'point' : 'points');
+
+/** Everyone was on the same side, so there's a score but nobody won. */
+const isTogether = (entries) => entries.length === 1;
+
+/** Who won a game that's over, as a heading, or what they got if they played together. `entries` as in scoreList. */
+export function whoWon(state, entries) {
+  if (isTogether(entries)) return `${teamName(state, peopleIn(entries[0]))} got ${points(entries[0].score)} ${pointsWord(entries[0].score)}`;
+  return winnersTitle(state, entries.filter((entry) => wonBy(state, entry)).map(peopleIn));
+}
+
+/** Who won and everyone's scores, on a phone. */
+export const finalScores = (state, entries) => [h('h2', whoWon(state, entries)), !isTogether(entries) && scoreList(state, entries)];
+
+/** Who won and everyone's scores, filling the TV, or the one score if they played together. `entries` as in scoreList. */
 export function podium(state, entries) {
-  const won = (entry) => peopleIn(entry).some((id) => state.public.winners.includes(id));
+  if (isTogether(entries)) {
+    const [{ score, ...side }] = entries;
+    return [h('div.total', points(score)), h('div.title', `${pointsWord(score)} for ${teamName(state, peopleIn(side))}`)];
+  }
+  const won = (entry) => wonBy(state, entry);
   return [
-    h('div.title', winnersTitle(state, entries.filter(won).map(peopleIn))),
+    h('div.title', whoWon(state, entries)),
     h('div.podium', entries.map((entry, i) => {
       const ids = peopleIn(entry);
       return h(`div.seat-${teamColour(state, ids)}${won(entry) ? '.won' : ''}`, { style: `animation-delay: ${i * 120}ms` },
@@ -202,6 +222,24 @@ export function createScoreRows() {
   };
 }
 
+/**
+ * What `createScoreRows` takes, best first, with what each of them has just gained or lost. `gained` is
+ * id -> points, and `more(ids)` adds anything else to a row.
+ */
+export function scoreEntries(pub, gained, more) {
+  return standings(pub).map((entry) => {
+    const ids = peopleIn(entry);
+    const gain = ids.reduce((sum, id) => sum + (gained.get(id) || 0), 0);
+    return { ids, score: entry.score, note: gain ? `${gain > 0 ? '+' : ''}${points(gain)}` : '', ...more(ids) };
+  });
+}
+
+// About how wide a capital is, in em, on the generous side.
+const CAPITAL = 0.7;
+
+/** A font size, in vh, that keeps a word on one line `width` vh long. No bigger than `most`. */
+export const wordSize = (word, width, most) => `${Math.min(most, width / (word.length * CAPITAL))}vh`;
+
 /** What someone who isn't in this game is told. */
 export function watchingLine(state) {
   const self = state.room.players.find((p) => p.id === state.you);
@@ -224,6 +262,40 @@ export function optionRow(label, list, value, canEdit, onPick) {
     canEdit
       ? choices(list, value, onPick)
       : h('span.value', list.find(([choice]) => choice === value)?.[1] ?? ''));
+}
+
+// ---------- Screens ----------
+
+/**
+ * A game's screens on a phone, when it goes in turns. Each is built once for a turn and then updated in
+ * place: rebuilding would swap a button under someone's thumb, or close the keyboard.
+ * `builders` has a function for each, which adds to `el` and returns {update(), destroy()?}. `tick` is
+ * called twice a second while a clock's running.
+ */
+export function createScreens(el, builders, tick) {
+  let screen = null;
+  let ticker = 0;
+  function stop() {
+    clearInterval(ticker);
+    screen?.destroy?.();
+  }
+  return {
+    /** True if it's a new one. */
+    show(name, { turn, deadline }) {
+      const key = `${name}:${turn}`;
+      const isNew = screen?.key !== key;
+      if (isNew) {
+        stop();
+        el.replaceChildren();
+        screen = { key, ...builders[name]() };
+      }
+      screen.update();
+      clearInterval(ticker);
+      if (deadline) ticker = setInterval(tick, 500);
+      return isNew;
+    },
+    stop,
+  };
 }
 
 // ---------- Time ----------

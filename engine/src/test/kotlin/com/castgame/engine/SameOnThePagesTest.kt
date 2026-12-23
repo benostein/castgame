@@ -6,6 +6,7 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tonguetied.TongueTied
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -78,7 +79,7 @@ class SameOnThePagesTest {
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */
     @Test
     fun musicFitsEveryLength() {
-        for ((game, time) in listOf("countdown" to Countdown.TIME, "sketchit" to SketchIt.TIME)) {
+        for ((game, time) in listOf("countdown" to Countdown.TIME, "sketchit" to SketchIt.TIME, "tonguetied" to TongueTied.TIME)) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
             assertEquals(game, time.choices.map { (seconds) -> seconds.int }, arranged)

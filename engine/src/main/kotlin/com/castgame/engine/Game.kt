@@ -88,8 +88,9 @@ interface GameSession {
     val isOver: Boolean
 
     /**
-     * Everyone who won, more than one for a tie or a team. Empty until it's over, if nobody scored, or if
-     * they were all playing together for a `target` (in the public view) and didn't get there.
+     * Everyone who won, more than one for a tie or a team. Empty until it's over, or if nobody scored. With
+     * everyone on one side there's nobody to beat, so it's empty then too, unless they reached a `target`
+     * (in the public view).
      */
     val winners: List<PlayerId>
 }

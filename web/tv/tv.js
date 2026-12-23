@@ -202,7 +202,12 @@ function gameSounds() {
     // Going again straight from the result is a new game, not the next move in the old one.
     const same = heard.room.phase === 'game' && heard.room.round === state.room.round;
     const was = same ? heard.public : null;
-    for (const [name, after] of module.sounds?.(was, now) || []) if (!covered.includes(name)) sounds.play(name, after);
+    for (const [name, after] of module.sounds?.(was, now) || []) {
+      if (covered.includes(name)) continue;
+      sounds.play(name, after);
+      // It means stop, so it has to be heard.
+      if (name === 'wrong' && state.sounds !== false) music.dip();
+    }
     // Joining only shows during a game while the code is up.
     if (invited && someoneNew()) sounds.play('join');
   }

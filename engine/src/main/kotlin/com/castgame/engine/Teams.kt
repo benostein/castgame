@@ -12,8 +12,10 @@ class TeamOption(
     val leastEach: Int = 1,
     /** Everyone can also play as one side, against the game instead of each other. If so, that's how it starts. */
     private val together: Boolean = false,
+    /** Teams unless the host turns them off, for a game that's better that way. */
+    on: Boolean = false,
 ) : GameOption<String>(
-    "teams", if (together) "How to play" else "Teams", if (together) TOGETHER else SOLO,
+    "teams", if (together) "How to play" else "Teams", if (together) TOGETHER else if (on) TWO else SOLO,
     *if (together) arrayOf(TOGETHER to "Together", TWO to "Two teams", SOLO to "Solo") else arrayOf(SOLO to "Off", TWO to "Two teams"),
     // Two people in teams are just two people.
     minPlayers = if (together) 3 else fewest(leastEach),
@@ -64,6 +66,9 @@ internal class Rota(private val order: List<PlayerId>, private val teams: List<L
     val perLap: Int = if (teams.isEmpty()) order.size else teams.size * teams.maxOf { it.size }
     val turns: Int = laps * perLap
 
+    /** Whoever can win: the teams, or each person. */
+    val sides: List<List<PlayerId>> = teams.ifEmpty { order.map { listOf(it) } }
+
     /** Whoever's go it is, counting from 0, with those they're playing with. */
     fun group(turn: Int): List<PlayerId> = if (teams.isEmpty()) order else teams[turn % teams.size]
 
@@ -71,9 +76,8 @@ internal class Rota(private val order: List<PlayerId>, private val teams: List<L
 
     /** Who has the most: people, or everyone in a team. A team has what its people have between them. */
     fun ahead(scores: Map<PlayerId, Int>): List<PlayerId> {
-        if (teams.isEmpty()) return order.withTheMost(scores)
-        val most = teams.maxOf { it.score(scores) }
-        return teams.filter { it.score(scores) == most }.flatten()
+        val most = sides.maxOf { it.score(scores) }
+        return sides.filter { it.score(scores) == most }.flatten()
     }
 }
 

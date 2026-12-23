@@ -8,6 +8,8 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.tonguetied.BundledCards
+import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.BundledDefinitions
 import com.castgame.engine.words.BundledWords
 
@@ -23,6 +25,7 @@ object BundledGames {
             TileHeist(words),
             Countdown(words, definitions, BundledConundrums.load()),
             Harmony(BundledLines.load()),
+            TongueTied(BundledCards.load()),
         )
     }
 }

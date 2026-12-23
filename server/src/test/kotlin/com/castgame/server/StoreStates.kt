@@ -19,7 +19,6 @@ import com.castgame.engine.crosstiles.Layout
 import com.castgame.engine.crosstiles.Rack
 import com.castgame.engine.crosstiles.emptyBoard
 import com.castgame.engine.harmony.BundledLines
-import com.castgame.engine.harmony.Card
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.HarmonyState
 import com.castgame.engine.harmony.Line
@@ -28,8 +27,14 @@ import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tileheist.TileHeistState
+import com.castgame.engine.tonguetied.BundledCards
+import com.castgame.engine.tonguetied.Outcome
+import com.castgame.engine.tonguetied.Played
+import com.castgame.engine.tonguetied.TongueState
+import com.castgame.engine.tonguetied.TongueTied
 import com.castgame.engine.words.BundledDefinitions
 import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Levels
 import com.castgame.engine.words.Tiles
 import java.io.File
 import kotlin.random.Random
@@ -44,9 +49,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
+import com.castgame.engine.harmony.Card as HarmonyCard
 import com.castgame.engine.harmony.Phase as HarmonyPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
+import com.castgame.engine.tonguetied.Card as TongueCard
+import com.castgame.engine.tonguetied.Phase as TonguePhase
 
 /**
  * Writes the moments shown in the Play Store images to store/states/ (see store/README.md):
@@ -81,6 +89,7 @@ private class StoreStates(private val store: File) {
         tileHeist()
         countdown()
         harmony()
+        tongueTied()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -155,7 +164,7 @@ private class StoreStates(private val store: File) {
             drawSeconds = 80,
             laps = 1,
             aloud = false,
-            level = SketchIt.LEVEL_MIXED,
+            level = Levels.MIXED,
             scores = order.associate { id(it) to (scores[it] ?: 0) },
             turn = turn,
             phase = SketchPhase.DRAW,
@@ -245,7 +254,7 @@ private class StoreStates(private val store: File) {
     private fun harmony() {
         val table = Table("Maya", "Dad", "Gran", "Leo")
         val order = listOf("Leo", "Maya", "Gran", "Dad").map(table::id)
-        val card = Card(Line("Breakfast", "Punishment"), spare = null, spot = 62, clue = "Cold baked beans")
+        val card = HarmonyCard(Line("Breakfast", "Punishment"), spare = null, spot = 62, clue = "Cold baked beans")
         val state = HarmonyState(
             order = order,
             guessMs = 60_000,
@@ -262,6 +271,36 @@ private class StoreStates(private val store: File) {
         for (who in listOf("Maya", "Dad", "Leo")) table.act(who, buildJsonObject { put("type", "lock"); put("at", 55) })
         table.pass(6_000)
         table.save("harmony")
+    }
+
+    /** Maya's turn, with Gran guessing. She's three up, and Dad has just caught her out. */
+    private fun tongueTied() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val cards = BundledCards.load()
+        fun card(word: String): TongueCard = (cards.easy + cards.hard).first { it.word == word }
+        val order = listOf("Dad", "Maya", "Leo", "Gran").map(table::id)
+        val done = listOf("lighthouse", "pancake", "hedgehog").map { Played(card(it), Outcome.GOT) }
+        val snowman = card("snowman")
+        val state = TongueState(
+            order = order,
+            seconds = 60,
+            laps = 1,
+            level = Levels.MIXED,
+            // Dad's team got four on the first turn. Maya's three are in hers already.
+            scores = mapOf("Dad" to 4, "Maya" to 3, "Leo" to 0, "Gran" to 0).mapKeys { table.id(it.key) },
+            teams = listOf(listOf("Dad", "Leo"), listOf("Maya", "Gran")).map { it.map(table::id) },
+            turn = 1,
+            phase = TonguePhase.DESCRIBE,
+            card = snowman,
+            played = done,
+            used = (done.map { it.card } + snowman).map { it.word }.toSet(),
+            clock = Clock.start(table.now, 34_000),
+        )
+        table.start(TongueTied(cards), Json.encodeToString(TongueState.serializer(), state))
+        table.pass(6_000)
+        table.act("Dad", buildJsonObject { put("type", "buzz"); put("n", done.size); put("i", snowman.all.indexOf("carrot")) })
+        table.pass(1_000)
+        table.save("tonguetied")
     }
 
     /** A word on the Crosstiles board. */

@@ -9,6 +9,7 @@ import { dialColour, dialView, overTitle, standings as harmonyScores, ZONES } fr
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
+import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
 import { arrange, hits, pitch, RATE, renderPart } from '../../web/shared/music.js';
 import { loudest, SOUNDS } from '../../web/shared/sound.js';
 import lobbyTune from '../../web/tv/tune.js';
@@ -79,6 +80,22 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('harmony', { turn: 0, phase: 'reveal' }, { over: true }), ['win']);
   assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: ['a', 'b'] }), ['win']);
   assert.deepEqual(await sounds('harmony', { turn: 3, phase: 'reveal' }, { over: true, target: 24, winners: [] }), ['end'], 'they did not get there');
+  const ready = { turn: 0, phase: 'ready', cards: [] };
+  const talk = { ...ready, phase: 'describe' };
+  const after = (...hows) => ({ ...talk, cards: hows.map((how) => ({ how })) });
+  assert.deepEqual(await sounds('tonguetied', null, ready), ['start']);
+  assert.deepEqual(await sounds('tonguetied', ready, talk), ['start']);
+  assert.deepEqual(await sounds('tonguetied', talk, after('got')), ['good']);
+  assert.deepEqual(await sounds('tonguetied', after('got'), after('got', 'buzzed')), ['wrong']);
+  assert.deepEqual(await sounds('tonguetied', talk, after('passed')), ['play']);
+  // The next person's up straight away, with the turn that's just ended still showing.
+  const next = (...hows) => ({ ...ready, turn: 1, last: after(...hows) });
+  assert.deepEqual(await sounds('tonguetied', talk, next('unsolved')), ['end']);
+  assert.deepEqual(await sounds('tonguetied', talk, next('got')), ['good', 'end'], 'on the buzzer');
+  assert.deepEqual(await sounds('tonguetied', talk, { ...next('got'), turn: 0, phase: 'recap' }), ['good', 'end'], 'the last turn');
+  assert.deepEqual(await sounds('tonguetied', next('buzzed'), next('passed')), [], 'taken back');
+  assert.deepEqual(await sounds('tonguetied', next('got'), { ...next('got'), turn: 2 }), ['turn'], 'they were skipped');
+  assert.deepEqual(await sounds('tonguetied', talk, { over: true }), ['win']);
 });
 
 test('Countdown can be heard turning things over', async () => {
@@ -97,7 +114,7 @@ const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).de
 const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
 
 test('music only plays while the clock is running', async () => {
-  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess']]) {
+  for (const [id, phase] of [['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'], ['tonguetied', 'describe']]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
     assert.equal(music({ phase, paused: true }).on, false, id);
@@ -110,7 +127,7 @@ test('music only plays while the clock is running', async () => {
 });
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
-  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]]]) {
+  for (const [id, lengths] of [['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90]]]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {
       const { parts, beat } = arrange(tune, seconds);
@@ -263,4 +280,15 @@ test('a finger turns the dial to where it is, and past the end is the end', () =
   assert.equal(turnedTo(-1, 0), 17);
   assert.equal(turnedTo(-0.1, 1), 0, 'in the gap, nearer the start');
   assert.equal(turnedTo(0.1, 1), 100);
+});
+
+test('Tongue Tied adds up a turn', () => {
+  const cards = [{ how: 'got', by: 'b' }, { how: 'passed' }, { how: 'got', by: 'c' }, { how: 'buzzed', by: 'd', said: 'sand' }, { how: 'unsolved' }];
+  assert.equal(tally(cards), '2 right, 1 slip');
+  assert.equal(tally([]), 'None right');
+  assert.deepEqual([...gains({ describer: 'a', cards })], [['a', 1], ['b', 1], ['c', 1]]);
+  assert.deepEqual([...gains({ describer: 'b', cards: [], last: { describer: 'a', cards } })], [['a', 1], ['b', 1], ['c', 1]], 'still there while the next person gets ready');
+  assert.deepEqual([...gains({ describer: 'a', cards: [{ how: 'got' }] })], [['a', 1]], 'in teams nobody says who');
+  const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] }, public: { describer: 'a' } };
+  assert.deepEqual([cards[0], cards[3], { how: 'got' }].map((card) => whatHappened(state, 'a', card)), ['You got it', 'Ann said “sand”', '']);
 });

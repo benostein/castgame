@@ -42,6 +42,7 @@ class GameRulesTest {
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
         "harmony" to Bot { me, public, private -> harmony(me, public, private) },
+        "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
     )
 
     @Test
@@ -93,9 +94,12 @@ class GameRulesTest {
         assertEquals(about, session.isOver, public.getValue("over").jsonPrimitive.boolean)
         assertTrue(about, "paused" in public && "deadline" in public)
 
-        // Only a finished game that somebody scored in has winners, and not always if it's against a target.
-        if (session.isOver && session.hasScores) {
-            assertTrue(about, (session.winners.isNotEmpty() || "target" in public) && players.containsAll(session.winners))
+        // Only a finished game that somebody scored in has winners. With everyone on one side it depends on the target, if there is one.
+        val together = public["sides"]?.jsonArray?.size == 1
+        if (session.isOver && session.hasScores && !together) {
+            assertTrue(about, session.winners.isNotEmpty() && players.containsAll(session.winners))
+        } else if (session.isOver && session.hasScores && "target" in public) {
+            assertTrue(about, session.winners.isEmpty() || session.winners.toSet() == players.toSet())
         } else {
             assertEquals(about, emptyList<String>(), session.winners)
         }
@@ -135,7 +139,7 @@ class GameRulesTest {
         assertTrue(about, stopped.isOver)
         assertNull(about, stopped.nextDeadline())
         assertNull(about, stopped.waitingOn)
-        if ("target" !in public) assertEquals(about, stopped.hasScores, stopped.winners.isNotEmpty())
+        if ("target" !in public) assertEquals(about, stopped.hasScores && !together, stopped.winners.isNotEmpty())
         assertFalse("$about: skipped a finished game", stopped.skip(now))
 
         // Anyone on the Wi-Fi can send anything. It never crashes, and being told no changes nothing.
@@ -283,6 +287,30 @@ class GameRulesTest {
             }
         }
         else -> null
+    }
+
+    /** Each turn: a pass, a slip that's taken back, a slip that isn't, then four right guesses. */
+    private fun tongueTied(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val describing = public.text("describer") == me
+        // With two of them there's nobody listening, and the describer owns up.
+        val listeners = public["listeners"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        val listening = if (listeners.isEmpty()) describing else me in listeners
+        val done = public["cards"]?.jsonArray?.map { it.jsonObject }.orEmpty()
+        val slip = (public["last"] as? JsonObject)?.getValue("cards")?.jsonArray?.get(1)?.jsonObject
+        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("unbuzz") { put("n", 1) }
+        return when (public.text("phase")) {
+            "ready" -> if (describing) move("start") else null
+            "describe" -> {
+                assertEquals("who has the card", describing || listening, "card" in private)
+                when {
+                    done.size == 0 && describing -> move("pass") { put("n", 0) }
+                    done.size in 1..2 && listening -> move("buzz") { put("n", done.size); put("i", done.size) }
+                    done.size in 3..6 && describing -> move("got") { put("n", done.size); put("player", public.getValue("guessers").jsonArray.first()) }
+                    else -> null
+                }
+            }
+            else -> null
+        }
     }
 
     private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }

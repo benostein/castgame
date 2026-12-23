@@ -50,7 +50,7 @@ A room isn't tied to a game. Phases in `Room.kt`: `room` (people join, host pick
 
 People who are away when a game is picked, or who join mid-game, only watch because of timing (`waiting` in `Room.kt`), so they're dealt in as soon as there's room: when they're back, or when the host goes again. Someone the host sat out stays out.
 
-The host can stop a game part-way (`end`): the scores as they stand are final and whoever's ahead wins, or it's straight back to the shelf if nobody has scored. They can also skip whoever the game is waiting for (`skip`), away or not.
+The host can stop a game part-way (`end`): the scores as they stand are final and whoever's ahead wins, or it's straight back to the shelf if nobody has scored. They can also skip whoever the game is waiting for (`skip`), away or not, themselves included.
 
 The host can put the join code back on the TV during a game, from the app's invite sheet, which is in the menu over the game (`showCode` in `GameServer.kt`, `#invite` in `web/tv/`). It sits over the right-hand side, so a game's board is best on the left. It goes after a minute, 15 seconds after someone new joins, or when the game does. While it's up there's a lit QR button in the bar over the host's game, to take it down.
 
@@ -122,11 +122,19 @@ The zones and their points are `ZONES`, in `Harmony.kt` and `common.js`. Only th
 
 `scores` already include the clue at the start of the reveal, so screens hold them back until the TV has shown the zones (`pointsOut` in `common.js`). `dial.js` and `dial.css` are the dial, the zones and names round it and the turning, and know nothing about the game: move them to `shared/` when another game wants a guess between two ends.
 
+## Tongue Tied
+
+Describe a word out loud without saying it or the four under it. Our own version: the name, the cards and how slips are caught are ours, and nothing comes from a published game. The cards are in `engine/src/main/resources/tonguetied/cards.txt` under `[easy]` and `[hard]`; write new ones from scratch, and `CardsTest` checks them.
+
+Turns go `READY` -> `DESCRIBE`, then straight to `READY` for the next person, with nothing timed: how the last turn went (`last` in the view) stays up until they tap Start. Only the last turn has a `RECAP`, which counts down to the final scores, and the host can cut it short. The describer and the listeners have the card in their `privateView`, and the listeners tap the word they heard, which is why there's no separate buzzer. In teams the whole other team listens. Otherwise it's whoever describes next, and everyone else guesses. A slip can be taken back once the turn's over, by whoever caught it. Actions carry the card's number in the turn (`n`), so the engine turns down a tap for a card that's gone, and the phone ignores one that comes too soon after a new card to be meant for it (`SETTLE_MS`). The card itself never moves, only the words on it change: there's a new one every few seconds.
+
+Two people play together: one side, one score, nobody listening, so the describer taps their own slips. There's nobody to beat, so `winners` is empty and the result is just what they got (`whoWon` and `podium` do this for any game with a single side). A finished card's words go to the TV, so a card that shares one with an earlier card is never dealt in the same turn.
+
 ## Sounds
 
 `web/shared/sound.js` makes every sound in code from one instrument, a soft wooden bar, so there are no audio files. The TV plays nearly everything. A phone only plays `nudge`, when it needs its player: anything else there would clash with the other phones or give away something private (Sketch It's "So close!").
 
-The same kind of moment sounds the same in every game and never says who did it: `play` for an ordinary move, `good` for one worth looking up for, `turn` when it's someone else's go, `start` when a game begins and each time its clock does, `end` when that runs out, and `win`. Anything new that appears on the TV during a game makes one of them, except lines being drawn. A new game picks from these rather than adding its own. The more often a sound comes, the shorter and quieter it is. The room has two of its own, `join` and `pick`. A sound that comes over a tune mustn't pass for part of it: `pick` is lower than the tune's melody, and the music drops back for it (`dip` in `music.js`).
+The same kind of moment sounds the same in every game and never says who did it: `play` for an ordinary move, `good` for one worth looking up for, `turn` when it's someone else's go, `start` when a game begins and each time its clock does, `end` when that runs out, `wrong` when someone's caught out and has to stop, and `win`. Anything new that appears on the TV during a game makes one of them, except lines being drawn. A new game picks from these rather than adding its own. The more often a sound comes, the shorter and quieter it is. The room has two of its own, `join` and `pick`. A sound that comes over a tune mustn't pass for part of it: `pick` is lower than the tune's melody, and the music drops back for it (`dip` in `music.js`), as it does for `wrong`.
 
 A game's `tv.js` exports `sounds(was, now)`, given the public view before and after a change (`was` is null when the game has just begun), and returns a list of `[name, seconds to wait]`. `tickTo(public)` returns the deadline to tick down to over the last five seconds, or null. For what the TV shows by itself as time passes, like Countdown's answers, `cues(public)` returns a list of `[name, when]`, by the host's clock. They're lined up afresh on every update, so a skip or a pause calls them off; don't use a long wait in `sounds` for that. `tv.js` does the playing.
 
@@ -142,7 +150,7 @@ Only the TV plays music, and in a game it means something: it's on while a clock
 
 The ticks are made of the same wood as the tunes, so they get lost on top of one. A tune for a clock that usually runs out needs an ending that does the counting. One that goes round and round, like Crosstiles' and Harmony's, is for a clock that usually doesn't, and `tv.js` stops it just before the ticks.
 
-A tune that ends with the clock has to fill whatever length the host picked. Don't loop it or cut it: write it as short parts that build, and stay on each step for longer. Countdown and Sketch It have an arrangement for each choice of time (`ORDERS` in their `tune.js`), so a new choice needs a new one, and `SameOnThePagesTest` says so. Countdown's is the show's own music, used with permission; the others are ours.
+A tune that ends with the clock has to fill whatever length the host picked. Don't loop it or cut it: write it as short parts that build, and stay on each step for longer. Countdown, Sketch It and Tongue Tied have an arrangement for each choice of time (`ORDERS` in their `tune.js`), so a new choice needs a new one, and `SameOnThePagesTest` says so. Countdown's is the show's own music, used with permission; the others are ours.
 
 Keep music under the sound effects, except where it's the point, like Countdown's. Nothing gets louder than `win`; the web tests check.
 

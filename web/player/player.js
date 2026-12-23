@@ -529,8 +529,8 @@ function renderAfter(after, over, isHost) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-/** Who the game is waiting for, unless it's this player: the game itself has a way for them to move on. */
-const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn && p.id !== state.you);
+/** Who the game is waiting for, which can be the host. */
+const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn);
 
 // One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
@@ -623,7 +623,7 @@ function renderMenu() {
     onclick: () => client.send({ t: 'audio', [plays]: state[plays] === false }),
   }, label, h('span.track'));
   fillSheet(picked().name,
-    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, `Skip ${stuck.name}'s turn`),
+    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'),
