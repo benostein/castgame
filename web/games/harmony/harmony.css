@@ -13,12 +13,14 @@
 
 .hm-problem { flex: none; min-height: 20px; margin: 4px 0 8px; font-size: 15px; color: var(--danger); }
 
-.hm-main .hm-clue { margin: 4px 0 14px; font-size: 30px; font-weight: 600; overflow-wrap: break-word; }
-.hm-main > button.primary, .hm-main > .hint { margin-top: 12px; }
-.hm-main > .dial + .hint { min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; }
-/* As tall as the button it takes the place of, so the dial stays put. */
-.hm-result { flex: none; min-height: 56px; margin-top: 12px; display: flex; align-items: baseline; justify-content: center; gap: 10px; font-size: 18px; color: var(--text-2); }
-.hm-result b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-tag 420ms var(--ease-out); }
+/* Two lines' worth, so the dial doesn't move from one clue to the next. */
+.hm-main .hm-clue { min-height: 72px; margin: 4px 0 14px; font-size: 30px; font-weight: 600; overflow-wrap: break-word; }
+.hm-main > .hint { margin-top: 12px; }
+/* The button, a line about whose go it is or the points, all in the same room. */
+.hm-foot { flex: none; min-height: 56px; margin-top: 12px; display: flex; flex-direction: column; justify-content: center; }
+.hm-foot .hint { margin: 0; text-align: center; }
+.hm-result { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-size: 18px; color: var(--text-2); }
+.hm-result b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-in 420ms var(--ease-out); }
 .hm-result b.none { color: var(--text-2); }
 
 .hm-waiting { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; overflow-y: auto; }
@@ -36,7 +38,8 @@
 
 /* Everyone's writing: what to do, over a dial with nothing on it yet. */
 .hm-tv .writing .hm-tv-clue { display: none; }
-.hm-tv-how { flex: none; margin-bottom: 3vh; font-size: var(--tv-heading); font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; }
+/* As tall as the clue that takes its place. */
+.hm-tv-how { flex: none; height: 21vh; font-size: var(--tv-heading); font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; }
 .hm-tv-how p { margin: 0 0 1.4vh; }
 .hm-tv-how p + p { color: var(--accent-soft); }
 

@@ -99,13 +99,13 @@ class HarmonyTest {
     }
 
     @Test
-    fun aDialCanBeSwappedOnceForOneWithTheSameSpot() {
+    fun aDialCanBeSwappedOnceForOneWithAnotherSpot() {
         val s = start(together)
         val before = s.private("a")
         s.ok("a", "swap")
         val after = s.private("a")
         assertNotEquals(before.text("top"), after.text("top"))
-        assertEquals("no swapping for an easier one", before.number("spot"), after.number("spot"))
+        assertEquals("somewhere else altogether", 0, Harmony.pointsFor(after.number("spot"), before.number("spot")))
         assertEquals("true" to "false", before.text("canSwap") to after.text("canSwap"))
         assertEquals("You've already swapped this one", s.no("a", "swap"))
         s.write("a", "  Zzz \n zz  ")
@@ -175,7 +175,7 @@ class HarmonyTest {
         assertEquals(24, cards.size)
         val seen = cards.flatMap { listOf(it.line, it.spare!!) }
         assertEquals(seen.size, seen.toSet().size)
-        assertTrue(cards.all { it.spot % Harmony.MARK == 0 && it.spot in Harmony.EDGE..Harmony.LENGTH - Harmony.EDGE })
+        assertTrue(cards.flatMap { listOf(it.spot, it.spareSpot) }.all { it % Harmony.MARK == 0 && it in Harmony.EDGE..Harmony.LENGTH - Harmony.EDGE })
         // A handful still makes a game.
         for (few in 2..5) {
             val s = Harmony(lines.take(few)).create(listOf("a", "b", "c"), JsonObject(emptyMap()), Random(1), 0) as HarmonySession
