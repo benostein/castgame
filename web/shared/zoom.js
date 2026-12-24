@@ -3,12 +3,15 @@
 //
 // The board is laid out once at the size that fits and then moved with a transform. The browser's
 // own scrolling can't do this: it only moves one way per finger, and it takes the touches away
-// from the page as soon as it starts.
+// from the page as soon as it starts. A board on a canvas is drawn again where it's got to instead,
+// as stretching it would blur it.
+
+import { reducedMotion } from './ui.js';
 
 const THRESHOLD = 8;    // px a finger moves before it's a drag and not a tap
-const MOST = 3;
 const FOOT = 56;        // room below a zoomed board, so its corner can come out from under the button
 const GLIDE = 0.996;    // how much speed is left after each ms once you let go
+const EASE_MS = 420;    // for one that's drawn, which goes further in. One that's moved has a transition in its CSS, on .easing
 
 /**
  * Where the board can sit along one side: centred while it fits, and otherwise never leaving a gap
@@ -30,9 +33,11 @@ export function keepUnder(edge, from, to, ratio) {
  *   busy()           -> true while a tile is in someone's hand, when other fingers are ignored
  *   pinching()       -> a second finger has come down, so whatever the first one was doing is off
  *   changed()        -> it's gone from fitting to zoomed in, or back
+ *   place(view)      -> draws the board with its corner at x, y and `width` across. Instead of `el`, which is null
+ * `shape` is how many times wider the board is than it's tall, and `most` is how far in it goes.
  */
-export function createZoom(wrap, el, handlers) {
-  let base = 0;              // the board's size when it all fits
+export function createZoom(wrap, el, handlers, { shape = 1, most = 3 } = {}) {
+  let base = 0;              // how wide the board is when it all fits
   let scale = 1;
   let x = 0;
   let y = 0;
@@ -43,11 +48,13 @@ export function createZoom(wrap, el, handlers) {
   let speed = null;          // {x, y, t} in px per ms
   let gliding = 0;
   let zoomed = false;
+  let drawn = null;          // {x, y, scale} as last given to `place`, which can be on its way to the ones above
+  let easing = 0;
 
   // On the wrapper, as the board's own classes are written afresh with every update.
   const ease = (on) => wrap.classList.toggle('easing', on);
 
-  el.style.transformOrigin = '0 0';
+  if (el) el.style.transformOrigin = '0 0';
 
   const local = (e) => {
     const box = wrap.getBoundingClientRect();
@@ -55,10 +62,34 @@ export function createZoom(wrap, el, handlers) {
   };
   const middle = () => ({ x: wrap.clientWidth / 2, y: wrap.clientHeight / 2 });
 
+  function place(at) {
+    drawn = at;
+    handlers.place({ x: at.x, y: at.y, width: base * at.scale });
+  }
+
+  /** Draws it where it's going to, or on the way there. */
+  function redraw() {
+    cancelAnimationFrame(easing);
+    easing = 0;
+    const [from, to] = [drawn, { x, y, scale }];
+    if (!from || !wrap.classList.contains('easing') || reducedMotion()) return place(to);
+    const began = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, Math.max(0, now - began) / EASE_MS);
+      const part = 1 - (1 - t) ** 4;
+      const between = (k) => from[k] + (to[k] - from[k]) * part;
+      easing = t < 1 ? requestAnimationFrame(step) : 0;
+      place({ x: between('x'), y: between('y'), scale: between('scale') });
+    };
+    easing = requestAnimationFrame(step);
+  }
+
   function draw() {
+    const tall = base / shape;
     x = settle(x, base * scale, wrap.clientWidth);
-    y = settle(y, base * scale + Math.min(FOOT, base * (scale - 1)), wrap.clientHeight);
-    el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    y = settle(y, tall * scale + Math.min(FOOT, tall * (scale - 1)), wrap.clientHeight);
+    if (el) el.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    else redraw();
     if (zoomed === scale > 1) return;
     zoomed = !zoomed;
     handlers.changed();
@@ -66,22 +97,24 @@ export function createZoom(wrap, el, handlers) {
 
   /** Works out the size again. Called whenever the space for the board might have changed. */
   function fit() {
-    const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight));
+    const size = Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight * shape));
     if (size <= 0) return;
     if (size !== base) {
       ease(false);
       // Keep looking at the same part of the board, say when the phone's turned round.
       if (base) { x *= size / base; y *= size / base; }
       base = size;
-      el.style.width = `${size}px`;
-      el.style.height = `${size}px`;
+      if (el) {
+        el.style.width = `${size}px`;
+        el.style.height = `${size / shape}px`;
+      }
     }
     draw();
   }
 
   /** Zooms so that what's under `a` ends up under `b`. */
   function zoomFrom(to, a, b = a) {
-    const next = Math.min(MOST, Math.max(1, to));
+    const next = Math.min(most, Math.max(1, to));
     x = keepUnder(x, a.x, b.x, next / scale);
     y = keepUnder(y, a.y, b.y, next / scale);
     scale = next;
@@ -100,14 +133,20 @@ export function createZoom(wrap, el, handlers) {
     return { x: x + mid('x') * scale, y: y + mid('y') * scale };
   }
 
+  /** Counts it as being where it's drawn, if it's still on its way: that's what a spot on it was worked out from. */
+  function stopHere() {
+    stopGliding();
+    if (easing) ({ x, y, scale } = drawn);
+  }
+
   /** Takes over from whatever's still moving, from where it's got to on screen. */
   function grab() {
-    stopGliding();
+    stopHere();
     if (moving) return;
-    if (base && wrap.classList.contains('easing')) {
+    if (el && base && wrap.classList.contains('easing')) {
       const box = el.getBoundingClientRect();
       const outer = wrap.getBoundingClientRect();
-      scale = Math.min(MOST, Math.max(1, box.width / base));
+      scale = Math.min(most, Math.max(1, box.width / base));
       x = box.left - outer.left;
       y = box.top - outer.top;
     }
@@ -242,6 +281,16 @@ export function createZoom(wrap, el, handlers) {
       stopGliding();
       easeTo(to, spot([cell]));
     },
+    /** The same for any spot, by where it is in `wrap`. */
+    intoSpot(at, to) {
+      stopHere();
+      easeTo(to, at);
+    },
+    /** Zooms so that a spot, by where it is in `wrap`, ends up in the middle. */
+    centreOnSpot(at, to) {
+      stopHere();
+      easeTo(to, at, middle());
+    },
     /** Zooms in with these squares in the middle. */
     centreOn(cells, to) {
       stopGliding();
@@ -272,6 +321,7 @@ export function createZoom(wrap, el, handlers) {
     },
     destroy() {
       stopGliding();
+      cancelAnimationFrame(easing);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);

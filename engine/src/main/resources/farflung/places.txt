@@ -1,0 +1,246 @@
+# Where Far Flung asks about.
+#
+#   Peru                                  a whole country, and anywhere in it is right. As the map has it, with or without "the"
+#   Lima | Peru | -12.05, -77.04          a spot, the country it's in (shown with the answer), and its latitude and longitude
+#   Malta | | 35.90, 14.44                a country that's too small to hit, so it's a spot instead
+#
+# The tests check every spot really is in the country it says. Leave out anywhere people disagree about whose it is.
+
+[easy]
+Argentina
+Australia
+Brazil
+Canada
+China
+Egypt
+France
+Germany
+Greece
+Greenland
+Iceland
+India
+Ireland
+Italy
+Japan
+Kenya
+Mexico
+New Zealand
+Norway
+Poland
+Russia
+South Africa
+Spain
+Sweden
+Turkey
+the United Kingdom
+the United States
+Amsterdam | the Netherlands | 52.37, 4.90
+Athens | Greece | 37.98, 23.73
+Barcelona | Spain | 41.39, 2.17
+Beijing | China | 39.90, 116.41
+Berlin | Germany | 52.52, 13.40
+Dubai | the United Arab Emirates | 25.20, 55.27
+Dublin | Ireland | 53.35, -6.26
+Edinburgh | the United Kingdom | 55.95, -3.19
+Hawaii | the United States | 20.80, -156.33
+Las Vegas | the United States | 36.17, -115.14
+London | the United Kingdom | 51.51, -0.13
+Los Angeles | the United States | 34.05, -118.24
+Madrid | Spain | 40.42, -3.70
+Moscow | Russia | 55.76, 37.62
+Mount Everest | Nepal and China | 27.99, 86.93
+New York | the United States | 40.71, -74.01
+Niagara Falls | Canada and the United States | 43.08, -79.07
+Paris | France | 48.86, 2.35
+Rio de Janeiro | Brazil | -22.91, -43.17
+Rome | Italy | 41.90, 12.50
+San Francisco | the United States | 37.77, -122.42
+Stonehenge | the United Kingdom | 51.18, -1.83
+Sydney | Australia | -33.87, 151.21
+the Eiffel Tower | France | 48.86, 2.29
+the Grand Canyon | the United States | 36.10, -112.11
+the Great Pyramid | Egypt | 29.98, 31.13
+the Statue of Liberty | the United States | 40.69, -74.04
+the Taj Mahal | India | 27.18, 78.04
+Tokyo | Japan | 35.68, 139.69
+Venice | Italy | 45.44, 12.32
+
+[medium]
+Afghanistan
+Algeria
+Austria
+Bolivia
+Chile
+Colombia
+Croatia
+Cuba
+Ethiopia
+Finland
+Hungary
+Indonesia
+Iran
+Iraq
+Kazakhstan
+Libya
+Madagascar
+Malaysia
+Mongolia
+Nepal
+Nigeria
+North Korea
+Pakistan
+Peru
+Portugal
+Romania
+Saudi Arabia
+South Korea
+Switzerland
+Thailand
+the Philippines
+Ukraine
+Venezuela
+Vietnam
+Angkor Wat | Cambodia | 13.41, 103.87
+Auckland | New Zealand | -36.85, 174.76
+Bali | Indonesia | -8.41, 115.19
+Bangkok | Thailand | 13.76, 100.50
+Brussels | Belgium | 50.85, 4.35
+Budapest | Hungary | 47.50, 19.04
+Buenos Aires | Argentina | -34.60, -58.38
+Cairo | Egypt | 30.04, 31.24
+Cape Town | South Africa | -33.92, 18.42
+Chernobyl | Ukraine | 51.27, 30.22
+Chicago | the United States | 41.88, -87.63
+Copenhagen | Denmark | 55.68, 12.57
+Cyprus | | 35.10, 33.30
+Delhi | India | 28.61, 77.21
+Denmark | | 56.00, 9.40
+Fiji | | -17.80, 178.00
+Havana | Cuba | 23.11, -82.37
+Helsinki | Finland | 60.17, 24.94
+Hong Kong | China | 22.32, 114.17
+Ibiza | Spain | 38.98, 1.43
+Istanbul | Turkey | 41.01, 28.98
+Jamaica | | 18.11, -77.30
+Kathmandu | Nepal | 27.72, 85.32
+Lima | Peru | -12.05, -77.04
+Lisbon | Portugal | 38.72, -9.14
+Loch Ness | the United Kingdom | 57.32, -4.42
+Machu Picchu | Peru | -13.16, -72.55
+Malta | | 35.90, 14.44
+Manila | the Philippines | 14.60, 120.98
+Marrakesh | Morocco | 31.63, -7.99
+Melbourne | Australia | -37.81, 144.96
+Mexico City | Mexico | 19.43, -99.13
+Miami | the United States | 25.76, -80.19
+Mount Fuji | Japan | 35.36, 138.73
+Mount Kilimanjaro | Tanzania | -3.07, 37.36
+Mumbai | India | 19.08, 72.88
+Nairobi | Kenya | -1.29, 36.82
+Oslo | Norway | 59.91, 10.75
+Petra | Jordan | 30.33, 35.44
+Pompeii | Italy | 40.75, 14.49
+Prague | Czechia | 50.08, 14.44
+Reykjavik | Iceland | 64.15, -21.94
+Seoul | South Korea | 37.57, 126.98
+Shanghai | China | 31.23, 121.47
+Singapore | | 1.35, 103.82
+Stockholm | Sweden | 59.33, 18.07
+Tenerife | Spain | 28.29, -16.60
+the Maldives | | 4.18, 73.51
+Toronto | Canada | 43.65, -79.38
+Uluru | Australia | -25.34, 131.04
+Vancouver | Canada | 49.28, -123.12
+Victoria Falls | Zambia and Zimbabwe | -17.92, 25.86
+Vienna | Austria | 48.21, 16.37
+Warsaw | Poland | 52.23, 21.01
+
+[hard]
+Angola
+Azerbaijan
+Belarus
+Botswana
+Bulgaria
+Burkina Faso
+Cameroon
+Chad
+Ecuador
+Eritrea
+Estonia
+Gabon
+Ghana
+Guatemala
+Guinea
+Honduras
+Kyrgyzstan
+Laos
+Latvia
+Lithuania
+Malawi
+Mali
+Mauritania
+Mozambique
+Myanmar
+Namibia
+Nicaragua
+Niger
+Oman
+Papua New Guinea
+Paraguay
+Senegal
+Suriname
+Tajikistan
+the Ivory Coast
+Tunisia
+Turkmenistan
+Uganda
+Uruguay
+Uzbekistan
+Yemen
+Zambia
+Zimbabwe
+Accra | Ghana | 5.60, -0.19
+Addis Ababa | Ethiopia | 9.03, 38.74
+Almaty | Kazakhstan | 43.24, 76.89
+Anchorage | the United States | 61.22, -149.90
+Andorra | | 42.51, 1.52
+Baku | Azerbaijan | 40.41, 49.87
+Chichén Itzá | Mexico | 20.68, -88.57
+Christchurch | New Zealand | -43.53, 172.64
+Colombo | Sri Lanka | 6.93, 79.86
+Dakar | Senegal | 14.72, -17.47
+Darwin | Australia | -12.46, 130.84
+Dhaka | Bangladesh | 23.81, 90.41
+Doha | Qatar | 25.29, 51.53
+Easter Island | Chile | -27.11, -109.35
+Hobart | Australia | -42.88, 147.33
+Jakarta | Indonesia | -6.21, 106.85
+Kinshasa | the Democratic Republic of the Congo | -4.32, 15.31
+Kuala Lumpur | Malaysia | 3.14, 101.69
+La Paz | Bolivia | -16.49, -68.12
+Lake Baikal | Russia | 53.50, 108.20
+Lake Titicaca | Peru and Bolivia | -15.80, -69.40
+Liechtenstein | | 47.16, 9.55
+Luxembourg | | 49.80, 6.10
+Mauritius | | -20.30, 57.58
+Mecca | Saudi Arabia | 21.39, 39.86
+Montevideo | Uruguay | -34.90, -56.16
+Mount Rushmore | the United States | 43.88, -103.46
+Perth | Australia | -31.95, 115.86
+Phnom Penh | Cambodia | 11.56, 104.92
+Quito | Ecuador | -0.18, -78.47
+Riga | Latvia | 56.95, 24.11
+Samarkand | Uzbekistan | 39.65, 66.96
+San Marino | | 43.94, 12.46
+Sarajevo | Bosnia and Herzegovina | 43.86, 18.41
+Tallinn | Estonia | 59.44, 24.75
+Tbilisi | Georgia | 41.72, 44.79
+the Galápagos Islands | Ecuador | -0.70, -90.70
+the Seychelles | | -4.68, 55.49
+Timbuktu | Mali | 16.77, -3.01
+Ulaanbaatar | Mongolia | 47.89, 106.91
+Ushuaia | Argentina | -54.80, -68.30
+Vilnius | Lithuania | 54.69, 25.28
+Vladivostok | Russia | 43.12, 131.89
+Yangon | Myanmar | 16.87, 96.20
+Zanzibar | Tanzania | -6.16, 39.30

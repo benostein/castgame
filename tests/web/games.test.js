@@ -6,7 +6,8 @@ import { answersShown, revealed, roundResult, standings } from '../../web/games/
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { fits } from '../../web/games/rummy/cards.js';
 import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
-import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
+import { keepUnder, settle } from '../../web/shared/zoom.js';
+import * as farFlung from '../../web/games/farflung/common.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
@@ -217,13 +218,54 @@ test('Mistitled goes through who was fooled, then the real title, before any poi
   assert.deepEqual(mistitled.foundBy(p), ['a', 'b'], 'picking it or typing it');
 });
 
+/** Far Flung, part-way through showing where everyone's pins landed. */
+const landing = (age, more = {}) => ({
+  you: 'a', clockOffset: 0, room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }, { id: 'c', name: 'Cy' }] },
+  public: {
+    phase: 'reveal', index: 0, time: 11_000, deadline: Date.now() + 11_000 - age, name: 'Lima', where: 'Peru', at: [-77, -12], lights: [64, 192, 383],
+    pins: [{ id: 'a', km: 1340, points: 3, closest: false, inside: false }, { id: 'b', km: 35, points: 12, closest: true, inside: false }],
+    players: [{ id: 'a', score: 13 }, { id: 'b', score: 12 }, { id: 'c', score: 9 }], ...more,
+  },
+});
+
+test('Far Flung drops the pins, then says where it was, then gives the points', async () => {
+  const { cues } = await import(new URL('farflung/tv.js', folder));
+  const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
+  const p = landing(0).public;
+  assert.deepEqual(heard(p), [['play', 600], ['play', 820], ['good', 2900]]);
+  assert.deepEqual(heard({ ...p, pins: [{ points: 2 }] }), [['play', 600], ['play', 2900]], 'nobody was near');
+  assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
+  assert.deepEqual([2000, 3000].map((age) => farFlung.spotOut(landing(age))), [false, true]);
+  const scores = (age) => farFlung.standings(landing(age)).map((e) => [e.id, e.score, e.gain]);
+  assert.deepEqual(scores(3000), [['a', 10, 0], ['c', 9, 0], ['b', 0, 0]]);
+  assert.deepEqual(scores(6000), [['a', 13, 3], ['b', 12, 12], ['c', 9, 0]]);
+  assert.deepEqual(await sounds('farflung', { phase: 'pin', index: 0, ready: [] }, { phase: 'pin', index: 0, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('farflung', { phase: 'pin', index: 0 }, { phase: 'reveal', index: 0 }), ['end']);
+  assert.deepEqual(await sounds('farflung', { phase: 'reveal', index: 0 }, { phase: 'pin', index: 1 }), ['start']);
+});
+
+test('Far Flung asks, answers and says who was closest', () => {
+  assert.deepEqual(['Lima', 'the Maldives', 'the United States', 'the Eiffel Tower'].map(farFlung.question),
+    ["Where's Lima?", 'Where are the Maldives?', "Where's the United States?", "Where's the Eiffel Tower?"]);
+  assert.equal(farFlung.fullName({ name: 'the Grand Canyon', where: 'the United States' }), 'The Grand Canyon, United States');
+  assert.equal(farFlung.fullName({ name: 'Peru' }), 'Peru');
+  const line = (pins) => farFlung.howClose(landing(0, { pins })).join('');
+  const pin = (id, more) => ({ id, km: 0, inside: false, closest: false, ...more });
+  assert.equal(farFlung.howClose(landing(0)).join(''), 'Bob was closest, 35 km away');
+  assert.equal(line([pin('b', { km: 1340, closest: true }), pin('a', { km: 1340, closest: true })]), 'You and Bob were closest, 1,340 km away');
+  assert.equal(line([pin('b', { inside: true }), pin('a', { km: 400 })]), 'Bob found it');
+  assert.equal(line(['a', 'b', 'c'].map((id) => pin(id, { inside: true }))), 'Everyone found it');
+  assert.equal(line([pin('b', { closest: true })]), 'Bob was closest, right on it');
+  assert.equal(line([]), '');
+});
+
 const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
 const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name].beats, 0);
 
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
-    ['tonguetied', 'describe'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+    ['tonguetied', 'describe'], ['farflung', 'pin'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);

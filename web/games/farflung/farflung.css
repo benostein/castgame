@@ -1,0 +1,33 @@
+/* Far Flung: the phone, then the TV. The map itself is in shared/map/map.css. The TV part sticks to margins
+   rather than flex gap, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.ff-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ff-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ff-main > .result { flex: 0 1 auto; min-height: 0; padding: 0 16px 12px; overflow-y: auto; }
+
+/* Two lines' worth, so the map doesn't move from one place to the next. */
+.ff-main > .ff-place { flex: none; display: flex; align-items: center; min-height: 72px; margin: 0 16px 8px; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; color: var(--text); text-wrap: balance; }
+.ff-map { flex: 1; min-height: 0; margin: 0 8px; }
+/* The button, what to do or how it went, all in the same room. */
+.ff-foot { flex: none; min-height: 56px; margin: 12px 16px; display: flex; flex-direction: column; justify-content: center; }
+.ff-foot .hint { text-align: center; }
+.ff-result { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-size: 18px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ff-result b { font-size: 34px; font-weight: 600; color: var(--good); }
+.ff-result b.none { color: var(--text-2); }
+
+/* ---------- TV ---------- */
+
+.ff-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+/* Wider than it's tall, like the map. It still ends about where the join code begins. */
+.ff-tv .tv-board { width: 104vh; display: flex; flex-direction: column; }
+.ff-tv-top { flex: none; height: 20.8vh; display: flex; flex-direction: column; justify-content: center; }
+.ff-tv-place { font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; }
+/* Always there, so what's over it doesn't jump when it's filled in. */
+.ff-tv .ff-tv-line { height: 1.15em; margin: 1vh 0 0; color: var(--text-2); }
+.ff-tv-line span { flex: none; }
+.ff-tv-line .name { flex: 0 1 auto; color: var(--text); }
+.ff-tv-map { flex: none; width: 104vh; height: 69.2vh; border-radius: 2vh; overflow: hidden; }
+/* As tall without the clock, so the scores stay where they are. */
+.ff-tv-clock { min-height: 20.8vh; }

@@ -20,6 +20,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Rummy** - collect sets and runs, and be the first to get rid of your cards. 2 to 6 players, over 1, 3 or 5 rounds. What's been laid is on the TV and your hand is on your phone. Whoever goes out scores what everyone else is holding. Jokers and a turn timer are optional.
 - **Double Take** - there's a card of pictures on the TV and another on your phone, with exactly one picture on both. 2 to 8 players, on your own or in two teams. The first to spot theirs takes the card. No reading needed, so small children can play.
 - **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
+- **Far Flung** - find cities, landmarks and whole countries on a map with no names on it. 2 to 8 players. Everyone drops a pin on their phone, then they all land on the TV together, before it moves in on the real place. The nearer you are the more you score, with a bit extra for whoever's closest. Easy places for children, and hard ones without the borders.
 
 ## In this repo
 
@@ -57,3 +58,7 @@ The short meanings shown on the TV after a play come from [WordNet](https://word
 ## Pictures
 
 The pictures in Double Take are from [Phosphor Icons](https://phosphoricons.com), used under the MIT licence (`web/games/doubletake/PHOSPHOR-LICENSE.txt`), in our own colours. `tools/build_pictures.py` builds them.
+
+## Map
+
+The world map in Far Flung is from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. `tools/build_world.py` builds it, with its coasts worn smooth. Disputed borders go the way the UN has them.
