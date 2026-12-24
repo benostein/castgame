@@ -1,7 +1,9 @@
 package com.castgame.server
 
+import com.castgame.engine.BundledGames
 import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameSession
+import com.castgame.engine.SeenByGame
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
@@ -40,10 +42,12 @@ class GameServerTest {
     private val files = mapOf("player/index.html" to "<p>player</p>", "shared/client.js" to "export {}")
     @Volatile private var saved: String? = null
     @Volatile private var saves = 0
+    @Volatile private var savedSeen: String? = null
     private val store = object : RoomStore {
         override fun load() = saved
         override fun save(snapshot: String) { saved = snapshot; saves++ }
         override fun clear() { saved = null }
+        override fun saveSeen(snapshot: String) { savedSeen = snapshot }
     }
     private val client = HttpClient { install(WebSockets) }
     private val servers = mutableListOf<GameServer>()
@@ -319,6 +323,23 @@ class GameServerTest {
         withTimeout(5_000) { while (saved?.contains("\"Bo\"") != true) delay(20) }
     }
 
+    /** The host stopping throws the room away, but the next one shouldn't get the same words. */
+    @Test
+    fun whatHasComeUpIsSavedAndOutlivesTheRoom() = runBlocking {
+        val seen = SeenByGame()
+        val sketchIt = BundledGames.load(seen).first { it.id == "sketchit" }
+        val server = GameServer(listOf(sketchIt), { null }, store, seen = seen).also { it.start(preferredPort = 18765); servers += it }
+        val host = join(server, "Ben", host = true)
+        join(server, "Ann")
+        host.socket.send(Frame.Text("""{"t":"pick","game":"sketchit"}"""))
+        host.socket.state { it.phase() == "setup" }
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        host.socket.state { it.phase() == "game" }
+        server.stop(ended = true)
+        store.clear()
+        assertEquals(3, SeenByGame.restore(savedSeen).of("sketchit").keys.size)
+    }
+
     @Test
     fun aFailingStoreDoesNotBreakTheGame() = runBlocking {
         val server = GameServer(
@@ -328,6 +349,7 @@ class GameServerTest {
                 override fun load(): String? = error("disk on fire")
                 override fun save(snapshot: String) = error("disk full")
                 override fun clear() {}
+                override fun saveSeen(snapshot: String) = error("disk full")
             },
         ).also { it.start(preferredPort = 18765); servers += it }
         val host = join(server, "Ben", host = true)

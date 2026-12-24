@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Seen
 import com.castgame.engine.boolean
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -43,6 +44,7 @@ class Countdown(
     private val words: Lexicon,
     private val definitions: Definitions,
     private val conundrums: List<String>,
+    private val seen: Seen = Seen(),
 ) : GameDefinition {
     override val id = "countdown"
     override val name = "Countdown"
@@ -64,7 +66,7 @@ class Countdown(
             thinkMs = TIME.of(options) * 1000L,
             rounds = LENGTHS.getValue(LENGTH.of(options)).map { LETTER_CODES.getValue(it) }
                 .map { if (it == Round.NUMBERS && NUMBERS.of(options) == NO_NUMBERS) Round.LETTERS else it },
-            conundrum = conundrums.random(rng),
+            conundrum = seen.next(conundrums, rng) { it },
             scores = players.associateWith { 0 },
         )
         return CountdownSession(state, words, definitions, rng).apply { startRound(0, now) }
