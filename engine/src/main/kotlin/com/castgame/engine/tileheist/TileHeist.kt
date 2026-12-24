@@ -76,7 +76,7 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
         const val MIN_WORD = 3
 
         /** Time to look up and read the rules before the letters appear. */
-        internal const val READY_MS = 6_000L
+        internal const val READY_MS = 8_000L
 
         internal const val NOBODY = -1
         internal const val FEED_SIZE = 6

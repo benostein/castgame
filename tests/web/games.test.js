@@ -6,7 +6,7 @@ import { answersShown, revealed, roundResult, standings } from '../../web/games/
 import { tilesLeft } from '../../web/games/crosstiles/board.js';
 import { fits } from '../../web/games/rummy/cards.js';
 import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
-import { keepUnder, settle } from '../../web/games/crosstiles/zoom.js';
+import { keepUnder, settle } from '../../web/shared/zoom.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
@@ -246,7 +246,7 @@ test('music plays while people are playing, and stops with the clock if there is
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
   for (const [id, lengths] of [
-    ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90]],
+    ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
     ['mistitled', [25, 45, 60, 90, 120]],
   ]) {
     const tune = await tuneOf(id);

@@ -383,6 +383,8 @@ const tests = {
     await phones[rivals[0]].getByText(`Only ${mate} can guess this one`).waitFor();
     await room.tv.getByText(`${mate} is guessing`).waitFor();
     await room.shot('sketchit-teams-draw');
+    // Here, as out loud a guess is worth the same however long this takes.
+    await zoomsTheDrawing(room, phones[drawer]);
     await phones[drawer].getByRole('button', { name: `${mate} got it` }).click();
     await phones[drawer].getByRole('button', { name: 'Tap again to confirm' }).click();
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
@@ -848,6 +850,8 @@ const tests = {
     await room.tv.getByText(`${guesser} got it`).waitFor();
     await room.shot('tonguetied-got');
     assert.equal(now().public.cards.length, 1);
+    // Whoever didn't tap is told why the card's changed.
+    await phones[listener].locator('.tt-news', { hasText: `${word} ${guesser} got it` }).waitFor();
     await tapped(room, phones[describer], 'Pass (3 left)');
     await phones[describer].getByRole('button', { name: 'Pass (2 left)' }).waitFor();
     const { off } = room.secret(listener).card;
@@ -888,9 +892,9 @@ const tests = {
     assert.equal(rivals.length, 2);
     await tapped(room, phones[speaker], 'Start');
     await room.tv.getByText(`${mate} is guessing`).waitFor();
-    await tapped(room, phones[speaker], 'Got it');
+    await tapped(room, phones[speaker], `${mate} got it`);
     await room.until(() => now().public.cards.length === 1, 'the point');
-    await tapped(room, phones[speaker], 'Got it');
+    await tapped(room, phones[speaker], `${mate} got it`);
     await room.until(() => now().public.cards.length === 2, 'another');
     // Both of the others can catch a slip, and only the first counts.
     await tapped(room, phones[rivals[1]], room.secret(rivals[1]).card.word);
@@ -908,11 +912,18 @@ const tests = {
     await phones[first].getByText("own up").waitFor();
     await room.shot('tonguetied-two-ready', everyone(room));
     await tapped(room, phones[first], 'Start');
-    await tapped(room, phones[first], 'Got it');
+    await tapped(room, phones[first], `${second} got it`);
     await room.until(() => now().public.cards.length === 1, 'the point');
-    await tapped(room, phones[first], 'Got it');
+    await tapped(room, phones[first], `${second} got it`);
     await room.until(() => now().public.cards.length === 2, 'another');
-    await tapped(room, phones[first], room.secret(first).card.off[0]);
+    // A word on the card can only be tapped once they've said that they slipped.
+    const said = room.secret(first).card.off[0];
+    assert.equal(await phones[first].locator('.tt-card.tap').isVisible(), false);
+    await tapped(room, phones[first], 'I said one');
+    await tapped(room, phones[first], "I didn't say one");
+    await tapped(room, phones[first], 'I said one');
+    await room.shot('tonguetied-two-own', { phone: phones[first] });
+    await tapped(room, phones[first], said);
     await room.until(() => now().public.cards.length === 3, 'owning up');
     await room.shot('tonguetied-two', everyone(room));
     assert.equal(await phones[second].locator('.tt-card').count(), 0);
@@ -1089,14 +1100,68 @@ async function skipOwnTurn(room, shoot) {
 /** For a game where everybody's phone shows something else. */
 const everyone = ({ tv, phones }) => ({ tv, ...Object.fromEntries(Object.entries(phones).map(([name, page]) => [name.toLowerCase(), page])) });
 
-/** Crosstiles on a touch screen: two fingers, one finger, the button and a tap. */
-async function zoomsTheBoard(room, phone) {
+/** touch(type, ...points) for a phone: every finger that's down, where it is on the page. */
+async function fingersOn(room, phone) {
   const cdp = await room.page.context().newCDPSession(room.page);
-  const touch = async (type, ...points) => {
+  return async (type, ...points) => {
     await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
     // Pages hear about moves once a frame, and a busy computer can take a while over those.
     await phone.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   };
+}
+
+/** The drawing pad on a touch screen: two fingers zoom in, and one still draws, where it is on the page. */
+async function zoomsTheDrawing(room, phone) {
+  const touch = await fingersOn(room, phone);
+  const strokes = () => room.now().public.strokes;
+  const pad = await phone.locator('.sk-pad').boundingBox();
+  const at = (x, y) => [pad.x + pad.width * x, pad.y + pad.height * y];
+  const near = (stroke, x, y) => assert.ok(Math.hypot(stroke[3] - x, stroke[4] - y) < 12, `it starts at ${stroke.slice(3, 5)}, not ${[x, y]}`);
+  const before = strokes().length;
+
+  // From 0.2 apart to 0.4, about the middle: twice the size, so a quarter of the way in is 375.
+  await touch('touchStart', at(0.4, 0.5));
+  await touch('touchStart', at(0.4, 0.5), at(0.6, 0.5));
+  await touch('touchMove', at(0.35, 0.5), at(0.65, 0.5));
+  await touch('touchMove', at(0.3, 0.5), at(0.7, 0.5));
+  await touch('touchEnd');
+  assert.equal(strokes().length, before, 'a pinch draws nothing');
+  await touch('touchStart', at(0.25, 0.25));
+  await touch('touchMove', at(0.5, 0.25));
+  // A palm, some way into the line.
+  await room.sleep(400);
+  await touch('touchStart', at(0.5, 0.25), at(0.8, 0.9));
+  await touch('touchMove', at(0.75, 0.3), at(0.8, 0.9));
+  await touch('touchEnd');
+  await room.until(() => strokes().length === before + 1, 'the line, palm or not');
+  near(strokes()[before], 375, 375);
+  await room.shot('sketchit-zoomed', { phone, tv: room.tv });
+
+  // Two fingers going the same way move the page.
+  await touch('touchStart', at(0.4, 0.5));
+  await touch('touchStart', at(0.4, 0.5), at(0.6, 0.5));
+  await touch('touchMove', at(0.6, 0.5), at(0.8, 0.5));
+  await touch('touchEnd');
+  await touch('touchStart', at(0.25, 0.25));
+  await touch('touchEnd');
+  await room.until(() => strokes().length === before + 2, 'a dot');
+  near(strokes()[before + 1], 275, 375);
+
+  // Back out, which settles on the whole page if it stops just short.
+  await touch('touchStart', at(0.29, 0.5));
+  await touch('touchStart', at(0.29, 0.5), at(0.71, 0.5));
+  await touch('touchMove', at(0.39, 0.5), at(0.61, 0.5));
+  await touch('touchEnd');
+  await room.sleep(400);
+  await touch('touchStart', at(0.25, 0.25));
+  await touch('touchEnd');
+  await room.until(() => strokes().length === before + 3, 'another');
+  near(strokes()[before + 2], 250, 250);
+}
+
+/** Crosstiles on a touch screen: two fingers, one finger, the button and a tap. */
+async function zoomsTheBoard(room, phone) {
+  const touch = await fingersOn(room, phone);
   const board = phone.locator('.board');
   const middle = async (what) => {
     const b = await what.boundingBox();
