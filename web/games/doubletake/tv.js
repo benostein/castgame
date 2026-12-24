@@ -93,7 +93,8 @@ export function mount(root) {
       }
       pile.dataset.left = Math.min(p.left, 2);
     }
-    card?.ring(p.phase === 'taken' ? p.taken?.picture : null);
+    // An app from before everyone had the same card only says what it was if somebody got it.
+    card?.ring(p.match ?? p.taken?.picture);
     const by = takenBy(state);
     board.className = `tv-board dt-tv-board${by ? ` seat-${by.colour}` : ''}`;
     taker = by?.players;
@@ -121,7 +122,7 @@ export function mount(root) {
       heading.className = `tv-heading seat-${takenBy(state).colour}`;
       fill(heading, h('span.name', playerOf(state, p.taken.id).name), ' got it');
     } else if (p.phase === 'taken') heading.textContent = 'Nobody got it';
-    else heading.textContent = left > LATE_SECONDS ? 'Find your match' : `${left} ${left === 1 ? 'second' : 'seconds'} left`;
+    else heading.textContent = left > LATE_SECONDS ? 'Find the match' : `${left} ${left === 1 ? 'second' : 'seconds'} left`;
   }
 
   return {

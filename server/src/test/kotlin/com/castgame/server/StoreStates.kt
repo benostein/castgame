@@ -411,7 +411,7 @@ private class StoreStates(private val store: File) {
             table.act(who, buildJsonObject {
                 put("type", "spot")
                 put("turned", s.state.turned)
-                put("picture", s.state.held.getValue(table.id(who)).first { it in s.state.up!! })
+                put("picture", s.state.card!!.first { it in s.state.up!! })
             })
             table.pass(1_800)
         }

@@ -25,9 +25,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Double Take: there's a card of pictures on the TV and another on each phone, and any two cards have
- * exactly one picture in common. The first to tap theirs takes the TV's card, which is then the one they
- * play with. Whoever has taken the most when the cards run out wins.
+ * Double Take: there's a card of pictures on the TV and another on the phones, the same one for everybody,
+ * and any two cards have exactly one picture in common. The first to tap it takes the TV's card, and two
+ * new ones come up. Whoever has taken the most when the cards run out wins.
  *
  * The TV's card is never shown on a phone while there's still a match to find, as looking from one to
  * the other is the game.
@@ -52,8 +52,7 @@ class DoubleTake : GameDefinition {
         return DoubleTakeSession(
             DoubleTakeState(
                 sides = sides,
-                held = players.zip(deck).toMap(),
-                pile = deck.drop(players.size),
+                pile = deck,
                 cards = CARDS.of(options),
                 scores = players.associateWith { 0 },
                 clock = Clock.start(now, READY_MS),
@@ -67,7 +66,7 @@ class DoubleTake : GameDefinition {
     companion object {
         val ON_A_CARD = GameOption("pictures", "Pictures on a card", 8, 6 to "6", 8 to "8")
 
-        /** How many are turned over on the TV in all. */
+        /** How many are turned over on the TV in all, which is how many there are to win. */
         val CARDS = GameOption("cards", "Cards", 25, 15 to "15", 25 to "25", 40 to "40")
 
         /** Time to see how it's played before the cards appear. */
@@ -92,19 +91,19 @@ data class Taken(val player: PlayerId, val picture: Int)
 data class DoubleTakeState(
     /** Who plays together. On their own, everyone is a side of one. */
     val sides: List<List<PlayerId>>,
-    /** The card on each phone, as its pictures. */
-    val held: Map<PlayerId, List<Int>>,
     /**
-     * Every other card, the next one first. A card that's done with goes to the bottom, so a short deck
-     * can last a long game without one turning up twice in a hurry.
+     * Every card that isn't showing, the next one first. A card that's done with goes to the bottom, so a
+     * short deck can last a long game without one turning up twice in a hurry.
      */
     val pile: List<List<Int>>,
     /** How many get turned over in all. */
     val cards: Int,
     /** Cards each person has taken. */
     val scores: Map<PlayerId, Int>,
-    /** The card on the TV. */
+    /** The card on the TV, as its pictures. */
     val up: List<Int>? = null,
+    /** The card on every phone. One for all of them, so everyone's looking for the same thing. */
+    val card: List<Int>? = null,
     /** How many have been turned over so far. Says which card a tap was for. */
     val turned: Int = 0,
     /** Who got the one that's up, during [Phase.TAKEN]. Null then if nobody did. */
@@ -145,15 +144,13 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
         }
     }
 
-    /** The card that's up goes to whoever took it, theirs goes under the pile, and the next one comes up. */
+    /** Two new cards, one for the TV and one for the phones. The last two go under the pile. */
     private fun turnOver(now: Long) {
-        val winner = state.taken?.player
-        val up = state.up
-        val done = if (winner == null) up else state.held.getValue(winner)
+        val (up, card) = state.pile
         state = state.copy(
-            held = if (winner == null || up == null) state.held else state.held + (winner to up),
-            pile = state.pile.drop(1) + listOfNotNull(done),
-            up = state.pile.first(),
+            pile = state.pile.drop(2) + listOfNotNull(state.up, state.card),
+            up = up,
+            card = card,
             turned = state.turned + 1,
             taken = null,
             out = emptyMap(),
@@ -161,6 +158,9 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
             clock = Clock.start(now, DoubleTake.FIND_MS),
         )
     }
+
+    /** The picture on both cards. */
+    private val match: Int get() = state.card!!.first { it in state.up!! }
 
     /** A moment to see what the match was. */
     private fun show(taken: Taken?, now: Long) {
@@ -194,7 +194,7 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
     override fun snapshot(): String = Json.encodeToString(DoubleTakeState.serializer(), state)
 
     override fun handle(player: PlayerId, action: JsonObject, now: Long): ActionResult {
-        val card = state.held[player] ?: return ActionResult.Rejected("You're not in this game")
+        if (player !in state.scores) return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("That was the last card")
         if (state.phase == Phase.READY) return ActionResult.Rejected("Not yet")
         if (action.string("type") != "spot") return ActionResult.Rejected(GARBLED)
@@ -202,16 +202,16 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
         val picture = action.int("picture") ?: return ActionResult.Rejected(GARBLED)
         // Somebody else was a moment quicker. It was for a card that's gone, so it can't be right or wrong.
         if (turned < state.turned || state.phase == Phase.TAKEN) return ActionResult.Rejected("Too late")
-        if (picture !in card) return ActionResult.Rejected(GARBLED)
+        if (picture !in state.card!!) return ActionResult.Rejected(GARBLED)
         if (player in state.out) return ActionResult.Rejected("You're out until the next card")
 
-        if (picture in state.up!!) {
+        if (picture == match) {
             state = state.copy(scores = state.scores + (player to state.scores.getValue(player) + 1))
             show(Taken(player, picture), now)
         } else {
             // Accepted, as something has changed: a move that's rejected can't.
             state = state.copy(out = state.out + (player to picture))
-            if (state.out.size == state.held.size) show(null, now)
+            if (state.out.size == state.scores.size) show(null, now)
         }
         return ActionResult.Ok
     }
@@ -222,6 +222,8 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
         putCard("up", s.up)
         put("turned", s.turned)
         put("left", s.cards - s.turned)
+        // What it was, whether or not anybody got it.
+        put("match", if (s.phase == Phase.TAKEN) match else null)
         put("taken", s.taken?.let { buildJsonObject { put("id", it.player); put("picture", it.picture) } } ?: JsonNull)
         putClock(s.clock, phaseMs)
         putJsonArray("sides") {
@@ -234,12 +236,10 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
         if (isOver) putStrings("winners", winners)
     }
 
-    /** Someone's own card, and what they should have tapped once it's too late. Nothing for people watching. */
+    /** The phones' card, which stays off the TV, and whether they're out. Nothing for people watching. */
     override fun privateView(player: PlayerId): JsonElement = buildJsonObject {
-        val card = state.held[player] ?: return@buildJsonObject
-        if (state.phase == Phase.READY || isOver) return@buildJsonObject
-        putCard("card", card)
-        if (state.phase == Phase.TAKEN) put("match", card.first { it in state.up!! })
+        if (player !in state.scores || state.phase == Phase.READY || isOver) return@buildJsonObject
+        putCard("card", state.card)
         put("out", state.out[player])
     }
 

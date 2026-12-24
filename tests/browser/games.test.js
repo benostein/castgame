@@ -951,45 +951,48 @@ const tests = {
     // Taps by the picture's name, like a finger would.
     const { PICTURES } = await import('../../web/games/doubletake/pictures.js');
     const picture = (name, id) => phones[name].getByRole('button', { name: PICTURES[id][0], exact: true });
-    const match = (name) => room.secret(name).card.find((id) => now().public.up.includes(id));
-    const misses = (name) => room.secret(name).card.filter((id) => !now().public.up.includes(id));
+    const card = () => room.secret('Gwen').card;
+    const match = () => card().find((id) => now().public.up.includes(id));
+    const misses = () => card().filter((id) => !now().public.up.includes(id));
     const scores = () => Object.fromEntries(now().public.sides.map((side) => [room.names[side.players[0]], side.score]));
+    for (const name of ['Host', 'Gus']) assert.deepEqual(room.secret(name).card, card(), 'everyone has the same card');
     await room.shot('doubletake-find');
 
     // A wrong one puts them out until the next card, and nobody else. With two fingers down at once it's
     // the first that counts, so that's the one marked.
-    const [first, second] = misses('Gwen').map((id) => PICTURES[id][0]);
+    const [first, second] = misses().map((id) => PICTURES[id][0]);
     await phones.Gwen.evaluate((names) => {
       for (const name of names) document.querySelector(`.dt-picture[aria-label="${name}"]`).dispatchEvent(new PointerEvent('pointerdown', { button: 0 }));
     }, [first, second]);
     await phones.Gwen.getByText('Not that one').waitFor();
     assert.deepEqual(await phones.Gwen.locator('.dt-picture.wrong').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label'))), [first]);
     await room.shot('doubletake-wrong', { tv, host: phones.Host, guest: phones.Gwen });
-    await picture('Gwen', match('Gwen')).click();
+    await picture('Gwen', match()).click();
     assert.equal(now().public.phase, 'find', 'the right one is no use after that');
 
-    const up = now().public.up;
-    const gwens = match('Gwen');
-    await picture('Gus', match('Gus')).click();
+    const [last, answer] = [card(), match()];
+    await picture('Gus', answer).click();
     await tv.getByText('got it').waitFor();
     assert.equal(now().public.taken.id, idOf('Gus'));
-    await phones.Gwen.getByText(`Yours was the ${PICTURES[gwens][0]}`).waitFor();
+    await phones.Gwen.getByText('Gus got it').waitFor();
     await phones.Gus.getByText('You got it').waitFor();
+    // The same one's pointed out to everyone, the TV included.
+    for (const name of ['Host', 'Gus', 'Gwen']) assert.equal(await phones[name].locator('.dt-frame .match').getAttribute('aria-label'), PICTURES[answer][0]);
+    assert.equal(await tv.locator('.dt-tv-board .match').count(), 1);
     await room.shot('doubletake-taken');
-    // The card he won is the one he plays with now.
     await room.until(() => now().public.turned === 2, 'the next card');
-    assert.deepEqual(room.secret('Gus').card, up);
+    assert.notDeepEqual(card(), last, 'a new one on the phones too');
     assert.equal(await phones.Gwen.locator('.dt-card.out, .dt-picture.wrong').count(), 0, 'Gwen is back in');
     assert.deepEqual(scores(), { Host: 0, Gus: 1, Gwen: 0 });
-    await picture('Gus', match('Gus')).waitFor();
+    await picture('Gus', match()).waitFor();
     // It lands in his score, and leaves only the next one behind.
     await tv.locator('.tv-score .points.dt-landed').waitFor();
     assert.equal(await tv.locator('.tv-score').filter({ hasText: 'Gus' }).locator('.points').textContent(), '1');
     assert.equal(await tv.locator('.dt-tv-board .dt-card').count(), 1);
 
     // It's a race, so one that comes in just after someone else's is too late, and says nothing.
-    const late = match('Gwen');
-    await room.act('Host', { type: 'spot', turned: 2, picture: match('Host') });
+    const late = match();
+    await room.act('Host', { type: 'spot', turned: 2, picture: late });
     await phones.Gwen.evaluate((a) => window.castgameDev.send({ t: 'act', a }), { type: 'spot', turned: 2, picture: late });
     await room.until(() => now().public.turned === 3, 'the card after');
     assert.deepEqual(scores(), { Host: 1, Gus: 1, Gwen: 0 });

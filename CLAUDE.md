@@ -175,9 +175,9 @@ The dice are thrown and bounced by `web/shared/throw.js` and drawn in the air by
 
 ## Double Take
 
-Spot-the-match, our own version: none of Dobble's name, pictures or card layouts. Any two cards share exactly one picture (`Deck.kt` says how), so everyone has a match with the TV's card, and each is different. The phone never shows the TV's card while it can still be won, as looking from one to the other is the game.
+Spot-the-match, our own version: none of Dobble's name, pictures or card layouts. Any two cards share exactly one picture (`Deck.kt` says how). Every phone has the same card, so everyone's after the same picture: with a card each, people couldn't see why somebody else's answer wasn't on theirs. The phone never shows the TV's card, as looking from one to the other is the game.
 
-It's a race, so a tap says which card it was for (`turned`), and one that comes in after that card's gone is ignored rather than counted as wrong. Everyone gets one tap at each card: a wrong one puts you out until the next (`out`, which says which it was, so their phone can show it), or tapping them all would beat looking. It's an accepted move, as a rejected one can't change anything. A winner's old card goes to the bottom of the pile, so the pile never runs out and nothing comes back quickly.
+It's a race, so a tap says which card it was for (`turned`), and one that comes in after that card's gone is ignored rather than counted as wrong. Everyone gets one tap at each card: a wrong one puts you out until the next (`out`, which says which it was, so their phone can show it), or tapping them all would beat looking. It's an accepted move, as a rejected one can't change anything. Both cards change each time and go to the bottom of the pile, so it never runs out and nothing comes back quickly.
 
 The pictures (`pictures.js`) are generated, all from one icon set and in one palette (`COLOURS` in `card.js`), so they look like one family. Every one has an ink outline, which is what makes it show up on the card, and the web tests check the contrast. What's inside the lines is either coloured or painted the colour of the card, never left empty, as a match has somebody's colour behind it. Saved games know a picture by its place in the list. `layout` in `card.js` scatters them, the same way every time for the same card.
 

@@ -31,8 +31,8 @@ class DoubleTakeTest {
         return s
     }
 
-    private fun DoubleTakeSession.match(player: String) = state.held.getValue(player).single { it in state.up!! }
-    private fun DoubleTakeSession.miss(player: String) = state.held.getValue(player).first { it !in state.up!! }
+    private fun DoubleTakeSession.match() = state.card!!.single { it in state.up!! }
+    private fun DoubleTakeSession.miss() = state.card!!.first { it !in state.up!! }
     private fun DoubleTakeSession.tap(player: String, picture: Int, turned: Int = state.turned, now: Long = NOW) =
         handle(player, buildJsonObject { put("type", "spot"); put("turned", turned); put("picture", picture) }, now)
 
@@ -53,27 +53,37 @@ class DoubleTakeTest {
     @Test
     fun theFirstToSpotItTakesTheCard() {
         val s = session("ann", "bob")
-        val up = s.state.up!!
-        val (anns, bobs) = listOf("ann", "bob").map(s.state.held::getValue)
-        val picture = s.match("ann")
+        val (up, card) = s.state.up!! to s.state.card!!
+        val picture = s.match()
+        assertEquals(JsonNull, s.publicView().jsonObject["match"])
         assertEquals(ActionResult.Ok, s.tap("ann", picture))
         assertEquals(Taken("ann", picture), s.state.taken)
         assertEquals(1, s.state.scores["ann"])
-        // Bob sees what his would have been, and both keep their cards until the next one's up.
-        assertEquals(s.match("bob"), s.mine("bob")["match"]!!.jsonPrimitive.int)
-        assertEquals(anns, s.state.held["ann"])
+        // Both cards stay while everyone sees what it was.
+        assertEquals(picture, s.publicView().jsonObject["match"]!!.jsonPrimitive.int)
+        assertEquals(card, s.state.card)
         s.next()
-        assertEquals(up, s.state.held["ann"])
-        assertEquals(bobs, s.state.held["bob"])
-        assertEquals("the card Ann had goes to the bottom", anns, s.state.pile.last())
         assertEquals(Phase.FIND, s.state.phase)
+        assertEquals("both go to the bottom", listOf(up, card), s.state.pile.takeLast(2))
+        assertFalse(s.state.up in listOf(up, card) || s.state.card in listOf(up, card))
+    }
+
+    @Test
+    fun everyoneHasTheSameCard() {
+        val s = session("ann", "bob", "cat")
+        repeat(3) {
+            assertEquals(1, listOf("ann", "bob", "cat").map { s.mine(it)["card"]!!.jsonArray }.toSet().size)
+            assertNotEquals("and it's not the TV's", s.publicView().jsonObject["up"], s.mine("ann")["card"])
+            s.tap("bob", s.match())
+            s.next()
+        }
     }
 
     @Test
     fun aMomentTooLateIsntHeldAgainstYou() {
         val s = session("ann", "bob")
-        val picture = s.match("bob")
-        s.tap("ann", s.match("ann"))
+        val picture = s.match()
+        s.tap("ann", s.match())
         assertEquals("Too late", reason(s.tap("bob", picture)))
         s.next()
         // Still on its way when the next card came up, where it's as good as certain to be wrong.
@@ -85,23 +95,23 @@ class DoubleTakeTest {
     @Test
     fun aWrongTapPutsYouOutUntilTheNextCard() {
         val s = session("ann", "bob")
-        val wrong = s.miss("ann")
+        val wrong = s.miss()
         assertEquals(ActionResult.Ok, s.tap("ann", wrong))
         assertEquals("her phone shows which it was", wrong, s.mine("ann")["out"]!!.jsonPrimitive.int)
         assertEquals(JsonNull, s.mine("bob")["out"])
-        assertEquals("You're out until the next card", reason(s.tap("ann", s.match("ann"), now = NOW + 20_000)))
+        assertEquals("You're out until the next card", reason(s.tap("ann", s.match(), now = NOW + 20_000)))
         assertEquals(0, s.state.scores["ann"])
-        s.tap("bob", s.match("bob"))
+        s.tap("bob", s.match())
         s.next()
-        assertEquals(ActionResult.Ok, s.tap("ann", s.match("ann")))
+        assertEquals(ActionResult.Ok, s.tap("ann", s.match()))
     }
 
     @Test
     fun theCardGoesOnceEveryonesOut() {
         val s = session("ann", "bob")
-        s.tap("ann", s.miss("ann"))
+        s.tap("ann", s.miss())
         assertEquals(Phase.FIND, s.state.phase)
-        s.tap("bob", s.miss("bob"))
+        s.tap("bob", s.miss())
         assertEquals(Phase.TAKEN, s.state.phase)
         assertNull(s.state.taken)
     }
@@ -115,8 +125,8 @@ class DoubleTakeTest {
             val s = game.create(listOf("ann", "bob"), options(cards = 25), Random(seed), 0) as DoubleTakeSession
             s.next()
             while (!s.isOver) {
-                for (picture in s.state.held.getValue("ann").shuffled(rng)) s.tap("ann", picture)
-                if (s.state.phase == Phase.FIND) s.tap("bob", s.match("bob"))
+                for (picture in s.state.card!!.shuffled(rng)) s.tap("ann", picture)
+                if (s.state.phase == Phase.FIND) s.tap("bob", s.match())
                 s.next()
             }
             won += s.state.scores.getValue("ann")
@@ -131,29 +141,31 @@ class DoubleTakeTest {
         s.next()
         assertEquals(Phase.TAKEN, s.state.phase)
         assertEquals(JsonNull, s.publicView().jsonObject["taken"])
+        assertEquals("everyone's told what it was", s.match(), s.publicView().jsonObject["match"]!!.jsonPrimitive.int)
         s.next()
-        assertEquals(up, s.state.pile.last())
+        assertTrue(up in s.state.pile.takeLast(2))
         assertNotEquals(up, s.state.up)
         assertEquals(2, s.state.turned)
     }
 
-    /** A full room on the longest game has more cards to turn over than there are in the small deck. */
+    /** The longest game turns over more cards than there are in the small deck. */
     @Test
     fun aShortDeckLastsALongGame() {
         val players = List(8) { "p$it" }.toTypedArray()
         val s = session(*players, options = options(pictures = 6, cards = 40))
         val seen = mutableListOf<List<Int>>()
         while (!s.isOver) {
-            val cards = s.state.held.values + s.state.pile + listOf(s.state.up!!)
+            val cards = s.state.pile + listOf(s.state.up!!, s.state.card!!)
             assertEquals("none lost and none doubled", 31, cards.toSet().size)
             assertEquals(31, cards.size)
-            assertFalse("back so soon", s.state.up in seen.takeLast(15))
-            seen += s.state.up!!
-            players[s.state.turned % 8].let { s.tap(it, s.match(it)) }
+            // On the TV or on the phones: the last 14 goes had 28 cards between them.
+            for (card in listOf(s.state.up!!, s.state.card!!)) assertFalse("back so soon", card in seen.takeLast(28))
+            seen += listOf(s.state.up!!, s.state.card!!)
+            players[s.state.turned % 8].let { s.tap(it, s.match()) }
             s.next()
             if (s.state.phase == Phase.TAKEN) s.next()
         }
-        assertEquals(40, seen.size)
+        assertEquals(80, seen.size)
         assertEquals(40, s.state.scores.values.sum())
         assertEquals(players.toSet(), s.winners.toSet())
     }
@@ -162,7 +174,7 @@ class DoubleTakeTest {
     fun aTeamAddsUp() {
         val s = session("ann", "bob", "cat", sides = listOf(listOf("ann", "cat"), listOf("bob")))
         for (player in listOf("ann", "cat", "bob")) {
-            s.tap(player, s.match(player))
+            s.tap(player, s.match())
             s.next()
         }
         assertEquals(listOf(2, 1), s.publicView().jsonObject["sides"]!!.jsonArray.map { it.jsonObject["score"]!!.jsonPrimitive.int })
@@ -179,9 +191,9 @@ class DoubleTakeTest {
     }
 
     @Test
-    fun onlyYourOwnPicturesCount() {
+    fun onlyPicturesOnThePhonesCount() {
         val s = session("ann", "bob")
-        val elsewhere = s.state.up!!.first { it !in s.state.held.getValue("ann") }
+        val elsewhere = s.state.up!!.first { it !in s.state.card!! }
         assertEquals(GARBLED, reason(s.tap("ann", elsewhere)))
         assertEquals("You're not in this game", reason(s.tap("cat", elsewhere)))
         assertEquals(JsonObject(emptyMap()), s.mine("cat"))
