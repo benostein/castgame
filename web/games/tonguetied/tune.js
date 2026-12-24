@@ -60,9 +60,11 @@ const parts = {
 
 /** One for each choice of time in TongueTied.kt, all at close to the same speed. */
 const ORDERS = [
+  // Still a choice in older apps, and this page can be newer than the app.
   [45, ['walk', 'first', 'hurry', 'end']],
   [60, ['walk', 'fill', 'first', 'fill', 'hurry', 'fill', 'hurry', 'end']],
   [90, ['walk', 'first', 'second', 'walk', 'walk', 'hurry', 'hurry', 'end']],
+  [120, ['walk', 'first', 'second', 'walk', 'first', 'second', 'fill', 'hurry', 'hurry', 'end']],
 ];
 
 export default {

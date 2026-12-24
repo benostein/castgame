@@ -21,7 +21,13 @@
 .tt-page h3 { margin: 12px 0 8px; font-size: 17px; font-weight: 500; color: var(--text); }
 .tt-page .scores { margin-top: 8px; }
 .tt-hint { margin: 0; font-size: 16px; line-height: 1.35; color: var(--text-2); }
-.tt-label { flex: none; margin: 0; font-size: 15px; text-align: center; color: var(--text-2); }
+.tt-label { flex: none; margin: 0; font-size: 17px; font-weight: 500; text-align: center; color: var(--text); }
+/* What became of the last card. */
+.tt-news { flex: none; height: 22px; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--text-2); }
+.tt-news b { font-weight: 500; color: var(--text); }
+.tt-news span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-news .tt-mark { margin-right: 6px; width: 18px; height: 18px; }
+.tt-news .tt-mark.passed { display: none; }
 button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 
 /* The card: cream, like the tiles in the other games. */
@@ -44,15 +50,15 @@ button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 .tt-card.tap button:active { background: var(--danger); color: #fff; }
 .tt-card.tap .tt-word { flex: 1.5; font-size: 28px; }
 
-.tt-buttons { flex: none; display: flex; gap: 10px; }
-.tt-buttons button { flex: 1; min-height: 72px; }
-.tt-buttons .tt-got { flex: 1.6; font-size: 20px; }
-.tt-pass { flex: none; font-variant-numeric: tabular-nums; }
-.tt-names { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tt-names button { min-width: 0; min-height: 56px; display: flex; align-items: center; padding: 0 14px; font-size: 17px; }
-.tt-names button:only-child { grid-column: 1 / -1; justify-content: center; }
-.tt-names .dot { flex: none; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; background: var(--seat); }
-.tt-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-buttons { flex: none; display: flex; flex-direction: column; gap: 10px; }
+.tt-got { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 72px; font-size: 20px; }
+.tt-got .icon { flex: none; width: 24px; height: 24px; margin-right: 8px; stroke-width: 3; }
+.tt-got .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-row { display: flex; gap: 10px; }
+.tt-row button { flex: 1; font-variant-numeric: tabular-nums; }
+.tt-names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tt-names .tt-got { min-height: 56px; padding: 0 12px; font-size: 17px; }
+.tt-names .tt-got .icon { width: 20px; height: 20px; }
 
 .tt-recap { list-style: none; margin: 0; padding: 4px 14px; border-radius: var(--radius-m); background: var(--surface); }
 .tt-recap li { display: flex; align-items: center; min-height: 52px; gap: 10px; }

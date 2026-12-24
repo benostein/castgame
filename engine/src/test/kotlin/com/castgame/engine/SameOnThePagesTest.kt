@@ -150,7 +150,8 @@ class SameOnThePagesTest {
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
-            assertEquals(game, times, arranged)
+            // There can be more, for what older apps offer.
+            assertEquals("$game has no music for these", emptyList<Int>(), times - arranged.toSet())
         }
     }
 

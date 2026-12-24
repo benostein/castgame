@@ -7,7 +7,8 @@ have to.
 
 Which areas are coloured and which are left the colour of the card comes from the set's solid version
 of the same icon. That can't be used as it is: its gaps don't quite line up with the outline, so slivers
-of the wrong colour show along the lines. Each area takes whichever it mostly is there. Get the set with `npm pack @phosphor-icons/core@2.1.1` and unpack it.
+of the wrong colour show along the lines. Each area takes whichever it mostly is there, and COLOURED has
+the ones where that looks like a mistake. Get the set with `npm pack @phosphor-icons/core@2.1.1` and unpack it.
 
   python3 -I tools/build_pictures.py path/to/package
 
@@ -33,6 +34,14 @@ PICTURES = {
     "blue": "bird, coffee, fish, moon, plane:airplane-tilt, sailing boat:sailboat",
     "purple": "bomb, butterfly, castle:castle-turret, ghost, horse, planet, skull, umbrella",
     "pink": "balloon, beach ball, cake, flower, ice cream, piggy bank, rabbit",
+}
+
+# Areas to colour that the solid version leaves out, by a spot inside each: without them there's a bit of
+# the back cherry missing, say.
+COLOURED = {
+    "cherries": [(150, 103)],
+    "fish": [(173, 111)],
+    "rabbit": [(62, 49), (194, 49)],
 }
 
 
@@ -165,6 +174,7 @@ def areas(source, icon):
     ink = loops(paths(source, "regular", icon))
     lines = [points for _, points in ink]
     solid = [points for _, points in loops(paths(source, "fill", icon))]
+    wanted = COLOURED.get(icon, [])
     coloured, blank = [], []
     for text, shape in sorted(ink, key=lambda loop: -area(loop[1])):
         xs, ys = [x for x, _ in shape], [y for _, y in shape]
@@ -177,7 +187,11 @@ def areas(source, icon):
         # The outside edge of a line has ink within it.
         if not mine or sum(inside(lines, x, y) for x, y in mine) > len(mine) / 2:
             continue
-        (coloured if sum(inside(solid, x, y) for x, y in mine) > len(mine) / 2 else blank).append(text)
+        asked = [spot for spot in wanted if winding(shape, *spot)]
+        wanted = [spot for spot in wanted if spot not in asked]
+        (coloured if asked or sum(inside(solid, x, y) for x, y in mine) > len(mine) / 2 else blank).append(text)
+    if wanted:
+        sys.exit(f"There's no area on the {icon} at {wanted}")
     return "".join(coloured), "".join(blank)
 
 

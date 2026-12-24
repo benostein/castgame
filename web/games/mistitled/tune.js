@@ -71,10 +71,11 @@ const parts = {
 };
 
 /**
- * One for the vote, one for making up titles, and one for each choice of drawing time in Mistitled.kt.
+ * One for the vote, and one for each choice of drawing time in Mistitled.kt. Making up titles has as long as the shortest.
  * They're all within a hair of the same speed.
  */
 const ORDERS = [
+  // The vote in apps from before it was longer: this page can be newer than the app.
   [25, ['peek', 'freeze', 'footsteps', 'run']],
   [45, ['hush', 'tiptoe', 'peek', 'freeze', 'footsteps', 'run']],
   [60, ['hush', 'tiptoe', 'corner', 'peek', 'footsteps', 'run']],

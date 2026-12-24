@@ -5,6 +5,8 @@
 // own scrolling can't do this: it only moves one way per finger, and it takes the touches away
 // from the page as soon as it starts. A board on a canvas is drawn again where it's got to instead,
 // as stretching it would blur it.
+//
+// The drawing pad keeps its own zoom, as one finger there draws. It shares the sums.
 
 import { reducedMotion } from './ui.js';
 
@@ -24,6 +26,14 @@ export function settle(at, board, space) {
 /** Where the board's edge has to go for the spot under `from` to end up under `to`. */
 export function keepUnder(edge, from, to, ratio) {
   return to - (from - edge) * ratio;
+}
+
+/** What two fingers did when one of them went from `was` to `now`: how much they spread, and where their middle went. */
+export function pinch(was, now, other) {
+  // Never quite touching, or a hair's movement would be a huge zoom.
+  const apart = (p) => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
+  const between = (p) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 });
+  return { ratio: apart(now) / apart(was), from: between(was), to: between(now) };
 }
 
 /**
@@ -210,9 +220,8 @@ export function createZoom(wrap, el, handlers, { shape = 1, most = 3 } = {}) {
     const now = local(e);
     if (fingers.size === 2) {
       const other = [...fingers.entries()].find(([id]) => id !== e.pointerId)[1];
-      const apart = (p) => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
-      const between = (p) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 });
-      zoomFrom(scale * apart(now) / apart(was), between(was), between(now));
+      const { ratio, from: a, to: b } = pinch(was, now, other);
+      zoomFrom(scale * ratio, a, b);
       fingers.set(e.pointerId, now);
       return;
     }

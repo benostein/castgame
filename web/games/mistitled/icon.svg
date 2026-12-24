@@ -4,7 +4,7 @@
 <rect x="24" y="18" width="72" height="60" rx="6" fill="#0E6287"/>
 <rect x="24" y="14" width="72" height="60" rx="6" fill="#17181C"/>
 <rect x="32" y="22" width="56" height="44" rx="6" fill="#F1EDE4"/>
-<path d="M40 54C44 34 54 32 55 42C56 52 46 56 52 58C60 60 60 34 68 36C75 38 66 54 80 50" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 40C44 32 50 32 50 44C50 60 58 60 60 46C62 30 70 30 70 44C70 56 76 58 80 50" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="38" y="86" width="44" height="24" rx="6" fill="#0E6287"/>
 <rect x="38" y="82" width="44" height="24" rx="6" fill="#F2C744"/>
 <path d="M55.500 90.500C56 86 64.500 86 64.500 91C64.500 94 60 94 60 97M60 101.500V101.600" fill="none" stroke="#17181C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
