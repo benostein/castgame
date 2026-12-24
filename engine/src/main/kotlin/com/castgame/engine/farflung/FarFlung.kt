@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Seen
 import com.castgame.engine.int
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
@@ -39,7 +40,7 @@ import kotlinx.serialization.json.putJsonArray
  * It's a spot, like a city, or a whole country, when anywhere in it is right. How near counts goes by circles
  * on the map (or, round a country, how far from its edge), as those are what light up on the screens.
  */
-class FarFlung(private val places: Map<String, List<Target>>, private val world: WorldMap) : GameDefinition {
+class FarFlung(private val places: Map<String, List<Target>>, private val world: WorldMap, private val seen: Seen = Seen()) : GameDefinition {
     override val id = "farflung"
     override val name = "Far Flung"
     override val blurb = "Drop a pin where you think it is."
@@ -70,12 +71,12 @@ class FarFlung(private val places: Map<String, List<Target>>, private val world:
 
     /** Never the same country twice, as having just seen where France is makes Paris easy. */
     private fun pick(pool: List<Target>, count: Int, rng: Random): List<Target> {
-        val seen = mutableSetOf<String>()
-        val picked = pool.shuffled(rng).filter { target ->
-            target.countries.none { it in seen }.also { if (it) seen += target.countries }
+        val asked = mutableSetOf<String>()
+        return List(count) { i ->
+            val left = pool.filter { target -> target.countries.none { it in asked } }
+            check(left.isNotEmpty()) { "Only $i places in different countries" }
+            seen.next(left, rng) { it.name }.also { asked += it.countries }
         }
-        check(picked.size >= count) { "Only ${picked.size} places in different countries" }
-        return picked.take(count)
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =

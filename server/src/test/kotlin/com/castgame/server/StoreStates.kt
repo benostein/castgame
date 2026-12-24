@@ -342,7 +342,6 @@ private class StoreStates(private val store: File) {
             phase = TonguePhase.DESCRIBE,
             card = snowman,
             played = done,
-            used = (done.map { it.card } + snowman).map { it.word }.toSet(),
             clock = Clock.start(table.now, 34_000),
         )
         table.start(TongueTied(cards), Json.encodeToString(TongueState.serializer(), state))
