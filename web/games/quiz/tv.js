@@ -1,7 +1,7 @@
-// Far Flung on the TV: where to find, over the map, and beside it the clock and the scores. When everyone's done
+// The quiz on the TV: the question, over the map, and beside it the clock and the scores. When everyone's done
 // their pins land on the map together, then it moves in on the real place, the land round it lights up and the
 // points go on. A flag or the shape of a country goes where the map does, and is uncovered a tile at a time. For a
-// capital its country's lit up, and for which of two is nearer the map shows the way to each.
+// capital its country's lit up, and for which of two is nearer the map shows the way to each. A tune to name is played, with the bars it's played on.
 
 import { fill, h } from '../../shared/client.js';
 import { countryOutline } from '../../shared/map/draw.js';
@@ -12,6 +12,7 @@ import {
   timesFor, uncovered, worth,
 } from './common.js';
 import tune from './tune.js';
+import { tuneFrom } from './theme.js';
 import { createUncover } from './uncover.js';
 
 // What's asked goes on one line if that's big enough to read from the sofa, or else over two, with room for the line
@@ -24,6 +25,8 @@ const FILLS = 0.86;
 /** For the two names under it, about how wide a letter is, in em, on the generous side. */
 const WIDE = 104;
 const LETTER = 0.56;
+/** On the instrument that plays the tunes. */
+const BARS = 8;
 
 /** See "Sounds" in CLAUDE.md. */
 export function sounds(was, now) {
@@ -43,8 +46,11 @@ export function cues(p) {
 
 export const tickTo = (p) => (isAsking(p) ? p.deadline : null);
 
-/** Everyone's usually done before the clock is, so it goes round and round instead of building to an end. */
-export const music = (p) => ({ tune, on: isAsking(p) && !p.paused });
+/**
+ * Everyone's usually done before the clock is, so it goes round and round instead of building to an end. A tune to
+ * name is the question, so that plays even with the music off.
+ */
+export const music = (p) => ({ ...(p.kind === 'tune' ? { tune: tuneFrom(p), always: true } : { tune }), on: isAsking(p) && !p.paused });
 
 export function mount(root) {
   let state = null;
@@ -52,20 +58,20 @@ export function mount(root) {
   let settled = true;   // nothing more to show until the next update
 
   loadStyle(() => { map.fit(); fitPlace(); });
-  const place = h('div.ff-tv-place');
+  const place = h('div.qz-tv-place');
   // Long names give way to the rest of it.
-  const line = h('div.tv-heading.ff-tv-line');
-  const frame = h('div.ff-tv-map');
+  const line = h('div.tv-heading.qz-tv-line');
+  const frame = h('div.qz-tv-map');
   const map = createWallMap(frame);
-  const picture = h('div.ff-tv-picture', { hidden: true });
+  const picture = h('div.qz-tv-picture', { hidden: true });
   const cover = createUncover(picture);
   let up = null;        // which question the picture's for
   frame.append(picture);
   const clock = createClockBar();
   const scores = createScoreRows();
-  const layout = h('div.tv-split', h('div.tv-board', h('div.ff-tv-top', place, line), frame), h('div.tv-side', h('div.ff-tv-clock', clock.el), scores.el));
+  const layout = h('div.tv-split', h('div.tv-board', h('div.qz-tv-top', place, line), frame), h('div.tv-side', h('div.qz-tv-clock', clock.el), scores.el));
   const final = h('div.final', { hidden: true });
-  root.append(h('div.ff-tv', layout, final));
+  root.append(h('div.qz-tv', layout, final));
 
   /** Makes the question as big as fits. */
   function fitPlace() {
@@ -91,11 +97,21 @@ export function mount(root) {
   /** The flag or the shape. It stays for the answer, but a shape gives way to where it is on the map. */
   function renderPicture() {
     const p = state.public;
+    if (p.kind === 'tune') {
+      if (up !== p.index) {
+        up = p.index;
+        picture.hidden = false;
+        picture.replaceChildren(...Array.from({ length: BARS }, () => h('i')));
+      }
+      picture.className = `qz-tv-picture tune${isAsking(p) && !p.paused ? ' playing' : ''}`;
+      frame.classList.add('pictured');
+      return;
+    }
     const naming = hasPicture(p);
     if (naming && up !== p.index) {
       up = p.index;
       picture.hidden = false;
-      picture.className = `ff-tv-picture ${p.kind}`;
+      picture.className = `qz-tv-picture ${p.kind}`;
       // They come off in a different order in every game.
       const seed = state.room.round * 31 + p.index;
       // Square tiles, whichever it is.
@@ -122,7 +138,7 @@ export function mount(root) {
   function onTheMap() {
     const p = state.public;
     const out = answerOut(state);
-    if (p.kind === 'flag') return {};
+    if (p.kind === 'flag' || p.kind === 'tune') return {};
     if (p.kind === 'capital') return looked() ? { answer: answerIn(p), spot: out ? p.at : null } : {};
     if (p.kind !== 'nearer') return { answer: out ? answerIn(p) : null };
     const going = p.phase === 'reveal' && phaseAge(state) >= NAME_MS;

@@ -1,5 +1,5 @@
-// Far Flung on a phone: a map to drop a pin on, for each place in turn. Once the TV has shown everyone's pins it's
-// the same map that shows the real place, and how far off yours was. For anything else it's names to pick from instead.
+// The quiz on a phone: names to pick from, or for a place a map to drop a pin on. Once the TV has shown everyone's
+// pins it's the same map that shows the real place, and how far off yours was.
 //
 // The map's built once and stays for the whole game, as it takes a moment to draw. The names go over it.
 
@@ -16,8 +16,8 @@ export function mount(root, api) {
 
   const bar = createStatusBar();
   const warn = createWarning();
-  const main = h('div.ff-main');
-  root.append(h('div.ff-player', bar.el, main));
+  const main = h('div.qz-main');
+  root.append(h('div.qz-player', bar.el, main));
   loadStyle();
 
   const pub = () => state.public;
@@ -32,8 +32,8 @@ export function mount(root, api) {
   const BUILDERS = {
     /** Every question, from asking it to how you did. */
     play() {
-      const place = h('h2.ff-place');
-      const frame = h(`div.ff-map.seat-${playerOf(state, state.you).colour}`);
+      const place = h('h2.qz-place');
+      const frame = h(`div.qz-map.seat-${playerOf(state, state.you).colour}`);
       const map = createPinMap(frame, {
         borders: pub().borders,
         onPin(at) { api.send({ type: 'pin', n: pub().index, at }); update(); },
@@ -41,8 +41,8 @@ export function mount(root, api) {
       const choice = createChoice((option) => { known.add(hint()); api.send({ type: 'pick', n: pub().index, option }); });
       const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, at: map.pin() }) });
       const note = h('p.hint');
-      const result = h('div.ff-result');
-      main.append(place, h('div.ff-room', frame, choice.el), h('div.ff-foot', lock, note, result));
+      const result = h('div.qz-result');
+      main.append(place, h('div.qz-room', frame, choice.el), h('div.qz-foot', lock, note, result));
       let index = null;
       let shown = false;
 

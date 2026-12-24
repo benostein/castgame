@@ -59,8 +59,9 @@ internal class DevTools(
         server.extraRoutes = { routes(server) }
     }
 
-    /** web/ as it is on disk, except that the player page gets the hooks /dev/ controls it with. */
+    /** web/ as it is on disk, except that the player page gets the hooks /dev/ controls it with, and the sounds page the quiz's tunes. */
     fun open(path: String): InputStream? {
+        if (path == "dev/tunes.txt") return javaClass.getResourceAsStream("/quiz/tunes.txt")
         val file = File(webDir, path).takeIf { it.isFile && it.canonicalPath.startsWith(webDir.path + File.separator) } ?: return null
         if (path != "player/index.html") return file.inputStream()
         return file.readText().replace("</head>", "  <script src=\"../dev/hooks.js\"></script>\n</head>").byteInputStream()

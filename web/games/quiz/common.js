@@ -1,4 +1,4 @@
-// Bits of Far Flung that phones and the TV both go by.
+// Bits of the quiz that phones and the TV both go by.
 
 import { addStyle, listNames, namesFor, phaseAge, standingsWhen } from '../../shared/ui.js';
 import { countryBox } from '../../shared/map/draw.js';
@@ -6,14 +6,14 @@ import { loadMapStyle } from '../../shared/map/map.js';
 import { GOING_MS, ZOOM_MS } from '../../shared/map/wall.js';
 
 // The reveal on the TV: a beat, then everyone's pins land one by one, then the place itself, which it moves in on
-// and lights up, then the points. Phones keep to it as well. FarFlung.kt leaves REVEAL_MS for it all, with a few
+// and lights up, then the points. Phones keep to it as well. Question.kt leaves REVEAL_MS for it all, with a few
 // seconds for the points.
 export const PINS_MS = 600;
 export const PIN_MS = 220;
 export const SPOT_MS = 2900;
 export const POINTS_MS = 5400;
 
-// For a flag or a shape: whatever's still covered goes, then whose it is, then the points.
+// For a name: whatever's still covered goes, then the answer, then the points.
 export const NAME_MS = 700;
 export const NAMED_POINTS_MS = 2400;
 
@@ -25,13 +25,13 @@ export const MEASURED_POINTS_MS = 4300;
 /** The map goes back out from the last answer before it shows what the next question's about. */
 export const LOOK_MS = 900;
 
-// What naming one is worth, falling by one at a time. FarFlung.kt has the same.
+// What naming one is worth, falling by one at a time. Question.kt has the same.
 const MOST = 10;
 const LEAST = 4;
 
 export function loadStyle(onLoad) {
   loadMapStyle(onLoad);
-  addStyle(new URL('./farflung.css', import.meta.url), onLoad);
+  addStyle(new URL('./quiz.css', import.meta.url), onLoad);
 }
 
 /** Whether there are names to pick from, instead of a map to put a pin on. */
@@ -66,14 +66,16 @@ export function question({ kind, name, where: country, from }) {
   if (kind === 'shape') return 'Which country is this?';
   if (kind === 'capital') return `What's the capital of ${country}?`;
   if (kind === 'nearer') return `Which is nearer to ${from}?`;
+  if (kind === 'tune') return "What's this tune?";
   return whereIs(name);
 }
 
 const whereIs = (name) => (/^the .*s$/.test(name) && !/States$/.test(name) ? `Where are ${name}?` : `Where's ${name}?`);
 
-/** "Lima, Peru". A country is only itself, and the nearer of two is "It's Lima", as the question has only just been up. */
-export function fullName({ kind, name, where }) {
+/** "Lima, Peru", or "Swan Lake, by Tchaikovsky". A country is only itself, and the nearer of two is "It's Lima", as the question has only just been up. */
+export function fullName({ kind, name, where, by }) {
   if (kind === 'nearer') return `It's ${name}`;
+  if (by) return `${name}, by ${by}`;
   const text = where ? `${name}, ${where.replace(/^the /, '')}` : name;
   return text[0].toUpperCase() + text.slice(1);
 }

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Fetches the flags Far Flung asks about, from flag-icons (MIT). Get it with `npm pack flag-icons@7.5.0` and unpack it.
+"""Fetches the flags the quiz asks about, from flag-icons (MIT). Get it with `npm pack flag-icons@7.5.0` and unpack it.
 
   python3 -I tools/build_flags.py path/to/package
 
-Which ones is up to engine/src/main/resources/farflung/flags.txt.
+Which ones is up to engine/src/main/resources/quiz/flags.txt.
 """
 import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LIST = ROOT / "engine/src/main/resources/farflung/flags.txt"
-OUT = ROOT / "web/games/farflung/flags"
+LIST = ROOT / "engine/src/main/resources/quiz/flags.txt"
+OUT = ROOT / "web/games/quiz/flags"
 
 
 def main():

@@ -1,0 +1,75 @@
+# The tunes the TV plays for people to name, by how well known they are.
+#
+#   Ode to Joy | Beethoven | classical | 0.45 | E4 E4 F4 G4:2 -:1 Fs4:0.5
+#
+# That's its name, who wrote it (or nothing, if nobody would know), what sort it is, how many seconds a beat lasts, and
+# the notes: each with how many beats it's for if that isn't one. s is sharp and b is flat, as a # starts a comment.
+# A - is a gap. The wrong answers are other tunes of the same sort.
+#
+# Only the tune itself, written out by us, and only ones that are out of copyright everywhere: whoever wrote it died more
+# than 70 years ago, and it came out more than 95 years ago. Leave out any that share a tune, like Twinkle, Twinkle and
+# Baa, Baa, Black Sheep. It has to be easy to tell what it is from the first few notes, and it goes round again.
+
+[easy]
+Twinkle, Twinkle, Little Star | | rhyme | 0.45 | C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2
+Frère Jacques | | rhyme | 0.45 | C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2
+London Bridge Is Falling Down | | rhyme | 0.42 | G4:1.5 A4:0.5 G4 F4 E4 F4 G4:2 D4 E4 F4:2 E4 F4 G4:2 G4:1.5 A4:0.5 G4 F4 E4 F4 G4:2 D4:2 G4:2 E4 C4:3
+Old MacDonald Had a Farm | | rhyme | 0.38 | G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3 D4 G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:4
+Row, Row, Row Your Boat | | rhyme | 0.21 | C4:3 C4:3 C4:2 D4 E4:3 E4:2 D4 E4:2 F4 G4:6 C5 C5 C5 G4 G4 G4 E4 E4 E4 C4 C4 C4 G4:2 F4 E4:2 D4 C4:6
+Mary Had a Little Lamb | | rhyme | 0.4 | E4:1.5 D4:0.5 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4:1.5 D4:0.5 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4
+Three Blind Mice | | rhyme | 0.2 | E4:3 D4:3 C4:6 E4:3 D4:3 C4:6 G4:3 F4:2 F4 E4:6 G4:3 F4:2 F4 E4:5 G4 C5:2 C5 B4 A4 B4 C5:2 G4 G4:2 -:1
+Pop Goes the Weasel | | rhyme | 0.19 | C4:2 C4 D4:2 D4 E4 G4 E4 C4:2 G3 C4:2 C4 D4:2 D4 E4:3 C4:2 G3 C4:2 C4 D4:2 D4 E4 G4 E4 C4:3 A4:3 D4:2 F4 E4:3 C4:3
+Yankee Doodle | | song | 0.23 | C5 C5 D5 E5 C5 E5 D5:2 C5 C5 D5 E5 C5:2 B4:2 C5 C5 D5 E5 F5 E5 D5 C5 B4 G4 A4 B4 C5:2 C5:2
+Happy Birthday | | song | 0.5 | G4:0.75 G4:0.25 A4 G4 C5 B4:2 G4:0.75 G4:0.25 A4 G4 D5 C5:2 G4:0.75 G4:0.25 G5 E5 C5 B4 A4 F5:0.75 F5:0.25 E5 C5 D5 C5:2
+For He's a Jolly Good Fellow | | song | 0.2 | C4 E4:2 E4 E4 D4 E4 F4:3 E4:2 E4 D4:2 D4 D4 C4 D4 E4:3 C4:2 D4 E4:2 E4 E4 D4 E4 F4:3 A4:2 A4 G4 G4 G4 F4:2 D4 C4:5
+When the Saints Go Marching In | | song | 0.33 | C4 E4 F4 G4:5 C4 E4 F4 G4:5 C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:5 E4 E4 D4 C4:3 C4 E4:2 G4 G4 G4 F4:4 E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4
+Auld Lang Syne | | song | 0.5 | C4 F4:1.5 F4:0.5 F4 A4 G4:1.5 F4:0.5 G4 A4 F4:1.5 F4:0.5 A4 C5 D5:3 D5 C5:1.5 A4:0.5 A4 F4 G4:1.5 F4:0.5 G4 A4 F4:1.5 D4:0.5 D4 C4 F4:3
+She'll Be Coming Round the Mountain | | song | 0.23 | C4 D4 F4 F4 F4 F4 D4 C4 A3 C4 F4:6 F4 G4 A4 A4 A4 A4 C5 A4 G4 F4 G4:6
+What Shall We Do with the Drunken Sailor? | | song | 0.19 | A4:2 A4 A4 A4:2 A4 A4 A4:2 D4:2 F4:2 A4:2 G4:2 G4 G4 G4:2 G4 G4 G4:2 C4:2 E4:2 G4:2 A4:2 A4 A4 A4:2 A4 A4 A4:2 B4:2 C5:2 D5:2 C5:2 A4:2 G4:2 E4:2 D4:4 D4:4
+Jingle Bells | | carol | 0.3 | E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:0.5 E4:4 F4 F4 F4:1.5 F4:0.5 F4 E4 E4 E4:0.5 E4:0.5 E4 D4 D4 E4 D4:2 G4:2
+Silent Night | | carol | 0.45 | G4:1.5 A4:0.5 G4 E4:3 G4:1.5 A4:0.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3 A4:2 A4 C5:1.5 B4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3
+We Wish You a Merry Christmas | | carol | 0.36 | D4 G4 G4:0.5 A4:0.5 G4:0.5 Fs4:0.5 E4 E4 E4 A4 A4:0.5 B4:0.5 A4:0.5 G4:0.5 Fs4 D4 D4 B4 B4:0.5 C5:0.5 B4:0.5 A4:0.5 G4 E4 D4:0.5 D4:0.5 E4 A4 Fs4 G4:2
+Deck the Halls | | carol | 0.4 | G4:1.5 F4:0.5 E4 D4 C4 D4 E4 C4 D4:0.5 E4:0.5 F4:0.5 D4:0.5 E4:1.5 D4:0.5 C4 B3 C4:2
+Ode to Joy | Beethoven | classical | 0.42 | E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2
+Beethoven's Fifth Symphony | | classical | 0.18 | - G4 G4 G4 Eb4:7 - F4 F4 F4 D4:9 - G4 G4 G4 Eb4 Ab4 Ab4 Ab4 G4 Eb5 Eb5 Eb5 C5:5
+Für Elise | Beethoven | classical | 0.17 | E5 Ds5 E5 Ds5 E5 B4 D5 C5 A4:3 C4 E4 A4 B4:3 E4 Gs4 B4 C5:3 E4 E5 Ds5 E5 Ds5 E5 B4 D5 C5 A4:3 C4 E4 A4 B4:3 E4 C5 B4 A4:4
+The Can-Can | Offenbach | classical | 0.18 | C4:4 D4 F4 E4 D4 G4:2 G4:2 G4 A4 E4 F4 D4:2 D4:2 D4 F4 E4 D4 C4 C5 B4 A4 G4 F4 E4 D4 C4:4 D4 F4 E4 D4 G4:2 G4:2 G4 A4 E4 F4 D4:2 D4:2 D4 F4 E4 D4 C4 G4 D4 E4 C4:4
+The Bridal Chorus | Wagner | classical | 0.5 | C4 F4:0.75 F4:0.25 F4:2 C4 G4:0.75 E4:0.25 F4:2
+
+[hard]
+Clementine | | song | 0.42 | F4:0.75 F4:0.25 F4 C4 A4:0.75 A4:0.25 A4 F4 F4:0.75 A4:0.25 C5:1.5 C5:0.5 Bb4:0.5 A4:0.5 G4:2 G4:0.75 A4:0.25 Bb4 Bb4 A4:0.75 G4:0.25 A4 F4 F4:0.75 A4:0.25 G4:1.5 C4:0.5 E4:0.75 G4:0.25 F4:2
+La Cucaracha | | song | 0.21 | C4 C4 C4 F4:3 A4:2 C4 C4 C4 F4:3 A4:5 F4:2 F4 E4 E4 D4 D4 C4:4
+Greensleeves | | song | 0.27 | A4 C5:2 D5 E5:1.5 F5:0.5 E5 D5:2 B4 G4:1.5 A4:0.5 B4 C5:2 A4 A4:1.5 Gs4:0.5 A4 B4:2 Gs4 E4:3
+Scarborough Fair | | song | 0.42 | D4:2 D4 A4 A4 A4 E4:1.5 F4:0.5 E4 D4:5 -:1 A4 C5 D5:2 C5 A4 B4 G4 A4:4
+Amazing Grace | | song | 0.5 | C4 F4:2 A4:0.5 F4:0.5 A4:2 G4 F4:2 D4 C4:2 C4 F4:2 A4:0.5 F4:0.5 A4:2 G4 C5:5
+Danny Boy | | song | 0.8 | B3:0.5 C4:0.5 D4:0.5 E4:1.5 D4:0.5 E4:0.5 A4:0.5 G4:0.5 E4:0.5 D4:0.5 C4:0.5 A3:2 C4:0.5 E4:0.5 F4:0.5 G4:1.5 A4:0.5 G4:0.5 E4:0.5 C4:0.5 E4:0.5 D4:2.5
+God Save the King | | song | 0.5 | C4 C4 D4 B3:1.5 C4:0.5 D4 E4 E4 F4 E4:1.5 D4:0.5 C4 D4 C4 B3 C4:3
+The Star-Spangled Banner | | song | 0.5 | G4:0.75 E4:0.25 C4 E4 G4 C5:2 E5:0.75 D5:0.25 C5 E4 Fs4 G4:2 G4:0.5 G4:0.5 E5:1.5 D5:0.5 C5 B4:2 A4:0.5 B4:0.5 C5 C5 G4 E4 C4
+La Marseillaise | | song | 0.45 | G4:0.25 G4:0.75 G4:0.25 C5 C5 D5 D5 G5:1.5 E5:0.5 C5:0.75 C5:0.25 E5:0.75 C5:0.25 A4 F5:2 D5:0.75 B4:0.25 C5:3
+Joy to the World | | carol | 0.5 | C5 B4:0.75 A4:0.25 G4:1.5 F4:0.5 E4 D4 C4:1.5 G4:0.5 A4:1.5 A4:0.5 B4:1.5 B4:0.5 C5:2.5
+Good King Wenceslas | | carol | 0.38 | F4 F4 F4 G4 F4 F4 C4:2 D4 C4 D4 E4 F4:2 F4:2 F4 F4 F4 G4 F4 F4 C4:2 D4 C4 D4 E4 F4:2 F4:2 C5 Bb4 A4 G4 A4 G4 F4:2
+O Come, All Ye Faithful | | carol | 0.48 | G4 G4:2 D4 G4 A4:2 D4:2 B4 A4 B4 C5 B4:2 A4 G4 G4:2 Fs4 E4 Fs4 G4 A4 B4 Fs4:2 E4:1.5 D4:0.5 D4:3
+God Rest Ye Merry, Gentlemen | | carol | 0.38 | E4 E4 B4 B4 A4 G4 Fs4 D4 E4 Fs4 G4 A4 B4:3 E4 E4 B4 B4 A4 G4 Fs4 D4 E4 Fs4 G4 A4 B4:3
+The First Noel | | carol | 0.45 | Fs4:0.5 E4:0.5 D4:1.5 E4:0.5 Fs4:0.5 G4:0.5 A4:2 B4:0.5 Cs5:0.5 D5 Cs5 B4 A4:2 B4:0.5 Cs5:0.5 D5 Cs5 B4 A4 B4 Cs5 D5 A4 G4 Fs4:2
+Hark! The Herald Angels Sing | | carol | 0.45 | C4 F4 F4:1.5 E4:0.5 F4 A4 A4 G4 C5 C5 C5:1.5 Bb4:0.5 A4 G4 A4:2
+O Christmas Tree | | carol | 0.45 | C4 F4:0.75 F4:0.25 F4 G4 A4:0.75 A4:0.25 A4:1.5 A4:0.5 G4:0.5 A4:0.5 Bb4 E4 G4 F4
+The William Tell Overture | Rossini | classical | 0.115 | G4 G4 G4:2 G4 G4 G4:2 G4 G4 C5:2 D5:2 E5:2 G4 G4 G4:2 G4 G4 G4:2 G4 G4 C5:2 D5:2 E5:2 -:2
+In the Hall of the Mountain King | Grieg | classical | 0.23 | B3 Cs4 D4 E4 Fs4 D4 Fs4:2 F4 Cs4 F4:2 E4 C4 E4:2 B3 Cs4 D4 E4 Fs4 D4 Fs4 B4 A4 Fs4 D4 Fs4 A4:4
+Morning Mood | Grieg | classical | 0.28 | G5 E5 D5 C5 D5 E5 G5 E5 D5 C5 D5:0.5 E5:0.5 D5:0.5 E5:0.5 G5 E5 G5 A5 E5 A5 G5 E5 D5 C5:3
+Eine kleine Nachtmusik | Mozart | classical | 0.21 | G4:2 - D4 G4:2 - D4 G4 D4 G4 B4 D5:3 - C5:2 - A4 C5:2 - A4 C5 A4 Fs4 A4 D4:3 -
+The Turkish March | Mozart | classical | 0.13 | B4 A4 Gs4 A4 C5:4 D5 C5 B4 C5 E5:4 F5 E5 Ds5 E5 B5 A5 Gs5 A5 B5 A5 Gs5 A5 C6:6
+Mozart's 40th Symphony | | classical | 0.2 | Eb5 D5 D5:2 Eb5 D5 D5:2 Eb5 D5 D5:2 Bb5:3 - Bb5 A5 G5:2 G5 F5 Eb5:2 Eb5 D5 C5:2 C5:3 -
+The Blue Danube | Strauss | classical | 0.34 | D4 D4 Fs4 A4 A4 A5 A5 - Fs5 Fs5 - D4 D4 Fs4 A4 A4 A5 A5 - G5 G5 - Cs4 Cs4 E4 B4 B4 B5 B5 - G5 G5 - Cs4 Cs4 E4 B4 B4 B5 B5 - Fs5 Fs5 -
+Swan Lake | Tchaikovsky | classical | 0.32 | Fs5:4 B4 Cs5 D5 E5 Fs5:3 D5 Fs5:3 D5 Fs5:3 B4 D5 B4 G4 D5 B4:6
+The Dance of the Sugar Plum Fairy | Tchaikovsky | classical | 0.16 | G5 E5 G5:2 Fs5:2 Ds5:2 E5:2 D5 D5 D5:2 Cs5 Cs5 Cs5:2 C5 C5 C5:2 B4 E5 C5 E5 B4:6
+Spring, from The Four Seasons | Vivaldi | classical | 0.27 | C4 E4 E4 E4 D4:0.5 C4:0.5 G4:3 G4:0.5 F4:0.5 E4 E4 E4 D4:0.5 C4:0.5 G4:3 G4:0.5 F4:0.5 E4 F4:0.5 G4:0.5 F4 E4 D4:3
+Toccata and Fugue in D minor | Bach | classical | 0.35 | A5:0.4 G5:0.4 A5:4 - G5:0.4 F5:0.4 E5:0.4 D5:0.4 Cs5 D5:4 - A4:0.4 G4:0.4 A4:3 - E4 F4 Cs4 D4:4 -
+Canon in D | Pachelbel | classical | 0.38 | Fs5:2 E5:2 D5:2 Cs5:2 B4:2 A4:2 B4:2 Cs5:2 D5 Fs5 A5 G5 Fs5 D5 Fs5 E5 D5 B4 D5 A5 G5 B5 A5 G5
+The Ride of the Valkyries | Wagner | classical | 0.2 | B4:1.5 Fs4:0.5 B4 D5:3 B4:3 D5:1.5 B4:0.5 D5 Fs5:3 D5:3 Fs5:1.5 D5:0.5 Fs5 A5:3 A4:3 D5:1.5 A4:0.5 D5 Fs5:6
+La donna è mobile | Verdi | classical | 0.36 | E5 E5 E5 G5:1.5 F5:0.5 D5 D5 D5 D5 F5:1.5 E5:0.5 C5
+The Flight of the Bumblebee | Rimsky-Korsakov | classical | 0.095 | E6 Ds6 D6 Cs6 D6 Cs6 C6 B5 C6 B5 Bb5 A5 Ab5 G5 Fs5 F5 E5 Ds5 D5 Cs5 D5 Cs5 C5 B4 C5 B4 Bb4 A4 Ab4 G4 Fs4 F4 E4:4 -:4
+The New World Symphony | Dvořák | classical | 0.6 | E4:1.5 G4:0.5 G4:2 E4:1.5 D4:0.5 C4:2 D4 E4 G4:1.5 E4:0.5 D4:4 E4:1.5 G4:0.5 G4:2 E4:1.5 D4:0.5 C4:2 D4 E4 D4:1.5 C4:0.5 C4:4
+Land of Hope and Glory | Elgar | classical | 0.42 | C5:2 B4:0.5 C5:0.5 D5 A4:2 G4:2 F4:2 E4:0.5 F4:0.5 G4 D4:4
+Jupiter, from The Planets | Holst | classical | 0.6 | E4:0.5 G4:0.5 A4:1.5 C5:0.5 B4:0.75 G4:0.25 C5:0.5 D5:0.5 C5 B4 A4:0.5 B4:0.5 A4 G4 E4:3
+Brahms' Lullaby | | classical | 0.5 | E4:0.5 E4:0.5 G4:1.5 E4:0.5 E4 G4:2 E4:0.5 G4:0.5 C5 B4:1.5 A4:0.5 A4 G4 D4:0.5 E4:0.5 F4 D4 D4:0.5 E4:0.5 F4:2 D4:0.5 F4:0.5 B4:0.5 A4:0.5 G4 B4 C5:2
+The Entertainer | Scott Joplin | classical | 0.16 | D4 Ds4 E4 C5:2 E4 C5:2 E4 C5:5 C5 D5 Ds5 E5 C5 D5 E5:2 B4 D5:2 C5:6

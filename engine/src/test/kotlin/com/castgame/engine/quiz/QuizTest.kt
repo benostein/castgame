@@ -1,4 +1,4 @@
-package com.castgame.engine.farflung
+package com.castgame.engine.quiz
 
 import com.castgame.engine.ActionResult
 import com.castgame.engine.PlayerId
@@ -6,6 +6,7 @@ import com.castgame.engine.Seen
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.map.wayTo
+import com.castgame.engine.quiz.Geography.Kind
 import com.castgame.engine.words.Levels
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
@@ -26,7 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FarFlungTest {
+class QuizTest {
     private val world = WorldMap.load()
     private val lima = Target("Lima", "Peru", Place(-12.05, -77.04))
     private val peru = Target("Peru")
@@ -34,27 +35,31 @@ class FarFlungTest {
 
     private val flags = Flags.load()
     private val capitals = Capital.load()
-    private val peruFlag = Question(Kind.FLAG, peru, "pe", listOf("Austria", "Canada", "Peru", "Poland"))
+    private val tunes = Tune.load()
+
+    private fun geography() = Geography(BundledPlaces.load(), flags, capitals, world)
+    private fun quiz() = Quiz(listOf(geography(), Music(tunes)), world)
+    private val peruFlag = Flag(peru, "pe", listOf("Austria", "Canada", "Peru", "Poland"))
 
     /** Those places, in order. */
     private fun playing(vararg targets: Target, people: List<PlayerId> = listOf("a", "b", "c")) =
-        playing(targets.map { Question(Kind.PIN, it) }, people)
+        playing(targets.map { Pin(it) }, people)
 
-    private fun playing(questions: List<Question>, people: List<PlayerId> = listOf("a", "b", "c")): FarFlungSession {
-        val state = FarFlungState(people, questions, 30_000, true, people.associateWith { 0 })
-        return FarFlungSession(state, world).apply { ask(0, 0) }
+    private fun playing(questions: List<Question>, people: List<PlayerId> = listOf("a", "b", "c")): QuizSession {
+        val state = QuizState(people, questions, 30_000, true, people.associateWith { 0 })
+        return QuizSession(state, world).apply { ask(0, 0) }
     }
 
-    private fun FarFlungSession.act(type: String, who: PlayerId, lat: Double, lon: Double, now: Long = 1, n: Int = state.index) =
+    private fun QuizSession.act(type: String, who: PlayerId, lat: Double, lon: Double, now: Long = 1, n: Int = state.index) =
         handle(who, buildJsonObject { put("type", type); put("n", n); put("at", buildJsonArray { add(lon); add(lat) }) }, now)
 
-    private fun FarFlungSession.lock(who: PlayerId, lat: Double, lon: Double, now: Long = 1) = assertEquals(ActionResult.Ok, act("lock", who, lat, lon, now))
+    private fun QuizSession.lock(who: PlayerId, lat: Double, lon: Double, now: Long = 1) = assertEquals(ActionResult.Ok, act("lock", who, lat, lon, now))
 
-    private fun FarFlungSession.pick(who: PlayerId, option: Int, now: Long, n: Int = state.index) =
+    private fun QuizSession.pick(who: PlayerId, option: Int, now: Long, n: Int = state.index) =
         handle(who, buildJsonObject { put("type", "pick"); put("n", n); put("option", option) }, now)
 
-    private fun FarFlungSession.public() = publicView().jsonObject
-    private fun FarFlungSession.pins() = public().getValue("pins").jsonArray.map { it.jsonObject }.associateBy { it.getValue("id").jsonPrimitive.content }
+    private fun QuizSession.public() = publicView().jsonObject
+    private fun QuizSession.pins() = public().getValue("pins").jsonArray.map { it.jsonObject }.associateBy { it.getValue("id").jsonPrimitive.content }
     private fun JsonObject.int(key: String) = getValue(key).jsonPrimitive.int
     private fun JsonObject.yes(key: String) = getValue(key).jsonPrimitive.boolean
 
@@ -158,8 +163,8 @@ class FarFlungTest {
 
     @Test
     fun `the sooner a flag's named the more it's worth, down to 4`() {
-        assertEquals(listOf(10, 10, 9, 5, 4, 4), listOf(30_000L, 25_800, 25_700, 4_400, 4_200, 0).map { FarFlung.worth(it, 30_000) })
-        val s = playing(listOf(peruFlag, Question(Kind.PIN, rome)))
+        assertEquals(listOf(10, 10, 9, 5, 4, 4), listOf(30_000L, 25_800, 25_700, 4_400, 4_200, 0).map { Pick.falling(it, 30_000) })
+        val s = playing(listOf(peruFlag, Pin(rome)))
         assertEquals(ActionResult.Ok, s.pick("a", 2, 1_000))
         assertEquals("one go each", ActionResult.Rejected("You only get one go"), s.pick("a", 1, 1_100))
         assertEquals(ActionResult.Ok, s.pick("b", 0, 2_000))
@@ -171,7 +176,7 @@ class FarFlungTest {
         assertEquals("Peru", s.public().getValue("name").jsonPrimitive.content)
         assertEquals(2, s.public().int("answer"))
         assertEquals(listOf(10, 0, 7), s.public().getValue("picks").jsonArray.map { it.jsonObject.int("points") })
-        assertEquals(15_000 + FarFlung.NAMED_MS, s.nextDeadline())
+        assertEquals(15_000 + Question.NAMED_MS, s.nextDeadline())
         s.onDeadline(s.nextDeadline()!!)
         assertEquals("on to the map", Phase.PIN, s.state.phase)
         assertTrue(s.state.picks.isEmpty() && s.state.ready.isEmpty())
@@ -179,7 +184,7 @@ class FarFlungTest {
 
     @Test
     fun `whose flag or shape it is and what anyone picked stay secret until the reveal`() {
-        val shape = Question(Kind.SHAPE, peru, options = peruFlag.options)
+        val shape = Shape(peru, peruFlag.options)
         val s = playing(listOf(peruFlag, shape))
         s.pick("a", 2, 1)
         fun check() = s.public().let { public ->
@@ -202,7 +207,7 @@ class FarFlungTest {
 
     @Test
     fun `a capital's worth less as time goes on, and the country it's of is no secret`() {
-        val question = Question(Kind.CAPITAL, lima, options = listOf("Cusco", "Lima", "Quito", "Arequipa"))
+        val question = CapitalOf(lima, listOf("Cusco", "Lima", "Quito", "Arequipa"))
         val s = playing(listOf(question))
         assertEquals("the country to light up", "Peru", s.public().getValue("country").jsonPrimitive.content)
         for (key in listOf("name", "at", "answer")) assertFalse(key, key in s.public())
@@ -216,7 +221,7 @@ class FarFlungTest {
 
     @Test
     fun `which is nearer is worth the same whenever it's said, and how far they are is secret until then`() {
-        val s = playing(listOf(Question(Kind.NEARER, rome, options = listOf("Lima", "Rome"), from = Target("Paris", "France", Place(48.86, 2.35)), further = lima)))
+        val s = playing(listOf(Nearer(rome, lima, Target("Paris", "France", Place(48.86, 2.35)), listOf("Lima", "Rome"))))
         assertEquals("Paris", s.public().getValue("from").jsonPrimitive.content)
         for (key in listOf("name", "answer", "ends", "kms")) assertFalse(key, key in s.public())
         s.pick("a", 1, 1_000)
@@ -224,18 +229,18 @@ class FarFlungTest {
         s.pick("c", 0, 29_000)
         assertEquals(mapOf("a" to 5, "b" to 5, "c" to 0), s.state.scores)
         assertEquals("in the order of the names", listOf(10_255, 1_106), s.public().getValue("kms").jsonArray.map { it.jsonPrimitive.int })
-        assertEquals(29_000 + FarFlung.MEASURED_MS, s.nextDeadline())
+        assertEquals(29_000 + Nearer.MEASURED_MS, s.nextDeadline())
     }
 
     @Test
     fun `two places to pick between are never too close to call, and the way to both fits on the map`() {
-        for ((level, apart) in Questions.APART) repeat(40) { seed ->
-            val questions = Questions(BundledPlaces.load(), flags, capitals, world, Seen(), level, Random(seed)).pick("nearer", 15)
-            assertEquals("somewhere new every time", 15, questions.map { it.from!!.name }.distinct().size)
+        for ((level, apart) in GeographyQuestions.APART) repeat(40) { seed ->
+            val questions = geography().pick(15, level, Random(seed), listOf(Kind.NEARER)).map { it as Nearer }
+            assertEquals("somewhere new every time", 15, questions.map { it.from.name }.distinct().size)
             for (q in questions) {
-                val (near, far) = listOf(q.target, q.further!!).map { it.at!!.kmTo(q.from!!.at!!) }
+                val (near, far) = listOf(q.target, q.further).map { it.at!!.kmTo(q.from.at!!) }
                 assertTrue("$q", far / near in apart)
-                assertTrue("$q", listOf(q.target, q.further).all { q.from!!.at!!.wayTo(it!!.at!!) != null })
+                assertTrue("$q", listOf(q.target, q.further).all { q.from.at!!.wayTo(it.at!!) != null })
                 assertEquals("$q", 2, q.options.distinct().size)
             }
         }
@@ -243,8 +248,8 @@ class FarFlungTest {
 
     @Test
     fun `a capital's wrong answers are other cities, and never another right one`() {
-        for (level in Questions.APART.keys) repeat(40) { seed ->
-            for (q in Questions(BundledPlaces.load(), flags, capitals, world, Seen(), level, Random(seed)).pick("capital", 15)) {
+        for (level in GeographyQuestions.APART.keys) repeat(40) { seed ->
+            for (q in geography().pick(15, level, Random(seed), listOf(Kind.CAPITAL)).map { it as Pick }) {
                 assertEquals("$q", 4, q.options.distinct().size)
                 assertTrue("$q", q.answer in 0..3)
             }
@@ -253,7 +258,7 @@ class FarFlungTest {
 
     @Test
     fun `a pin's no good for a flag, or a pick for the map, or a pick that isn't there`() {
-        val s = playing(listOf(peruFlag, Question(Kind.PIN, rome)))
+        val s = playing(listOf(peruFlag, Pin(rome)))
         assertTrue(s.act("lock", "a", 0.0, 0.0) is ActionResult.Rejected)
         for (option in listOf(-1, 4)) assertTrue(s.pick("a", option, 1) is ActionResult.Rejected)
         s.onDeadline(30_000)
@@ -264,44 +269,102 @@ class FarFlungTest {
 
     @Test
     fun `flags and shapes come with three wrong answers that make sense`() {
-        for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) for (rounds in listOf("flag", "shape")) repeat(100) { seed ->
-            for (question in Questions(BundledPlaces.load(), flags, capitals, world, Seen(), level, Random(seed)).pick(rounds, 15)) {
+        for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) for (kind in listOf(Kind.FLAG, Kind.SHAPE)) repeat(100) { seed ->
+            for (question in geography().pick(15, level, Random(seed), listOf(kind)).map { it as Pick }) {
                 val options = question.options
                 assertEquals("$question", 4, options.distinct().size)
                 assertTrue("$question", question.answer in 0..3)
                 assertTrue("$question", options.all { it in flags.codes })
                 for (same in flags.same) assertTrue("$question", options.count { it in same } < 2)
-                if (level == Levels.EASY && rounds == "flag") assertTrue("$question", flags.levels.getValue(Levels.EASY).containsAll(options))
+                if (level == Levels.EASY && kind == Kind.FLAG) assertTrue("$question", flags.levels.getValue(Levels.EASY).containsAll(options))
             }
         }
     }
 
     @Test
-    fun `a mix has some of everything, and the map most of all`() {
-        val game = FarFlung(BundledPlaces.load(), flags, capitals, world)
-        fun kinds(rounds: String) = (game.create(listOf("a", "b"), buildJsonObject { put("rounds", rounds); put("count", 5) }, Random(1), 0, emptyList()) as FarFlungSession)
+    fun `a mix takes one from each category in turn, and geography has some of everything`() {
+        fun kinds(about: String, seed: Int = 1) = (quiz().create(listOf("a", "b"), buildJsonObject { put("about", about); put("count", 5) }, Random(seed), 0, emptyList()) as QuizSession)
             .state.questions.map { it.kind }
-        assertEquals(listOf(Kind.PIN, Kind.FLAG, Kind.NEARER, Kind.PIN, Kind.CAPITAL), kinds("mix"))
-        assertEquals(List(5) { Kind.SHAPE }, kinds("shape"))
+        assertEquals(listOf("pin", "flag", "nearer", "pin", "capital"), kinds("geography"))
+        assertEquals(List(5) { "tune" }, kinds("music"))
+        val mixes = (0 until 20).map { kinds("mix", it) }.toSet()
+        assertEquals("either can go first", setOf(listOf("pin", "tune", "flag", "tune", "nearer"), listOf("tune", "pin", "tune", "flag", "tune")), mixes)
     }
 
     @Test
     fun `no two questions in a game are about the same country`() {
-        val game = FarFlung(BundledPlaces.load(), flags, capitals, world)
         for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) {
-            for ((rounds) in FarFlung.ROUNDS.choices) repeat(50) { seed ->
-                val options = buildJsonObject { put("rounds", rounds); put("level", level); put("count", 15) }
-                val s = game.create(listOf("a", "b"), options, Random(seed), 0, emptyList()) as FarFlungSession
-                assertEquals(15, s.state.questions.size)
+            for (kinds in listOf(Geography.ROUND) + Kind.entries.map(::listOf)) repeat(50) { seed ->
+                val questions = geography().pick(15, level, Random(seed), kinds)
+                assertEquals(15, questions.size)
                 val before = mutableSetOf<String>()
-                for (question in s.state.questions) {
+                for (question in questions) {
                     // Distances use up three at a time, so they can run out. Then they're only between ones that have been.
-                    val countries = listOfNotNull(question.target, question.from, question.further).flatMap { it.countries }
-                    if (question.kind != Kind.NEARER) assertEquals("$question", emptySet<String>(), countries.toSet() intersect before)
+                    val countries = when (question) {
+                        is Pin -> listOf(question.target)
+                        is Flag -> listOf(question.target)
+                        is Shape -> listOf(question.target)
+                        is CapitalOf -> listOf(question.target)
+                        is Nearer -> listOf(question.target, question.from, question.further)
+                        is NameTune -> error("Not geography")
+                    }.flatMap { it.countries }
+                    if (question !is Nearer) assertEquals("$question", emptySet<String>(), countries.toSet() intersect before)
                     before += countries
                 }
-                assertEquals(level != Levels.HARD, s.state.borders)
             }
         }
+    }
+
+    @Test
+    fun `the map only loses its borders on hard`() {
+        for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) {
+            val s = quiz().create(listOf("a", "b"), buildJsonObject { put("level", level) }, Random(1), 0, emptyList()) as QuizSession
+            assertEquals(level != Levels.HARD, s.state.borders)
+        }
+    }
+
+    @Test
+    fun `there are enough tunes for the longest game at any level, and more of the same sort to mix them up with`() {
+        val all = tunes.values.flatten()
+        assertEquals("nothing twice", all.size, all.map { it.name }.distinct().size)
+        assertEquals("a tune has only one name", all.size, all.map { it.notes.take(12) }.distinct().size)
+        for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) repeat(40) { seed ->
+            val questions = Music(tunes).pick(15, level, Random(seed)).map { it as NameTune }
+            assertEquals(15, questions.distinctBy { it.tune.name }.size)
+            for (q in questions) {
+                assertEquals("$q", 4, q.options.distinct().size)
+                assertTrue("$q", q.answer in 0..3)
+                val sorts = q.options.map { name -> all.first { it.name == name } }
+                if (level != Levels.EASY) assertEquals("$q", setOf(q.tune.sort), sorts.map { it.sort }.toSet())
+                else assertTrue("$q", sorts.all { it in tunes.getValue(Levels.EASY) })
+            }
+        }
+    }
+
+    @Test
+    fun `tunes don't come round again until the rest have been`() {
+        val music = Music(tunes, Seen())
+        val easy = tunes.getValue(Levels.EASY).size
+        val names = (1..easy / 5).flatMap { music.pick(5, Levels.EASY, Random(it)) }.map { (it as NameTune).tune.name }
+        assertEquals(names.size, names.distinct().size)
+    }
+
+    @Test
+    fun `a tune's long enough to know and short enough to hear twice`() {
+        for (tune in tunes.values.flatten()) {
+            val seconds = tune.beat * tune.notes.sumOf { it.substringAfter(':', "1").toDouble() }
+            assertTrue("${tune.name} lasts $seconds", seconds in 3.0..21.0)
+        }
+    }
+
+    @Test
+    fun `what a tune's called and who wrote it stay secret until the reveal`() {
+        val tune = tunes.values.flatten().first { it.name == "Swan Lake" }
+        val s = playing(listOf(NameTune(tune, listOf("Für Elise", "Swan Lake", "Morning Mood", "Canon in D"))))
+        for (key in listOf("name", "by", "answer")) assertFalse(key, key in s.public())
+        assertEquals("F#5:4", s.public().getValue("notes").jsonArray.first().jsonPrimitive.content)
+        for (who in listOf("a", "b", "c")) s.pick(who, 1, 1_000)
+        assertEquals("Tchaikovsky", s.public().getValue("by").jsonPrimitive.content)
+        assertEquals(mapOf("a" to 10, "b" to 10, "c" to 10), s.state.scores)
     }
 }

@@ -30,7 +30,7 @@ window.STORE = {
     rummy: { bg: '#50AF0B', shadow: '#2D650B', text: '#17181C', sub: '#17181C', em: '#17181C' },
     highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
-    farflung: { bg: '#12D1B1', text: '#17181C', sub: '#17181C', em: '#17181C' },
+    quiz: { bg: '#12D1B1', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -223,7 +223,7 @@ window.STORE = {
   tv: {
     crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
     tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
-    farflung: 'farflung',
+    quiz: 'quiz',
   },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.

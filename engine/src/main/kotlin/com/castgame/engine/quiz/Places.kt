@@ -1,4 +1,4 @@
-package com.castgame.engine.farflung
+package com.castgame.engine.quiz
 
 import com.castgame.engine.map.Place
 import com.castgame.engine.words.Levels
@@ -36,7 +36,7 @@ data class Target(
 class Capital(val target: Target, val others: List<String>) {
     companion object {
         /** The ones shipped with the app, by level. capitals.txt says how it goes. */
-        fun load(): Map<String, List<Capital>> = Levels.load("/farflung/capitals.txt").mapValues { (_, lines) ->
+        fun load(): Map<String, List<Capital>> = Levels.load("/quiz/capitals.txt").mapValues { (_, lines) ->
             lines.map { line ->
                 val (country, name, at, others) = line.split('|').map(String::trim)
                 val (lat, lon) = at.split(',').map { it.trim().toDouble() }
@@ -48,5 +48,5 @@ class Capital(val target: Target, val others: List<String>) {
 
 /** The places shipped with the app, by level. */
 object BundledPlaces {
-    fun load(): Map<String, List<Target>> = Levels.load("/farflung/places.txt").mapValues { (_, lines) -> lines.map(Target::parse) }
+    fun load(): Map<String, List<Target>> = Levels.load("/quiz/places.txt").mapValues { (_, lines) -> lines.map(Target::parse) }
 }

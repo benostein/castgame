@@ -30,17 +30,22 @@ const worst = (hand) => {
   return [...hand].sort((a, b) => use(a) - use(b))[0];
 };
 
-/** Where Far Flung's spots are, as [longitude, latitude]. A whole country isn't in here. */
-const farFlungSpots = new Map(readFileSync(new URL('farflung/places.txt', resources)).toString().split('\n')
+/** Where the quiz's spots are, as [longitude, latitude]. A whole country isn't in here. */
+const quizSpots = new Map(readFileSync(new URL('quiz/places.txt', resources)).toString().split('\n')
   .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
   .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
 
+/** What each tune's called, by its notes. */
+const quizTunes = new Map(readFileSync(new URL('quiz/tunes.txt', resources)).toString().split('\n')
+  .map((line) => line.replace(/#.*/, '').split('|').map((part) => part.trim())).filter((parts) => parts.length === 5)
+  .map(([name, , , , notes]) => [notes.replace(/s/g, '#').split(/\s+/).join(' '), name]));
+
 /** Whose flag each code is. */
-const farFlungFlags = new Map(readFileSync(new URL('farflung/flags.txt', resources)).toString().split('\n')
+const quizFlags = new Map(readFileSync(new URL('quiz/flags.txt', resources)).toString().split('\n')
   .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 2).map(([name, code]) => [code, name]));
 
 /** The capital of each country, and where it is. */
-const farFlungCapitals = new Map(readFileSync(new URL('farflung/capitals.txt', resources)).toString().split('\n')
+const quizCapitals = new Map(readFileSync(new URL('quiz/capitals.txt', resources)).toString().split('\n')
   .filter((line) => !line.startsWith('#')).map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 4)
   .map(([country, name, at]) => [country, [name, at.split(',').map(Number).reverse()]]));
 
@@ -975,16 +980,23 @@ const tests = {
     await room.until(() => names[now().room.waitingOn] !== 'Host', 'somebody else to be up');
   },
 
-  async farflung(room) {
+  async quiz(room) {
     const { phones, now, tv, page } = room;
     const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
     const pinned = (name) => room.secret(name).pin;
-    await room.pick('farflung', { rounds: 'pin', count: 10, time: 45 });
+    /** Everyone picks something, to get past one that isn't about the map. */
+    const pass = async (index) => {
+      for (const name of Object.keys(phones)) await room.act(name, { type: 'pick', n: index, option: 0 });
+      await room.until(() => now().public.phase === 'reveal', 'the answer');
+      await room.sleep(1100);
+      await room.skip();
+    };
+    await room.pick('quiz', { about: 'geography', count: 15, time: 45 });
     await room.start();
-    await tv.locator('.ff-tv-place').waitFor();
+    await tv.locator('.qz-tv-place').waitFor();
     await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
     assert.equal(await lock('Gus').isVisible(), false, 'nothing to lock in yet');
-    await room.shot('farflung-ask');
+    await room.shot('quiz-ask');
 
     // A tap drops a pin and moves in on it. Another moves it, and so does dragging it.
     const on = phones.Gus.locator('.map');
@@ -998,7 +1010,7 @@ const tests = {
     await room.until(() => String(pinned('Gus')) !== String(first), 'the pin to move');
     const second = pinned('Gus');
     assert.ok(second[0] < first[0] && second[1] > first[1], `${first} then ${second}`);
-    await room.shot('farflung-pin', { guest: phones.Gus });
+    await room.shot('quiz-pin', { guest: phones.Gus });
     const head = await phones.Gus.locator('.map-pin .body').boundingBox();
     await page.mouse.move(head.x + head.width / 2, head.y + head.height / 3);
     await page.mouse.down();
@@ -1017,9 +1029,13 @@ const tests = {
 
     // One of each kind of place, however long that takes to come up. It stops short of the last, so there's a game to end.
     const seen = new Set();
-    for (let i = 0; i < 9 && seen.size < 2; i++) {
-      await room.until(() => now().public.phase === 'pin' && now().public.index === i, `place ${i + 1}`);
-      const spot = farFlungSpots.get(now().public.name);
+    for (let i = 0; i < 14 && seen.size < 2; i++) {
+      await room.until(() => ['pin', 'pick'].includes(now().public.phase) && now().public.index === i, `question ${i + 1}`);
+      if (now().public.phase === 'pick') {
+        await pass(i);
+        continue;
+      }
+      const spot = quizSpots.get(now().public.name);
       const kind = spot ? 'spot' : 'country';
       const near = spot || [10, 48];
       for (const [name, at] of [['Gus', [near[0] - 6, near[1] - 3]], ['Gwen', [near[0] + 1, near[1] + 1]], ['Host', [near[0] > 0 ? -60 : 100, 40]]]) {
@@ -1029,11 +1045,11 @@ const tests = {
       assert.equal(await tv.locator('.map-pin').count(), 3);
       if (!seen.has(kind)) {
         await room.sleep(1600);
-        await room.shot(`farflung-${kind}-pins`, { tv });
+        await room.shot(`quiz-${kind}-pins`, { tv });
         await room.sleep(1700);
-        await room.shot(`farflung-${kind}-moving-in`, { tv });
+        await room.shot(`quiz-${kind}-moving-in`, { tv });
         await room.until(async () => (await tv.locator('.tv-score .note.up').count()) > 0, 'the points');
-        await room.shot(`farflung-${kind}`);
+        await room.shot(`quiz-${kind}`);
         if (spot) {
           await tv.getByText(/^Gwen was closest, \d+ km away$/).waitFor();
           await phones.Gwen.getByText(/^Closest, \d+ km away$/).waitFor();
@@ -1043,15 +1059,20 @@ const tests = {
       } else await room.sleep(2600);
       await room.skip();
     }
-    await room.until(() => now().public.phase !== 'reveal', 'the next place');
+    await room.until(() => now().public.phase !== 'reveal', 'the next question');
+    while (now().public.phase === 'pick') {
+      const { index } = now().public;
+      await pass(index);
+      await room.until(() => now().public.index > index, 'the next question');
+    }
     await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
     await room.sleep(1000);
     assert.equal(await tv.locator('.map-pin').count(), 0);
-    await room.shot('farflung-next');
-    await endGame(room, 'farflung', / wins$/);
+    await room.shot('quiz-next');
+    await endGame(room, 'quiz', / wins$/);
   },
 
-  async 'names to pick from in Far Flung'(room) {
+  async 'names to pick from in the quiz'(room) {
     const { phones, now, tv } = room;
     const everyone = Object.keys(phones);
     const at = (index, phase) => room.until(() => now().public.index === index && now().public.phase === phase, `question ${index + 1}`);
@@ -1064,15 +1085,15 @@ const tests = {
     };
     /** Which is right, worked out from what a phone's been sent and our own lists. */
     const rightOf = (p) => {
-      if (p.kind === 'flag') return farFlungFlags.get(p.flag);
+      if (p.kind === 'flag') return quizFlags.get(p.flag);
       if (p.kind === 'shape') return COUNTRIES[p.shape][0];
-      if (p.kind === 'capital') return farFlungCapitals.get(p.where)[0];
-      const spots = new Map([...farFlungSpots, ...farFlungCapitals.values()].map(([name, spot]) => [name.replace(/^the /, ''), spot]));
+      if (p.kind === 'capital') return quizCapitals.get(p.where)[0];
+      const spots = new Map([...quizSpots, ...quizCapitals.values()].map(([name, spot]) => [name.replace(/^the /, ''), spot]));
       const km = (name) => kmBetween(p.start, spots.get(name));
       return km(p.options[0]) < km(p.options[1]) ? p.options[0] : p.options[1];
     };
-    await room.pick('farflung', { rounds: 'mix', count: 10, time: 20 });
-    await room.shot('farflung-setup', { host: phones.Host, guest: phones.Gus });
+    await room.pick('quiz', { about: 'geography', count: 10, time: 20 });
+    await room.shot('quiz-setup', { host: phones.Host, guest: phones.Gus });
     await room.start();
     await past(0);
     for (const [index, kind] of [[1, 'flag'], [2, 'nearer'], [4, 'capital'], [5, 'shape']]) {
@@ -1099,12 +1120,12 @@ const tests = {
         assert.equal(cut, false, 'a long name is cut off');
       }
       const covered = kind === 'flag' || kind === 'shape';
-      const off = () => tv.locator('.ff-tv-picture .cover.off').count();
+      const off = () => tv.locator('.qz-tv-picture .cover.off').count();
       if (covered) await room.until(async () => (await off()) >= 6, 'some of it to be uncovered');
       else if (kind === 'capital') await tv.locator('.map-wall.close').waitFor();
       else await tv.locator('.map-spot div').waitFor();
       if (!covered) await room.sleep(1100);
-      await room.shot(`farflung-${kind}-ask`);
+      await room.shot(`quiz-${kind}-ask`);
       await pick('Gus', right).click();
       await phones.Gus.locator('.choice .mine').waitFor();
       assert.equal(await names('Gus').and(phones.Gus.locator(':enabled')).count(), 0, 'one go');
@@ -1113,7 +1134,7 @@ const tests = {
       if (covered) {
         const before = await off();
         await room.until(async () => (await off()) >= before + 8, 'more of it');
-        await room.shot(`farflung-${kind}-picked`);
+        await room.shot(`quiz-${kind}-picked`);
       }
       if (kind === 'nearer') assert.equal(await tv.getByText(/^Worth /).count(), 0, "it's worth the same all along");
       else assert.ok(await tv.getByText(/^Worth ([4-9]|10) points$/).isVisible());
@@ -1125,12 +1146,12 @@ const tests = {
       }
       await phones.Gwen.locator('.choice .right', { hasText: right }).waitFor();
       await phones.Gwen.locator('.choice .wrong', { hasText: wrong }).waitFor();
-      assert.equal(await tv.locator('.ff-tv-picture .cover:not(.off)').count(), 0);
+      assert.equal(await tv.locator('.qz-tv-picture .cover:not(.off)').count(), 0);
       await tv.getByText('Gus got it').waitFor();
       await phones.Gus.getByText(kind === 'nearer' ? '+5' : /^\+([5-9]|10)$/).waitFor();
       await phones.Gwen.getByText('+0').waitFor();
       await room.sleep(700);
-      await room.shot(`farflung-${kind}-answer`);
+      await room.shot(`quiz-${kind}-answer`);
       if (kind === 'shape' || kind === 'capital') assert.ok(await tv.locator('.map-wall.close').count(), 'moved in on it');
       if (kind === 'capital') assert.ok(await tv.locator('.map-spot div').isVisible());
       if (kind === 'nearer') assert.equal(await tv.locator('.map-end.best').textContent(), `${right}${now().public.kms[now().public.answer].toLocaleString('en-GB')} km`);
@@ -1142,8 +1163,39 @@ const tests = {
     await room.sleep(1000);
     assert.equal(await tv.locator('.map-end').count(), 0);
     assert.equal(await tv.locator('.map-spot div').isVisible(), false);
-    await room.shot('farflung-back-to-the-map');
-    await endGame(room, 'farflung', / wins$/);
+    await room.shot('quiz-back-to-the-map');
+    await endGame(room, 'quiz', / wins$/);
+  },
+
+  async 'tunes to name in the quiz'(room) {
+    const { phones, now, tv } = room;
+    await room.send('Host', { t: 'audio', music: false, sounds: true });
+    await room.pick('quiz', { about: 'music', count: 5, time: 30 });
+    await room.start();
+    await tv.getByText("What's this tune?").waitFor();
+    const heard = () => tv.locator('body').evaluate(() => window.heard);
+    await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
+    const p = now().public;
+    assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
+    const right = quizTunes.get(p.notes.join(' '));
+    assert.ok(p.options.includes(right), `${right} is one of ${p.options}`);
+    const wrong = p.options.find((name) => name !== right);
+    assert.equal(await tv.locator('.qz-tv-picture.playing i').count(), 8);
+    await room.shot('quiz-tune-ask');
+    const pick = (who, name) => phones[who].locator('.choice').getByRole('button', { name, exact: true }).click();
+    await pick('Gus', right);
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    assert.equal((await heard()).filter((one) => one.cut).length, 0, 'somebody answering starts it again');
+    await pick('Gwen', wrong);
+    await pick('Host', wrong);
+    await tv.getByText('Gus got it').waitFor();
+    assert.ok((await tv.locator('.qz-tv-place').textContent()).startsWith(right));
+    assert.equal((await heard()).filter((one) => one.cut).length, 1, 'it stops for the answer');
+    await room.sleep(700);
+    await room.shot('quiz-tune-answer');
+    await room.skip();
+    await room.until(async () => (await heard()).filter((one) => one.from).length === 2, 'the next tune');
+    await endGame(room, 'quiz', / wins$/);
   },
 
   async doubletake(room) {
@@ -1513,16 +1565,16 @@ async function crowdTheDial(room) {
 async function crowdTheMap(room) {
   const { phones, now, tv } = room;
   const { name } = now().public;
-  let [lon, lat] = farFlungSpots.get(name) || [];
+  let [lon, lat] = quizSpots.get(name) || [];
   if (lon == null) {
     const { left, right, top, bottom } = countryBox(name.replace(/^the /, ''));
     [lon, lat] = placeAt({ x: (left + right) / 2, y: (top + bottom) / 2 });
   }
   for (const [i, who] of Object.keys(phones).entries()) await room.act(who, { type: 'lock', n: 0, at: [lon + (i % 3) - 1, lat + (i % 2)] });
-  await tv.locator('.ff-tv-line .name').waitFor();
+  await tv.locator('.qz-tv-line .name').waitFor();
   assert.equal(await tv.locator('.map-pin').count(), 8);
   assert.equal(await tv.locator('.map-pin.away').count(), 0);
-  await room.shot('full-farflung-reveal', { tv });
+  await room.shot('full-quiz-reveal', { tv });
 }
 
 /** With a lot of people or a phone on its side, the final scores have to scroll. */
@@ -1690,13 +1742,14 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     const room = await openRoom(t, 7);
     for (const [i, name] of Object.keys(room.phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
     for (const { id } of room.now().room.games) {
-      await room.pick(id);
+      // The map's the one that gets crowded.
+      await room.pick(id, id === 'quiz' ? { about: 'geography' } : undefined);
       await room.start();
       await room.tv.locator('#game > *').first().waitFor();
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
       if (id === 'harmony') await crowdTheDial(room);
-      if (id === 'farflung') await crowdTheMap(room);
+      if (id === 'quiz') await crowdTheMap(room);
       if (id === 'rummy') {
         const playing = room.now().public.players.map((p) => room.names[p.id]);
         const watcher = room.phones[Object.keys(room.phones).find((name) => !playing.includes(room.names[room.idOf(name)]))];

@@ -1,4 +1,4 @@
-package com.castgame.engine.farflung
+package com.castgame.engine.quiz
 
 import com.castgame.engine.map.Projection
 import com.castgame.engine.map.WorldMap
@@ -72,10 +72,10 @@ class PlacesTest {
         val flags = Flags.load()
         assertEquals(setOf(Levels.EASY, "medium", Levels.HARD), flags.levels.keys)
         // Tuvalu's too small for the map.
-        assertEquals(Questions.NATIONS + "Tuvalu", flags.codes.keys.filter { world[it] == null }.toSet())
+        assertEquals(GeographyQuestions.NATIONS + "Tuvalu", flags.codes.keys.filter { world[it] == null }.toSet())
         assertEquals("nobody twice", flags.levels.values.sumOf { it.size }, flags.codes.size)
         assertEquals(emptyList<String>(), (flags.alike + flags.same).flatten().filter { it !in flags.codes })
-        val files = File(System.getProperty("castgame.root"), "web/games/farflung/flags").listFiles()!!.filter { it.extension == "svg" }
+        val files = File(System.getProperty("castgame.root"), "web/games/quiz/flags").listFiles()!!.filter { it.extension == "svg" }
         assertEquals("Run tools/build_flags.py again", flags.codes.values.toSet(), files.map { it.nameWithoutExtension }.toSet())
     }
 
@@ -83,7 +83,7 @@ class PlacesTest {
     fun `nowhere is on the edge of the map, where the light round it would be cut off`() {
         for (place in all) {
             val at = place.at ?: continue
-            val near = Projection.across(FarFlung.NEAR[1].first.toDouble(), at.lat)
+            val near = Projection.across(Pin.NEAR[1].first.toDouble(), at.lat)
             assertTrue(place.name, Projection.onMap(at).x in near..Projection.WIDTH - near)
         }
     }
