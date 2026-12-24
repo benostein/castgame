@@ -70,7 +70,7 @@ class DoubleTake : GameDefinition {
         val CARDS = GameOption("cards", "Cards", 25, 15 to "15", 25 to "25", 40 to "40")
 
         /** Time to see how it's played before the cards appear. */
-        internal const val READY_MS = 6_000L
+        internal const val READY_MS = 8_000L
 
         /** A card nobody can match goes, so a game with nobody looking still ends. */
         internal const val FIND_MS = 30_000L

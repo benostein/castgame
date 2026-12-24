@@ -5,23 +5,12 @@
 // own scrolling can't do this: it only moves one way per finger, and it takes the touches away
 // from the page as soon as it starts.
 
+import { keepUnder, pinch, settle } from '../../shared/zoom.js';
+
 const THRESHOLD = 8;    // px a finger moves before it's a drag and not a tap
 const MOST = 3;
 const FOOT = 56;        // room below a zoomed board, so its corner can come out from under the button
 const GLIDE = 0.996;    // how much speed is left after each ms once you let go
-
-/**
- * Where the board can sit along one side: centred while it fits, and otherwise never leaving a gap
- * at either end. `at` is where its edge would like to be.
- */
-export function settle(at, board, space) {
-  return board <= space ? (space - board) / 2 : Math.min(0, Math.max(space - board, at));
-}
-
-/** Where the board's edge has to go for the spot under `from` to end up under `to`. */
-export function keepUnder(edge, from, to, ratio) {
-  return to - (from - edge) * ratio;
-}
 
 /**
  * createZoom(wrap, el, handlers) -> what moves `el` about inside `wrap`.
@@ -171,9 +160,8 @@ export function createZoom(wrap, el, handlers) {
     const now = local(e);
     if (fingers.size === 2) {
       const other = [...fingers.entries()].find(([id]) => id !== e.pointerId)[1];
-      const apart = (p) => Math.max(20, Math.hypot(p.x - other.x, p.y - other.y));
-      const between = (p) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 });
-      zoomFrom(scale * apart(now) / apart(was), between(was), between(now));
+      const { ratio, from: a, to: b } = pinch(was, now, other);
+      zoomFrom(scale * ratio, a, b);
       fingers.set(e.pointerId, now);
       return;
     }

@@ -94,7 +94,8 @@ class Countdown(
         /** Seconds. Longer than you'd give people with a pen: tapping tiles is slower than writing. */
         val TIME = GameOption("time", "Time to think", 45, 30 to "30s", 45 to "45s", 60 to "60s")
 
-        internal const val PICK_MS = 30_000L
+        /** For all nine letters, one tap each. */
+        internal const val PICK_MS = 45_000L
 
         /** Time to look up before the conundrum appears. */
         internal const val READY_MS = 4_000L
@@ -113,7 +114,7 @@ class Countdown(
         internal const val GRACE_MS = 1_000L
 
         /** Time to decide which word to play. It ends sooner if everyone has. */
-        internal const val CHOOSE_MS = 20_000L
+        internal const val CHOOSE_MS = 30_000L
 
         /**
          * The reveal: a beat while the letters move out of the way, this much for each answer as the TV

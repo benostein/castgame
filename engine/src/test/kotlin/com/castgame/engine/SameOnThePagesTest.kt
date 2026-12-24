@@ -112,7 +112,7 @@ class SameOnThePagesTest {
             "countdown" to lengths(Countdown.TIME),
             "sketchit" to lengths(SketchIt.TIME),
             "tonguetied" to lengths(TongueTied.TIME),
-            "mistitled" to mistitled,
+            "mistitled" to mistitled.distinct(),
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()

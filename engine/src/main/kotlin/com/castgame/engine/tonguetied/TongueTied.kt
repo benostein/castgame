@@ -75,7 +75,7 @@ class TongueTied(private val cards: Cards) : GameDefinition {
 
     companion object {
         /** Seconds to describe. */
-        val TIME = GameOption("time", "Time to describe", 60, 45 to "45s", 60 to "60s", 90 to "90s")
+        val TIME = GameOption("time", "Time to describe", 90, 60 to "60s", 90 to "90s", 120 to "2 min")
 
         /** How many times everyone describes. */
         val LAPS = GameOption("laps", "Turns each", 1, 1 to "1", 2 to "2", 3 to "3")
@@ -86,7 +86,7 @@ class TongueTied(private val cards: Cards) : GameDefinition {
         internal const val PASSES = 3
 
         /** After the last turn. The others stay up until the next person starts theirs. */
-        internal const val RECAP_MS = 15_000L
+        internal const val RECAP_MS = 20_000L
 
         /** Someone shouts it on the buzzer, and the describer still has to tap. */
         internal const val GRACE_MS = 1_000L

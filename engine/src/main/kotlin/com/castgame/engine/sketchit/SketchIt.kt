@@ -89,8 +89,10 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
         /** Someone has to be left to guess. */
         val TEAMS = TeamOption(leastEach = 2)
 
-        internal const val CHOOSE_MS = 15_000L
-        internal const val REVEAL_MS = 6_000L
+        internal const val CHOOSE_MS = 30_000L
+
+        /** To read the word, see who got it and look at the drawing once more. */
+        internal const val REVEAL_MS = 9_000L
 
         /** How far through the drawing time each extra letter is shown. */
         internal val HINT_AT = listOf(0.5, 0.75)
