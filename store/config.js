@@ -66,15 +66,15 @@ window.STORE = {
     {
       id: '03-games',
       look: 'night',
-      title: 'Ten games\n*to choose from*',
+      title: 'Eleven games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      // Rows of three and two, so ten of them fit and none is left on its own.
+      // Rows of three, with the last two in the middle, so eleven of them fit and none is left on its own.
       games: {
         name: 'Maya', pick: '.shelf',
         css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(6, 1fr) !important; gap: 14px 14px !important; }
-          .game-card { grid-column: span 2; } .game-card:nth-child(5n + 4) { grid-column: 2 / span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
+          .game-card { grid-column: span 2; } .game-card:nth-child(10) { grid-column: 2 / span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
       },
     },
     {
