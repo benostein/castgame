@@ -183,7 +183,7 @@ class HighFiveTest {
         assertEquals(ActionResult.Ok, s.handle("a", rolling(0), 20_000))
         assertEquals("there's plenty left", 45_000L, s.nextDeadline())
         assertEquals(ActionResult.Ok, s.handle("a", rolling(1), 44_900))
-        assertEquals(49_900L, s.nextDeadline())
+        assertEquals(44_900 + HighFive.AFTER_ROLL_MS, s.nextDeadline())
         val untimed = session()
         untimed.ok("a", rolling(0))
         assertNull(untimed.nextDeadline())

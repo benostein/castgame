@@ -108,7 +108,7 @@ class Harmony(private val lines: List<Line>, private val seen: Seen = Seen()) : 
         internal const val WRITE_MS = 120_000L
 
         /** The TV shows the guesses, then the spot, then the points: see common.js. */
-        internal const val REVEAL_MS = 9_000L
+        internal const val REVEAL_MS = 12_000L
 
         /** How long someone has the shared dial to themselves after they last moved it, if they haven't let go. */
         internal const val HOLD_MS = 1_500L

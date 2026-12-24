@@ -1,8 +1,12 @@
 // Tongue Tied on a phone. The describer gets the card, with buttons for how it went. The listeners get the
 // same card, and tap the word they heard. Whoever's guessing has nothing to look at: they should be
-// looking at the describer. With two people there are no listeners, so the describer taps their own slips.
+// looking at the describer. With two people there are no listeners, so the describer owns up to their own slips.
+//
+// On the describer's, blue is always for a right answer and sits just under the card, whoever's playing, so
+// it can be found without reading.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
+import { icon } from '../../shared/icons.js';
 import {
   createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine,
 } from '../../shared/ui.js';
@@ -76,12 +80,12 @@ export function mount(root, api) {
     return guessers.includes(state.you) ? "You're guessing. Shout out whatever comes to mind." : watchingLine(state);
   }
 
-  /** The card. It stays where it is, and only the words on it change. With `onBuzz`, they can be tapped. */
-  function createCard({ short, onBuzz } = {}) {
+  /** The card, to read or with words to tap. It stays where it is, and only the words on it change. */
+  function createCard({ short, tapping } = {}) {
     const words = Array.from({ length: 5 }, () => h('span.tt-text'));
     const [word, ...off] = words;
-    const el = onBuzz
-      ? h('div.tt-card.tap', words.map((it, i) => h(`button${i ? '' : '.tt-word'}`, { onclick: tap(() => onBuzz(i)) }, it)))
+    const el = tapping
+      ? h('div.tt-card.tap', words.map((it, i) => h(`button${i ? '' : '.tt-word'}`, { onclick: tap(() => buzz(i)) }, it)))
       : h(`div.tt-card${short ? '.short' : ''}`, h('div.tt-word', word), h('div.tt-off', off));
     let n = -1;
     return {
@@ -103,6 +107,25 @@ export function mount(root, api) {
   function buzz(i) {
     hasBuzzed = true;
     api.send({ type: 'buzz', n: cardNumber(), i });
+  }
+
+  /**
+   * A line over the card: what became of the last one, as cards change without warning when somebody else taps.
+   * It's there from the start, so the card never moves.
+   */
+  function createNews() {
+    const el = h('p.tt-news', { role: 'status' });
+    let n = -1;
+    return {
+      el,
+      update() {
+        const { cards, describer } = pub();
+        if (n === cards.length) return;
+        n = cards.length;
+        const last = cards[n - 1];
+        if (last) fill(el, mark(last), h('span', h('b', last.word), ` ${whatHappened(state, describer, last)}`));
+      },
+    };
   }
 
   /** How the turn before went. Whoever buzzed can think better of it. */
@@ -133,7 +156,7 @@ export function mount(root, api) {
         return [
           h('h2', `${people(guessers)} ${guessers.length > 1 ? 'are' : 'is'} guessing`),
           !hasDescribed && h('p.tt-hint', 'Describe the word on each card. If you say it, or any of the four under it, you lose a point.'),
-          !hasDescribed && h('p.tt-hint', together() ? "Nobody else can see your card, so own up: tap the word you said." : `${people(listeners)} will be listening for slips.`),
+          !hasDescribed && h('p.tt-hint', together() ? "Nobody else can see your card, so own up if you do." : `${people(listeners)} will be listening for slips.`),
           lastTurn(),
         ];
       });
@@ -151,19 +174,40 @@ export function mount(root, api) {
       hasDescribed = true;
       const { sides, guessers } = pub();
       // Rows of names leave the card less room.
-      const card = createCard({ short: !sides && guessers.length > 2, onBuzz: together() && buzz });
-      const pass = h('button.tt-pass', { onclick: tap(() => api.send({ type: 'pass', n: cardNumber() })) });
-      const got = (id, label, spec) => h(spec, { onclick: tap(() => api.send({ type: 'got', n: cardNumber(), player: id })) }, label);
+      const card = createCard({ short: !sides && guessers.length > 2 });
+      const news = createNews();
+      const pass = h('button', { onclick: tap(() => api.send({ type: 'pass', n: cardNumber() })) });
+      const got = (id, label) => h('button.primary.tt-got', { onclick: tap(() => api.send({ type: 'got', n: cardNumber(), player: id })) },
+        icon('check'), h('span.name', label));
       // In teams the point is the team's. Otherwise it matters who, so the names are the buttons.
-      const buttons = sides
-        ? h('div.tt-buttons', pass, got(null, 'Got it', 'button.primary.tt-got'))
-        : [h('p.tt-label', 'Who got it?'),
-          h('div.tt-names', guessers.map((id) => got(id, [h('span.dot'), h('span.name', player(id).name)], `button.seat-${player(id).colour}`))),
-          pass];
-      fill(main, card.el, buttons);
+      const right = guessers.length === 1 ? got(sides ? null : guessers[0], `${player(guessers[0]).name} got it`)
+        : sides ? got(null, 'They got it')
+        : [h('p.tt-label', 'Who got it?'), h('div.tt-names', guessers.map((id) => got(id, player(id).name)))];
+
+      // On your own word: which one is asked after, so that no word on the card is ever there to be tapped
+      // by somebody whose friend has just got it.
+      const which = together() && createCard({ tapping: true });
+      const asking = h('p.tt-label', 'Tap the word you said');
+      const never = h('button', { onclick: tap(() => owning(false)) }, "I didn't say one");
+      const own = which && h('button', { onclick: tap(() => owning(true)) }, 'I said one');
+      let slip = false;
+      function owning(on) {
+        slip = on;
+        for (const el of [card.el, buttons]) el.hidden = on;
+        if (which) for (const el of [which.el, asking, never]) el.hidden = !on;
+      }
+
+      const buttons = h('div.tt-buttons', right, h('div.tt-row', pass, own));
+      fill(main, news.el, card.el, buttons, which && [which.el, asking, never]);
+      owning(false);
+      let n = cardNumber();
       return {
         update() {
           card.update();
+          if (which) which.update();
+          news.update();
+          if (n !== cardNumber() && slip) owning(false);
+          n = cardNumber();
           const { passes } = pub();
           pass.disabled = !passes;
           pass.textContent = passes ? `Pass (${passes} left)` : 'No passes left';
@@ -172,12 +216,15 @@ export function mount(root, api) {
     },
 
     listen() {
-      const card = createCard({ onBuzz: buzz });
-      const hint = h('p.tt-label', `Tap what ${player(pub().describer).name} says`);
-      main.append(card.el, hint);
+      const card = createCard({ tapping: true });
+      const news = createNews();
+      // Not for when it's guessed, which is the describer's to say.
+      const hint = h('p.tt-label', `Tap a word only if ${player(pub().describer).name} says it`);
+      main.append(news.el, card.el, hint);
       return {
         update() {
           card.update();
+          news.update();
           // Keeps its height, so the card doesn't grow under a thumb.
           hint.style.visibility = hasBuzzed ? 'hidden' : '';
         },
@@ -186,7 +233,11 @@ export function mount(root, api) {
 
     /** Guessing, or only watching. */
     guess: () => page(() => [
-      pub().guessers.includes(state.you) ? h('h2', 'Shout out your guesses!') : h('p.tt-hint', watchingLine(state)),
+      ...(pub().guessers.includes(state.you) ? [
+        h('h2', 'Shout out your guesses!'),
+        // They might be looking for something to press. Not once they've seen it happen.
+        !pub().cards.some((c) => c.how === 'got') && h('p.tt-hint', `${player(pub().describer).name} taps when you get one right`),
+      ] : [h('p.tt-hint', watchingLine(state))]),
       scoreList(state, standings(pub())),
     ]),
 
