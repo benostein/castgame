@@ -21,6 +21,18 @@ Would share it | Get your own
 Cook it blindfolded | Call a chef
 Basically a salad | Basically a cake
 Lasts for years | Eat it by teatime
+Eat with your fingers | Use the good cutlery
+Secret family recipe | Straight out of a tin
+Fight over the last one | Nobody wants seconds
+Comes with chips | Comes with a candle
+Pretty but tasteless | Ugly but delicious
+Try it on a dare | Order it every time
+Astronaut food | Granny's favourite
+Melts in the sun | Survives the desert
+Crunchy | Squidgy
+Fills you up | Hungry in ten minutes
+Dunk it in tea | Keep it away from tea
+School dinner | Royal banquet
 
 # Out and about
 Worth queuing for | Wouldn't cross the road
@@ -41,6 +53,16 @@ Free to get in | Remortgage the house
 Feels like Monday | Feels like Friday night
 Nice to look at | Nicer to look away
 Souvenir shop tat | Museum piece
+Pack light | Bring the kitchen sink
+Go by bus | Go by camel
+Great in a heatwave | Great in a blizzard
+Full of tourists | Nobody's heard of it
+Stay on the path | Get gloriously lost
+Come for the view | Come for the smell
+Take a photo | Take a nap
+Better by day | Better in the dark
+Haunted | Cosy
+Sleep there in a tent | Sleep there in a palace
 
 # Things
 Fits in a pocket | Needs its own garage
@@ -67,6 +89,17 @@ Magic to a caveman | A caveman had one
 Silent | Wakes the street
 Floats | Sinks like a stone
 Bin it | Frame it
+Runs on batteries | Runs on hope
+Buy it in bulk | One is too many
+Would fit up a chimney | Stuck in the front door
+Comes in pink | Only comes in grey
+Good in a pillow fight | Good in a sword fight
+Fix it with tape | Ring an expert
+Smooth | Prickly
+Worth insuring | Worth about 10p
+Robot's best friend | Robot's worst enemy
+Swap it for a goat | Swap it for a castle
+Press the button | Do not press the button
 
 # People and jobs
 Would trust with a baby | Hide the baby
@@ -91,6 +124,16 @@ Fun for five minutes | Fun for five hours
 Would win a pub quiz | Would win a pie contest
 Born to do it | Bluffing it
 Captain of the ship | First off the ship
+Would share a tent with | Separate hotels
+Laughs at everything | Hasn't smiled since 1994
+Always on time | Blames the traffic
+Good at secrets | Tells the whole street
+Needs a nap | Needs an audience
+Wears a cape | Wears a cardigan
+Works all night | Home by lunchtime
+Fine on a desert island | Lost in the car park
+Cries at adverts | Cries at nothing
+Hero of the story | Villain of the story
 
 # Animals and nature
 Cuddle it | Run
@@ -109,6 +152,15 @@ Good with children | Good with chips
 Best seen up close | Best seen from space
 More legs than sense | More sense than legs
 Star of a cartoon | Star of a nightmare
+Bigger than a bus | Smaller than a button
+Wins a staring contest | Looks away first
+Loves the rain | Hates the rain
+Lives for a day | Outlives us all
+Feed it | Don't let it feed on you
+Good guard dog | Would help the burglar
+Quiet as a mouse | Loud as a goose
+Slimy | Fluffy
+Let it on the sofa | Keep it in the shed
 
 # Everyday life
 Easy on a Monday | Impossible on a Monday
@@ -139,6 +191,15 @@ Would brag about it | Would deny it
 Brings people together | Splits up families
 Happens every day | Happens once a century
 Do it half asleep | Needs a clear head
+Treat for a Monday | Birthdays only
+One-handed job | Get six friends round
+Tick it off the list | Never quite finished
+Nobody will notice | In the local paper
+Keep a straight face | Burst out laughing
+Costs nothing | Costs you a friend
+Learned it from Mum | Learned it the hard way
+Do it before a date | Do it after a break-up
+Rather do the ironing | Rather do this than eat
 
 # Fun and games
 Sing along | Sing it in the shower
@@ -161,6 +222,12 @@ Makes you cry | Makes you snort
 Bedtime story | Campfire story
 Everyone knows the words | Everyone hums it
 Good on a T-shirt | Bad tattoo
+Dance to it | Fall asleep to it
+Fun with grandparents | Fun with toddlers
+Easy to cheat at | Cheating won't help
+Good opening line | Good last words
+Turn it up | Turn it down
+Two players | Two thousand players
 
 # Ideas and what-ifs
 Every home needs one | Nobody asked for this
@@ -191,6 +258,15 @@ Changed the world | Changed nothing
 Old wives' tale | Science
 Needs instructions | Obvious
 First thing you'd pack | Last thing you'd pack
+Invented by a genius | Invented by accident
+Would impress a king | Would impress a toddler
+Fix it with a hug | Fix it with a hammer
+Sounds made up | Sounds boring but true
+Good superpower | Rubbish superpower
+Aliens did it | The dog did it
+Cursed | Lucky
+Put it on a stamp | Put it in a skip
+Blame the weather | Blame yourself
 
 # Time and seasons
 Very Christmassy | Very August
@@ -205,3 +281,10 @@ Best in a crowd | Best by candlelight
 Saturday morning | Wednesday afternoon
 Spring clean | Leave the dust alone
 Before the internet | Impossible offline
+First thing on Sunday | Last thing on Friday
+Never too old for it | Never too young for it
+Takes a minute | Takes a lifetime
+New Year's Day | Last day of term
+Halloween | Valentine's Day
+Rush it | Take your time
+Good in the 1970s | Good in the year 3000

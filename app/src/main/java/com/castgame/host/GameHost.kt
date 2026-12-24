@@ -9,6 +9,7 @@ import com.castgame.engine.BundledGames
 import com.castgame.engine.GameDefinition
 import com.castgame.engine.Room
 import com.castgame.engine.RoomGlance
+import com.castgame.engine.SeenByGame
 import com.castgame.server.Audio
 import com.castgame.server.GameServer
 import com.castgame.server.RoomStore
@@ -60,6 +61,9 @@ class GameHost private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private val saved = File(app.filesDir, "room.json")
+    private val seenFile = File(app.filesDir, "seen.json")
+    /** What has come up in the games. Kept from one room to the next, so the same words don't come round again. */
+    private val seen by lazy { SeenByGame.restore(runCatching { seenFile.readText() }.getOrNull()) }
     @Volatile private var server: GameServer? = null
     private var serverJob: Job? = null
     /** Kept once loaded, with the word lists they've read. */
@@ -121,13 +125,16 @@ class GameHost private constructor(context: Context) {
 
     private val store = object : RoomStore {
         override fun load(): String? = saved.takeIf { it.exists() }?.readText()
-        override fun save(snapshot: String) {
-            // Write then rename, so a crash mid-write can't leave half a file.
-            val tmp = File(saved.path + ".tmp")
-            tmp.writeText(snapshot)
-            tmp.renameTo(saved)
-        }
+        override fun save(snapshot: String) = replace(saved, snapshot)
         override fun clear() { saved.delete() }
+        override fun saveSeen(snapshot: String) = replace(seenFile, snapshot)
+    }
+
+    /** Write then rename, so a crash mid-write can't leave half a file. */
+    private fun replace(file: File, text: String) {
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(text)
+        tmp.renameTo(file)
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -188,9 +195,10 @@ class GameHost private constructor(context: Context) {
                 if (fresh && savedRoom()?.unused != true) store.clear()
                 try {
                     val started = GameServer(
-                        games = games ?: BundledGames.load().also { games = it },
+                        games = games ?: BundledGames.load(seen).also { games = it },
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
+                        seen = seen,
                     )
                     started.setAudio(_audio.value)
                     started.start()

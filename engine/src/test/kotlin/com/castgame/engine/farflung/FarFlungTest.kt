@@ -2,6 +2,7 @@ package com.castgame.engine.farflung
 
 import com.castgame.engine.ActionResult
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Seen
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.words.Levels
@@ -211,7 +212,7 @@ class FarFlungTest {
     @Test
     fun `flags and shapes come with three wrong answers that make sense`() {
         for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) for (rounds in listOf("flag", "shape")) repeat(100) { seed ->
-            for (question in Questions(BundledPlaces.load(), flags, world, level, Random(seed)).pick(rounds, 15)) {
+            for (question in Questions(BundledPlaces.load(), flags, world, Seen(), level, Random(seed)).pick(rounds, 15)) {
                 val options = question.options
                 assertEquals("$question", 4, options.distinct().size)
                 assertTrue("$question", question.answer in 0..3)

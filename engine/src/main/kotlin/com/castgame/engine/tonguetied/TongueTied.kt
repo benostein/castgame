@@ -8,6 +8,7 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Rota
+import com.castgame.engine.Seen
 import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -15,7 +16,6 @@ import com.castgame.engine.putStrings
 import com.castgame.engine.score
 import com.castgame.engine.string
 import com.castgame.engine.words.Levels
-import com.castgame.engine.words.fresh
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -39,7 +39,7 @@ import kotlinx.serialization.json.putJsonObject
  * Two people play together, for as many as they can get between them. Nobody's left to listen, so the
  * describer owns up.
  */
-class TongueTied(private val cards: Cards) : GameDefinition {
+class TongueTied(private val cards: Cards, private val seen: Seen = Seen()) : GameDefinition {
     override val id = "tonguetied"
     override val name = "Tongue Tied"
     override val blurb = "Describe the word without saying the obvious ones."
@@ -67,11 +67,11 @@ class TongueTied(private val cards: Cards) : GameDefinition {
                 else -> emptyList()
             },
         )
-        return TongueTiedSession(state, cards, rng)
+        return TongueTiedSession(state, cards, seen, rng)
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =
-        TongueTiedSession(Json.decodeFromString(TongueState.serializer(), snapshot), cards, rng)
+        TongueTiedSession(Json.decodeFromString(TongueState.serializer(), snapshot), cards, seen, rng)
 
     companion object {
         /** Seconds to describe. */
@@ -136,14 +136,13 @@ data class TongueState(
     val passes: Int = TongueTied.PASSES,
     /** The turn before this one, or this one once it's over. */
     val last: Turn? = null,
-    /** The words on cards already dealt this game, so none comes up twice. */
-    val used: Set<String> = emptySet(),
     val clock: Clock = Clock(),
 )
 
 class TongueTiedSession internal constructor(
     state: TongueState,
     private val cards: Cards,
+    private val seen: Seen,
     private val rng: Random,
 ) : GameSession {
 
@@ -308,10 +307,9 @@ class TongueTiedSession internal constructor(
             // A level first, as there may not be as many of each.
             else -> if (rng.nextBoolean()) cards.easy else cards.hard
         }
-        val seen = state.played.flatMapTo(HashSet()) { it.card.all }
-        val apart = pool.filter { card -> card.all.none(seen::contains) }.ifEmpty { pool }
-        val card = apart.fresh(rng) { it.word in state.used }
-        state = state.copy(card = card, used = state.used + card.word)
+        val said = state.played.flatMapTo(HashSet()) { it.card.all }
+        val apart = pool.filter { card -> card.all.none(said::contains) }.ifEmpty { pool }
+        state = state.copy(card = seen.next(apart, rng) { it.word })
     }
 
     /** Straight on to the next person, who starts when everyone's ready. After the last there's nobody to wait for, so it's timed. */

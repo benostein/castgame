@@ -1,5 +1,6 @@
 package com.castgame.engine.farflung
 
+import com.castgame.engine.Seen
 import com.castgame.engine.map.Projection
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.words.Levels
@@ -34,6 +35,7 @@ internal class Questions(
     places: Map<String, List<Target>>,
     private val flags: Flags,
     private val world: WorldMap,
+    private val seen: Seen,
     private val level: String,
     private val rng: Random,
 ) {
@@ -51,7 +53,8 @@ internal class Questions(
             // Never the same country twice, as having just seen where France is makes Paris easy.
             val left = targets(kind).filter { target -> target.countries.none { it in asked } }
             check(left.isNotEmpty()) { "Only $i questions about different countries" }
-            val target = left.random(rng)
+            // Having found Peru doesn't mean having seen its flag.
+            val target = seen.next(left, rng) { if (kind == Kind.PIN) it.name else "${it.name} | ${kind.name.lowercase()}" }
             asked += target.countries
             when (kind) {
                 Kind.PIN -> Question(kind, target)

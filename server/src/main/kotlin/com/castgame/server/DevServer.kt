@@ -1,6 +1,7 @@
 package com.castgame.server
 
 import com.castgame.engine.BundledGames
+import com.castgame.engine.SeenByGame
 import java.io.File
 import java.net.Inet4Address
 import java.nio.file.Files
@@ -30,7 +31,10 @@ fun main() {
 }
 
 internal class DevServer(webDir: File, private val saved: File, private val seats: File, code: List<File> = emptyList()) {
-    private val games = BundledGames.load()
+    /** Beside the room, but a fresh one doesn't clear it, the same as on a phone. */
+    private val seenFile = File(saved.parentFile, "dev-seen.json")
+    private val seen = SeenByGame.restore(seenFile.takeIf { it.exists() }?.readText())
+    private val games = BundledGames.load(seen)
     // On a thread of its own: it's asked for by a socket on the server it has to stop.
     private val tools = DevTools(webDir, seats, code, onFresh = { thread { startFreshRoom() } })
 
@@ -77,16 +81,20 @@ internal class DevServer(webDir: File, private val saved: File, private val seat
         web = tools::open,
         store = object : RoomStore {
             override fun load() = saved.takeIf { it.exists() }?.readText()
-            override fun save(snapshot: String) {
-                saved.parentFile.mkdirs()
-                // Write then rename: stopping the server mid-save would otherwise leave an empty file.
-                val tmp = File(saved.path + ".tmp")
-                tmp.writeText(snapshot)
-                Files.move(tmp.toPath(), saved.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            }
+            override fun save(snapshot: String) = replace(saved, snapshot)
             override fun clear() { saved.delete() }
+            override fun saveSeen(snapshot: String) = replace(seenFile, snapshot)
         },
+        seen = seen,
     ).also(tools::attach)
+
+    /** Write then rename: stopping the server mid-save would otherwise leave an empty file. */
+    private fun replace(file: File, text: String) {
+        file.parentFile.mkdirs()
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(text)
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    }
 
     private fun lanAddress() = NetworkInterface.getNetworkInterfaces().toList()
         .filter { it.isUp && !it.isLoopback }

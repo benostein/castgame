@@ -156,6 +156,102 @@ milkshake: drink, straw, ice cream, thick
 hairdryer: wet, blow, hot, air
 car wash: dirty, clean, soap, brushes
 tooth fairy: coin, pillow, lose, night
+apple: fruit, core, tree, pie
+baked beans: toast, tin, tomato, orange
+banana: yellow, peel, monkey, fruit
+barbecue: sausages, burgers, summer, garden
+battery: charge, power, remote, flat
+bear: honey, teddy, cave, growl
+binoculars: see, far, eyes, birds
+boomerang: throw, back, australia, curved
+bowling: ball, pins, strike, lane
+bubble: blow, pop, soap, float
+bunk bed: top, ladder, sleep, brother
+bus driver: wheel, passengers, tickets, stops
+button: shirt, press, coat, sew
+calendar: days, months, dates, year
+campfire: wood, marshmallow, flames, tent
+cheese: mouse, milk, holes, cracker
+chopsticks: eat, chinese, rice, two
+crab: claws, sideways, shell, beach
+crayon: colour, draw, wax, paper
+cushion: sofa, soft, sit, pillow
+diary: write, secret, day, lock
+dice: roll, six, numbers, board game
+dolphin: sea, clever, jump, fin
+donkey: beach, ride, ears, carrot
+elbow: arm, bend, joint, funny bone
+envelope: letter, stamp, post, seal
+fairground: rides, candyfloss, goldfish, rollercoaster
+fireplace: warm, logs, chimney, living room
+flamingo: pink, leg, bird, stand
+flip-flops: feet, beach, shoes, summer
+fox: bushy, red, hunt, chickens
+grandma: old, mum, knitting, family
+headphones: ears, music, listen, quiet
+hopscotch: jump, squares, chalk, numbers
+hot-water bottle: warm, bed, winter, fill
+igloo: ice, snow, house, cold
+island: sea, sand, palm tree, surrounded
+jelly: wobble, ice cream, pudding, mould
+juggling: balls, throw, catch, circus
+ketchup: tomato, red, chips, sauce
+kettle: tea, boil, water, hot
+koala: australia, tree, eucalyptus, sleepy
+ladybird: spots, red, insect, wings
+leapfrog: jump, game, back, playground
+lemonade: fizzy, drink, sour, bubbles
+letterbox: post, door, slot, red
+lion: mane, roar, king, jungle
+lipstick: red, kiss, make-up, mouth
+maze: lost, hedge, way out, puzzle
+medal: gold, win, olympics, neck
+mouse: cheese, squeak, small, cat
+necklace: jewellery, wear, beads, pearls
+nightmare: dream, scary, sleep, wake
+orchestra: conductor, violins, music, classical
+panda: bamboo, black, china, bear
+paper aeroplane: fold, throw, fly, classroom
+peacock: feathers, tail, bird, blue
+piano: keys, music, play, black
+piggy bank: money, save, coins, smash
+pineapple: fruit, spiky, yellow, pizza
+pizza: cheese, italy, slice, topping
+plaster: cut, knee, sticky, blood
+puddle: splash, rain, jump, wet
+referee: whistle, football, card, rules
+remote control: television, channel, buttons, sofa
+rhinoceros: horn, grey, africa, charge
+rubber duck: bath, yellow, squeak, quack
+ruler: measure, straight, line, centimetres
+santa: christmas, beard, presents, reindeer
+scarf: neck, warm, knit, winter
+scooter: wheels, push, ride, pavement
+shark: fin, teeth, sea, jaws
+shopping trolley: push, supermarket, wheels, food
+skateboard: wheels, ramp, trick, stand
+slippers: feet, warm, house, shoes
+snowflake: cold, winter, unique, white
+sprouts: christmas, green, vegetable, brussels
+stapler: paper, metal, together, office
+starfish: sea, five, arms, beach
+submarine: underwater, periscope, yellow, navy
+suitcase: pack, holiday, clothes, wheels
+superhero: cape, save, powers, batman
+teacher: school, class, lesson, marking
+teddy bear: cuddle, soft, toy, bed
+tightrope: circus, balance, walk, high
+toothpaste: brush, tube, mint, squeeze
+traffic lights: red, amber, stop, cars
+treasure map: pirate, buried, dig, island
+trumpet: blow, brass, instrument, loud
+vacuum cleaner: floor, carpet, suck, dust
+vet: animals, sick, pet, doctor
+waterfall: river, cliff, drop, niagara
+whisper: quiet, secret, ear, voice
+wizard: magic, beard, wand, spell
+worm: soil, wriggle, bird, garden
+zip: up, coat, trousers, teeth
 
 [hard]
 déjà vu: before, feeling, again, happened
@@ -310,3 +406,125 @@ hair of the dog: drink, morning, cure, pet
 pot luck: bring, dish, chance, dinner
 lost property: find, office, umbrella, train
 fly on the wall: watch, documentary, listen, insect
+alibi: crime, police, somewhere else, prove
+ambush: surprise, attack, hide, wait
+antique: old, valuable, furniture, auction
+april fool: joke, first, trick, spring
+armchair expert: sofa, know, opinion, football
+auction: bid, sold, hammer, highest
+baby shower: pregnant, gifts, party, born
+bad hair day: messy, brush, hat, frizzy
+best before date: food, milk, eat, gone off
+big-headed: arrogant, boast, ego, show off
+blessing in disguise: bad, good, luck, hidden
+blockbuster: film, cinema, popular, money
+body clock: time, sleep, wake, rhythm
+body language: arms, gesture, posture, speak
+bottomless brunch: drink, unlimited, prosecco, eggs
+brain freeze: ice cream, cold, headache, fast
+broken record: repeat, again, music, smash
+bubble wrap: pop, parcel, plastic, protect
+busker: street, money, guitar, sing
+butterfingers: drop, catch, clumsy, slip
+bystander: watch, crowd, witness, help
+cashback: money, shop, card, refund
+catnap: short, sleep, snooze, afternoon
+chain reaction: dominoes, next, cause, knock
+chicken out: scared, bird, brave, quit
+claustrophobia: small, space, lift, scared
+clickbait: headline, internet, article, believe
+coincidence: chance, same, luck, happen
+cold call: phone, sell, stranger, annoying
+common sense: obvious, clever, practical, everyone
+commute: work, train, travel, every day
+conspiracy theory: moon landing, secret, believe, government
+couch potato: lazy, sofa, tv, vegetable
+crash diet: lose, weight, food, quick
+cry wolf: lie, boy, sheep, help
+devil's advocate: argue, other side, disagree, debate
+diplomat: embassy, country, foreign, polite
+double booked: two, same time, diary, calendar
+dry january: alcohol, month, drink, new year
+early bird: worm, morning, first, catch
+echo: repeat, cave, shout, sound
+escape room: locked, puzzles, clues, hour
+exaggerate: bigger, truth, lie, story
+fear of missing out: party, everyone, friends, jealous
+first impression: meet, interview, handshake, judge
+flat-pack furniture: instructions, build, screws, swedish
+food chain: eat, lion, plants, top
+fortune cookie: chinese, message, restaurant, crack
+free range: eggs, chickens, farm, outside
+full moon: werewolf, night, round, month
+gap year: travel, university, backpack, student
+ghosting: reply, text, ignore, date
+glass ceiling: women, job, promotion, roof
+good samaritan: help, stranger, bible, kind
+group chat: phone, messages, friends, mute
+guinea pig: pet, experiment, test, hutch
+hat trick: three, goals, football, row
+heckler: comedian, shout, audience, rude
+hitchhiker: thumb, lift, road, stranger
+homesick: miss, camp, sad, family
+hot potato: pass, hold, topic, vegetable
+house-sitting: look after, holiday, plants, away
+ice breaker: meeting, question, ship, awkward
+identity theft: steal, bank, pretend, card
+imposter syndrome: fraud, work, doubt, good enough
+in-laws: married, family, husband, mother
+insomnia: sleep, awake, night, tired
+jump the queue: push in, line, wait, rude
+junk mail: letterbox, leaflets, spam, bin
+jury duty: court, guilty, twelve, judge
+karaoke: sing, microphone, pub, words
+last resort: option, else, try, holiday
+lightbulb moment: idea, realise, head, sudden
+limelight: fame, attention, stage, star
+lost in translation: language, meaning, film, words
+lottery: ticket, numbers, win, millions
+love triangle: three, affair, shape, jealous
+method acting: role, film, character, pretend
+microwave: heat, ping, kitchen, leftovers
+midas touch: gold, king, turn, greek
+monday blues: week, work, sad, weekend
+multitasking: two, same time, busy, once
+nepotism: family, job, boss, uncle
+no-brainer: easy, decision, obvious, think
+open-plan office: desk, work, noisy, walls
+optical illusion: eyes, trick, see, picture
+paparazzi: photo, celebrity, camera, famous
+paranoia: follow, watch, suspicious, everyone
+plus one: guest, wedding, invite, bring
+quality time: family, together, spend, special
+red herring: clue, mystery, fish, mislead
+retail therapy: shop, buy, sad, spend
+retirement: work, pension, old, stop
+rhetorical question: answer, ask, reply, point
+role reversal: swap, other, place, opposite
+rule of thumb: rough, guide, finger, measure
+secret santa: present, christmas, office, name
+silent treatment: ignore, talk, angry, quiet
+social media: post, likes, friends, internet
+speed dating: meet, minutes, bell, single
+staycation: holiday, home, abroad, travel
+stereotype: assume, group, typical, everyone
+sugar rush: sweets, hyper, energy, children
+sunday roast: potatoes, gravy, beef, lunch
+tax return: money, january, form, government
+teacher's pet: favourite, class, apple, school
+teething problems: baby, start, new, early
+third wheel: couple, date, extra, bike
+time capsule: bury, future, box, dig
+trial and error: try, mistake, again, learn
+two-faced: nice, behind, back, friend
+u-turn: car, around, road, change
+unrequited love: back, heart, feelings, return
+upcycling: old, furniture, new, reuse
+voicemail: phone, message, beep, missed
+white elephant: useless, gift, expensive, animal
+wild card: tennis, joker, unpredictable, entry
+window shopping: buy, look, glass, browse
+word of mouth: tell, friends, recommend, spread
+workaholic: job, office, late, stop
+writer's block: ideas, book, stuck, page
+yawn: tired, mouth, catching, bored

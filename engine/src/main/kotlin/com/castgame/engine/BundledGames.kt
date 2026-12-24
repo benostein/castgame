@@ -27,22 +27,25 @@ import com.castgame.engine.words.BundledWords
  * or one above the other. The app, the dev server and GameRulesTest all use this list.
  */
 object BundledGames {
-    /** Reads some files, so call it off the main thread, and keep what it returns. The big ones wait for [GameDefinition.prepare]. */
-    fun load(): List<GameDefinition> {
+    /**
+     * Reads some files, so call it off the main thread, and keep what it returns. The big ones wait for
+     * [GameDefinition.prepare]. [seen] is what has come up before, and the games add to it.
+     */
+    fun load(seen: SeenByGame = SeenByGame()): List<GameDefinition> {
         val words = BundledWords.load()
         val definitions = BundledDefinitions.load()
         return listOf(
             Crosstiles(words, definitions),
-            SketchIt(BundledSketchWords.load()),
-            Countdown(words, definitions, BundledConundrums.load()),
+            SketchIt(BundledSketchWords.load(), seen.of("sketchit")),
+            Countdown(words, definitions, BundledConundrums.load(), seen.of("countdown")),
             TileHeist(words),
-            Mistitled(BundledPrompts.load()),
-            Harmony(BundledLines.load()),
-            TongueTied(BundledCards.load()),
+            Mistitled(BundledPrompts.load(), seen.of("mistitled")),
+            Harmony(BundledLines.load(), seen.of("harmony")),
+            TongueTied(BundledCards.load(), seen.of("tonguetied")),
             Rummy(),
             DoubleTake(),
             HighFive(),
-            FarFlung(BundledPlaces.load(), Flags.load(), WorldMap.load()),
+            FarFlung(BundledPlaces.load(), Flags.load(), WorldMap.load(), seen.of("farflung")),
         )
     }
 }

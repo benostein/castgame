@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Seen
 import com.castgame.engine.int
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
@@ -47,6 +48,7 @@ class FarFlung(
     private val places: Map<String, List<Target>>,
     private val flags: Flags,
     private val world: WorldMap,
+    private val seen: Seen = Seen(),
 ) : GameDefinition {
     override val id = "farflung"
     override val name = "Far Flung"
@@ -67,7 +69,7 @@ class FarFlung(
         val level = LEVEL.of(options)
         val state = FarFlungState(
             order = players,
-            questions = Questions(places, flags, world, level, rng).pick(ROUNDS.of(options), COUNT.of(options)),
+            questions = Questions(places, flags, world, seen, level, rng).pick(ROUNDS.of(options), COUNT.of(options)),
             askMs = TIME.of(options) * 1000L,
             borders = level != Levels.HARD,
             scores = players.associateWith { 0 },
