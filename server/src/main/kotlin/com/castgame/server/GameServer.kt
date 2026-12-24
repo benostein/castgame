@@ -5,6 +5,7 @@ import com.castgame.engine.GameSession
 import com.castgame.engine.JoinResult
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Room
+import com.castgame.engine.SeenByGame
 import com.castgame.engine.boolean
 import com.castgame.engine.string
 import io.ktor.http.ContentType
@@ -67,11 +68,16 @@ fun interface WebFiles {
     fun open(path: String): InputStream?
 }
 
-/** Keeps the room across restarts. */
+/** Keeps the room across restarts, and what has come up in its games for longer than that. */
 interface RoomStore {
     fun load(): String?
     fun save(snapshot: String)
+
+    /** Forgets the room, but not what [saveSeen] was given: the next room is often the same people. */
     fun clear()
+
+    /** Takes a [SeenByGame] snapshot. Whoever owns the store reads it back, as the games need it before there's a server. */
+    fun saveSeen(snapshot: String)
 }
 
 /** Where the TV has the join code. */
@@ -118,6 +124,8 @@ class GameServer(
     private val games: List<GameDefinition>,
     private val web: WebFiles,
     private val store: RoomStore? = null,
+    /** What [games] add to as they go. It's saved along with the room. */
+    private val seen: SeenByGame = SeenByGame(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val rng: Random = SecureRandom().asKotlinRandom(),
 ) {
@@ -131,6 +139,8 @@ class GameServer(
 
     /** The room has changed since it was last saved. Only touched with [lock] held. */
     private var unsaved = false
+    /** Most changes to the room don't deal anything new, so this saves writing the same thing again. */
+    private var savedSeen = seen.snapshot()
     /** Wakes [keepSaving]. Any number of changes while it's busy wake it once. */
     private val changes = Channel<Unit>(Channel.CONFLATED)
     private var saver: Job? = null
@@ -439,14 +449,21 @@ class GameServer(
 
     private suspend fun save() {
         if (store == null) return
-        val snapshot = lock.withLock {
+        val (snapshot, nowSeen) = lock.withLock {
             if (!unsaved) return
             unsaved = false
-            room.snapshot()
+            room.snapshot() to seen.snapshot()
         }
         // A full disk shouldn't stop the game; it just won't survive a restart.
-        withContext(Dispatchers.IO) { runCatching { store.save(snapshot) } }
-            .onFailure { System.err.println("GameServer: couldn't save the room: $it") }
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (nowSeen != savedSeen) {
+                    store.saveSeen(nowSeen)
+                    savedSeen = nowSeen
+                }
+                store.save(snapshot)
+            }
+        }.onFailure { System.err.println("GameServer: couldn't save the room: $it") }
     }
 
     /** Call with [lock] held after the room changes: tells everyone, saves soon, and resets the timer. */

@@ -3,27 +3,44 @@
 # Letters, spaces, hyphens and apostrophes only; anything but letters is shown in the blanks.
 
 [easy]
+acorn
 aeroplane
+anchor
+ant
 apple
+arrow
+axe
 ball
 balloon
 banana
+barn
+basket
 bat
+beach
+bear
 bed
 bee
 bell
+belt
 bicycle
 bird
 boat
 bone
 book
+boots
 bottle
+bow
+bowl
+box
 bread
 bridge
+broccoli
 bucket
 bus
 butterfly
+button
 cake
+camel
 candle
 car
 carrot
@@ -32,34 +49,51 @@ cat
 chair
 cheese
 cherry
+chips
 clock
 cloud
+comb
+corn
 cow
 crab
+crayon
 crown
 cup
 cupcake
+cushion
+deer
+desk
+digger
 dinosaur
 dog
+donkey
 door
 doughnut
 dragon
 drum
 duck
+ear
 egg
 elephant
 envelope
 eye
 feather
+fence
+fire
+fire engine
 fish
 flag
 flower
+foot
 football
 fork
+fox
 frog
 ghost
 giraffe
 glasses
+gloves
+goat
 grapes
 guitar
 hammer
@@ -67,11 +101,16 @@ hand
 hat
 heart
 helicopter
+hen
 horse
 house
 ice cream
+ice lolly
 igloo
+jam
 jellyfish
+jug
+kettle
 key
 kite
 ladder
@@ -79,9 +118,11 @@ ladybird
 lamp
 leaf
 lemon
+lightbulb
 lighthouse
 lion
 lollipop
+lorry
 magnet
 mermaid
 mitten
@@ -89,33 +130,48 @@ monkey
 moon
 mouse
 mushroom
+nail
 nest
 nose
 octopus
 owl
+paddling pool
+padlock
 parrot
+pea
 pear
 pencil
 penguin
 pig
 pineapple
 pizza
+plate
+pond
+popcorn
 present
 pumpkin
 queen
 rabbit
 rainbow
+raindrop
 ring
 robot
 rocket
+ruler
+sandal
 sandwich
+saucepan
 sausage
+scarf
 scissors
+seahorse
+seal
 shark
 sheep
 shell
 shoe
 skateboard
+skipping rope
 slide
 snail
 snake
@@ -123,12 +179,16 @@ snowflake
 snowman
 sock
 sofa
+spade
 spider
 spoon
 star
+starfish
 strawberry
 sun
 sunflower
+sunglasses
+swan
 swing
 sword
 table
@@ -137,61 +197,99 @@ teddy bear
 television
 tent
 tiger
+toast
 tomato
 tooth
 toothbrush
+torch
 tortoise
 tractor
 train
 tree
 trousers
+turkey
 umbrella
 unicorn
 volcano
+wand
 watermelon
 whale
 wheel
+wheelie bin
+whistle
 window
+wings
 witch
 worm
 yo-yo
 zebra
 
 [medium]
+acrobat
+airport
 alarm clock
+anteater
+apron
+archery
+armchair
 astronaut
 backpack
+bagpipes
 baker
+ballerina
+bandage
 barbecue
 beard
+beaver
+beehive
 binoculars
 birthday
 blender
+bonfire
+bookshelf
+boomerang
 bowling
+boxing
 brain
 broom
 bubble
+bungee jump
+bunk bed
 cactus
 camera
 campfire
+candyfloss
 canoe
 caterpillar
+cement mixer
+chameleon
+chandelier
 chef
 chess
 chimney
 cinema
 circus
+clown
 compass
+corkscrew
 cowboy
+crane
 crocodile
+crossword
+cuckoo clock
 dancing
+deckchair
 dentist
 desert
 diamond
 dice
+disco ball
+diving board
 doctor
 dolphin
 dominoes
+dragonfly
+dustpan
 eclipse
 escalator
 explosion
@@ -202,43 +300,71 @@ firefighter
 fireworks
 fishing
 flamingo
+fortune teller
 fountain
 garden
+gardener
+genie
+gingerbread man
 globe
 goldfish
+golf
+gondola
+gorilla
+hairbrush
 hairdryer
 hamburger
 hammock
+handstand
+harp
+headphones
 hedgehog
 hiccup
 high heels
 hockey
 honey
+hopscotch
 hot air balloon
 hourglass
+hula hoop
+ice skating
+iceberg
+ironing
 island
 jigsaw
+judge
 juggling
 kangaroo
+keyhole
 knight
 koala
+lasso
 lawnmower
+letterbox
 lifeguard
+limbo
 lipstick
 lobster
 map
+marshmallow
 maze
+medal
 microphone
 microscope
 mirror
 motorbike
 mountain
+mousetrap
 moustache
+mummy
 needle
 ninja
 orchestra
+ostrich
 paintbrush
+pancake
 parachute
+parcel
 passport
 peacock
 piano
@@ -247,22 +373,35 @@ pilot
 pirate
 planet
 plug
+plumber
+pogo stick
+porcupine
 postman
+potion
+pottery
 puddle
 puppet
 pyramid
 quicksand
 rainstorm
 referee
+revolving door
+rocking chair
+rocking horse
 roller coaster
+rowing
 sailing
+satellite
 saxophone
 scarecrow
+scorpion
 seesaw
 shadow
+shopping trolley
 skeleton
 skiing
 sleeping
+sloth
 sneeze
 snoring
 snorkel
@@ -273,10 +412,13 @@ squirrel
 stethoscope
 submarine
 sunburn
+sundial
 superhero
 surfing
 swimming pool
 tadpole
+tambourine
+tattoo
 telescope
 tennis
 thunder
@@ -284,128 +426,264 @@ tightrope
 toaster
 tornado
 traffic lights
+trampoline
 treasure
+treehouse
+trombone
 trophy
+trumpet
 tug of war
 typewriter
+vacuum cleaner
 vampire
+vending machine
 violin
+vulture
 waiter
+walrus
+water slide
 waterfall
 wedding
+weightlifter
 wheelbarrow
 windmill
 wizard
+woodpecker
+xylophone
 yawn
+zebra crossing
 zip
+zip wire
 zoo
 
 [hard]
+allergy
+ambush
 applause
+archaeologist
 armour
+autopilot
 autumn
 avalanche
+babysitter
+bad hair day
+beauty sleep
 birthday party
 black hole
 blackout
+blind spot
 bookworm
+brain freeze
 brainstorm
 breakfast in bed
 bucket list
+bullseye
+burglar
+cabin fever
 camouflage
 car wash
+catwalk
 chain reaction
+charades
 checkmate
+claustrophobia
 cliffhanger
+climate change
+cloud nine
+cold feet
+cold shoulder
 comedian
 commute
 constellation
+copycat
 couch potato
+crash landing
+crocodile tears
+crowd surfing
 daydream
+dead end
 deadline
 detective
 dizzy
+domino effect
+double chin
 double decker
 drawbridge
+dress rehearsal
+earthquake
+eavesdropping
 echo
 electricity
+emergency exit
+escape room
 evolution
+exam
 extinct
+eye test
 eyebrow
 family tree
+fancy dress
 fast food
+fear of heights
+fingerprint
+finish line
+fire drill
 first aid
+flash flood
 flat tyre
 food chain
+food fight
 forecast
 fossil
+full moon
+gatecrasher
+getaway car
+goosebumps
 gossip
 graffiti
 gravity
 greenhouse
+growing pains
+guard dog
+half-time
 hat trick
 haunted house
+hay fever
 heatwave
 hibernation
+hide and seek
 high five
+hitchhiker
+hole in one
 homesick
+horror film
+housework
+human pyramid
+hurricane
 hypnotise
 ice age
+insomnia
+invention
+invisible
 jackpot
+jealousy
 jet lag
 karaoke
+knock-knock joke
 landslide
 laughter
 leap year
+leapfrog
+leftovers
 lie detector
 lightning
+long jump
+lost luggage
+lost property
+low tide
+lucky charm
 lullaby
 magic trick
 marathon
+metal detector
 midnight
 migration
 mime
 mind reader
+mirage
+mood swing
 moonwalk
+moving house
+musical chairs
+night shift
 nightmare
+noisy neighbours
+odd socks
+optical illusion
 overtime
 paper cut
 password
+photobomb
 photosynthesis
+pickpocket
+piggyback
+pillow fight
 pins and needles
 plot twist
 power cut
+power nap
+puppy love
 quarantine
+queue jumper
 recycling
 reflection
+relay race
 retirement
 ripple
+road trip
+rock bottom
+runner-up
 rush hour
+sack race
+safety net
 sandcastle
 scuba diving
+seasick
+secret passage
 selfie
 shipwreck
+shooting star
+sibling rivalry
+silent disco
+skydiving
+sleepover
 sleepwalking
 slow motion
+snowed in
 solar system
+sore loser
 speed bump
 spring cleaning
 stage fright
 stampede
+staring contest
 static
+stowaway
+sugar rush
 sunrise
 sunset
 superstition
+surprise party
+sweet dreams
+sweet tooth
+tan lines
 teamwork
+telepathy
+thin ice
+tidal wave
 time travel
 tiptoe
+tooth fairy
 toothache
 traffic jam
 treadmill
+treasure hunt
+tunnel vision
+u-turn
+undercover
+vegetarian
 ventriloquist
+vertigo
 virus
+waiting room
+wake-up call
 weekend
+werewolf
+whirlpool
 wifi
+wild goose chase
+window shopping
 wishbone
+word of mouth
 writer's block
 zero gravity
