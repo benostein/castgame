@@ -28,31 +28,35 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Far Flung: how well everyone knows the world, in three kinds of round.
+ * Far Flung: how well everyone knows the world, in a few kinds of round.
  *
- * In most of them everyone gets the same place to find on a map with no names on it, and drops a pin where they think
+ * In the main one everyone gets the same place to find on a map with no names on it, and drops a pin where they think
  * it is. The nearer, the more it scores, with a bit extra for whoever's closest, so somebody always gets something.
  * It's a spot, like a city, or a whole country, when anywhere in it is right. How near counts goes by circles
  * on the map (or, round a country, how far from its edge), as those are what light up on the screens.
  *
- * In the others a flag or the shape of a country is uncovered bit by bit on the TV, and everyone has the same four
- * names to pick from. They get one go, and the sooner they're right the more it scores.
+ * In the others everyone has the same few names to pick from, and one go. A flag or the shape of a country is
+ * uncovered bit by bit on the TV, or a country's lit up and it's the capital that's wanted, and the sooner they're
+ * right the more it scores. Or it's which of two places is nearer to another, which takes some thinking about, so
+ * that's worth the same however long they take.
  */
 class FarFlung(
     private val places: Map<String, List<Target>>,
     private val flags: Flags,
+    private val capitals: Map<String, List<Capital>>,
     private val world: WorldMap,
     private val seen: Seen = Seen(),
 ) : GameDefinition {
     override val id = "farflung"
     override val name = "Far Flung"
-    override val blurb = "Find it on the map, or name it from its flag."
+    override val blurb = "Find it on the map, name its flag, or guess how far it is."
     override val players = 2..8
     override val options = listOf(ROUNDS, LEVEL, TIME, COUNT)
 
@@ -69,7 +73,7 @@ class FarFlung(
         val level = LEVEL.of(options)
         val state = FarFlungState(
             order = players,
-            questions = Questions(places, flags, world, seen, level, rng).pick(ROUNDS.of(options), COUNT.of(options)),
+            questions = Questions(places, flags, capitals, world, seen, level, rng).pick(ROUNDS.of(options), COUNT.of(options)),
             askMs = TIME.of(options) * 1000L,
             borders = level != Levels.HARD,
             scores = players.associateWith { 0 },
@@ -81,7 +85,7 @@ class FarFlung(
         FarFlungSession(Json.decodeFromString(FarFlungState.serializer(), snapshot), world)
 
     companion object {
-        val ROUNDS = GameOption("rounds", "Rounds", Questions.MIX, Questions.MIX to "Mix", "pin" to "Map", "flag" to "Flags", "shape" to "Shapes")
+        val ROUNDS = GameOption("rounds", "Rounds", Questions.MIX, Questions.MIX to "Mix", "pin" to "Map", "flag" to "Flags", "shape" to "Shapes", "capital" to "Capitals", "nearer" to "Distances")
 
         /** On hard the map loses its borders as well. */
         val LEVEL = GameOption("level", "Difficulty", Levels.MIXED, Levels.EASY to "Easy", Levels.MIXED to "Mixed", Levels.HARD to "Hard")
@@ -101,7 +105,10 @@ class FarFlung(
         /** As good as in a country. It's about what a finger covers, and coasts are drawn smoother than they are. */
         internal const val ON_THE_EDGE_KM = 40
 
-        /** What naming a flag or a shape is worth: this at first, then one less at a time, down to [LEAST] by the end. */
+        /** What saying which of two is nearer is worth, whenever they say it. It's half of the most, as half of all guesses are right. */
+        internal const val NEARER = 5
+
+        /** What naming anything else is worth: this at first, then one less at a time, down to [LEAST] by the end. */
         internal const val MOST = 10
         internal const val LEAST = 4
 
@@ -111,15 +118,18 @@ class FarFlung(
         /** The pins land on the TV, then the place itself, then the points: see common.js. */
         internal const val REVEAL_MS = 11_000L
 
-        /** There's less to show for a flag or a shape. */
+        /** There's less to show when it's a name that was wanted. */
         internal const val NAMED_MS = 7_500L
+
+        /** Going both ways on the map, to see which is nearer. */
+        internal const val MEASURED_MS = 9_500L
     }
 }
 
 @Serializable
 enum class Phase {
     PIN,
-    /** Naming a flag or a shape. */
+    /** Picking a name. */
     PICK,
     REVEAL,
     OVER,
@@ -182,7 +192,11 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.PIN, Phase.PICK -> state.askMs
-            Phase.REVEAL -> if (question.kind == Kind.PIN) FarFlung.REVEAL_MS else FarFlung.NAMED_MS
+            Phase.REVEAL -> when (question.kind) {
+                Kind.PIN -> FarFlung.REVEAL_MS
+                Kind.NEARER -> FarFlung.MEASURED_MS
+                else -> FarFlung.NAMED_MS
+            }
             Phase.OVER -> 0L
         }
 
@@ -247,7 +261,8 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
     private fun pick(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (player in state.ready) return ActionResult.Rejected("You only get one go")
         val option = action.int("option")?.takeIf { it in question.options.indices } ?: return ActionResult.Rejected(GARBLED)
-        val pick = Pick(option, FarFlung.worth(state.clock.left(now), state.askMs))
+        val worth = if (question.kind == Kind.NEARER) FarFlung.NEARER else FarFlung.worth(state.clock.left(now), state.askMs)
+        val pick = Pick(option, worth)
         state = state.copy(picks = state.picks + (player to pick), ready = state.ready + player)
         if (outstanding.isEmpty()) moveOn(now)
         return ActionResult.Ok
@@ -320,6 +335,12 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
                 // Not whose it is. The flag goes by its code, and the shape by its place in the map's list.
                 question.flag?.let { put("flag", it) }
                 if (question.kind == Kind.SHAPE) put("shape", world.names.indexOf(country().name))
+                // A capital's country is what it's asking about, and it's lit up on the TV.
+                if (question.kind == Kind.CAPITAL) {
+                    put("where", target.where)
+                    put("country", target.where!!.removePrefix("the "))
+                }
+                question.from?.let { put("from", it.name); putPlace("start", it.at!!) }
                 putStrings("options", question.options)
             }
         }
@@ -329,6 +350,13 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
             put("name", target.name)
             put("answer", question.answer)
             if (question.kind == Kind.SHAPE) put("country", country().name)
+            if (question.kind == Kind.CAPITAL) putPlace("at", target.at!!)
+            question.further?.let { further ->
+                // In the order of the names.
+                val ends = listOf(target, further).sortedBy { question.options.indexOf(it.plain) }.map { it.at!! }
+                putJsonArray("ends") { for (at in ends) add(buildJsonArray { add(at.lon); add(at.lat) }) }
+                putJsonArray("kms") { for (at in ends) add(at.kmTo(question.from!!.at!!).roundToInt()) }
+            }
             putJsonArray("picks") {
                 for (id in s.order) s.picks[id]?.let {
                     add(buildJsonObject { put("id", id); put("option", it.option); put("points", made(it)) })

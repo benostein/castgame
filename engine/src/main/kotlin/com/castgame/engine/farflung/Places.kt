@@ -32,6 +32,20 @@ data class Target(
     }
 }
 
+/** A capital, with some other cities in its country that people might think it is. */
+class Capital(val target: Target, val others: List<String>) {
+    companion object {
+        /** The ones shipped with the app, by level. capitals.txt says how it goes. */
+        fun load(): Map<String, List<Capital>> = Levels.load("/farflung/capitals.txt").mapValues { (_, lines) ->
+            lines.map { line ->
+                val (country, name, at, others) = line.split('|').map(String::trim)
+                val (lat, lon) = at.split(',').map { it.trim().toDouble() }
+                Capital(Target(name, country, Place(lat, lon)), others.split(',').map(String::trim))
+            }
+        }
+    }
+}
+
 /** The places shipped with the app, by level. */
 object BundledPlaces {
     fun load(): Map<String, List<Target>> = Levels.load("/farflung/places.txt").mapValues { (_, lines) -> lines.map(Target::parse) }

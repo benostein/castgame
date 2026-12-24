@@ -1,21 +1,28 @@
 // Far Flung on the TV: where to find, over the map, and beside it the clock and the scores. When everyone's done
 // their pins land on the map together, then it moves in on the real place, the land round it lights up and the
-// points go on. A flag or the shape of a country goes where the map does, and is uncovered a tile at a time.
+// points go on. A flag or the shape of a country goes where the map does, and is uncovered a tile at a time. For a
+// capital its country's lit up, and for which of two is nearer the map shows the way to each.
 
 import { fill, h } from '../../shared/client.js';
 import { countryOutline } from '../../shared/map/draw.js';
 import { createWallMap } from '../../shared/map/wall.js';
 import { createClockBar, createScoreRows, phaseAge, playerOf, podium, reducedMotion, refill } from '../../shared/ui.js';
 import {
-  answerIn, answerOut, fullName, howItWent, isAsking, isNaming, loadStyle, NAME_MS, PIN_MS, PINS_MS, pointsOut, question, SPOT_MS, standings, uncovered, worth,
+  answerIn, answerOut, fullName, hasPicture, howItWent, isAsking, isNaming, loadStyle, LOOK_MS, NAME_MS, PIN_MS, PINS_MS, pointsOut, question, SPOT_MS, standings,
+  timesFor, uncovered, worth,
 } from './common.js';
 import tune from './tune.js';
 import { createUncover } from './uncover.js';
 
-// The place goes over two lines at most, so it's smaller when it's long. In vh.
-const WIDE = 104;
+// What's asked goes on one line if that's big enough to read from the sofa, or else over two, with room for the line
+// under it. In vh.
 const MOST = 9.4;
-/** About how wide a letter is, in em, on the generous side. */
+const ONE_LINE = 5.6;
+const TWO_LINES = 5.8;
+/** Two lines only ever fill up to about this much, as words don't break. */
+const FILLS = 0.86;
+/** For the two names under it, about how wide a letter is, in em, on the generous side. */
+const WIDE = 104;
 const LETTER = 0.56;
 
 /** See "Sounds" in CLAUDE.md. */
@@ -30,7 +37,7 @@ export function sounds(was, now) {
 export function cues(p) {
   if (p.phase !== 'reveal' || !p.deadline) return [];
   const from = p.deadline - p.time;
-  if (isNaming(p)) return [[p.picks.some((pick) => pick.points) ? 'good' : 'play', from + NAME_MS]];
+  if (isNaming(p)) return [[p.picks.some((pick) => pick.points) ? 'good' : 'play', from + timesFor(p)[0]]];
   return [...p.pins.map((_, i) => ['play', from + PINS_MS + i * PIN_MS]), [p.pins.some((pin) => pin.points > 2) ? 'good' : 'play', from + SPOT_MS]];
 }
 
@@ -44,7 +51,7 @@ export function mount(root) {
   let ticker = 0;
   let settled = true;   // nothing more to show until the next update
 
-  loadStyle(() => map.fit());
+  loadStyle(() => { map.fit(); fitPlace(); });
   const place = h('div.ff-tv-place');
   // Long names give way to the rest of it.
   const line = h('div.tv-heading.ff-tv-line');
@@ -60,13 +67,19 @@ export function mount(root) {
   const final = h('div.final', { hidden: true });
   root.append(h('div.ff-tv', layout, final));
 
+  /** Makes the question as big as fits. */
+  function fitPlace() {
+    Object.assign(place.style, { whiteSpace: 'nowrap', fontSize: `${MOST}vh` });
+    // A hair less than all of it, or it wraps when it only just fits.
+    const single = place.clientWidth ? (MOST * 0.98 * place.clientWidth) / place.scrollWidth : 0;
+    const big = single >= ONE_LINE ? single : Math.min(TWO_LINES, single * 2 * FILLS || TWO_LINES);
+    Object.assign(place.style, { whiteSpace: '', fontSize: `${big}vh` });
+  }
+
   function say(text) {
     if (place.textContent === text) return;
     place.textContent = text;
-    const longest = Math.max(...text.split(' ').map((word) => word.length));
-    // On one line if that's big enough to read from the sofa.
-    const single = WIDE / (text.length * LETTER);
-    place.style.fontSize = `${Math.min(MOST, WIDE / (longest * LETTER), single > 6.4 ? single : 7.4)}vh`;
+    fitPlace();
     if (!reducedMotion()) place.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
   }
 
@@ -78,7 +91,7 @@ export function mount(root) {
   /** The flag or the shape. It stays for the answer, but a shape gives way to where it is on the map. */
   function renderPicture() {
     const p = state.public;
-    const naming = isNaming(p);
+    const naming = hasPicture(p);
     if (naming && up !== p.index) {
       up = p.index;
       picture.hidden = false;
@@ -96,10 +109,31 @@ export function mount(root) {
 
   function renderLine() {
     const p = state.public;
+    // Both names, for as long as there's nothing else to say.
+    const names = p.kind === 'nearer' && !answerOut(state);
+    line.style.fontSize = names ? `${Math.min(5.6, WIDE / (p.options.join(' or ?').length * LETTER))}vh` : '';
+    if (names) return refill(line, h('span.name', p.options[0]), h('span', ' or '), h('span.name', p.options[1]));
     if (p.phase === 'pick') return refill(line, !p.paused && h('span', `Worth ${worth(p.time - phaseAge(state), p.time)} points`));
     const [who, how] = p.phase === 'reveal' && pointsOut(state) ? howItWent(state) : [];
     refill(line, who && [h('span.name', who), h('span', how)]);
   }
+
+  /** What's lit or marked on the map, for a question or its answer. */
+  function onTheMap() {
+    const p = state.public;
+    const out = answerOut(state);
+    if (p.kind === 'flag') return {};
+    if (p.kind === 'capital') return looked() ? { answer: answerIn(p), spot: out ? p.at : null } : {};
+    if (p.kind !== 'nearer') return { answer: out ? answerIn(p) : null };
+    const going = p.phase === 'reveal' && phaseAge(state) >= NAME_MS;
+    return {
+      spot: looked() ? p.start : null,
+      ways: going ? p.options.map((name, i) => ({ to: p.ends[i], name, km: p.kms[i], best: i === p.answer })) : null,
+    };
+  }
+
+  /** Whether the map's had time to go back out from the last one. */
+  const looked = () => state.public.phase !== 'pick' || phaseAge(state) >= LOOK_MS;
 
   function render() {
     const p = state.public;
@@ -113,11 +147,12 @@ export function mount(root) {
         const { name, colour } = playerOf(state, id);
         return { id, at, colour, letter: [...name][0].toUpperCase(), wait: Math.max(0, PINS_MS + i * PIN_MS - Math.min(phaseAge(state), SPOT_MS)) };
       }),
-      answer: answerOut(state) && p.kind !== 'flag' ? answerIn(p) : null,
+      answer: null,
+      ...onTheMap(),
     });
     scores.update(state, standings(state).map(({ id, score, gain }) => ({ ids: [id], score, gain, got: !revealing && p.ready.includes(id) })));
     renderClock();
-    settled = pointsOut(state);
+    settled = pointsOut(state) && looked();
   }
 
   return {

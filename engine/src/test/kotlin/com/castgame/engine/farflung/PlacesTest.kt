@@ -40,6 +40,23 @@ class PlacesTest {
     }
 
     @Test
+    fun `every capital is in its country, and doesn't give itself away`() {
+        val capitals = Capital.load()
+        assertEquals(setOf(Levels.EASY, "medium", Levels.HARD), capitals.keys)
+        val listed = capitals.values.flatten()
+        assertEquals("no country twice", listed.size, listed.map { it.target.where }.distinct().size)
+        for (capital in listed) {
+            val (name, where, at) = capital.target
+            val country = requireNotNull(world[where!!]) { "$where isn't on the map" }
+            val point = Projection.onMap(at!!)
+            val off = if (point in country) 0.0 else at.kmTo(Projection.placeAt(country.nearestTo(point)))
+            assertTrue("$name is $off km from $where", off <= 25)
+            assertTrue(name, country.name !in name)
+            assertEquals("$name's wrong answers", 3, (capital.others - name).distinct().size)
+        }
+    }
+
+    @Test
     fun `whole countries are on the map, and big enough to hit`() {
         val small = all.filter { it.at == null }.mapNotNull { place ->
             val country = requireNotNull(world[place.name]) { "${place.name} isn't on the map" }

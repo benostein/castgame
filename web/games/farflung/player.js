@@ -1,5 +1,5 @@
 // Far Flung on a phone: a map to drop a pin on, for each place in turn. Once the TV has shown everyone's pins it's
-// the same map that shows the real place, and how far off yours was. For a flag or a shape it's four names instead.
+// the same map that shows the real place, and how far off yours was. For anything else it's names to pick from instead.
 //
 // The map's built once and stays for the whole game, as it takes a moment to draw. The names go over it.
 
@@ -12,7 +12,7 @@ import { answerIn, answerOut, distance, fullName, isAsking, isNaming, loadStyle,
 export function mount(root, api) {
   let state = null;
   let arriving = true;   // it was already going when this page opened
-  let picked = false;    // they've had a go at one, so they know how it works
+  const known = new Set();   // hints they've no more use for, as they've had a go at one
 
   const bar = createStatusBar();
   const warn = createWarning();
@@ -24,6 +24,11 @@ export function mount(root, api) {
   const locked = () => pub().ready?.includes(state.you);
   const busy = () => isAsking(pub()) && isPlaying(state) && !locked();
 
+  function hint() {
+    if (!isNaming(pub())) return 'Tap the map to drop your pin';
+    return pub().kind === 'nearer' ? 'You get one go, but there\'s no rush' : 'You get one go. The sooner, the more it scores';
+  }
+
   const BUILDERS = {
     /** Every question, from asking it to how you did. */
     play() {
@@ -33,7 +38,7 @@ export function mount(root, api) {
         borders: pub().borders,
         onPin(at) { api.send({ type: 'pin', n: pub().index, at }); update(); },
       });
-      const choice = createChoice((option) => { picked = true; api.send({ type: 'pick', n: pub().index, option }); });
+      const choice = createChoice((option) => { known.add(hint()); api.send({ type: 'pick', n: pub().index, option }); });
       const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, at: map.pin() }) });
       const note = h('p.hint');
       const result = h('div.ff-result');
@@ -67,9 +72,8 @@ export function mount(root, api) {
         lock.hidden = p.phase !== 'pin' || !isPlaying(state) || !mine;
         lock.disabled = locked();
         lock.textContent = locked() ? 'Locked in' : 'Lock it in';
-        note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? picked || locked() : mine));
-        if (!isPlaying(state)) note.textContent = watchingLine(state);
-        else note.textContent = naming ? 'You get one go. The sooner, the more it scores' : 'Tap the map to drop your pin';
+        note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? known.has(hint()) || locked() : mine));
+        note.textContent = isPlaying(state) ? hint() : watchingLine(state);
         refill(result, p.phase === 'reveal' && pointsOut(state) ? outcome() : []);
       }
       return {

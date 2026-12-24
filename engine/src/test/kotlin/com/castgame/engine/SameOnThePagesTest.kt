@@ -126,6 +126,7 @@ class SameOnThePagesTest {
         val landed = constant("games/farflung/common.js", "PINS_MS") + constant("games/farflung/common.js", "PIN_MS") * 8
         assertTrue("The place shows up before everyone's pin has", landed <= constant("games/farflung/common.js", "SPOT_MS"))
         assertTrue("No time to read the points for a flag", constant("games/farflung/common.js", "NAMED_POINTS_MS") + 4_000 <= FarFlung.NAMED_MS)
+        assertTrue("No time to read the points for a distance", constant("games/farflung/common.js", "MEASURED_POINTS_MS") + 4_000 <= FarFlung.MEASURED_MS)
         // What a flag's worth is counted down on the TV.
         assertEquals(FarFlung.MOST.toLong(), constant("games/farflung/common.js", "MOST"))
         assertEquals(FarFlung.LEAST.toLong(), constant("games/farflung/common.js", "LEAST"))

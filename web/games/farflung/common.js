@@ -1,7 +1,9 @@
 // Bits of Far Flung that phones and the TV both go by.
 
 import { addStyle, listNames, namesFor, phaseAge, standingsWhen } from '../../shared/ui.js';
+import { countryBox } from '../../shared/map/draw.js';
 import { loadMapStyle } from '../../shared/map/map.js';
+import { GOING_MS, ZOOM_MS } from '../../shared/map/wall.js';
 
 // The reveal on the TV: a beat, then everyone's pins land one by one, then the place itself, which it moves in on
 // and lights up, then the points. Phones keep to it as well. FarFlung.kt leaves REVEAL_MS for it all, with a few
@@ -15,6 +17,14 @@ export const POINTS_MS = 5400;
 export const NAME_MS = 700;
 export const NAMED_POINTS_MS = 2400;
 
+// For which of two is nearer: it moves out to fit them both, goes to each, then the points. The answer's out once
+// it's got to the further one. It has to fit how long wall.js takes.
+export const MEASURED_MS = NAME_MS + ZOOM_MS + GOING_MS;
+export const MEASURED_POINTS_MS = 4300;
+
+/** The map goes back out from the last answer before it shows what the next question's about. */
+export const LOOK_MS = 900;
+
 // What naming one is worth, falling by one at a time. FarFlung.kt has the same.
 const MOST = 10;
 const LEAST = 4;
@@ -25,15 +35,24 @@ export function loadStyle(onLoad) {
 }
 
 /** Whether there are names to pick from, instead of a map to put a pin on. */
-export const isNaming = (p) => p.kind === 'flag' || p.kind === 'shape';
+export const isNaming = (p) => Boolean(p.options);
+
+/** Whether there's a picture to uncover. */
+export const hasPicture = (p) => p.kind === 'flag' || p.kind === 'shape';
 
 /** Whether people are finding or naming something, rather than being shown the answer. */
 export const isAsking = (p) => p.phase === 'pin' || p.phase === 'pick';
 
-/** Whether the TV has got to the answer. */
-export const answerOut = (state) => state.public.phase === 'reveal' && phaseAge(state) >= (isNaming(state.public) ? NAME_MS : SPOT_MS);
+/** How far into the reveal the answer comes, and then the points. */
+export function timesFor(p) {
+  if (!isNaming(p)) return [SPOT_MS, POINTS_MS];
+  return p.kind === 'nearer' ? [MEASURED_MS, MEASURED_POINTS_MS] : [NAME_MS, NAMED_POINTS_MS];
+}
 
-export const pointsOut = (state) => state.public.phase !== 'reveal' || phaseAge(state) >= (isNaming(state.public) ? NAMED_POINTS_MS : POINTS_MS);
+/** Whether the TV has got to the answer. */
+export const answerOut = (state) => state.public.phase === 'reveal' && phaseAge(state) >= timesFor(state.public)[0];
+
+export const pointsOut = (state) => state.public.phase !== 'reveal' || phaseAge(state) >= timesFor(state.public)[1];
 
 /** What it's worth to be right with `left` of `all` the time to go. */
 export const worth = (left, all) => Math.max(LEAST, Math.min(MOST, Math.floor(LEAST + (left * (MOST - LEAST + 1)) / all)));
@@ -42,16 +61,19 @@ export const worth = (left, all) => Math.max(LEAST, Math.min(MOST, Math.floor(LE
 export const uncovered = (age, all) => Math.min(1, (age / all) * ((MOST - LEAST + 1) / (MOST - LEAST)));
 
 /** "Where's Lima?", or "Where are the Maldives?" */
-export function question({ kind, name }) {
+export function question({ kind, name, where: country, from }) {
   if (kind === 'flag') return 'Whose flag is this?';
   if (kind === 'shape') return 'Which country is this?';
-  return where(name);
+  if (kind === 'capital') return `What's the capital of ${country}?`;
+  if (kind === 'nearer') return `Which is nearer to ${from}?`;
+  return whereIs(name);
 }
 
-const where = (name) => (/^the .*s$/.test(name) && !/States$/.test(name) ? `Where are ${name}?` : `Where's ${name}?`);
+const whereIs = (name) => (/^the .*s$/.test(name) && !/States$/.test(name) ? `Where are ${name}?` : `Where's ${name}?`);
 
-/** "Lima, Peru". A country is only itself. */
-export function fullName({ name, where }) {
+/** "Lima, Peru". A country is only itself, and the nearer of two is "It's Lima", as the question has only just been up. */
+export function fullName({ kind, name, where }) {
+  if (kind === 'nearer') return `It's ${name}`;
   const text = where ? `${name}, ${where.replace(/^the /, '')}` : name;
   return text[0].toUpperCase() + text.slice(1);
 }
@@ -88,5 +110,13 @@ export function standings(state) {
   return standingsWhen(pointsOut(state), { ...p, players: p.players.map((e) => ({ ...e, gain: gain(e.id) })) });
 }
 
-/** What the maps light up. For a shape it's only the country. */
-export const answerIn = ({ at, country, lights = [0] }) => ({ at, country, far: lights });
+// A country smaller than this on the map is a speck on the TV, so it has a glow round it to say where to look.
+const SPECK = 50;
+const GLOW = [0, 45, 100];
+
+/** What the maps light up. With names to pick from it's only the country. */
+export function answerIn({ at, country, lights }) {
+  if (lights) return { at, country, far: lights };
+  const { left, right, top, bottom } = countryBox(country);
+  return { country, far: Math.max(right - left, bottom - top) < SPECK ? GLOW : [0] };
+}

@@ -404,7 +404,7 @@ function renderSetup() {
 // The picked option in a .choices row sits on a pill that slides over when the pick changes.
 // The setup screen is rebuilt on every update, so each row's last slide is kept here and
 // picked up again in the new screen, mid-slide if it hasn't finished.
-const pills = new Map(); // `${game}/${row}`, or `team/${player id}` -> { from, to, started }, from and to being { x, w }
+const pills = new Map(); // `${game}/${row}`, or `team/${player id}` -> { from, to, started }, from and to being { x, y, w }
 const PILL_MS = 260;
 
 function slidePills(root, scope) {
@@ -414,7 +414,7 @@ function slidePills(root, scope) {
     if (!on) return void pills.delete(key);
     const pill = h('span.pill');
     row.prepend(pill);
-    const to = { x: on.offsetLeft, w: on.offsetWidth };
+    const to = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth };
     setPill(pill, to);
 
     const last = pills.get(key);
@@ -427,7 +427,8 @@ function slidePills(root, scope) {
       if (samePill(last.to, to)) return;
       // Picked again before it arrived: turn round from wherever it is now.
       const a = pill.getBoundingClientRect();
-      from = { x: a.left - row.getBoundingClientRect().left, w: a.width };
+      const b = row.getBoundingClientRect();
+      from = { x: a.left - b.left, y: a.top - b.top, w: a.width };
       running.cancel();
     }
     if (samePill(from, to)) return;
@@ -436,11 +437,11 @@ function slidePills(root, scope) {
   });
 }
 
-const pillFrame = ({ x, w }) => ({ transform: `translateX(${x}px)`, width: `${w}px` });
+const pillFrame = ({ x, y, w }) => ({ transform: `translate(${x}px, ${y}px)`, width: `${w}px` });
 const setPill = (pill, at) => Object.assign(pill.style, pillFrame(at));
 const movePill = (pill, from, to) =>
   pill.animate([pillFrame(from), pillFrame(to)], { duration: PILL_MS, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
-const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.w - b.w) < 0.5;
+const samePill = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.w - b.w) < 0.5;
 
 function unmountGame() {
   clearTimeout(afterwards);

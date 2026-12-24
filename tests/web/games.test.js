@@ -288,6 +288,22 @@ test('Far Flung uncovers a flag, and says who knew it', async () => {
   assert.equal(farFlung.worth(30_000 - 25_715, 30_000), 4, "worth the least once it's all there");
 });
 
+test('Far Flung goes both ways before it says which is nearer', async () => {
+  const { cues } = await import(new URL('farflung/tv.js', folder));
+  const p = { kind: 'nearer', from: 'Paris', name: 'the Taj Mahal', options: ['Lima', 'Taj Mahal'], answer: 1, picks: [{ id: 'a', option: 1, points: 5 }], time: 9500 };
+  const at = (age) => naming(0, { ...p, deadline: Date.now() + 9500 - age });
+  assert.equal(farFlung.question(p), 'Which is nearer to Paris?');
+  assert.equal(farFlung.fullName(p), "It's the Taj Mahal");
+  assert.deepEqual([2900, 3300].map((age) => farFlung.answerOut(at(age))), [false, true]);
+  assert.deepEqual([3300, 4500].map((age) => farFlung.standings(at(age)).find((e) => e.id === 'a').gain), [0, 5]);
+  assert.ok(farFlung.MEASURED_POINTS_MS > farFlung.MEASURED_MS);
+  assert.deepEqual(cues(at(0).public).map(([name]) => name), ['good']);
+  assert.equal(farFlung.question({ kind: 'capital', where: 'the United States' }), "What's the capital of the United States?");
+  assert.equal(farFlung.fullName({ kind: 'capital', name: 'Lima', where: 'Peru' }), 'Lima, Peru');
+  assert.deepEqual(farFlung.answerIn({ kind: 'capital', country: 'Peru', at: [1, 2] }), { country: 'Peru', far: [0] });
+  assert.ok(farFlung.answerIn({ kind: 'capital', country: 'Tonga' }).far.length > 1, 'too small to see without a glow');
+});
+
 test('a covered picture loses its tiles in an order of its own', () => {
   const order = shuffled(48, 3);
   assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 48 }, (_, i) => i));

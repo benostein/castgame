@@ -36,6 +36,7 @@ import com.castgame.engine.highfive.HighFiveState
 import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.doubletake.DoubleTakeSession
 import com.castgame.engine.farflung.BundledPlaces
+import com.castgame.engine.farflung.Capital
 import com.castgame.engine.farflung.FarFlung
 import com.castgame.engine.farflung.FarFlungState
 import com.castgame.engine.farflung.Flags
@@ -431,7 +432,7 @@ private class StoreStates(private val store: File) {
         val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
         val players = listOf("Maya", "Dad", "Gran", "Leo", "Priya").map(table::id)
         val places = BundledPlaces.load()
-        val game = FarFlung(places, Flags.load(), WorldMap.load())
+        val game = FarFlung(places, Flags.load(), Capital.load(), WorldMap.load())
         val made = Json.decodeFromString(FarFlungState.serializer(), game.create(players, JsonObject(emptyMap()), Random(3), table.now).snapshot())
         val rome = places.values.flatten().first { it.name == "Rome" }
         val scores = players.zip(listOf(28, 31, 19, 22, 14)).toMap()

@@ -33,8 +33,8 @@
 .ff-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 /* Wider than it's tall, like the map. It still ends about where the join code begins. */
 .ff-tv .tv-board { width: 104vh; display: flex; flex-direction: column; }
-.ff-tv-top { flex: none; height: 20.8vh; display: flex; flex-direction: column; justify-content: center; }
-.ff-tv-place { font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; }
+.ff-tv-top { flex: none; height: 20.8vh; padding-bottom: 1vh; display: flex; flex-direction: column; justify-content: center; }
+.ff-tv-place { text-wrap: balance; font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; }
 /* Always there, so what's over it doesn't jump when it's filled in. */
 .ff-tv .ff-tv-line { height: 1.15em; margin: 1vh 0 0; color: var(--text-2); }
 .ff-tv-line span { flex: none; }
