@@ -47,8 +47,8 @@
 /* The card is as wide as the phone, unless that would push what's under it off a short one. */
 .dt-frame { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
 .dt-player .dt-frame .dt-card { max-width: calc(100vh - 260px); max-width: calc(100dvh - 220px); touch-action: none; transition: background-color 150ms ease-out; }
-/* Yours now: it comes in from the TV's direction, ready to play from the first frame. */
-.dt-player .dt-card.new { animation: dt-win 300ms var(--ease-out); }
+/* The next one comes in from the TV's direction, ready to play from the first frame. */
+.dt-player .dt-card.new { animation: dt-deal 300ms var(--ease-out); }
 /* Out until the next card. The one that was wrong stays lit, as a finger can land between two. */
 .dt-player .dt-card.out { background: #55534f; }
 .dt-player .dt-card.out .dt-picture { opacity: 0.35; }
@@ -66,7 +66,7 @@
 
 .dt-over { padding: 0 16px; }
 
-@keyframes dt-win {
+@keyframes dt-deal {
   from { transform: translateY(-25%) scale(0.8) rotate(-8deg); }
 }
 @keyframes dt-shake {

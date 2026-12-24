@@ -1,10 +1,10 @@
-// Double Take on a phone: your card, to tap the picture that's on the TV's card too. The TV's card isn't
-// shown here until it's gone, as looking from one to the other is the game. People who aren't in it see
-// the TV's card instead.
+// Double Take on a phone: the card everyone playing has, to tap the picture that's on the TV's card too.
+// The TV's card isn't shown here, as looking from one to the other is the game. People who aren't in it
+// see the TV's card instead.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createStatusBar, finalScores, lineUp, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
-import { cardsLeft, createCard, createDemo, loadStyle, nameOf, takenBy } from './card.js';
+import { cardsLeft, createCard, createDemo, loadStyle, takenBy } from './card.js';
 
 /** The clock only shows once it matters. Most cards are gone long before. */
 const LATE_SECONDS = 10;
@@ -51,8 +51,7 @@ export function mount(root, api) {
       if (!first) card.el.classList.add('new');
       fill(frame, card.el);
     }
-    const match = p.phase !== 'taken' ? null : playing ? priv().match : p.taken?.picture;
-    card.ring(match);
+    card.ring(p.match);
     // The host says which one was wrong, as a second finger can land before it's answered the first.
     const wrong = p.phase === 'find' ? priv().out ?? null : null;
     card.el.classList.toggle('out', wrong !== null);
@@ -64,10 +63,7 @@ export function mount(root, api) {
   function renderNote() {
     const p = pub();
     if (p.phase === 'taken') {
-      const mine = p.taken?.id === state.you;
-      return fill(note,
-        h(`b${p.taken ? `.seat-${takenBy(state).colour}` : ''}`, p.taken ? `${nameFor(state, p.taken.id)} got it` : 'Nobody got it'),
-        mySide() && !mine && h('span', `Yours was the ${nameOf(priv().match)}`));
+      return fill(note, h(`b${p.taken ? `.seat-${takenBy(state).colour}` : ''}`, p.taken ? `${nameFor(state, p.taken.id)} got it` : 'Nobody got it'));
     }
     if (problem) return fill(note, h('b.bad', problem));
     if (!mySide()) return fill(note, h('span', watchingLine(state)));
