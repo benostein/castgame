@@ -953,7 +953,7 @@ const tests = {
     const { phones, now, tv, page } = room;
     const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
     const pinned = (name) => room.secret(name).pin;
-    await room.pick('farflung', { count: 5, time: 45 });
+    await room.pick('farflung', { count: 10, time: 45 });
     await room.start();
     await tv.locator('.ff-tv-place').waitFor();
     await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
@@ -989,9 +989,9 @@ const tests = {
     await room.sleep(300);
     assert.equal(String(pinned('Gus')), settled);
 
-    // One of each kind of place, however long that takes to come up.
+    // One of each kind of place, however long that takes to come up. It stops short of the last, so there's a game to end.
     const seen = new Set();
-    for (let i = 0; i < 5 && seen.size < 2; i++) {
+    for (let i = 0; i < 9 && seen.size < 2; i++) {
       await room.until(() => now().public.phase === 'pin' && now().public.index === i, `place ${i + 1}`);
       const spot = farFlungSpots.get(now().public.name);
       const kind = spot ? 'spot' : 'country';
@@ -1018,12 +1018,10 @@ const tests = {
       await room.skip();
     }
     await room.until(() => now().public.phase !== 'reveal', 'the next place');
-    if (!now().public.over) {
-      assert.equal(await tv.locator('.map-pin').count(), 0);
-      await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
-      await room.sleep(1000);
-      await room.shot('farflung-next');
-    }
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    await room.sleep(1000);
+    assert.equal(await tv.locator('.map-pin').count(), 0);
+    await room.shot('farflung-next');
     await endGame(room, 'farflung', / wins$/);
   },
 
