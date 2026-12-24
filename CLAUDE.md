@@ -15,6 +15,7 @@ python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanin
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown's conundrums, after either of those
 python3 -I tools/build_pictures.py <phosphor package dir>    # rebuild Double Take's pictures
 python3 -I tools/build_world.py <world-atlas package dir>     # rebuild the world map
+python3 -I tools/build_flags.py <flag-icons package dir>      # copy in Far Flung's flags
 (cd store && npm run render)       # the Play Store images, into store/out/
 ```
 
@@ -184,13 +185,17 @@ The pictures (`pictures.js`) are generated, all from one icon set and in one pal
 
 ## Far Flung
 
-Find a place on a map with no names on it. Our own version. Each place goes `PIN` -> `REVEAL`. What's asked is in `engine/src/main/resources/farflung/places.txt`, which says how it's written: a spot, or a whole country, when anywhere in it is right. Too small to hit with a finger, and a country's a spot instead. `PlacesTest` checks each one is in the country it says, and nobody's asked about anywhere that's disputed. A game never asks about the same country twice.
+Find a place on a map with no names on it, or name a country from its flag or its shape. Our own version. A mix is mostly the map (`ROUND` in `Questions.kt`), or the host picks one kind. A place goes `PIN` -> `REVEAL`, and a flag or a shape `PICK` -> `REVEAL`. A game never asks about the same country twice, whichever way it's asking. The places are in `engine/src/main/resources/farflung/places.txt`, which says how it's written: a spot, or a whole country, when anywhere in it is right. Too small to hit with a finger, and a country's a spot instead. `PlacesTest` checks each one is in the country it says, and nobody's asked about anywhere that's disputed.
 
 How near counts goes by circles on the map, not km on the ground, because the map stretches as it goes north and those circles are what lights up: if it's lit, it scores. Round a country it's how far from its edge. Only the engine works that out, and sends how far each light goes (`lights`) and what each pin made. Whoever's closest gets a bit more, so somebody always scores, but not if anyone's in the right country, as nobody could get closer than that.
 
 Who's locked in is public and where their pin is isn't, until the reveal. `scores` already include the place at the start of that, so screens hold them back until the TV has shown it (`pointsOut` in `common.js`). A pin counts when time runs out, locked in or not.
 
 Drawing the land is too slow for an old Chromecast to do on every frame. So the TV has two maps, the whole world and the close one, each drawn once, and moves in by stretching one while the other comes up over it (`wall.js`). While the lights spread the land is only copied (`createPainter` in `draw.js`). Pins close together lean apart, and any that end up off the side of the close one go: they've had their moment on the whole map.
+
+The flags are in `flags.txt` beside the places, with which ones could be mistaken for each other, as that's where the wrong answers come from. For a shape they're its neighbours. Everyone gets the same four names and one go, worth 10 falling to 4 as the picture's uncovered. It's worth the least from when the whole of it is showing (`worth` and `uncovered` in `common.js`). Until the reveal the view has only the flag's code or the shape's place in the map's list, never its name. `countryOutline` in `draw.js` draws a shape, leaving out parts that are far off, like French Guiana.
+
+`choice.js` (names to pick from on a phone) and `uncover.js` (a picture on the TV under tiles that come off) know nothing about the game: move them to `shared/` when another game wants one.
 
 ## Sounds
 

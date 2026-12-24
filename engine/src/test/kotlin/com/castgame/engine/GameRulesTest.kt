@@ -387,8 +387,11 @@ class GameRulesTest {
     /** The first two drop a pin, one of them locks it, and nobody else does anything. Now and then they're all done early. */
     private fun farFlung(me: String, public: JsonObject, private: JsonObject): JsonObject? {
         val index = public.getValue("index").jsonPrimitive.int
-        if (public.text("phase") != "pin" || public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }) return null
+        val phase = public.text("phase")
+        if (phase !in setOf("pin", "pick") || public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }) return null
         val seat = public.getValue("players").jsonArray.indexOfFirst { it.jsonObject.text("id") == me }
+        // Some of them never get round to it.
+        if (phase == "pick") return if (seat % 3 == 2) null else move("pick") { put("n", index); put("option", (seat + index) % 4) }
         fun drop(type: String) = move(type) { put("n", index); put("at", buildJsonArray { add(seat * 20.0); add(48.5 - index) }) }
         return when {
             "pin" !in private && seat < 2 -> drop("pin")

@@ -8,6 +8,7 @@ import { fits } from '../../web/games/rummy/cards.js';
 import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js';
 import { keepUnder, settle } from '../../web/shared/zoom.js';
 import * as farFlung from '../../web/games/farflung/common.js';
+import { shuffled } from '../../web/games/farflung/uncover.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
@@ -235,7 +236,7 @@ test('Far Flung drops the pins, then says where it was, then gives the points', 
   assert.deepEqual(heard(p), [['play', 600], ['play', 820], ['good', 2900]]);
   assert.deepEqual(heard({ ...p, pins: [{ points: 2 }] }), [['play', 600], ['play', 2900]], 'nobody was near');
   assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
-  assert.deepEqual([2000, 3000].map((age) => farFlung.spotOut(landing(age))), [false, true]);
+  assert.deepEqual([2000, 3000].map((age) => farFlung.answerOut(landing(age))), [false, true]);
   const scores = (age) => farFlung.standings(landing(age)).map((e) => [e.id, e.score, e.gain]);
   assert.deepEqual(scores(3000), [['a', 10, 0], ['c', 9, 0], ['b', 0, 0]]);
   assert.deepEqual(scores(6000), [['a', 13, 3], ['b', 12, 12], ['c', 9, 0]]);
@@ -245,18 +246,55 @@ test('Far Flung drops the pins, then says where it was, then gives the points', 
 });
 
 test('Far Flung asks, answers and says who was closest', () => {
-  assert.deepEqual(['Lima', 'the Maldives', 'the United States', 'the Eiffel Tower'].map(farFlung.question),
+  assert.deepEqual(['Lima', 'the Maldives', 'the United States', 'the Eiffel Tower'].map((name) => farFlung.question({ kind: 'pin', name })),
     ["Where's Lima?", 'Where are the Maldives?', "Where's the United States?", "Where's the Eiffel Tower?"]);
   assert.equal(farFlung.fullName({ name: 'the Grand Canyon', where: 'the United States' }), 'The Grand Canyon, United States');
   assert.equal(farFlung.fullName({ name: 'Peru' }), 'Peru');
-  const line = (pins) => farFlung.howClose(landing(0, { pins })).join('');
+  const line = (pins) => farFlung.howItWent(landing(0, { pins })).join('');
   const pin = (id, more) => ({ id, km: 0, inside: false, closest: false, ...more });
-  assert.equal(farFlung.howClose(landing(0)).join(''), 'Bob was closest, 35 km away');
+  assert.equal(farFlung.howItWent(landing(0)).join(''), 'Bob was closest, 35 km away');
   assert.equal(line([pin('b', { km: 1340, closest: true }), pin('a', { km: 1340, closest: true })]), 'You and Bob were closest, 1,340 km away');
   assert.equal(line([pin('b', { inside: true }), pin('a', { km: 400 })]), 'Bob found it');
   assert.equal(line(['a', 'b', 'c'].map((id) => pin(id, { inside: true }))), 'Everyone found it');
   assert.equal(line([pin('b', { closest: true })]), 'Bob was closest, right on it');
   assert.equal(line([]), '');
+});
+
+/** The same for a flag: Ann got it, Bob didn't, and Cy never picked. */
+const naming = (age, more = {}) => {
+  const { pins, at, lights, where, ...rest } = landing(0).public;
+  const picks = [{ id: 'a', option: 1, points: 8 }, { id: 'b', option: 0, points: 0 }];
+  return { ...landing(0), public: { ...rest, kind: 'flag', flag: 'pe', name: 'Peru', options: ['Poland', 'Peru', 'Canada', 'Austria'], answer: 1, picks, time: 7500, deadline: Date.now() + 7500 - age, ...more } };
+};
+
+test('Far Flung uncovers a flag, and says who knew it', async () => {
+  const { cues } = await import(new URL('farflung/tv.js', folder));
+  assert.equal(farFlung.question({ kind: 'flag' }), 'Whose flag is this?');
+  assert.equal(farFlung.question({ kind: 'shape' }), 'Which country is this?');
+  const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
+  assert.deepEqual(heard(naming(0).public), [['good', 700]]);
+  assert.deepEqual(heard(naming(0, { picks: [] }).public), [['play', 700]]);
+  assert.deepEqual([500, 900].map((age) => farFlung.answerOut(naming(age))), [false, true]);
+  const scores = (age) => farFlung.standings(naming(age)).map((e) => [e.id, e.score, e.gain]);
+  assert.deepEqual(scores(1000), [['b', 12, 0], ['c', 9, 0], ['a', 5, 0]]);
+  assert.deepEqual(scores(3000), [['a', 13, 8], ['b', 12, 0], ['c', 9, 0]]);
+  const line = (picks) => farFlung.howItWent(naming(0, { picks })).join('');
+  assert.equal(line([{ id: 'b', points: 4 }, { id: 'a', points: 0 }]), 'Bob got it');
+  assert.equal(line(['a', 'b', 'c'].map((id) => ({ id, points: 9 }))), 'Everyone got it');
+  assert.equal(line([]), 'Nobody got it');
+  // The same examples as in FarFlungTest.kt.
+  assert.deepEqual([30_000, 25_800, 25_700, 4_400, 4_200, 0].map((left) => farFlung.worth(left, 30_000)), [10, 10, 9, 5, 4, 4]);
+  assert.deepEqual([0, 15_000, 30_000].map((age) => Math.round(farFlung.uncovered(age, 30_000) * 100)), [0, 58, 100]);
+  assert.equal(farFlung.worth(30_000 - 25_715, 30_000), 4, "worth the least once it's all there");
+});
+
+test('a covered picture loses its tiles in an order of its own', () => {
+  const order = shuffled(48, 3);
+  assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 48 }, (_, i) => i));
+  assert.deepEqual(order, shuffled(48, 3));
+  assert.notDeepEqual(order, shuffled(48, 4));
+  assert.notDeepEqual(shuffled(48, 0).slice(0, 5), shuffled(48, 31).slice(0, 5));
+  assert.notDeepEqual(order, [...order].sort((a, b) => a - b));
 });
 
 const tuneOf = async (id) => (await import(new URL(`${id}/tune.js`, folder))).default;
@@ -265,7 +303,7 @@ const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
-    ['tonguetied', 'describe'], ['farflung', 'pin'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+    ['tonguetied', 'describe'], ['farflung', 'pin'], ['farflung', 'pick'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);

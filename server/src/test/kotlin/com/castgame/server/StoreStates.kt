@@ -38,6 +38,9 @@ import com.castgame.engine.doubletake.DoubleTakeSession
 import com.castgame.engine.farflung.BundledPlaces
 import com.castgame.engine.farflung.FarFlung
 import com.castgame.engine.farflung.FarFlungState
+import com.castgame.engine.farflung.Flags
+import com.castgame.engine.farflung.Kind
+import com.castgame.engine.farflung.Question
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -429,11 +432,11 @@ private class StoreStates(private val store: File) {
         val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
         val players = listOf("Maya", "Dad", "Gran", "Leo", "Priya").map(table::id)
         val places = BundledPlaces.load()
-        val game = FarFlung(places, WorldMap.load())
+        val game = FarFlung(places, Flags.load(), WorldMap.load())
         val made = Json.decodeFromString(FarFlungState.serializer(), game.create(players, JsonObject(emptyMap()), Random(3), table.now).snapshot())
         val rome = places.values.flatten().first { it.name == "Rome" }
         val scores = players.zip(listOf(28, 31, 19, 22, 14)).toMap()
-        table.start(game, Json.encodeToString(FarFlungState.serializer(), made.copy(targets = made.targets.take(4) + rome + made.targets.drop(5), index = 4, scores = scores)))
+        table.start(game, Json.encodeToString(FarFlungState.serializer(), made.copy(questions = made.questions.take(4) + Question(Kind.PIN, rome) + made.questions.drop(5), index = 4, scores = scores)))
         table.pass(9_000)
         for ((who, lat, lon) in listOf(Triple("Maya", 43.2, 11.6), Triple("Leo", 39.3, 16.4), Triple("Gran", 48.6, 9.5), Triple("Priya", 40.2, -4.0), Triple("Dad", 38.6, 22.4))) {
             table.pass(1_000)
