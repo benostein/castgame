@@ -1,6 +1,6 @@
 // A Double Take card, drawn the same way on phones and on the TV: a round card with pictures scattered
-// over it, each at its own size and turned its own way. A card always looks the same wherever it is,
-// so the one you win is one you've seen.
+// over it, each at its own size and turned its own way. A card looks the same on every phone, and
+// whenever it comes round again.
 
 import { h } from '../../shared/client.js';
 import { addStyle, teamColour } from '../../shared/ui.js';
@@ -17,7 +17,7 @@ export const COLOURS = {
 };
 export const INK = '#17181c';
 
-export const nameOf = (picture) => PICTURES[picture][0];
+const nameOf = (picture) => PICTURES[picture][0];
 
 /** "15 cards left", for the clock's note on the TV and people who are only watching. */
 export function cardsLeft({ left, phase }) {
@@ -150,11 +150,11 @@ export function createCard(pictures, { onTap } = {}) {
 // Two cards with a rocket on both.
 const DEMO = [[7, 24, 0, 40, 33, 20], [16, 52, 36, 7, 30, 11]];
 
-/** How it's played: a card on the TV, one on a phone, and the picture on both. */
+/** How it's played: a card on the TV, one on the phones, and the picture on both. */
 export function createDemo() {
   const [tv, phone] = DEMO.map((pictures) => createCard(pictures));
   for (const card of [tv, phone]) card.ring(7);
   return h('div.dt-demo',
     h('div', tv.el, h('p', 'On the TV')),
-    h('div', phone.el, h('p', 'On your phone')));
+    h('div', phone.el, h('p', "On everyone's phone")));
 }
