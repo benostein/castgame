@@ -182,7 +182,7 @@ class TongueTiedTest {
     fun aGuessOnTheBuzzerCounts() {
         val s = start()
         s.ok("ann", "start")
-        val end = 60_000L
+        val end = 90_000L
         assertEquals(end + TongueTied.GRACE_MS, s.nextDeadline())
         s.onDeadline(end)
         assertEquals("describe", s.text("phase"))
@@ -197,7 +197,7 @@ class TongueTiedTest {
         val s = start()
         s.ok("ann", "start")
         val word = s.state.card!!.word
-        s.onDeadline(61_000)
+        s.onDeadline(91_000)
         assertEquals(word, s.state.last!!.played.single().card.word)
         assertEquals(listOf(Outcome.UNSOLVED), s.outcomes())
     }
@@ -206,11 +206,11 @@ class TongueTiedTest {
     fun aTurnStaysUpUntilTheNextPersonStarts() {
         val s = start()
         s.ok("ann", "start")
-        s.onDeadline(61_000)
+        s.onDeadline(91_000)
         assertEquals(listOf("ready", "bob"), listOf(s.text("phase"), s.waitingOn))
         assertNull("for as long as they like", s.nextDeadline())
         assertEquals("ann", s.pub().getValue("last").jsonObject.getValue("describer").jsonPrimitive.content)
-        s.skip(61_000)
+        s.skip(91_000)
         assertEquals("cy", s.waitingOn)
         assertEquals("still there after a skip", "ann", s.state.last!!.describer)
         s.ok("cy", "start")
@@ -222,12 +222,12 @@ class TongueTiedTest {
         val s = start()
         repeat(3) { s.skip(0) }
         s.ok("di", "start")
-        s.onDeadline(61_000)
+        s.onDeadline(91_000)
         assertEquals("recap", s.text("phase"))
         assertNull(s.waitingOn)
-        assertEquals(61_000 + TongueTied.RECAP_MS, s.nextDeadline())
+        assertEquals(91_000 + TongueTied.RECAP_MS, s.nextDeadline())
         val hurried = game.restore(s.snapshot(), Random(1))
-        assertTrue("or when the host does", hurried.skip(62_000) && hurried.isOver)
+        assertTrue("or when the host does", hurried.skip(92_000) && hurried.isOver)
         s.onDeadline(s.nextDeadline()!!)
         assertTrue(s.isOver)
     }

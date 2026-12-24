@@ -78,8 +78,9 @@ class Mistitled(private val prompts: List<Prompt>, private val seen: Seen = Seen
         /** How many times everyone draws. */
         val LAPS = GameOption("laps", "Drawings each", 1, 1 to "1", 2 to "2")
 
-        internal const val TITLE_MS = 45_000L
-        internal const val VOTE_MS = 25_000L
+        /** Each ends sooner if everyone's done. There can be eight titles to read before picking one. */
+        internal const val TITLE_MS = 60_000L
+        internal const val VOTE_MS = 45_000L
 
         /** Answers still count for this long after zero: phones send whatever's in the box then. */
         internal const val GRACE_MS = 1_000L

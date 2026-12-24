@@ -72,7 +72,7 @@ class HighFive : GameDefinition {
         const val ROLLS = 3
 
         /** What's left after a roll, at least: long enough to see how the dice landed and pick a box. */
-        const val AFTER_ROLL_MS = 5_000L
+        const val AFTER_ROLL_MS = 12_000L
     }
 }
 
