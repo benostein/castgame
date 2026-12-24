@@ -1,0 +1,255 @@
+# Whose flags Far Flung shows, by how well known they are: the country, as the map has it, and its code, which is the
+# flag's file in web/games/farflung/flags. tools/build_flags.py copies them there, so run it again after adding one.
+#
+# Each line of [alike] is flags people could mix up, which is where the wrong answers come from first. The ones in a
+# line of [same] can't be told apart at all, so they're never both an answer.
+
+[easy]
+Argentina | ar
+Australia | au
+Austria | at
+Belgium | be
+Brazil | br
+Canada | ca
+China | cn
+Denmark | dk
+Egypt | eg
+England | gb-eng
+Finland | fi
+France | fr
+Germany | de
+Greece | gr
+India | in
+Ireland | ie
+Israel | il
+Italy | it
+Jamaica | jm
+Japan | jp
+Mexico | mx
+Netherlands | nl
+New Zealand | nz
+Norway | no
+Poland | pl
+Portugal | pt
+Russia | ru
+Scotland | gb-sct
+South Africa | za
+South Korea | kr
+Spain | es
+Sweden | se
+Switzerland | ch
+Turkey | tr
+Ukraine | ua
+United Kingdom | gb
+United States | us
+Wales | gb-wls
+
+[medium]
+Afghanistan | af
+Albania | al
+Algeria | dz
+Bahamas | bs
+Bangladesh | bd
+Barbados | bb
+Bolivia | bo
+Bulgaria | bg
+Cambodia | kh
+Chile | cl
+Colombia | co
+Costa Rica | cr
+Croatia | hr
+Cuba | cu
+Cyprus | cy
+Czechia | cz
+Ecuador | ec
+Estonia | ee
+Ethiopia | et
+Fiji | fj
+Georgia | ge
+Ghana | gh
+Hungary | hu
+Iceland | is
+Indonesia | id
+Iran | ir
+Iraq | iq
+Jordan | jo
+Kazakhstan | kz
+Kenya | ke
+Latvia | lv
+Lebanon | lb
+Libya | ly
+Lithuania | lt
+Luxembourg | lu
+Malaysia | my
+Malta | mt
+Monaco | mc
+Mongolia | mn
+Morocco | ma
+Nepal | np
+Nigeria | ng
+North Korea | kp
+Pakistan | pk
+Palestine | ps
+Panama | pa
+Paraguay | py
+Peru | pe
+Philippines | ph
+Qatar | qa
+Romania | ro
+Saudi Arabia | sa
+Serbia | rs
+Singapore | sg
+Slovakia | sk
+Slovenia | si
+Somalia | so
+Sri Lanka | lk
+Syria | sy
+Taiwan | tw
+Thailand | th
+Trinidad and Tobago | tt
+Tunisia | tn
+United Arab Emirates | ae
+Uruguay | uy
+Vatican City | va
+Venezuela | ve
+Vietnam | vn
+
+[hard]
+Andorra | ad
+Angola | ao
+Antigua and Barbuda | ag
+Armenia | am
+Azerbaijan | az
+Bahrain | bh
+Belarus | by
+Belize | bz
+Benin | bj
+Bhutan | bt
+Bosnia and Herzegovina | ba
+Botswana | bw
+Brunei | bn
+Burkina Faso | bf
+Burundi | bi
+Cameroon | cm
+Cape Verde | cv
+Central African Republic | cf
+Chad | td
+Comoros | km
+Democratic Republic of the Congo | cd
+Djibouti | dj
+Dominica | dm
+Dominican Republic | do
+El Salvador | sv
+Equatorial Guinea | gq
+Eritrea | er
+Eswatini | sz
+Gabon | ga
+Gambia | gm
+Grenada | gd
+Guatemala | gt
+Guinea | gn
+Guinea-Bissau | gw
+Guyana | gy
+Haiti | ht
+Honduras | hn
+Ivory Coast | ci
+Kiribati | ki
+Kosovo | xk
+Kuwait | kw
+Kyrgyzstan | kg
+Laos | la
+Lesotho | ls
+Liberia | lr
+Liechtenstein | li
+Madagascar | mg
+Malawi | mw
+Maldives | mv
+Mali | ml
+Marshall Islands | mh
+Mauritania | mr
+Mauritius | mu
+Micronesia | fm
+Moldova | md
+Montenegro | me
+Mozambique | mz
+Myanmar | mm
+Namibia | na
+Nauru | nr
+Nicaragua | ni
+Niger | ne
+North Macedonia | mk
+Oman | om
+Palau | pw
+Papua New Guinea | pg
+Republic of the Congo | cg
+Rwanda | rw
+Saint Kitts and Nevis | kn
+Saint Lucia | lc
+Saint Vincent and the Grenadines | vc
+Samoa | ws
+San Marino | sm
+Senegal | sn
+Seychelles | sc
+Sierra Leone | sl
+Solomon Islands | sb
+South Sudan | ss
+Sudan | sd
+Suriname | sr
+São Tomé and Príncipe | st
+Tajikistan | tj
+Tanzania | tz
+Timor-Leste | tl
+Togo | tg
+Tonga | to
+Turkmenistan | tm
+Tuvalu | tv
+Uganda | ug
+Uzbekistan | uz
+Vanuatu | vu
+Yemen | ye
+Zambia | zm
+Zimbabwe | zw
+
+[alike]
+Sweden, Norway, Denmark, Finland, Iceland
+United Kingdom, Australia, New Zealand, Fiji, Tuvalu, England
+England, Scotland, Wales, Ireland, United Kingdom, Switzerland, Georgia
+Ireland, Ivory Coast, Italy, India, Niger, Mexico, Hungary, Bulgaria
+Netherlands, Luxembourg, Croatia, Paraguay, Russia, Slovakia, Slovenia, Serbia, France, Yemen
+France, Italy, Belgium, Romania, Ireland, Peru, Andorra, Moldova, Chad, Guinea, Mali
+Germany, Belgium, Spain, Uganda, Lithuania, Armenia, Egypt
+Poland, Monaco, Indonesia, Austria, Latvia, Malta, Singapore, Bahrain, Qatar, Peru, Japan
+Canada, Switzerland, Austria, Denmark, Turkey, Peru, Lebanon, Georgia, Tonga
+Colombia, Ecuador, Venezuela, Armenia, Mauritius, Romania, Lithuania
+Ghana, Ethiopia, Mali, Senegal, Guinea, Cameroon, Bolivia, Benin, Burkina Faso, Guinea-Bissau, Togo, Lithuania, Republic of the Congo, São Tomé and Príncipe
+Egypt, Iraq, Yemen, Syria, Sudan, Austria, Netherlands
+Jordan, Palestine, Kuwait, Sudan, United Arab Emirates, Libya, South Sudan, Czechia
+Turkey, Tunisia, Algeria, Pakistan, Malaysia, Azerbaijan, Mauritania, Maldives, Libya, Uzbekistan, Turkmenistan, Comoros, Singapore
+Argentina, Honduras, El Salvador, Nicaragua, Guatemala, Uruguay, Greece, Israel, San Marino, Finland
+United States, Liberia, Malaysia, Chile, Cuba, Togo, Panama, Uruguay
+China, Vietnam, Morocco, North Korea, Myanmar, Turkey, North Macedonia, Kyrgyzstan, Montenegro, Albania, Switzerland, Spain
+Japan, Bangladesh, Palau, Laos, Niger, South Korea, Tunisia, Turkey, Poland
+South Korea, Mongolia, Japan, North Korea, Taiwan, China
+Micronesia, Nauru, Marshall Islands, Somalia, Honduras, Kosovo, Bosnia and Herzegovina, Cape Verde, Tuvalu, Israel, Australia
+Bulgaria, Hungary, Iran, Italy, Tajikistan, Oman, Kuwait, Madagascar, Belarus, Lebanon
+Spain, Portugal, Andorra, Vatican City, North Macedonia, Mexico, Wales
+Kenya, Malawi, Uganda, Zimbabwe, Angola, Mozambique, South Sudan, Eswatini, Lesotho, Botswana, Zambia, South Africa
+Tanzania, Namibia, Republic of the Congo, Democratic Republic of the Congo, Trinidad and Tobago, Solomon Islands, Saint Kitts and Nevis, Brunei, Papua New Guinea, Seychelles, Eritrea
+South Africa, Jamaica, Vanuatu, Guyana, Brazil, Mauritius, Zimbabwe, Mozambique
+Jamaica, Barbados, Bahamas, Saint Lucia, Dominica, Saint Vincent and the Grenadines, Grenada, Antigua and Barbuda, Haiti, Belize, Suriname
+Nepal, Bhutan, Sri Lanka, Mongolia, Cambodia, Laos, Myanmar
+Thailand, Costa Rica, North Korea, Cambodia, Netherlands, Russia, Cuba, Gambia
+Estonia, Botswana, Sierra Leone, Gabon, Latvia, Lithuania, Finland, Ukraine
+Ukraine, Kazakhstan, Palau, Sweden, Rwanda, Bahamas, Barbados
+Czechia, Philippines, Slovenia, Sudan, Bahamas, Cuba, Equatorial Guinea, Djibouti, Timor-Leste, Comoros, Mozambique
+Cyprus, Kosovo, Malta, Vatican City, San Marino, Georgia
+Dominican Republic, Costa Rica, Panama, Haiti, Norway, Iceland
+Burundi, Central African Republic, Gambia, Lesotho, Sierra Leone, Nigeria, Jamaica
+Saudi Arabia, Pakistan, Afghanistan, Iran, Brunei, Mauritania, Portugal, Brazil
+Samoa, Taiwan, Tonga, Myanmar, Kiribati, Vanuatu, Papua New Guinea, Chile
+Liechtenstein, Haiti, Andorra, Moldova, Luxembourg, Monaco
+
+[same]
+Indonesia, Monaco
+Romania, Chad
+Netherlands, Luxembourg

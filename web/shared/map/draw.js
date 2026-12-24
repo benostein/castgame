@@ -98,8 +98,50 @@ export function countryBox(name) {
   const [, shapes] = COUNTRIES.find(([called]) => called === name);
   const rings = shapes.map((shape) => shape.flatMap(along));
   const main = rings.reduce((a, b) => (size(b) > size(a) ? b : a));
-  const [xs, ys] = [main.map(([x]) => x), main.map(([, y]) => y)];
+  return boxOf(main);
+}
+
+// A country by itself: how far apart two parts of it can be, compared with how big its main part is, before the
+// further one's left out. So Japan keeps all its islands, and France doesn't have South America on it.
+const APART = 0.4;
+// The two that doesn't suit: one in two halves, and one that everybody knows without Alaska.
+const APART_IN = { Malaysia: 0.8, 'United States': 0.1 };
+const COUNTS = 0.02;   // how big a part has to be, next to the main one, for the picture to make room for it
+
+const boxOf = (points) => {
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+};
+const gap = (a, b) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+
+/** The outline of a country by itself, as an SVG. `index` is its place in world.js, so its name needn't be known. */
+export function countryOutline(index) {
+  const parts = COUNTRIES[index][1].map((shape) => {
+    const points = shape.flatMap(along);
+    return { shape, box: boxOf(points), size: size(points) };
+  });
+  const main = parts.reduce((a, b) => (b.size > a.size ? b : a));
+  const near = (APART_IN[COUNTRIES[index][0]] || APART) * Math.max(main.box.right - main.box.left, main.box.bottom - main.box.top);
+  const big = parts.filter((part) => part.size >= main.size * COUNTS);
+  const kept = [main];
+  // From one island to the next.
+  for (const part of kept) kept.push(...big.filter((other) => !kept.includes(other) && gap(part.box, other.box) <= near));
+  const all = boxOf(kept.flatMap(({ box }) => [[box.left, box.top], [box.right, box.bottom]]));
+
+  // The same curves as on the map, written down instead of drawn.
+  const steps = [];
+  const at = (letter) => (...numbers) => steps.push(letter + numbers.map((n) => n.toFixed(1)).join(' '));
+  const path = { moveTo: at('M'), lineTo: at('L'), quadraticCurveTo: at('Q'), closePath: at('Z') };
+  for (const part of parts) if (gap(part.box, all) === 0) addShape(path, part.shape);
+
+  const el = (name, attrs) => {
+    const made = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [key, value] of Object.entries(attrs)) made.setAttribute(key, value);
+    return made;
+  };
+  const svg = el('svg', { class: 'country-outline', viewBox: `${all.left} ${all.top} ${all.right - all.left} ${all.bottom - all.top}`, 'aria-hidden': 'true' });
+  svg.append(el('path', { d: steps.join('') }));
+  return svg;
 }
 
 /** A country to light up, and an outline that's only as fine as light that reaches `far` needs, as that's a very thick line. */

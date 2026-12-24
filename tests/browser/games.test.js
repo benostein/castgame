@@ -10,6 +10,7 @@ import { describe, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { addTo, meldOf, rankOf, suitOf } from '../../web/games/rummy/melds.js';
 import { countryBox } from '../../web/shared/map/draw.js';
+import { COUNTRIES } from '../../web/shared/map/world.js';
 import { placeAt } from '../../web/shared/map/projection.js';
 import { openRoom } from './room.js';
 
@@ -33,6 +34,10 @@ const worst = (hand) => {
 const farFlungSpots = new Map(readFileSync(new URL('farflung/places.txt', resources)).toString().split('\n')
   .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
   .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
+
+/** Whose flag each code is. */
+const farFlungFlags = new Map(readFileSync(new URL('farflung/flags.txt', resources)).toString().split('\n')
+  .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 2).map(([name, code]) => [code, name]));
 
 /** Each in a room and a server of its own, a few at once. */
 const tests = {
@@ -964,7 +969,7 @@ const tests = {
     const { phones, now, tv, page } = room;
     const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
     const pinned = (name) => room.secret(name).pin;
-    await room.pick('farflung', { count: 10, time: 45 });
+    await room.pick('farflung', { rounds: 'pin', count: 10, time: 45 });
     await room.start();
     await tv.locator('.ff-tv-place').waitFor();
     await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
@@ -1033,6 +1038,74 @@ const tests = {
     await room.sleep(1000);
     assert.equal(await tv.locator('.map-pin').count(), 0);
     await room.shot('farflung-next');
+    await endGame(room, 'farflung', / wins$/);
+  },
+
+  async 'flags and shapes in Far Flung'(room) {
+    const { phones, now, tv } = room;
+    const everyone = Object.keys(phones);
+    /** Everyone puts a pin somewhere, to get to the next one that isn't the map. */
+    const past = async (index) => {
+      await room.until(() => now().public.index === index && now().public.phase === 'pin', `place ${index + 1}`);
+      for (const [i, name] of everyone.entries()) await room.act(name, { type: 'lock', n: index, at: [i * 20, 10] });
+      await room.sleep(1100);
+      await room.skip();
+      await room.until(() => now().public.index === index + 1, 'the next one');
+    };
+    await room.pick('farflung', { rounds: 'mix', count: 5, time: 20 });
+    await room.start();
+    for (const [index, kind] of [[1, 'flag'], [3, 'shape']]) {
+      await past(index - 1);
+      const p = now().public;
+      assert.deepEqual([p.kind, p.phase, p.name, p.country, p.answer], [kind, 'pick', undefined, undefined, undefined]);
+      const right = kind === 'flag' ? farFlungFlags.get(p.flag) : COUNTRIES[p.shape][0];
+      const wrong = p.options.find((name) => name !== right);
+      assert.ok(p.options.includes(right), `${right} is one of ${p.options}`);
+      const names = (who) => phones[who].locator('.choice button');
+      const pick = (who, name) => phones[who].locator('.choice').getByRole('button', { name, exact: true });
+      await pick('Gus', right).waitFor();
+      assert.deepEqual(await names('Gus').allTextContents(), p.options);
+      if (kind === 'flag') {
+        // The longest there is fits, on whichever phone.
+        const cut = await names('Host').evaluateAll((all) => all.some((button) => {
+          const was = button.firstChild.textContent;
+          button.firstChild.textContent = 'Saint Vincent and the Grenadines';
+          const over = button.scrollHeight > button.clientHeight || button.scrollWidth > button.clientWidth;
+          button.firstChild.textContent = was;
+          return over;
+        }));
+        assert.equal(cut, false, 'a long name is cut off');
+      }
+      const off = () => tv.locator('.ff-tv-picture .cover.off').count();
+      await room.until(async () => (await off()) >= 6, 'some of it to be uncovered');
+      await room.shot(`farflung-${kind}-ask`);
+      await pick('Gus', right).click();
+      await phones.Gus.locator('.choice .mine').waitFor();
+      assert.equal(await names('Gus').and(phones.Gus.locator(':enabled')).count(), 0, 'one go');
+      await pick('Gwen', wrong).click();
+      await tv.locator('.tv-score.got', { hasText: 'Gwen' }).waitFor();
+      const before = await off();
+      await room.until(async () => (await off()) >= before + 12, 'more of it');
+      await room.shot(`farflung-${kind}-picked`);
+      assert.ok(await tv.getByText(/^Worth [4-9] points$/).isVisible());
+      await pick('Host', wrong).click();
+      await room.until(() => now().public.phase === 'reveal', 'the answer');
+      await phones.Gwen.locator('.choice .right', { hasText: right }).waitFor();
+      await phones.Gwen.locator('.choice .wrong', { hasText: wrong }).waitFor();
+      assert.equal(await tv.locator('.ff-tv-picture .cover:not(.off)').count(), 0);
+      await tv.getByText('Gus got it').waitFor();
+      await phones.Gus.getByText(/^\+([5-9]|10)$/).waitFor();
+      await phones.Gwen.getByText('+0').waitFor();
+      await room.sleep(700);
+      await room.shot(`farflung-${kind}-answer`);
+      if (kind === 'shape') assert.ok(await tv.locator('.map-wall.close').count(), 'moved in on it');
+      await room.skip();
+      await room.until(() => now().public.index === index + 1, 'the next one');
+    }
+    // Back to the map, with nothing left over from last time.
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    await room.sleep(1000);
+    await room.shot('farflung-back-to-the-map');
     await endGame(room, 'farflung', / wins$/);
   },
 

@@ -3,6 +3,7 @@ package com.castgame.engine.farflung
 import com.castgame.engine.map.Projection
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.words.Levels
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +48,18 @@ class PlacesTest {
             "${country.name}: ${size.toInt()} square km".takeIf { size < 35_000 }
         }
         assertEquals("These need a spot instead", emptyList<String>(), small)
+    }
+
+    @Test
+    fun `flags are for countries by the names on the map, and the pages have them all`() {
+        val flags = Flags.load()
+        assertEquals(setOf(Levels.EASY, "medium", Levels.HARD), flags.levels.keys)
+        // Tuvalu's too small for the map.
+        assertEquals(Questions.NATIONS + "Tuvalu", flags.codes.keys.filter { world[it] == null }.toSet())
+        assertEquals("nobody twice", flags.levels.values.sumOf { it.size }, flags.codes.size)
+        assertEquals(emptyList<String>(), (flags.alike + flags.same).flatten().filter { it !in flags.codes })
+        val files = File(System.getProperty("castgame.root"), "web/games/farflung/flags").listFiles()!!.filter { it.extension == "svg" }
+        assertEquals("Run tools/build_flags.py again", flags.codes.values.toSet(), files.map { it.nameWithoutExtension }.toSet())
     }
 
     @Test

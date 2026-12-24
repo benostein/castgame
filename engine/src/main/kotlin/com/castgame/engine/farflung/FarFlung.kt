@@ -34,18 +34,27 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /**
- * Far Flung: everyone gets the same place to find on a map with no names on it, and drops a pin where they think
- * it is. The nearer, the more it scores, with a bit extra for whoever's closest, so somebody always gets something.
+ * Far Flung: how well everyone knows the world, in three kinds of round.
  *
+ * In most of them everyone gets the same place to find on a map with no names on it, and drops a pin where they think
+ * it is. The nearer, the more it scores, with a bit extra for whoever's closest, so somebody always gets something.
  * It's a spot, like a city, or a whole country, when anywhere in it is right. How near counts goes by circles
  * on the map (or, round a country, how far from its edge), as those are what light up on the screens.
+ *
+ * In the others a flag or the shape of a country is uncovered bit by bit on the TV, and everyone has the same four
+ * names to pick from. They get one go, and the sooner they're right the more it scores.
  */
-class FarFlung(private val places: Map<String, List<Target>>, private val world: WorldMap, private val seen: Seen = Seen()) : GameDefinition {
+class FarFlung(
+    private val places: Map<String, List<Target>>,
+    private val flags: Flags,
+    private val world: WorldMap,
+    private val seen: Seen = Seen(),
+) : GameDefinition {
     override val id = "farflung"
     override val name = "Far Flung"
-    override val blurb = "Drop a pin where you think it is."
+    override val blurb = "Find it on the map, or name it from its flag."
     override val players = 2..8
-    override val options = listOf(PLACES, TIME, COUNT)
+    override val options = listOf(ROUNDS, LEVEL, TIME, COUNT)
 
     override fun prepare() = world.prepare()
 
@@ -57,36 +66,27 @@ class FarFlung(private val places: Map<String, List<Target>>, private val world:
         sides: List<List<PlayerId>>,
     ): GameSession {
         require(players.size in this.players) { "Far Flung needs ${this.players.first} to ${this.players.last} players" }
-        val level = PLACES.of(options)
-        val pool = if (level == Levels.MIXED) places.values.flatten() else places.getValue(level)
+        val level = LEVEL.of(options)
         val state = FarFlungState(
             order = players,
-            targets = pick(pool, COUNT.of(options), rng),
-            pinMs = TIME.of(options) * 1000L,
+            questions = Questions(places, flags, world, seen, level, rng).pick(ROUNDS.of(options), COUNT.of(options)),
+            askMs = TIME.of(options) * 1000L,
             borders = level != Levels.HARD,
             scores = players.associateWith { 0 },
         )
         return FarFlungSession(state, world).apply { ask(0, now) }
     }
 
-    /** Never the same country twice, as having just seen where France is makes Paris easy. */
-    private fun pick(pool: List<Target>, count: Int, rng: Random): List<Target> {
-        val asked = mutableSetOf<String>()
-        return List(count) { i ->
-            val left = pool.filter { target -> target.countries.none { it in asked } }
-            check(left.isNotEmpty()) { "Only $i places in different countries" }
-            seen.next(left, rng) { it.name }.also { asked += it.countries }
-        }
-    }
-
     override fun restore(snapshot: String, rng: Random): GameSession =
         FarFlungSession(Json.decodeFromString(FarFlungState.serializer(), snapshot), world)
 
     companion object {
-        /** Hard ones also lose the borders. */
-        val PLACES = GameOption("places", "Places", Levels.MIXED, Levels.EASY to "Easy", Levels.MIXED to "Mixed", Levels.HARD to "Hard")
+        val ROUNDS = GameOption("rounds", "Rounds", Questions.MIX, Questions.MIX to "Mix", "pin" to "Map", "flag" to "Flags", "shape" to "Shapes")
 
-        val TIME = GameOption("time", "Time to find it", 30, 20 to "20s", 30 to "30s", 45 to "45s")
+        /** On hard the map loses its borders as well. */
+        val LEVEL = GameOption("level", "Difficulty", Levels.MIXED, Levels.EASY to "Easy", Levels.MIXED to "Mixed", Levels.HARD to "Hard")
+
+        val TIME = GameOption("time", "Time for each", 30, 20 to "20s", 30 to "30s", 45 to "45s")
 
         val COUNT = GameOption("count", "How many", 10, 5 to "5", 10 to "10", 15 to "15")
 
@@ -101,30 +101,52 @@ class FarFlung(private val places: Map<String, List<Target>>, private val world:
         /** As good as in a country. It's about what a finger covers, and coasts are drawn smoother than they are. */
         internal const val ON_THE_EDGE_KM = 40
 
+        /** What naming a flag or a shape is worth: this at first, then one less at a time, down to [LEAST] by the end. */
+        internal const val MOST = 10
+        internal const val LEAST = 4
+
+        /** The pages say the same (worth in common.js). */
+        internal fun worth(left: Long, all: Long): Int = (LEAST + left * (MOST - LEAST + 1) / all).toInt().coerceIn(LEAST, MOST)
+
         /** The pins land on the TV, then the place itself, then the points: see common.js. */
         internal const val REVEAL_MS = 11_000L
+
+        /** There's less to show for a flag or a shape. */
+        internal const val NAMED_MS = 7_500L
     }
 }
 
 @Serializable
-enum class Phase { PIN, REVEAL, OVER }
+enum class Phase {
+    PIN,
+    /** Naming a flag or a shape. */
+    PICK,
+    REVEAL,
+    OVER,
+}
 
 @Serializable
 data class FarFlungState(
     val order: List<PlayerId>,
-    val targets: List<Target>,
-    val pinMs: Long,
+    val questions: List<Question>,
+    val askMs: Long,
     /** Whether the map shows them. */
     val borders: Boolean,
     val scores: Map<PlayerId, Int>,
     val phase: Phase = Phase.PIN,
-    /** Which place it is, counting from 0. */
+    /** Which question it is, counting from 0. */
     val index: Int = 0,
     val pins: Map<PlayerId, Place> = emptyMap(),
-    /** Who has locked theirs in. */
+    /** What people went for, in a round with names to pick from. */
+    val picks: Map<PlayerId, Pick> = emptyMap(),
+    /** Who has locked their pin in, or picked a name. */
     val ready: Set<PlayerId> = emptySet(),
     val clock: Clock = Clock(),
 )
+
+/** Which name somebody went for, and what that was worth, right or not, when they did. */
+@Serializable
+data class Pick(val option: Int, val worth: Int)
 
 /** How somebody's pin did. */
 internal data class Landed(
@@ -140,12 +162,14 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
     var state: FarFlungState = state
         private set
 
-    private val target: Target get() = state.targets[state.index]
+    private val question: Question get() = state.questions[state.index]
+    private val target: Target get() = question.target
+    private val asking: Boolean get() = state.phase == Phase.PIN || state.phase == Phase.PICK
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
     private val outstanding: List<PlayerId>
-        get() = if (state.phase == Phase.PIN) state.order - state.ready else emptyList()
+        get() = if (asking) state.order - state.ready else emptyList()
 
     /** Only once it's down to one person. Until then it isn't any one person's doing. */
     override val waitingOn: PlayerId? get() = outstanding.singleOrNull()
@@ -157,8 +181,8 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
 
     private val phaseMs: Long
         get() = when (state.phase) {
-            Phase.PIN -> state.pinMs
-            Phase.REVEAL -> FarFlung.REVEAL_MS
+            Phase.PIN, Phase.PICK -> state.askMs
+            Phase.REVEAL -> if (question.kind == Kind.PIN) FarFlung.REVEAL_MS else FarFlung.NAMED_MS
             Phase.OVER -> 0L
         }
 
@@ -180,8 +204,8 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
     }
 
     private fun moveOn(now: Long) = when (state.phase) {
-        Phase.PIN -> reveal(now)
-        Phase.REVEAL -> if (state.index + 1 < state.targets.size) ask(state.index + 1, now) else finish(now)
+        Phase.PIN, Phase.PICK -> reveal(now)
+        Phase.REVEAL -> if (state.index + 1 < state.questions.size) ask(state.index + 1, now) else finish(now)
         Phase.OVER -> Unit
     }
 
@@ -192,21 +216,39 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
     override fun snapshot(): String = Json.encodeToString(FarFlungState.serializer(), state)
 
     internal fun ask(index: Int, now: Long) {
-        state = state.copy(phase = Phase.PIN, index = index, pins = emptyMap(), ready = emptySet(), clock = Clock.start(now, state.pinMs))
+        state = state.copy(
+            phase = if (state.questions[index].kind == Kind.PIN) Phase.PIN else Phase.PICK,
+            index = index,
+            pins = emptyMap(),
+            picks = emptyMap(),
+            ready = emptySet(),
+            clock = Clock.start(now, state.askMs),
+        )
     }
 
     override fun handle(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (player !in state.scores) return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("The game is over")
         val type = action.string("type")
-        if (type != "pin" && type != "lock") return ActionResult.Rejected(GARBLED)
-        // `n` is which place it's for, in case that one has just gone.
+        if (type != "pin" && type != "lock" && type != "pick") return ActionResult.Rejected(GARBLED)
+        // `n` is which question it's for, in case that one has just gone.
         val n = action.int("n") ?: return ActionResult.Rejected(GARBLED)
-        if (n != state.index || state.phase != Phase.PIN) return ActionResult.Rejected("Time's up")
+        if (n != state.index || !asking) return ActionResult.Rejected("Time's up")
+        if ((type == "pick") != (state.phase == Phase.PICK)) return ActionResult.Rejected(GARBLED)
+        if (type == "pick") return pick(player, action, now)
         if (player in state.ready) return ActionResult.Rejected("You've locked yours in")
         // Both say where it is, so locking it counts even if the last move never got here.
         val at = place(action["at"]) ?: return ActionResult.Rejected(GARBLED)
         state = state.copy(pins = state.pins + (player to at), ready = if (type == "lock") state.ready + player else state.ready)
+        if (outstanding.isEmpty()) moveOn(now)
+        return ActionResult.Ok
+    }
+
+    private fun pick(player: PlayerId, action: JsonObject, now: Long): ActionResult {
+        if (player in state.ready) return ActionResult.Rejected("You only get one go")
+        val option = action.int("option")?.takeIf { it in question.options.indices } ?: return ActionResult.Rejected(GARBLED)
+        val pick = Pick(option, FarFlung.worth(state.clock.left(now), state.askMs))
+        state = state.copy(picks = state.picks + (player to pick), ready = state.ready + player)
         if (outstanding.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
@@ -224,13 +266,12 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
 
     /** Wherever the pins have got to counts, locked in or not. */
     private fun reveal(now: Long) {
-        val made = points(landed())
-        state = state.copy(
-            phase = Phase.REVEAL,
-            scores = state.scores.mapValues { (id, score) -> score + (made[id] ?: 0) },
-            clock = Clock.start(now, FarFlung.REVEAL_MS),
-        )
+        val made = if (question.kind == Kind.PIN) points(landed()) else state.picks.mapValues { (_, pick) -> made(pick) }
+        state = state.copy(phase = Phase.REVEAL, scores = state.scores.mapValues { (id, score) -> score + (made[id] ?: 0) })
+        state = state.copy(clock = Clock.start(now, phaseMs))
     }
+
+    private fun made(pick: Pick) = if (pick.option == question.answer) pick.worth else 0
 
     /** How far each light round the place goes on the map. */
     private fun lights(): List<Double> {
@@ -268,15 +309,33 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
         val s = state
         put("phase", s.phase.name.lowercase())
         put("index", s.index)
-        put("rounds", s.targets.size)
+        put("rounds", s.questions.size)
         putClock(s.clock, phaseMs)
         if (!isOver) {
-            put("name", target.name)
+            put("kind", question.kind.name.lowercase())
             put("borders", s.borders)
+            if (question.kind == Kind.PIN) {
+                put("name", target.name)
+            } else {
+                // Not whose it is. The flag goes by its code, and the shape by its place in the map's list.
+                question.flag?.let { put("flag", it) }
+                if (question.kind == Kind.SHAPE) put("shape", world.names.indexOf(country().name))
+                putStrings("options", question.options)
+            }
         }
-        // Who's done, but not where: that would give everyone else somewhere to start.
-        if (s.phase == Phase.PIN) putStrings("ready", s.order.filter { it in s.ready })
-        if (s.phase == Phase.REVEAL) {
+        // Who's done, but not where or what: that would give everyone else somewhere to start.
+        if (asking) putStrings("ready", s.order.filter { it in s.ready })
+        if (s.phase == Phase.REVEAL && question.kind != Kind.PIN) {
+            put("name", target.name)
+            put("answer", question.answer)
+            if (question.kind == Kind.SHAPE) put("country", country().name)
+            putJsonArray("picks") {
+                for (id in s.order) s.picks[id]?.let {
+                    add(buildJsonObject { put("id", id); put("option", it.option); put("points", made(it)) })
+                }
+            }
+        }
+        if (s.phase == Phase.REVEAL && question.kind == Kind.PIN) {
             target.where?.let { put("where", it) }
             val at = target.at
             if (at != null) putPlace("at", at) else put("country", country().name)
@@ -308,6 +367,8 @@ class FarFlungSession internal constructor(state: FarFlungState, private val wor
 
     override fun privateView(player: PlayerId): JsonElement = buildJsonObject {
         // So a phone that's reloaded still has it.
-        if (!isOver) state.pins[player]?.let { putPlace("pin", it) }
+        if (isOver) return@buildJsonObject
+        state.pins[player]?.let { putPlace("pin", it) }
+        state.picks[player]?.let { put("option", it.option) }
     }
 }

@@ -4,7 +4,7 @@ import com.castgame.engine.map.Place
 import com.castgame.engine.words.Levels
 import kotlinx.serialization.Serializable
 
-/** Somewhere to find. */
+/** Somewhere to find, or a country to name. */
 @Serializable
 data class Target(
     /** With "the" if it needs one, as it goes in a question. */
@@ -14,6 +14,9 @@ data class Target(
     /** Null if it's a whole country, and anywhere in it is right. */
     val at: Place? = null,
 ) {
+    /** As it goes on a button. */
+    internal val plain: String get() = name.removePrefix("the ")
+
     /** Which countries this would give away, by name. */
     internal val countries: Set<String> get() = (where ?: name).split(" and ").map { it.removePrefix("the ") }.toSet()
 
