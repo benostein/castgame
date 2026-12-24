@@ -1,7 +1,6 @@
 package com.castgame.engine.words
 
 import com.castgame.engine.GameOption
-import kotlin.random.Random
 
 /** Easy, mixed or hard words, for any game that has a list of its own to pick from. */
 object Levels {
@@ -32,6 +31,3 @@ object Levels {
         return parse(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
     }
 }
-
-/** One that hasn't come up yet. Once they all have, they can come round again. */
-internal fun <T> List<T>.fresh(rng: Random, isUsed: (T) -> Boolean): T = filterNot(isUsed).ifEmpty { this }.random(rng)

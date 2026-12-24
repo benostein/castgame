@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.Seen
 import com.castgame.engine.boolean
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -37,7 +38,7 @@ import kotlinx.serialization.json.putJsonArray
  *
  * Our own game of drawing and bluffing, with our own prompts (see prompts.txt).
  */
-class Mistitled(private val prompts: List<Prompt>) : GameDefinition {
+class Mistitled(private val prompts: List<Prompt>, private val seen: Seen = Seen()) : GameDefinition {
     override val id = "mistitled"
     override val name = "Mistitled"
     override val blurb = "Draw something odd, then make up titles for everyone else's."
@@ -64,11 +65,11 @@ class Mistitled(private val prompts: List<Prompt>) : GameDefinition {
             laps = LAPS.of(options),
             scores = players.associateWith { 0 },
         )
-        return MistitledSession(state, prompts, rng).apply { startLap(0, now) }
+        return MistitledSession(state, prompts, seen, rng).apply { startLap(0, now) }
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =
-        MistitledSession(Json.decodeFromString(MistitledState.serializer(), snapshot), prompts, rng)
+        MistitledSession(Json.decodeFromString(MistitledState.serializer(), snapshot), prompts, seen, rng)
 
     companion object {
         /** Seconds to draw. */
@@ -140,14 +141,13 @@ data class MistitledState(
     val favourite: Int? = null,
     /** What this drawing brought each person. They're in [scores] already. */
     val gains: Map<PlayerId, Int> = emptyMap(),
-    /** Prompts dealt so far this game, so none comes up twice. */
-    val used: Set<String> = emptySet(),
     val clock: Clock = Clock(),
 )
 
 class MistitledSession internal constructor(
     state: MistitledState,
     private val prompts: List<Prompt>,
+    private val seen: Seen,
     private val rng: Random,
 ) : GameSession {
 
@@ -318,8 +318,7 @@ class MistitledSession internal constructor(
 
     internal fun startLap(lap: Int, now: Long) {
         if (lap >= state.laps) return finish(now)
-        val fresh = prompts.filter { it.text !in state.used }.ifEmpty { prompts }.shuffled(rng)
-        val dealt = state.order.zip(fresh).toMap()
+        val dealt = state.order.zip(seen.next(prompts, state.order.size, rng) { it.text }).toMap()
         state = state.copy(
             lap = lap,
             phase = Phase.DRAW,
@@ -329,7 +328,6 @@ class MistitledSession internal constructor(
             at = 0,
             ballot = null,
             gains = emptyMap(),
-            used = state.used + dealt.values.map { it.text },
         )
         startClock(now)
     }

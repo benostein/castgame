@@ -8,6 +8,7 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Rota
+import com.castgame.engine.Seen
 import com.castgame.engine.TeamOption
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -20,7 +21,6 @@ import com.castgame.engine.typed
 import com.castgame.engine.words.Guesses
 import com.castgame.engine.words.Levels
 import com.castgame.engine.words.Match
-import com.castgame.engine.words.fresh
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
@@ -43,7 +43,7 @@ import kotlinx.serialization.json.putJsonArray
  * Guesses are typed on phones and checked here, or, with the "aloud" option, shouted in the room
  * and the drawer taps whoever got it first.
  */
-class SketchIt(private val words: SketchWords) : GameDefinition {
+class SketchIt(private val words: SketchWords, private val seen: Seen = Seen()) : GameDefinition {
     override val id = "sketchit"
     override val name = "Sketch It"
     override val blurb = "Draw on your phone while everyone else guesses."
@@ -69,11 +69,11 @@ class SketchIt(private val words: SketchWords) : GameDefinition {
             scores = players.associateWith { 0 },
             teams = if (sides.any { it.size > 1 }) sides.shuffled(rng) else emptyList(),
         )
-        return SketchItSession(state, words, rng).apply { startTurn(0, now) }
+        return SketchItSession(state, words, seen, rng).apply { startTurn(0, now) }
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =
-        SketchItSession(Json.decodeFromString(SketchState.serializer(), snapshot), words, rng)
+        SketchItSession(Json.decodeFromString(SketchState.serializer(), snapshot), words, seen, rng)
 
     companion object {
         private const val ALOUD = "aloud"
@@ -150,14 +150,13 @@ data class SketchState(
     val drawerPoints: Int = 0,
     /** The host moved on before the drawing was finished. */
     val skipped: Boolean = false,
-    /** Words already offered this game, so none comes up twice. */
-    val used: Set<String> = emptySet(),
     val clock: Clock = Clock(),
 )
 
 class SketchItSession internal constructor(
     state: SketchState,
     private val words: SketchWords,
+    private val seen: Seen,
     private val rng: Random,
 ) : GameSession {
 
@@ -314,12 +313,10 @@ class SketchItSession internal constructor(
 
     internal fun startTurn(turn: Int, now: Long) {
         if (turn >= rota.turns) return finish(now)
-        val offered = offer()
         state = state.copy(
             turn = turn,
             phase = Phase.CHOOSE,
-            offered = offered,
-            used = state.used + offered,
+            offered = offer(),
             word = null,
             hintOrder = emptyList(),
             hints = 0,
@@ -356,7 +353,7 @@ class SketchItSession internal constructor(
         val picked = mutableListOf<String>()
         for (pool in levels) {
             val left = pool.filter { it !in picked }
-            if (left.isNotEmpty()) picked += left.fresh(rng) { it in state.used }
+            if (left.isNotEmpty()) picked += seen.next(left, rng) { it }
         }
         return picked
     }

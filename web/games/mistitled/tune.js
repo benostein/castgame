@@ -75,6 +75,8 @@ const parts = {
  * They're all within a hair of the same speed.
  */
 const ORDERS = [
+  // The vote in apps from before it was longer: this page can be newer than the app.
+  [25, ['peek', 'freeze', 'footsteps', 'run']],
   [45, ['hush', 'tiptoe', 'peek', 'freeze', 'footsteps', 'run']],
   [60, ['hush', 'tiptoe', 'corner', 'peek', 'footsteps', 'run']],
   [90, ['hush', 'tiptoe', 'corner', 'peek', 'tiptoe', 'hush', 'peek', 'footsteps', 'run']],

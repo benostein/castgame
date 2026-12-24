@@ -8,6 +8,7 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Rota
+import com.castgame.engine.Seen
 import com.castgame.engine.TeamOption
 import com.castgame.engine.boolean
 import com.castgame.engine.int
@@ -39,7 +40,7 @@ import kotlinx.serialization.json.putJsonArray
  * clue giver's team. When it's everyone for themselves they each have their own, and nobody sees where
  * the others have put it.
  */
-class Harmony(private val lines: List<Line>) : GameDefinition {
+class Harmony(private val lines: List<Line>, private val seen: Seen = Seen()) : GameDefinition {
     init {
         require(lines.size >= 2) { "Not enough lines to swap one for another" }
     }
@@ -79,9 +80,9 @@ class Harmony(private val lines: List<Line>) : GameDefinition {
 
     /** A line for each clue and one to swap it for. None comes up twice, unless there aren't enough. */
     private fun deal(count: Int, rng: Random): List<Card> {
-        val shuffled = lines.shuffled(rng)
+        val dealt = seen.next(lines, count * 2, rng) { "${it.top} | ${it.bottom}" }
         return List(count) { i ->
-            val (line, spare) = List(2) { shuffled[(i * 2 + it) % shuffled.size] }
+            val (line, spare) = List(2) { dealt[(i * 2 + it) % dealt.size] }
             // Always on one of the dial's marks, so the zones either side of it are the same.
             val spots = (EDGE..LENGTH - EDGE step MARK).toList()
             val spot = spots.random(rng)

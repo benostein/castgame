@@ -246,8 +246,8 @@ test('music plays while people are playing, and stops with the clock if there is
 
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
   for (const [id, lengths] of [
-    ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [60, 90, 120]],
-    ['mistitled', [45, 60, 90, 120]],
+    ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
+    ['mistitled', [25, 45, 60, 90, 120]],
   ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {
