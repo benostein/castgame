@@ -90,7 +90,7 @@ class SameOnThePagesTest {
         val zones = Harmony.ZONES.joinToString { (reach, points) -> "[$reach, $points]" }
         assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())
         val points = constant("games/harmony/common.js", "POINTS_MS")
-        assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
+        assertTrue("It stops before the points are out", points < Harmony.REVEAL_MS)
     }
 
     @Test

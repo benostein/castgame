@@ -5,8 +5,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.put
 
 /**
- * The clock on whatever part of a game is timed: running, stopped part-way while everyone's away, or
- * not there at all. It's a value, so it's kept in a game's state and saved with it.
+ * The clock on whatever part of a game is timed: running, stopped part-way, or not there at all. It's a value, so it's kept in a game's state and saved with it.
  */
 @Serializable
 data class Clock(
@@ -21,10 +20,11 @@ data class Clock(
 
     /**
      * Stopped or started again, for a stretch that lasts [phaseMs] in all. A game picked up long after
-     * its deadline still has a moment left, so people can get their phones out.
+     * its deadline still has a moment left, so people can get their phones out. If it's [exact] it only
+     * has what it had, as when the host pauses.
      */
-    fun setPaused(paused: Boolean, now: Long, phaseMs: Long): Clock = when {
-        paused && deadline != null -> Clock(remaining = (deadline - now).coerceAtLeast(minOf(MIN_RESUME_MS, phaseMs)))
+    fun setPaused(paused: Boolean, now: Long, phaseMs: Long, exact: Boolean = false): Clock = when {
+        paused && deadline != null -> Clock(remaining = (deadline - now).coerceAtLeast(if (exact) 0L else minOf(MIN_RESUME_MS, phaseMs)))
         !paused && remaining != null -> Clock(deadline = now + remaining)
         else -> this
     }
@@ -49,9 +49,10 @@ data class Clock(
     }
 }
 
-/** What the pages need to draw a clock: how long this lasts in all, when it runs out, and whether it's stopped. */
+/** What the pages need to draw a clock: how long this lasts in all, when it runs out, and whether it's stopped and with how long left. */
 internal fun JsonObjectBuilder.putClock(clock: Clock, phaseMs: Long) {
     put("time", phaseMs)
     put("deadline", clock.deadline)
     put("paused", clock.isPaused)
+    if (clock.isPaused) put("left", clock.remaining)
 }

@@ -63,7 +63,7 @@ class SeenTest {
             for ((id, each) in deals) {
                 val before = seen.of(id).keys
                 val session = games.getValue(id).create(PLAYERS, games.getValue(id).defaultOptions, Random(it), 0)
-                if (id == "sketchit") repeat(3) { session.skip(0); session.onDeadline(session.nextDeadline()!!) }
+                if (id == "sketchit") repeat(3) { turn -> repeat(2) { session.skip(5_000L * (turn + 1)) } }
                 val new = seen.of(id).keys - before.toSet()
                 assertEquals(id, each, new.size)
                 came.getValue(id) += new

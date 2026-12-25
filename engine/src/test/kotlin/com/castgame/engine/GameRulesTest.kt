@@ -80,8 +80,17 @@ class GameRulesTest {
                     true
                 }
                 if (!moved) {
-                    now = requireNotNull(room.nextDeadline()) { "${game.name} is stuck: nobody can move and no clock is running" }
-                    assertTrue(room.tick(now))
+                    val due = room.nextDeadline()
+                    if (due != null) {
+                        now = due
+                        assertTrue(room.tick(now))
+                    } else {
+                        // Everyone's looking at a result, for as long as the host likes.
+                        now += 60_000
+                        val about = "${game.name}: nobody can move, no clock is running and the host can't go on"
+                        assertNull(about, room.session!!.waitingOn)
+                        assertNull(about, room.handle(room.players.first { it.isHost }.id, buildJsonObject { put("t", "skip") }, now))
+                    }
                 }
             }
             check(game, room, sent, now)
@@ -138,6 +147,13 @@ class GameRulesTest {
         paused.setPaused(false, now + DAY)
         assertEquals(about, session.nextDeadline() != null, paused.nextDeadline() != null)
         paused.nextDeadline()?.let { assertTrue(about, it > now + DAY) }
+
+        // When the host does it, it carries on from exactly where it was.
+        val held = copy()
+        held.setPaused(true, now, exact = true)
+        held.setPaused(true, now + 1_000, exact = true)
+        held.setPaused(false, now + DAY)
+        assertEquals(about, session.nextDeadline()?.plus(DAY), held.nextDeadline())
 
         // The host can stop it anywhere.
         val stopped = copy()

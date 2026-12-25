@@ -10,8 +10,8 @@ import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  countingDown, createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, moveOnButton, msLeft, nameFor, namesFor,
-  scoreList, twoTap, watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, msLeft, nameFor, namesFor,
+  scoreList, twoTap, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
 
@@ -118,6 +118,7 @@ export function mount(root, api) {
       main.append(under, h('div.mt-foot', done));
       function render() {
         const on = ready();
+        pad.setPaused(pub().paused, priv().page || []);
         pad.setEnabled(!on);
         under.classList.toggle('off', on);
         note.el.hidden = !on;
@@ -243,22 +244,17 @@ export function mount(root, api) {
 
     result() {
       const box = h('div.mt-screen');
-      const next = moveOnButton(api);
+      const p = pub();
+      const next = whatsNext(state, api, p.at + 1 < p.count ? 'Next drawing' : p.lap + 1 < p.laps ? 'Draw again' : 'See who won');
       main.append(box);
-      function tick() {
-        const p = pub();
-        next.textContent = countingDown(state, p.at + 1 < p.count ? 'Next drawing' : p.lap + 1 < p.laps ? 'Draw again' : 'See who won');
-      }
       return {
-        tick,
         update() {
-          tick();
           fill(box,
             h('p.mt-label', 'The real title'),
             h('p.mt-big', pub().titles[pub().real].text),
             howYouDid().map((line) => h('p.mt-hint', line)),
             scoreList(state, standings(state)),
-            hosting() && h('div.mt-foot', next));
+            h('div.mt-foot', next));
         },
       };
     },

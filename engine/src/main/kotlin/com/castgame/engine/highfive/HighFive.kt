@@ -150,8 +150,8 @@ class HighFiveSession internal constructor(state: HighFiveState, private val rng
         cutShort("timeout", now)
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, turnMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, turnMs, exact))
     }
 
     override fun skip(now: Long): Boolean {

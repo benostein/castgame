@@ -137,6 +137,9 @@ class Room(
     /** True while there's a game to come back to: one that's been started and isn't over. */
     val hasUnfinishedGame: Boolean get() = session?.isOver == false
 
+    /** The host has paused the game. Nobody can do anything in it, and its clock is stopped, until they carry on. */
+    private var held = false
+
     /** Goes up with every change, so clients can ignore stale snapshots. */
     var rev: Int = 0
         private set
@@ -195,6 +198,7 @@ class Room(
     fun backToShelf(): Boolean {
         if (gameId == null) return false
         session = null
+        held = false
         gameId = null
         options = JsonObject(emptyMap())
         watching = emptySet()
@@ -295,6 +299,17 @@ class Room(
                 rev++
                 syncPause(now)
             }
+            // Only while a clock's running: with none, the game waits for people anyway.
+            "pause" -> {
+                if (!player.isHost) return "Only the host can do that"
+                val on = msg.boolean("on") ?: return GARBLED
+                val current = session ?: return "There's no game on"
+                // The clock may have run out just before the tap got here. Then there's nothing to stop.
+                if (on == held || (on && current.nextDeadline() == null)) return null
+                held = on
+                rev++
+                syncPause(now)
+            }
             "end" -> {
                 if (!player.isHost) return "Only the host can do that"
                 val current = session?.takeIf { !it.isOver } ?: return "There's no game on"
@@ -302,6 +317,7 @@ class Room(
                 if (!current.hasScores) {
                     backToShelf()
                 } else {
+                    held = false
                     current.finish(now)
                     recordResult()
                     rev++
@@ -310,6 +326,7 @@ class Room(
             "skip" -> {
                 if (!player.isHost) return "Only the host can do that"
                 val current = session ?: return "There's no game on"
+                if (held) return PAUSED
                 // Says who, in case they finish their turn just before the host taps. Without anyone, it's
                 // for the game to say whether there's something to move on from, like everyone reading a result.
                 val target = msg.string("id")
@@ -324,6 +341,7 @@ class Room(
             "act" -> {
                 val current = session ?: return "There's no game on"
                 val action = msg["a"] as? JsonObject ?: return GARBLED
+                if (held) return PAUSED
                 val wasOver = current.isOver
                 when (val result = current.handle(from, action, now)) {
                     is ActionResult.Rejected -> return result.reason
@@ -389,6 +407,7 @@ class Room(
         // For the host's menu: who could be skipped, and whether ending now would leave a result.
         put("waitingOn", session?.waitingOn?.let(::JsonPrimitive) ?: JsonNull)
         put("hasScores", session?.hasScores == true)
+        put("paused", held)
         put("last", lastGame?.let { last ->
             // Someone may have left since.
             val winners = last.winners.filter { id -> players.any { it.id == id } }
@@ -456,10 +475,10 @@ class Room(
     private fun nextIn(): List<PlayerId> =
         players.filter { it.connected && it.id in waiting }.take(spaces).map { it.id }
 
-    /** A game only runs its clock while at least one of its players is here. */
+    /** A game only runs its clock while at least one of its players is here, and the host hasn't paused it. */
     private fun syncPause(now: Long) {
         val current = session ?: return
-        current.setPaused(playing.none { it.connected }, now)
+        current.setPaused(held || playing.none { it.connected }, now, exact = held)
     }
 
     private fun remove(player: Player) {
@@ -499,6 +518,7 @@ class Room(
             remembered = remembered,
             secondTeam = secondTeam,
             lastCompany = lastCompany,
+            held = held,
         ),
     )
 
@@ -522,11 +542,13 @@ class Room(
         val remembered: Map<String, JsonObject> = emptyMap(),
         val secondTeam: Set<PlayerId> = emptySet(),
         val lastCompany: Long = 0,
+        val held: Boolean = false,
     )
 
     companion object {
         const val MAX_PLAYERS = 8
         const val MAX_NAME_LENGTH = 16
+        private const val PAUSED = "The game's paused"
         private const val ID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
 
         /** Bump when the saved shape changes in a way old snapshots can't be read as. */
@@ -574,6 +596,7 @@ class Room(
                 remembered = s.remembered
                 secondTeam = s.secondTeam
                 lastCompany = s.lastCompany
+                held = s.held
                 // Ahead of anything a client saw before the restart.
                 rev = s.rev + 1
                 if (lost) backToShelf()

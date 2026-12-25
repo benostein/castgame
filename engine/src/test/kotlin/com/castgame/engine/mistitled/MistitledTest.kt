@@ -223,7 +223,11 @@ class MistitledTest {
                 s.others.forEach { s.vote(it, s.real).ok() }
                 s.like(s.artist, s.of(s.others.first())).ok()
                 assertEquals(Phase.REVEAL, s.state.phase)
-                s.onDeadline(s.nextDeadline()!!)
+                val shown = s.nextDeadline()!!
+                s.onDeadline(shown)
+                assertNull("it's up until the host goes on", s.nextDeadline())
+                assertEquals(Phase.REVEAL, s.state.phase)
+                assertTrue(s.skip(shown + 60_000))
             }
         }
         assertEquals(8, hung)

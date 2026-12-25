@@ -127,8 +127,8 @@ class Countdown(
         internal const val REVEAL_EACH_MS = 4_000L
         internal const val SETTLE_MS = 1_000L
 
-        /** The next round starts by itself this long after the points go up. The host can go sooner. */
-        internal const val REST_MS = 30_000L
+        /** So nothing the TV has lined up for the very end is called off. After it, the points stay up until the host goes on. */
+        internal const val AFTER_MS = 1_000L
 
         internal const val MIN_WORD = 2
 
@@ -242,8 +242,8 @@ class CountdownSession internal constructor(
             Phase.THINK -> state.thinkMs
             Phase.CHOOSE -> Countdown.CHOOSE_MS
             // The conundrum is over the moment someone gets it: there's nothing to build up to.
-            Phase.REVEAL -> Countdown.REST_MS + if (round == Round.CONUNDRUM) 0L else {
-                Countdown.LEAD_MS + Countdown.REVEAL_EACH_MS * (state.kept.size + state.sums.size) + Countdown.SETTLE_MS
+            Phase.REVEAL -> if (round == Round.CONUNDRUM) 0L else {
+                Countdown.LEAD_MS + Countdown.REVEAL_EACH_MS * (state.kept.size + state.sums.size) + Countdown.SETTLE_MS + Countdown.AFTER_MS
             }
             Phase.OVER -> 0L
         }
@@ -259,20 +259,15 @@ class CountdownSession internal constructor(
             Phase.DEAL -> startThinking(now)
             Phase.THINK -> if (undecided().isEmpty()) reveal(now) else startChoosing(now)
             Phase.CHOOSE -> reveal(now)
-            Phase.REVEAL -> startRound(state.index + 1, now)
+            Phase.REVEAL -> state = state.copy(clock = Clock())
             Phase.OVER -> Unit
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        val clock = when {
-            !paused || state.clock.deadline == null -> state.clock.setPaused(paused, now, phaseMs)
-            // The TV shows everything at once while it's paused, so carry on from there with time to read it.
-            state.phase == Phase.REVEAL -> Clock(remaining = Countdown.REST_MS)
-            state.phase == Phase.DEAL -> Clock(remaining = Countdown.DEALT_MS)
-            else -> state.clock.setPaused(true, now, phaseMs)
-        }
-        state = state.copy(clock = clock)
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        // Nobody needs time to get back into what the TV goes through by itself, and more of it would show some of it again.
+        val watching = state.phase == Phase.DEAL || state.phase == Phase.REVEAL
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact || watching))
     }
 
     /** Picks for someone who's gone quiet, stops waiting for people to choose, or goes on from the answers. */
@@ -473,7 +468,7 @@ class CountdownSession internal constructor(
     }
 
     private fun startClock(now: Long) {
-        state = state.copy(clock = Clock.start(now, phaseMs))
+        state = state.copy(clock = if (phaseMs > 0) Clock.start(now, phaseMs) else Clock())
     }
 
     /** Marks the round. Only the best answer scores, and everyone who has it gets the points. */

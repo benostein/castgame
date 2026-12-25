@@ -107,8 +107,8 @@ class Harmony(private val lines: List<Line>, private val seen: Seen = Seen()) : 
         /** For each clue. It's all one clock, so a quick one leaves longer for the next. */
         internal const val WRITE_MS = 120_000L
 
-        /** The TV shows the guesses, then the spot, then the points: see common.js. */
-        internal const val REVEAL_MS = 12_000L
+        /** The TV shows the guesses, then the spot, then the points: see common.js. They stay up until the host goes on. */
+        internal const val REVEAL_MS = 6_000L
 
         /** How long someone has the shared dial to themselves after they last moved it, if they haven't let go. */
         internal const val HOLD_MS = 1_500L
@@ -249,11 +249,13 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     override fun onDeadline(now: Long) {
         val deadline = state.clock.deadline ?: return
-        if (now >= deadline) moveOn(now)
+        if (now < deadline) return
+        if (state.phase == Phase.REVEAL) state = state.copy(clock = Clock()) else moveOn(now)
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        // Nobody needs time to get back into a reveal, and more of it would show some of it again.
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact || state.phase == Phase.REVEAL))
     }
 
     override fun skip(now: Long): Boolean {
@@ -365,9 +367,11 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
         state = state.copy(phase = Phase.WRITE, clock = Clock.start(now, phaseMs))
     }
 
-    /** The first clue from [turn] on that got written. After the last one, that's the end. */
+    /** The first clue from [turn] on that got written, or null if that was the last. */
+    private fun clueFrom(turn: Int): Int? = (turn until rota.turns).firstOrNull { state.cards[it].clue != null }
+
     private fun playFrom(turn: Int, now: Long) {
-        val next = (turn until rota.turns).firstOrNull { state.cards[it].clue != null } ?: return finish(now)
+        val next = clueFrom(turn) ?: return finish(now)
         state = state.copy(
             phase = Phase.GUESS,
             turn = next,
@@ -417,6 +421,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
             s.holder?.let { put("holder", it); put("heldUntil", s.heldUntil) }
         }
         if (s.phase == Phase.REVEAL) {
+            // A clue nobody wrote is left out, so this can be the last before `turns` says so.
+            put("last", clueFrom(s.turn + 1) == null)
             put("spot", card.spot)
             put("points", s.points)
             if (!shared) putJsonArray("pins") {

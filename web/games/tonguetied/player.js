@@ -5,10 +5,10 @@
 // On the describer's, blue is always for a right answer and sits just under the card, whoever's playing, so
 // it can be found without reading.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, namesFor, playerOf, replay, scoreList, standings, watchingLine,
+  createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, namesFor, playerOf, replay, scoreList, standings, waitingForHost, watchingLine,
 } from '../../shared/ui.js';
 import { loadStyle, mark, tally, whatHappened } from './common.js';
 
@@ -68,7 +68,7 @@ export function mount(root, api) {
     const who = player(p.describer);
     if (p.phase === 'ready' && describing()) bar.say('Your turn to describe', who.colour);
     else if (p.phase === 'describe') bar.say(describing() ? "You're describing" : `${who.name} is describing`, who.colour);
-    else if (p.phase === 'recap') bar.say(p.deadline ? `Final scores in ${secondsLeft(p.deadline, state.clockOffset)}` : '');
+    else if (p.phase === 'recap') bar.say('That was the last turn');
     else bar.say(`Turn ${p.turn + 1} of ${p.turns}`);
     bar.time(state, { timed: p.phase === 'describe' });
   }
@@ -241,10 +241,10 @@ export function mount(root, api) {
       scoreList(state, standings(pub())),
     ]),
 
-    /** After the last turn. It moves on by itself, or when the host's seen enough. */
+    /** After the last turn, until the host's seen enough. */
     recap() {
       const screen = page(lastTurn);
-      if (isHost(state)) main.append(h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores'));
+      main.append(isHost(state) ? h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores') : waitingForHost(state));
       return screen;
     },
 
