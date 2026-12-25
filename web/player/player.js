@@ -25,6 +25,7 @@ let toastTimer = 0;
 let afterwards = 0;      // the timer for a result the TV hasn't got to yet
 let screen = '';         // the screen showing now, so only a change of screen animates
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
+let blocked = false;     // it's been told this browser can't connect, which "Reconnecting" would contradict
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
 const sounds = createSounds();
@@ -36,7 +37,8 @@ const client = connect({
     render();
   },
   onStatus(status) {
-    banner.hidden = status !== 'offline';
+    banner.hidden = status !== 'offline' || blocked;
+    if (status === 'online') blocked = false;
   },
   // A game can show these itself, where they won't cover anything.
   onError(message) {
@@ -45,6 +47,13 @@ const client = connect({
   onRefused: leaveRoom,
   // Same screen, but the client keeps trying: the next state redraws the room.
   onStopped: leaveRoom,
+  // It keeps trying here too, so this goes by itself if it gets through.
+  onBlocked() {
+    if (state) return;
+    blocked = true;
+    banner.hidden = true;
+    showMessage("This browser can't connect to the game. Try opening this page in another one, like Chrome.");
+  },
 });
 
 function leaveRoom(reason) {
@@ -680,7 +689,7 @@ if (!client.hasRoom()) {
   showMessage('Scan the code on the TV to join.');
 } else if (client.hasSeat()) {
   join('');
-} else if (host.inApp) {
+} else if (host.inApp || client.wasJoining()) {
   join(rememberedName());
 } else {
   showJoin();

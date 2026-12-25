@@ -229,6 +229,8 @@ Keep music under the sound effects, except where it's the point, like Countdown'
 
 Old Chromecasts and iPhones run old browsers. No container query units, no `:has`, and don't lean on `inset` or `aspect-ratio` on the TV. The Crosstiles board is sized from JS (`--u` in `board.js`).
 
+Safari on an iPhone can leave a WebSocket connecting for good, with no error, while pages still load. Only a reload clears it, so `client.js` gives up on one after five seconds and reloads the page once, if the host's phone still answers. Nothing on a page may count on a socket opening or failing.
+
 ## Conventions
 
 British spelling in code, comments and UI text. No em dashes. Comments say why, in plain words.
