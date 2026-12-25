@@ -1,8 +1,10 @@
 package com.castgame.engine.map
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -33,6 +35,29 @@ data class Place(val lat: Double, val lon: Double) {
         return 2 * EARTH_KM * asin(sqrt(half.coerceAtMost(1.0)))
     }
 }
+
+/**
+ * The shortest way from one place to another, as points along it on the map, or null if it runs off one side of
+ * the map and in at the other, or goes so far north that it leaves the top. `wayTo` in projection.js draws it.
+ */
+internal fun Place.wayTo(other: Place): List<Point>? {
+    val far = kmTo(other) / EARTH_KM
+    val points = (0..STEPS).map { i ->
+        val part = i / STEPS.toDouble()
+        val (a, b) = sin((1 - part) * far) / sin(far) to sin(part * far) / sin(far)
+        val x = a * cos(lat.rad) * cos(lon.rad) + b * cos(other.lat.rad) * cos(other.lon.rad)
+        val y = a * cos(lat.rad) * sin(lon.rad) + b * cos(other.lat.rad) * sin(other.lon.rad)
+        val z = a * sin(lat.rad) + b * sin(other.lat.rad)
+        Place(atan2(z, hypot(x, y)) * 180 / PI, atan2(y, x) * 180 / PI)
+    }
+    if (points.any { it.lat > FURTHEST_NORTH }) return null
+    return points.map(Projection::onMap).takeIf { way -> way.zipWithNext().all { (p, q) -> abs(p.x - q.x) < Projection.WIDTH / 2 } }
+}
+
+private const val STEPS = 32
+
+/** Any nearer the top and it's off the TV, once there's a line and somebody's name to fit in. */
+private const val FURTHEST_NORTH = 78.0
 
 /** A point on the map the pages draw, from its top left corner. */
 data class Point(val x: Double, val y: Double) {

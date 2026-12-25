@@ -28,6 +28,21 @@ export const onMap = ([lon, lat]) => ({
  */
 export const across = (km, [, lat]) => (km / EARTH / Math.cos(lat * RAD)) * A_RADIAN;
 
+/**
+ * The shortest way over the ground from one place to another, as points on the map. It bends, as the map's flat and
+ * the world isn't. WorldMap.kt has the same, and only asks about ones that don't run off the side.
+ */
+export function wayTo([lonA, latA], [lonB, latB], steps = 64) {
+  const at = (lon, lat) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)];
+  const [a, b] = [at(lonA, latA), at(lonB, latB)];
+  const far = Math.acos(Math.max(-1, Math.min(1, a.reduce((sum, n, i) => sum + n * b[i], 0))));
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const part = i / steps;
+    const [x, y, z] = a.map((n, j) => (n * Math.sin((1 - part) * far) + b[j] * Math.sin(part * far)) / Math.sin(far));
+    return onMap([Math.atan2(y, x) / RAD, Math.atan2(z, Math.hypot(x, y)) / RAD]);
+  });
+}
+
 /** {x, y} on the map -> the place that's there. */
 export const placeAt = ({ x, y }) => [
   ((x / WIDTH) * 360 + WEST + 540) % 360 - 180,

@@ -31,7 +31,7 @@ SOUTH = -57.0
 
 WORN = 30       # how small a bump has to be to go, in square units
 SPECK = 40      # islands smaller than this go too, unless they're all there is of a country
-FAMOUS = [(-109.34, -27.12), (73.41, 3.26)]   # or Far Flung asks where they are: Easter Island and the Maldives
+FAMOUS = [(-109.34, -27.12), (73.41, 3.26)]   # or the quiz asks where they are: Easter Island and the Maldives
 
 LEAVE_OUT = {"Antarctica"}
 

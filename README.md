@@ -20,7 +20,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Rummy** - collect sets and runs, and be the first to get rid of your cards. 2 to 6 players, over 1, 3 or 5 rounds. What's been laid is on the TV and your hand is on your phone. Whoever goes out scores what everyone else is holding. Jokers and a turn timer are optional.
 - **Double Take** - there's a card of pictures on the TV and another on everyone's phone, with exactly one picture on both. 2 to 8 players, on your own or in two teams. The first to spot it takes the card. No reading needed, so small children can play.
 - **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
-- **Far Flung** - find cities, landmarks and whole countries on a map with no names on it, and name others from their flag or their shape. 2 to 8 players. On the map, everyone drops a pin on their phone, then they all land on the TV together, before it moves in on the real place. The nearer you are the more you score, with a bit extra for whoever's closest. A flag or a shape is uncovered bit by bit on the TV, with four names to pick from and one go at it, and the sooner you're right the more it's worth. Easy ones for children, and hard ones that lose the borders.
+- **Quiz Night** - everyone answers at once on their own phone, on geography, music, history or a mix. 2 to 8 players. Drop a pin on a map with no names on it, and the nearer you are the more you score. Name a country from its flag or its shape as it's uncovered bit by bit, or a tune the TV's playing: there are four names to pick from and one go at it, and the sooner you're right the more it's worth. Pick capitals, and say which of two places is nearer to another. Guess what year something happened, and put four things in order. Easy ones for children, and hard ones that lose the borders on the map.
 
 ## In this repo
 
@@ -61,8 +61,8 @@ The pictures in Double Take are from [Phosphor Icons](https://phosphoricons.com)
 
 ## Map
 
-The world map in Far Flung is from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. `tools/build_world.py` builds it, with its coasts worn smooth. Disputed borders go the way the UN has them.
+The world map in Quiz Night is from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain. `tools/build_world.py` builds it, with its coasts worn smooth. Disputed borders go the way the UN has them.
 
 ## Flags
 
-The flags in Far Flung are from [flag-icons](https://github.com/lipis/flag-icons), used under the MIT licence (`web/games/farflung/flags/LICENSE.txt`). `tools/build_flags.py` copies in the ones the game asks about.
+The flags in Quiz Night are from [flag-icons](https://github.com/lipis/flag-icons), used under the MIT licence (`web/games/quiz/flags/LICENSE.txt`). `tools/build_flags.py` copies in the ones the game asks about.

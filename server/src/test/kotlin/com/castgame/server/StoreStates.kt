@@ -27,6 +27,13 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
 import com.castgame.engine.mistitled.Page
+import com.castgame.engine.quiz.BundledPlaces
+import com.castgame.engine.quiz.Capital
+import com.castgame.engine.quiz.Flags
+import com.castgame.engine.quiz.Geography
+import com.castgame.engine.quiz.Pin
+import com.castgame.engine.quiz.Quiz
+import com.castgame.engine.quiz.QuizState
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.rummy.RummyState
@@ -35,12 +42,6 @@ import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.highfive.HighFiveState
 import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.doubletake.DoubleTakeSession
-import com.castgame.engine.farflung.BundledPlaces
-import com.castgame.engine.farflung.FarFlung
-import com.castgame.engine.farflung.FarFlungState
-import com.castgame.engine.farflung.Flags
-import com.castgame.engine.farflung.Kind
-import com.castgame.engine.farflung.Question
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
@@ -114,7 +115,7 @@ private class StoreStates(private val store: File) {
         rummy()
         highFive()
         doubleTake()
-        farFlung()
+        quiz()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -427,22 +428,22 @@ private class StoreStates(private val store: File) {
     }
 
     /** Everyone's pins are down and the light's on, with somebody close, somebody nearly and somebody way off. */
-    private fun farFlung() {
+    private fun quiz() {
         val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
         val players = listOf("Maya", "Dad", "Gran", "Leo", "Priya").map(table::id)
         val places = BundledPlaces.load()
-        val game = FarFlung(places, Flags.load(), WorldMap.load())
-        val made = Json.decodeFromString(FarFlungState.serializer(), game.create(players, JsonObject(emptyMap()), Random(3), table.now).snapshot())
+        val game = WorldMap.load().let { Quiz(listOf(Geography(places, Flags.load(), Capital.load(), it)), it) }
+        val made = Json.decodeFromString(QuizState.serializer(), game.create(players, JsonObject(emptyMap()), Random(3), table.now).snapshot())
         val rome = places.values.flatten().first { it.name == "Rome" }
         val scores = players.zip(listOf(28, 31, 19, 22, 14)).toMap()
-        table.start(game, Json.encodeToString(FarFlungState.serializer(), made.copy(questions = made.questions.take(4) + Question(Kind.PIN, rome) + made.questions.drop(5), index = 4, scores = scores)))
+        table.start(game, Json.encodeToString(QuizState.serializer(), made.copy(questions = made.questions.take(4) + Pin(rome) + made.questions.drop(5), index = 4, scores = scores)))
         table.pass(9_000)
         for ((who, lat, lon) in listOf(Triple("Maya", 43.2, 11.6), Triple("Leo", 39.3, 16.4), Triple("Gran", 48.6, 9.5), Triple("Priya", 40.2, -4.0), Triple("Dad", 38.6, 22.4))) {
             table.pass(1_000)
             table.act(who, buildJsonObject { put("type", "lock"); put("n", 4); putJsonArray("at") { add(JsonPrimitive(lon)); add(JsonPrimitive(lat)) } })
         }
         table.pass(8_000)
-        table.save("farflung")
+        table.save("quiz")
     }
 
     /** A word on the Crosstiles board. */

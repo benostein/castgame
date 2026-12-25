@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { closeUp, leanings } from '../../web/shared/map/wall.js';
-import { across, HEIGHT, onMap, placeAt, WIDTH } from '../../web/shared/map/projection.js';
+import { closeUp, goneAlong, GOING_MS, leanings } from '../../web/shared/map/wall.js';
+import { across, HEIGHT, onMap, placeAt, wayTo, WIDTH } from '../../web/shared/map/projection.js';
 import { COUNTRIES, LINES } from '../../web/shared/map/world.js';
 
 /** The points along line `n`, which goes backwards if it's ~n. */
@@ -112,4 +112,19 @@ test('every shape on the map closes up', () => {
       });
     }
   }
+});
+
+test('the shortest way bends north on the map, and the nearer end is got to first', () => {
+  const [london, vancouver] = [[-0.13, 51.51], [-123.12, 49.28]];
+  const way = wayTo(london, vancouver);
+  for (const [end, at] of [[way[0], london], [way[way.length - 1], vancouver]]) {
+    const { x, y } = onMap(at);
+    assert.ok(Math.hypot(end.x - x, end.y - y) < 0.01);
+  }
+  const top = placeAt(way.reduce((a, b) => (b.y < a.y ? b : a)));
+  assert.ok(top[1] > 65 && top[1] < 75, `goes as far north as ${top[1]}`);
+  assert.deepEqual(goneAlong([1000, 4000], 0), [0, 0]);
+  const [near, far] = goneAlong([1000, 4000], GOING_MS / 2);
+  assert.ok(near === 1 && far === 0.5, `${near} and ${far}`);
+  assert.deepEqual(goneAlong([1000, 4000], Infinity), [1, 1]);
 });

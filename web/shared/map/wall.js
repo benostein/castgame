@@ -8,7 +8,7 @@ import { h } from '../client.js';
 import { reducedMotion, replay } from '../ui.js';
 import { answerOn, createPainter, grownAt, LIGHTS_MS } from './draw.js';
 import { createPin } from './map.js';
-import { HEIGHT, onMap, WIDTH } from './projection.js';
+import { HEIGHT, onMap, wayTo, WIDTH } from './projection.js';
 
 const MOST = 6;          // how far in it goes
 const ROOM = 0.86;       // how much of the screen what it's showing takes up
@@ -17,9 +17,19 @@ const WORTH_IT = 1.2;    // any closer than this and it moves in
 const HEAD = 0.62;       // how wide a pin's head is, compared with how tall the pin is
 const UPRIGHT = 24;      // degrees between two that would cover each other, and the most the outside ones lean
 const FLATTEST = 70;
+const LABEL_ROOM = 1.5;  // how much room there is for what's at the end of a way, in times how tall it is
 
 /** Moving in on the answer. The light waits for it. */
 export const ZOOM_MS = 900;
+/** Then, if there are ways to go, how long until it's got to the end of the longest. */
+export const GOING_MS = 1500;
+
+/** How far along each way it's got, from 0 to 1, `ms` after setting off. It's as fast along them all, so the nearest is there first. */
+export function goneAlong(kms, ms) {
+  const part = Math.min(1, Math.max(0, ms / GOING_MS));
+  const gone = Math.max(...kms) * (part < 0.5 ? 2 * part ** 2 : 1 - 2 * (1 - part) ** 2);
+  return kms.map((km) => Math.min(1, gone / km));
+}
 
 /**
  * How far over each pin leans, in degrees, so ones that are close together fan out instead of hiding each other.
@@ -58,15 +68,19 @@ export function closeUp(box, whole, width, tall, over = 0) {
 }
 
 /**
- * createWallMap(frame) -> { show({ borders, pins, answer }), fit(), stop() }
+ * createWallMap(frame) -> { show({ borders, pins, answer, spot, ways }), fit(), stop() }
  *   pins    [{id, at, colour, letter, wait}]: each lands after `wait` ms, once. A place is [longitude, latitude]
  *   answer  null until it's time, then {at | country, far} as in map.js, and it moves in
+ *   spot    somewhere to mark, without lighting anything up or moving in on it
+ *   ways    null until it's time, then [{to, name, km, best}]: lines from the spot to each, with what's at the end
+ *           and how far it is once they get there. It moves in to fit them
  */
 export function createWallMap(frame) {
   const canvases = [h('canvas'), h('canvas')];
   const [paintWorld, paintClose] = canvases.map(createPainter);
   const spot = h('div.map-spot', { hidden: true }, h('div'));
-  const el = h('div.map-wall', canvases, spot);
+  const lines = h('canvas');
+  const el = h('div.map-wall.tv-pins', canvases, lines, spot);
   el.style.setProperty('--zoom', `${ZOOM_MS}ms`);
   frame.append(el);
 
@@ -76,6 +90,7 @@ export function createWallMap(frame) {
   let lit = null;          // from answerOn
   let spotAt = null;
   let began = 0;           // when the answer came up
+  let going = null;        // the ways, once they're wanted: [{points, name, km, best, end}]
   let frameId = 0;
   let drawnBorders = null;
   const pins = new Map();  // id -> {el, at}
@@ -138,8 +153,18 @@ export function createWallMap(frame) {
     return seen;
   }
 
+  /** Where the map goes to fit all the ways in, with room over and under them for what's at the ends. */
+  function allTheWay() {
+    const points = going.flatMap((way) => way.points);
+    const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+    const box = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    const room = going[0].end.offsetHeight * LABEL_ROOM;
+    const view = closeUp(box, whole, el.clientWidth, el.clientHeight - 2 * room);
+    return { ...view, y: view.y + room };
+  }
+
   function moveIn() {
-    const view = closeUp(worthSeeing(), whole, el.clientWidth, el.clientHeight, pinHeight());
+    const view = going ? allTheWay() : closeUp(worthSeeing(), whole, el.clientWidth, el.clientHeight, pinHeight());
     close = view.width > whole.width * WORTH_IT ? view : null;
     if (!close) return;
     // It starts out as small as the other one is, right behind it.
@@ -150,16 +175,99 @@ export function createWallMap(frame) {
     void el.offsetWidth;
   }
 
-  function reveal(answer) {
-    spotAt = answer.at ? onMap(answer.at) : null;
-    lit = answerOn({ at: spotAt, country: answer.country, far: answer.far });
-    if (spotAt) {
-      const { x, y } = on(whole, spotAt);
-      el.classList.remove('moving');
-      spot.style.transform = `translate(${x}px, ${y}px)`;
-      spot.hidden = false;
-      replay(spot, 'landed');
+  /** Puts the spot down where it goes on the map as it is now. */
+  function land(at) {
+    spotAt = onMap(at);
+    const { x, y } = on(close || whole, spotAt);
+    spot.style.transition = 'none';
+    spot.style.transform = `translate(${x}px, ${y}px)`;
+    spot.hidden = false;
+    replay(spot, 'landed');
+    spot.style.transition = '';
+  }
+
+  /** What's at the end of each way: past it, so it isn't on top of the line, unless they'd be on top of each other. Never off the edge. */
+  function placeEnds() {
+    const view = close || whole;
+    const ends = going.map((way) => on(view, way.points[way.points.length - 1]));
+    const highest = Math.min(...ends.map((p) => p.y));
+    const boxes = (isOver) => going.map((way, i) => {
+      const [wide, tall] = [way.end.offsetWidth, way.end.offsetHeight];
+      return {
+        x: Math.max(0, Math.min(el.clientWidth - wide, ends[i].x - wide / 2)),
+        y: Math.max(0, Math.min(el.clientHeight - tall, ends[i].y + (isOver(way, i) ? -tall * 1.5 : tall * 0.5))),
+        wide, tall,
+      };
+    });
+    const comesUp = ({ points }) => points[points.length - 1].y < points[Math.floor(points.length * 0.85)].y;
+    let at = boxes(comesUp);
+    const [a, b] = at;
+    if (b && Math.abs(a.y - b.y) < a.tall && a.x < b.x + b.wide && b.x < a.x + a.wide) at = boxes((_, i) => ends[i].y === highest);
+    at.forEach(({ x, y }, i) => { going[i].end.style.transform = `translate(${x}px, ${y}px)`; });
+  }
+
+  function drawWays() {
+    cancelAnimationFrame(frameId);
+    const since = reducedMotion() ? Infinity : performance.now() - began - ZOOM_MS;
+    const sharp = window.devicePixelRatio || 1;
+    [lines.width, lines.height] = [el.clientWidth * sharp, el.clientHeight * sharp];
+    const ctx = lines.getContext('2d');
+    ctx.scale(sharp, sharp);
+    [ctx.lineCap, ctx.lineJoin] = ['round', 'round'];
+    const view = close || whole;
+    const wide = el.clientHeight / 110;
+    const done = since >= GOING_MS;
+    const parts = goneAlong(going.map((way) => way.km), since);
+    // The nearest last, so it's on top if they go the same way.
+    for (const way of [...going].sort((a, b) => b.km - a.km)) {
+      const { points, best, end } = way;
+      const part = parts[going.indexOf(way)];
+      // The last bit goes only as far as it's got, or it moves in jerks.
+      const to = part * (points.length - 1);
+      const [last, next] = [points[Math.floor(to)], points[Math.ceil(to)]];
+      const tip = { x: last.x + (next.x - last.x) * (to % 1), y: last.y + (next.y - last.y) * (to % 1) };
+      ctx.beginPath();
+      for (const p of [...points.slice(0, Math.floor(to) + 1), tip]) {
+        const { x, y } = on(view, p);
+        ctx.lineTo(x, y);
+      }
+      for (const [colour, width] of [['#000', wide * 2.2], [done && !best ? '#8b909c' : '#fff', wide]]) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        if (since > 0) ctx.stroke();
+      }
+      if (part === 1) {
+        const { x, y } = on(view, points[points.length - 1]);
+        for (const [colour, size] of [['#000', wide * 2.4], [done && !best ? '#8b909c' : '#fff', wide * 1.6]]) {
+          ctx.fillStyle = colour;
+          ctx.beginPath();
+          ctx.arc(x, y, size, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
+      end.classList.toggle('there', part === 1);
+      end.classList.toggle('best', done && best);
     }
+    if (!done) frameId = requestAnimationFrame(drawWays);
+  }
+
+  function setOff(ways) {
+    going = ways.map(({ to, name, km, best }) => {
+      const end = h('div.map-end', h('b', name), h('span', `${km.toLocaleString('en-GB')} km`));
+      el.append(end);
+      return { points: wayTo(now.spot, to), km, best, end };
+    });
+    moveIn();
+    el.classList.add('moving');
+    began = performance.now();
+    place();
+    placeEnds();
+    drawWays();
+  }
+
+  function reveal(answer) {
+    if (answer.at) land(answer.at);
+    lit = answerOn({ at: answer.at ? spotAt : null, country: answer.country, far: answer.far });
     moveIn();
     el.classList.add('moving');
     began = performance.now();
@@ -171,7 +279,9 @@ export function createWallMap(frame) {
     cancelAnimationFrame(frameId);
     // Moved in, it goes back out the way it came, with the light still on. Otherwise the light has to go.
     if (!close) drawnBorders = null;
-    [close, lit, spotAt] = [null, null, null];
+    going?.forEach(({ end }) => end.remove());
+    lines.width = 0;
+    [close, lit, spotAt, going] = [null, null, null, null];
     spot.hidden = true;
     el.classList.add('moving');
   }
@@ -212,9 +322,13 @@ export function createWallMap(frame) {
     whole = { x: (el.clientWidth - width) / 2, y: (el.clientHeight - (width * HEIGHT) / WIDTH) / 2, width };
     drawnBorders = null;
     el.classList.remove('moving');
-    if (lit) moveIn();
+    if (lit || going) moveIn();
     draw();
     if (lit) light();
+    if (going) {
+      placeEnds();
+      drawWays();
+    }
   }
 
   const resizer = new ResizeObserver(fit);
@@ -224,12 +338,14 @@ export function createWallMap(frame) {
     show(next) {
       const was = now;
       now = next;
-      if (was.answer && !next.answer) clear();
+      if ((was.answer && !next.answer) || (was.spot && !next.spot)) clear();
       syncPins(next.pins);
       if (!whole) fit();
       if (!whole) return;
       draw();
       if (next.answer && !lit) reveal(next.answer);
+      if (next.spot && !spotAt) land(next.spot);
+      if (next.ways && !going) setOff(next.ways);
     },
     fit,
     stop() {

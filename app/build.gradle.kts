@@ -7,9 +7,9 @@ plugins {
 val receiverAppId: String = (project.findProperty("castgame.receiverAppId") as String?) ?: "CC1AD845"
 
 // The player pages are served from the APK's assets, under web/. dev/ is for trying things on
-// the laptop server only, and only the TV shows Far Flung's flags.
+// the laptop server only, and only the TV shows the quiz's flags.
 val webAssets = tasks.register<Sync>("webAssets") {
-    from(rootProject.file("web")) { exclude("tv/**", "dev/**", "games/farflung/flags/**") }
+    from(rootProject.file("web")) { exclude("tv/**", "dev/**", "games/quiz/flags/**") }
     into(layout.buildDirectory.dir("webAssets/web"))
 }
 

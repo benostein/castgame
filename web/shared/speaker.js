@@ -221,7 +221,7 @@ export function createMusic() {
   }
 
   function step() {
-    if (!on || !wanted || current) return;
+    if (!wanted || current || !(on || wanted.always)) return;
     // One with a clock that's run out has nothing left to play.
     if (wanted.until && Date.now() > wanted.until - FINISHED_MS) return;
     prepare(wanted);
@@ -233,18 +233,18 @@ export function createMusic() {
   return {
     /** Gets one ready that'll be wanted soon: {tune}, and `time` if it's known by now. */
     prepare(next) {
-      if (on) prepare(next);
+      if (on || next.always) prepare(next);
     },
     /** The host's "Music" switch. */
     enable(value) {
       if (on === value) return;
       on = value;
-      if (on) step(); else stop();
+      if (on) step(); else if (!current?.always) stop();
     },
     /**
      * What should be playing from now on: {tune}, or for one with an ending {tune, time, until},
      * where it lasts `time` ms and finishes at `until` on this device's clock. Null for silence.
-     * With `fade`, it takes that many seconds to come in.
+     * With `fade`, it takes that many seconds to come in. With `always`, the host's switch makes no difference.
      * Asking for what's already playing leaves it be.
      */
     play(next) {

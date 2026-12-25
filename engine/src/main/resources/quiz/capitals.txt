@@ -1,0 +1,159 @@
+# The capitals the quiz asks about, by how well known they are.
+#
+#   the United Kingdom | London | 51.51, -0.13 | Manchester, Birmingham
+#
+# That's the country, as the map has it with or without "the", its capital, where that is, and some of its other cities.
+# Those are the wrong answers, along with its neighbours' capitals. The best are ones people think is the capital.
+#
+# Leave out anywhere that has more than one, or is moving it, or where people disagree. Also anywhere that gives it
+# away, like Mexico City.
+
+[easy]
+Argentina | Buenos Aires | -34.60, -58.38 | Córdoba, Rosario, Mendoza
+Austria | Vienna | 48.21, 16.37 | Salzburg, Graz, Innsbruck
+Belgium | Brussels | 50.85, 4.35 | Antwerp, Bruges, Ghent
+China | Beijing | 39.90, 116.41 | Shanghai, Hong Kong, Wuhan
+Cuba | Havana | 23.11, -82.37 | Santiago de Cuba, Varadero, Santa Clara
+Denmark | Copenhagen | 55.68, 12.57 | Aarhus, Odense, Aalborg
+Egypt | Cairo | 30.04, 31.24 | Alexandria, Luxor, Aswan
+France | Paris | 48.86, 2.35 | Marseille, Lyon, Nice
+Germany | Berlin | 52.52, 13.40 | Munich, Hamburg, Frankfurt
+Greece | Athens | 37.98, 23.73 | Thessaloniki, Heraklion, Sparta
+Iceland | Reykjavik | 64.15, -21.94 | Akureyri, Húsavík, Selfoss
+India | New Delhi | 28.61, 77.21 | Mumbai, Kolkata, Bengaluru
+Ireland | Dublin | 53.35, -6.26 | Cork, Galway, Limerick
+Italy | Rome | 41.90, 12.50 | Milan, Venice, Naples
+Japan | Tokyo | 35.68, 139.69 | Osaka, Kyoto, Hiroshima
+the Netherlands | Amsterdam | 52.37, 4.90 | Rotterdam, The Hague, Utrecht
+Norway | Oslo | 59.91, 10.75 | Bergen, Trondheim, Stavanger
+Poland | Warsaw | 52.23, 21.01 | Kraków, Gdańsk, Wrocław
+Portugal | Lisbon | 38.72, -9.14 | Porto, Faro, Coimbra
+Russia | Moscow | 55.76, 37.62 | Saint Petersburg, Kazan, Vladivostok
+South Korea | Seoul | 37.57, 126.98 | Busan, Incheon, Daegu
+Spain | Madrid | 40.42, -3.70 | Barcelona, Seville, Bilbao
+Sweden | Stockholm | 59.33, 18.07 | Gothenburg, Malmö, Uppsala
+Thailand | Bangkok | 13.76, 100.50 | Phuket, Chiang Mai, Pattaya
+the United Kingdom | London | 51.51, -0.13 | Manchester, Birmingham, Liverpool
+the United States | Washington DC | 38.90, -77.04 | New York, Los Angeles, Chicago
+
+[medium]
+Afghanistan | Kabul | 34.53, 69.17 | Kandahar, Herat, Mazar-i-Sharif
+Australia | Canberra | -35.28, 149.13 | Sydney, Melbourne, Brisbane
+Bangladesh | Dhaka | 23.81, 90.41 | Chittagong, Sylhet, Khulna
+Brazil | Brasília | -15.79, -47.88 | Rio de Janeiro, São Paulo, Salvador
+Bulgaria | Sofia | 42.70, 23.32 | Plovdiv, Varna, Burgas
+Cambodia | Phnom Penh | 11.56, 104.92 | Siem Reap, Battambang, Sihanoukville
+Canada | Ottawa | 45.42, -75.70 | Toronto, Montreal, Vancouver
+Chile | Santiago | -33.45, -70.67 | Valparaíso, Concepción, Antofagasta
+Colombia | Bogotá | 4.71, -74.07 | Medellín, Cali, Cartagena
+Croatia | Zagreb | 45.81, 15.98 | Split, Dubrovnik, Zadar
+Cyprus | Nicosia | 35.17, 33.36 | Limassol, Larnaca, Paphos
+Czechia | Prague | 50.08, 14.44 | Brno, Ostrava, Plzeň
+Ethiopia | Addis Ababa | 9.03, 38.74 | Gondar, Lalibela, Dire Dawa
+Finland | Helsinki | 60.17, 24.94 | Tampere, Turku, Rovaniemi
+Hungary | Budapest | 47.50, 19.04 | Debrecen, Szeged, Pécs
+Iran | Tehran | 35.69, 51.39 | Isfahan, Shiraz, Tabriz
+Iraq | Baghdad | 33.31, 44.37 | Basra, Mosul, Erbil
+Jamaica | Kingston | 18.02, -76.80 | Montego Bay, Negril, Ocho Rios
+Jordan | Amman | 31.95, 35.93 | Aqaba, Irbid, Zarqa
+Kenya | Nairobi | -1.29, 36.82 | Mombasa, Kisumu, Nakuru
+Lebanon | Beirut | 33.89, 35.50 | Byblos, Sidon, Tyre
+Libya | Tripoli | 32.89, 13.19 | Benghazi, Misrata, Tobruk
+Malaysia | Kuala Lumpur | 3.14, 101.69 | George Town, Johor Bahru, Malacca
+Malta | Valletta | 35.90, 14.51 | Sliema, Mdina, Marsaxlokk
+Morocco | Rabat | 34.02, -6.84 | Casablanca, Marrakesh, Fez
+Nepal | Kathmandu | 27.72, 85.32 | Pokhara, Biratnagar, Lumbini
+New Zealand | Wellington | -41.29, 174.78 | Auckland, Christchurch, Queenstown
+Nigeria | Abuja | 9.06, 7.49 | Lagos, Kano, Ibadan
+North Korea | Pyongyang | 39.03, 125.75 | Hamhung, Kaesong, Wonsan
+Pakistan | Islamabad | 33.69, 73.05 | Karachi, Lahore, Peshawar
+Peru | Lima | -12.05, -77.04 | Cusco, Arequipa, Trujillo
+the Philippines | Manila | 14.60, 120.98 | Cebu City, Davao City, Quezon City
+Qatar | Doha | 25.29, 51.53 | Lusail, Al Wakrah, Al Khor
+Romania | Bucharest | 44.43, 26.10 | Cluj-Napoca, Timișoara, Brașov
+Saudi Arabia | Riyadh | 24.71, 46.68 | Jeddah, Mecca, Medina
+Serbia | Belgrade | 44.79, 20.45 | Novi Sad, Niš, Subotica
+Switzerland | Bern | 46.95, 7.45 | Zurich, Geneva, Basel
+Syria | Damascus | 33.51, 36.28 | Aleppo, Homs, Latakia
+Turkey | Ankara | 39.93, 32.86 | Istanbul, Izmir, Antalya
+Ukraine | Kyiv | 50.45, 30.52 | Odesa, Lviv, Kharkiv
+the United Arab Emirates | Abu Dhabi | 24.45, 54.38 | Dubai, Sharjah, Al Ain
+Uruguay | Montevideo | -34.90, -56.16 | Punta del Este, Salto, Paysandú
+Venezuela | Caracas | 10.49, -66.88 | Maracaibo, Barquisimeto, Maracay
+Vietnam | Hanoi | 21.03, 105.85 | Ho Chi Minh City, Da Nang, Hue
+
+[hard]
+Albania | Tirana | 41.33, 19.82 | Durrës, Shkodër, Vlorë
+Angola | Luanda | -8.84, 13.23 | Huambo, Lobito, Benguela
+Armenia | Yerevan | 40.18, 44.51 | Gyumri, Vanadzor, Dilijan
+Azerbaijan | Baku | 40.41, 49.87 | Ganja, Sumqayit, Lankaran
+Barbados | Bridgetown | 13.10, -59.61 | Speightstown, Holetown, Oistins
+Belarus | Minsk | 53.90, 27.57 | Brest, Grodno, Gomel
+Belize | Belmopan | 17.25, -88.77 | Belize City, San Ignacio, Dangriga
+Bhutan | Thimphu | 27.47, 89.64 | Paro, Punakha, Phuntsholing
+Bosnia and Herzegovina | Sarajevo | 43.86, 18.41 | Mostar, Banja Luka, Tuzla
+Botswana | Gaborone | -24.63, 25.92 | Maun, Francistown, Kasane
+Burkina Faso | Ouagadougou | 12.37, -1.52 | Bobo-Dioulasso, Koudougou, Banfora
+Cameroon | Yaoundé | 3.85, 11.50 | Douala, Bamenda, Garoua
+Chad | N'Djamena | 12.13, 15.06 | Moundou, Sarh, Abéché
+Costa Rica | San José | 9.93, -84.08 | Limón, Liberia, Puntarenas
+the Democratic Republic of the Congo | Kinshasa | -4.32, 15.31 | Lubumbashi, Goma, Kisangani
+the Dominican Republic | Santo Domingo | 18.49, -69.93 | Punta Cana, Puerto Plata, La Romana
+Ecuador | Quito | -0.18, -78.47 | Guayaquil, Cuenca, Manta
+Eritrea | Asmara | 15.32, 38.93 | Massawa, Keren, Assab
+Estonia | Tallinn | 59.44, 24.75 | Tartu, Narva, Pärnu
+Fiji | Suva | -18.14, 178.44 | Nadi, Lautoka, Labasa
+Gabon | Libreville | 0.42, 9.47 | Port-Gentil, Franceville, Lambaréné
+the Gambia | Banjul | 13.45, -16.58 | Serekunda, Brikama, Farafenni
+Georgia | Tbilisi | 41.72, 44.79 | Batumi, Kutaisi, Gori
+Ghana | Accra | 5.60, -0.19 | Kumasi, Tamale, Cape Coast
+Guinea | Conakry | 9.64, -13.58 | Kankan, Labé, Kindia
+Guyana | Georgetown | 6.80, -58.16 | Linden, New Amsterdam, Bartica
+Haiti | Port-au-Prince | 18.54, -72.34 | Cap-Haïtien, Jacmel, Les Cayes
+Honduras | Tegucigalpa | 14.07, -87.19 | San Pedro Sula, La Ceiba, Choluteca
+the Ivory Coast | Yamoussoukro | 6.83, -5.29 | Abidjan, Bouaké, San-Pédro
+Kazakhstan | Astana | 51.17, 71.45 | Almaty, Shymkent, Karaganda
+Kyrgyzstan | Bishkek | 42.87, 74.59 | Osh, Karakol, Jalal-Abad
+Laos | Vientiane | 17.98, 102.63 | Luang Prabang, Pakse, Savannakhet
+Latvia | Riga | 56.95, 24.11 | Daugavpils, Liepāja, Jūrmala
+Liberia | Monrovia | 6.30, -10.80 | Buchanan, Gbarnga, Harper
+Liechtenstein | Vaduz | 47.14, 9.52 | Schaan, Balzers, Triesen
+Lithuania | Vilnius | 54.69, 25.28 | Kaunas, Klaipėda, Šiauliai
+Madagascar | Antananarivo | -18.88, 47.51 | Toamasina, Mahajanga, Antsirabe
+Malawi | Lilongwe | -13.96, 33.79 | Blantyre, Zomba, Mzuzu
+Mali | Bamako | 12.64, -8.00 | Timbuktu, Mopti, Gao
+Mauritania | Nouakchott | 18.08, -15.98 | Nouadhibou, Atar, Kiffa
+Moldova | Chișinău | 47.01, 28.86 | Bălți, Tiraspol, Orhei
+Mongolia | Ulaanbaatar | 47.89, 106.91 | Erdenet, Darkhan, Kharkhorin
+Montenegro | Podgorica | 42.44, 19.26 | Kotor, Budva, Tivat
+Mozambique | Maputo | -25.97, 32.57 | Beira, Nampula, Pemba
+Myanmar | Naypyidaw | 19.76, 96.08 | Yangon, Mandalay, Bagan
+Namibia | Windhoek | -22.56, 17.08 | Swakopmund, Walvis Bay, Lüderitz
+Nicaragua | Managua | 12.11, -86.24 | Granada, León, Bluefields
+Niger | Niamey | 13.51, 2.11 | Agadez, Zinder, Maradi
+North Macedonia | Skopje | 41.99, 21.43 | Ohrid, Bitola, Tetovo
+Oman | Muscat | 23.59, 58.41 | Salalah, Nizwa, Sohar
+Papua New Guinea | Port Moresby | -9.44, 147.18 | Lae, Madang, Mount Hagen
+Paraguay | Asunción | -25.26, -57.58 | Ciudad del Este, Encarnación, Concepción
+the Republic of the Congo | Brazzaville | -4.26, 15.24 | Pointe-Noire, Dolisie, Ouésso
+Rwanda | Kigali | -1.94, 30.06 | Huye, Gisenyi, Musanze
+Samoa | Apia | -13.83, -171.77 | Salelologa, Lalomanu, Siusega
+Senegal | Dakar | 14.72, -17.47 | Saint-Louis, Touba, Thiès
+Sierra Leone | Freetown | 8.47, -13.23 | Bo, Kenema, Makeni
+Slovakia | Bratislava | 48.15, 17.11 | Košice, Žilina, Nitra
+Slovenia | Ljubljana | 46.06, 14.51 | Maribor, Bled, Piran
+the Solomon Islands | Honiara | -9.43, 159.95 | Gizo, Auki, Munda
+South Sudan | Juba | 4.85, 31.58 | Malakal, Wau, Bor
+Sudan | Khartoum | 15.50, 32.56 | Omdurman, Port Sudan, Kassala
+Suriname | Paramaribo | 5.85, -55.20 | Lelydorp, Nieuw Nickerie, Moengo
+Tajikistan | Dushanbe | 38.56, 68.77 | Khujand, Kulob, Khorog
+Tanzania | Dodoma | -6.16, 35.75 | Dar es Salaam, Arusha, Mwanza
+Togo | Lomé | 6.13, 1.22 | Kara, Sokodé, Kpalimé
+Tonga | Nukuʻalofa | -21.14, -175.20 | Neiafu, Pangai, Vaini
+Trinidad and Tobago | Port of Spain | 10.65, -61.51 | San Fernando, Chaguanas, Scarborough
+Turkmenistan | Ashgabat | 37.96, 58.33 | Mary, Türkmenabat, Daşoguz
+Uganda | Kampala | 0.35, 32.58 | Entebbe, Jinja, Gulu
+Uzbekistan | Tashkent | 41.30, 69.24 | Samarkand, Bukhara, Khiva
+Vanuatu | Port Vila | -17.73, 168.32 | Luganville, Isangel, Lakatoro
+Zambia | Lusaka | -15.39, 28.32 | Livingstone, Ndola, Kitwe
+Zimbabwe | Harare | -17.83, 31.05 | Bulawayo, Mutare, Gweru
