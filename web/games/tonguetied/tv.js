@@ -101,7 +101,7 @@ export function mount(root) {
     refill(last,
       h('div.tt-tv-tally', `${player(turn.describer).name}: ${tally(turn.cards)}`),
       h(`div.tt-tv-cards${turn.cards.length > ONE_COLUMN ? '.many' : ''}`,
-        turn.cards.map((it) => h('div', mark(it), h('b', it.word), h('span', it.how === 'buzzed' ? `“${it.said}”` : '')))));
+        turn.cards.map((it) => h('div', mark(it), h('b', it.word), h('span', it.said ? `“${it.said}”` : '')))));
   }
 
   function update(next) {

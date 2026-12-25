@@ -138,20 +138,81 @@ class TongueTiedTest {
         assertTrue(s.state.card != card)
     }
 
+    /** Puts card [n] of the last turn right. */
+    private fun TongueTiedSession.fix(player: String, n: Int, how: String, vararg extra: Pair<String, Any>) =
+        send(player, "fix", 0, n, "word" to state.last!!.played[n].card.word, "how" to how, *extra)
+
     @Test
-    fun aSlipCanBeTakenBackOnceTheClockHasStopped() {
+    fun aCardCanBePutRightOnceTheClockHasStopped() {
         val s = inTeams()
         val (describers, listeners) = s.state.teams
-        s.ok(describers[0], "start")
+        val describer = describers[0]
+        s.ok(describer, "start")
         s.ok(listeners[0], "buzz", extra = arrayOf("i" to 0))
-        assertEquals("Not now", s.rejected(listeners[0], "unbuzz", n = 0))
+        assertEquals("Not now", s.rejected(listeners[0], "fix", n = 0))
+        s.ok(describer, "got")
         s.skip(1_000)
-        assertEquals("Only whoever caught it can take it back", s.rejected(listeners[1], "unbuzz", n = 0))
-        assertEquals("that one wasn't a slip", GARBLED, s.rejected(listeners[0], "unbuzz", n = 1))
-        s.ok(listeners[0], "unbuzz", n = 0)
-        assertEquals(0, s.state.scores[describers[0]])
-        assertEquals(listOf(Outcome.PASSED, Outcome.UNSOLVED), s.outcomes())
-        assertEquals("only once", GARBLED, s.rejected(listeners[0], "unbuzz", n = 0))
+        assertEquals(0, s.state.scores[describer])
+
+        for (who in listOf(describers[1], "stranger")) assertTrue(who, s.fix(who, 0, "unsolved") is ActionResult.Rejected)
+        assertEquals("another turn's card", "That card's gone", s.rejected(describer, "fix", n = 0, extra = arrayOf("word" to "other", "how" to "got")))
+        assertEquals(ActionResult.Rejected(GARBLED), s.fix(describer, 0, "won"))
+
+        assertEquals("not only whoever caught it", ActionResult.Ok, s.fix(listeners[1], 0, "unsolved"))
+        assertEquals(1, s.state.scores[describer])
+        assertEquals(ActionResult.Ok, s.fix(describer, 0, "got"))
+        assertEquals(2, s.state.scores[describer])
+        assertEquals("the same again changes nothing", ActionResult.Ok, s.fix(describer, 0, "got"))
+        assertEquals(2, s.state.scores[describer])
+        assertEquals("a slip that was missed", ActionResult.Ok, s.fix(listeners[0], 1, "buzzed"))
+        assertEquals(0, s.state.scores[describer])
+        assertEquals("the one they ran out of time on", ActionResult.Ok, s.fix(describer, 2, "got"))
+        assertEquals(1, s.state.scores[describer])
+        assertEquals(listOf(Outcome.GOT, Outcome.BUZZED, Outcome.GOT), s.outcomes())
+
+        s.ok(s.describer(), "start")
+        assertEquals("too late", "Not now", s.rejected(describer, "fix", n = 0))
+    }
+
+    @Test
+    fun whatIsKnownAboutACardIsKept() {
+        val s = start()
+        s.ok("ann", "start")
+        s.ok("bob", "buzz", extra = arrayOf("i" to 2))
+        s.ok("ann", "pass")
+        s.skip(0)
+        val before = s.state
+        s.fix("ann", 0, "buzzed")
+        s.fix("ann", 1, "unsolved")
+        assertEquals(before, s.state)
+    }
+
+    @Test
+    fun aPointCanGoToSomebodyElse() {
+        val s = start()
+        s.ok("ann", "start")
+        s.ok("ann", "got", extra = arrayOf("player" to "cy"))
+        s.skip(0)
+        // Whoever was listening still can, whoever's up now.
+        s.skip(0)
+        assertEquals("cy", s.describer())
+        assertEquals("bob was listening", ActionResult.Rejected(GARBLED), s.fix("bob", 0, "got", "player" to "bob"))
+        assertTrue(s.fix("cy", 0, "unsolved") is ActionResult.Rejected)
+        assertEquals(ActionResult.Ok, s.fix("bob", 0, "got", "player" to "di"))
+        assertEquals(mapOf("ann" to 1, "bob" to 0, "cy" to 0, "di" to 1), s.state.scores)
+        assertEquals(ActionResult.Ok, s.fix("ann", 0, "unsolved"))
+        assertTrue(s.state.scores.values.all { it == 0 })
+    }
+
+    @Test
+    fun theLastTurnCanBePutRightBeforeTheFinalScores() {
+        val s = start()
+        repeat(3) { s.skip(0) }
+        s.ok("di", "start")
+        s.onDeadline(91_000)
+        assertEquals(ActionResult.Ok, s.fix("di", 0, "got", "player" to "bob"))
+        assertTrue(s.skip(105_000) && s.isOver)
+        assertEquals(listOf("bob", "di"), s.winners.sorted())
     }
 
     @Test

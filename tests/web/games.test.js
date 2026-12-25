@@ -119,7 +119,7 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('tonguetied', talk, next('unsolved')), ['end']);
   assert.deepEqual(await sounds('tonguetied', talk, next('got')), ['good', 'end'], 'on the buzzer');
   assert.deepEqual(await sounds('tonguetied', talk, { ...next('got'), turn: 0, phase: 'recap' }), ['good', 'end'], 'the last turn');
-  assert.deepEqual(await sounds('tonguetied', next('buzzed'), next('passed')), [], 'taken back');
+  assert.deepEqual(await sounds('tonguetied', next('buzzed'), next('unsolved')), [], 'put right');
   assert.deepEqual(await sounds('tonguetied', next('got'), { ...next('got'), turn: 2 }), ['turn'], 'they were skipped');
   assert.deepEqual(await sounds('tonguetied', talk, { over: true }), ['win']);
 });
@@ -479,6 +479,7 @@ test('Tongue Tied adds up a turn', () => {
   assert.deepEqual([...gains({ describer: 'a', cards: [{ how: 'got' }] })], [['a', 1]], 'in teams nobody says who');
   const state = { you: 'b', room: { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] }, public: { describer: 'a' } };
   assert.deepEqual([cards[0], cards[3], { how: 'got' }].map((card) => whatHappened(state, 'a', card)), ['You got it', 'Ann said “sand”', '']);
+  assert.equal(whatHappened(state, 'a', { how: 'buzzed' }), 'Ann slipped up', 'put in afterwards, without the word');
 });
 
 /** How far apart two colours are in brightness, the way WCAG counts it: 1 for the same, 21 for black and white. */

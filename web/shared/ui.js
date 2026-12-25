@@ -570,7 +570,7 @@ export const waitingForHost = (state) =>
 /** For a game of `rounds`, with `index` for which one this is. */
 export const nextRoundLabel = ({ public: p }) => (p.index + 1 < p.rounds ? 'Next round' : 'See who won');
 
-const ARMED_MS = 3000;
+export const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
 
 /**
