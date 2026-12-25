@@ -17,9 +17,12 @@
 .hm-main .hm-clue { min-height: 72px; margin: 4px 0 14px; font-size: 30px; font-weight: 600; overflow-wrap: break-word; }
 .hm-main > .hint { margin-top: 12px; }
 /* The button, a line about whose go it is or the points, all in the same room. */
-.hm-foot { flex: none; min-height: 56px; margin-top: 12px; display: flex; flex-direction: column; justify-content: center; }
+.hm-foot { flex: none; min-height: 68px; margin-top: 12px; display: flex; flex-direction: column; justify-content: center; }
 .hm-foot .hint { margin: 0; text-align: center; }
-.hm-result { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-size: 18px; color: var(--text-2); }
+.hm-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hm-made { min-width: 0; display: flex; align-items: baseline; gap: 10px; font-size: 18px; color: var(--text-2); }
+.hm-result button { flex: none; }
+.hm-result .whats-next { flex: none; min-height: 0; max-width: 45%; text-align: right; }
 .hm-result b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-in 420ms var(--ease-out); }
 .hm-result b.none { color: var(--text-2); }
 

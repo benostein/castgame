@@ -1,5 +1,6 @@
 package com.castgame.engine.sketchit
 
+import com.castgame.engine.Clock
 import com.castgame.engine.ActionResult
 import com.castgame.engine.GARBLED
 import com.castgame.engine.Room
@@ -255,8 +256,9 @@ class SketchItTest {
             now += draw
             s.onDeadline(now)
             assertEquals("reveal", s.pub()["phase"]!!.jsonPrimitive.content)
-            now += SketchIt.REVEAL_MS
-            s.onDeadline(now)
+            assertNull("it's up until the host goes on", s.nextDeadline())
+            now += 20_000
+            assertTrue(s.skip(now))
         }
         assertEquals(players + players, drawers)
         assertTrue(s.isOver)
@@ -284,9 +286,9 @@ class SketchItTest {
         var now = 0L
         while (!s.isOver) {
             seen += s.priv(s.drawerId())["offered"]!!.jsonArray.map { it.jsonPrimitive.content }
+            now += 5_000
             s.skip(now)
-            now += SketchIt.REVEAL_MS
-            s.onDeadline(now)
+            s.skip(now)
         }
         assertEquals(27, seen.size)
         assertEquals(seen.size, seen.toSet().size)
@@ -295,12 +297,15 @@ class SketchItTest {
     @Test
     fun hostCanSkipAStuckDrawer() {
         val s = start()
-        assertTrue(s.skip(0))
+        // Any sooner and it was a second tap to go on from the last drawing.
+        assertTrue(s.skip(Clock.LATE_SKIP_MS - 1))
+        assertEquals("choose", s.pub()["phase"]!!.jsonPrimitive.content)
+        assertTrue(s.skip(Clock.LATE_SKIP_MS))
         val pub = s.pub()
         assertEquals("reveal", pub["phase"]!!.jsonPrimitive.content)
         assertTrue(pub["skipped"]!!.jsonPrimitive.boolean)
-        // Nothing to skip while the reveal is showing.
-        assertFalse(s.skip(1))
+        assertTrue("and then on to the next", s.skip(5_000))
+        assertEquals("bob", s.drawerId())
     }
 
     @Test
@@ -328,8 +333,9 @@ class SketchItTest {
             s.ok(guesser, "guess", mapOf("text" to word), now)
             // The only guesser has it, so the drawing ends there.
             assertEquals("reveal", s.pub()["phase"]!!.jsonPrimitive.content)
-            now += SketchIt.REVEAL_MS
-            s.onDeadline(now)
+            assertNull("it's up until the host goes on", s.nextDeadline())
+            now += 20_000
+            assertTrue(s.skip(now))
         }
         assertEquals(listOf("ann", "bob", "ann", "bob"), drawers)
         assertTrue(s.isOver)
@@ -433,7 +439,7 @@ class SketchItTest {
         val drawers = mutableListOf<String>()
         while (!s.isOver) {
             if (s.pub()["phase"]!!.jsonPrimitive.content == "choose") drawers += s.drawerId()
-            s.onDeadline(s.nextDeadline()!!)
+            s.nextDeadline()?.let(s::onDeadline) ?: s.skip(0)
         }
         assertEquals(6, drawers.size)
         assertEquals("they alternate", true, drawers.zipWithNext().all { (x, y) -> (x in a) != (y in a) })

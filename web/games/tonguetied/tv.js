@@ -2,7 +2,7 @@
 // them. Never the card in play, as the people guessing are looking at this. Between turns, who's next and
 // how the last one went, and at the end the final scores.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, podium, refill, scoreEntries, standings, teamName, wordSize } from '../../shared/ui.js';
 import { gains, loadStyle, mark, tally, whatHappened } from './common.js';
 import tune from './tune.js';
@@ -53,7 +53,6 @@ export function mount(root) {
 
   function renderClock() {
     const p = state.public;
-    if (p.phase === 'recap') others.textContent = p.deadline ? `Final scores in ${secondsLeft(p.deadline, state.clockOffset)}` : 'Paused';
     // There's nothing to time until they start.
     const timed = p.paused || p.phase === 'describe';
     clock.el.hidden = Boolean(p.last) || !timed;
@@ -67,6 +66,7 @@ export function mount(root) {
     who.className = `tv-heading seat-${describer.colour}`;
     if (p.phase === 'recap') who.textContent = 'That was the last turn';
     else who.replaceChildren(h('span.name', describer.name), p.phase === 'ready' ? ' is up next' : ' is describing');
+    if (p.phase === 'recap') others.textContent = '';
     if (p.phase === 'ready') others.textContent = p.turn ? '' : "The clock starts when they're ready";
     // In teams most people have a part, so say whose guesses count. Otherwise it's only one who can't guess.
     if (p.phase === 'describe') {

@@ -459,12 +459,12 @@ class CountdownTest {
         assertEquals(Phase.THINK, s.state.phase)
         assertEquals(1_000 + Countdown.DEAL_MS + 45_000, s.state.clock.deadline)
 
-        // Coming back from a pause doesn't turn them all over again.
+        // Coming back to it carries on from the one it had got to, even with nobody here for a while.
         val paused = session(Round.NUMBERS) { copy(phase = Phase.PICK) }
         ok(paused.send("cy", "large") { put("n", 2) })
         paused.setPaused(true, 500)
         paused.setPaused(false, 60_000)
-        assertEquals(60_000 + Countdown.DEALT_MS, paused.nextDeadline())
+        assertEquals(60_000 + Countdown.DEAL_MS - 500, paused.nextDeadline())
     }
 
     // ---------- The whole game ----------
@@ -478,7 +478,8 @@ class CountdownTest {
                 if (s.state.phase == Phase.PICK) {
                     seen += s.state.rounds[s.state.index] to s.pub()["picker"]!!.jsonPrimitive.let { if (it is JsonNull) null else it.content }
                 }
-                s.timeUp()
+                // From a result, it's up to the host.
+                if (s.nextDeadline() != null) s.timeUp() else assertTrue(s.skip(0))
             }
             assertEquals(rounds, seen.size)
             assertEquals(Round.CONUNDRUM to null, seen.last())
@@ -541,11 +542,14 @@ class CountdownTest {
     }
 
     @Test
-    fun aLateNextRoundDoesntPickForTheNextPerson() {
+    fun aSecondTapForTheNextRoundDoesntPickForTheNextPerson() {
         val s = session(Round.LETTERS) { copy(rounds = listOf(Round.LETTERS, Round.LETTERS), letters = "CATSRXXEE") }
         s.timeUp()
         s.timeUp()
-        val started = s.nextDeadline()!! - Countdown.PICK_MS
+        assertNull("it's up until the host goes on", s.nextDeadline())
+        val started = 200_000L
+        assertTrue(s.skip(started))
+        assertEquals(1, s.state.index)
         assertTrue(s.skip(started + 300))
         assertEquals(Phase.PICK to "", s.state.phase to s.state.letters)
         assertTrue(s.skip(started + Clock.LATE_SKIP_MS))
@@ -553,7 +557,7 @@ class CountdownTest {
     }
 
     @Test
-    fun pausingARevealDoesntStartItAgain() {
+    fun aRevealCarriesOnFromWhereItWasPaused() {
         val s = letters()
         ok(s.word("ann", 0, 1, 2))
         ok(s.word("bob", 0, 1, 2, 3))
@@ -562,7 +566,10 @@ class CountdownTest {
         s.setPaused(true, start + 6_000)
         s.setPaused(false, 100_000)
         val age = s.pub()["time"]!!.jsonPrimitive.long - (s.nextDeadline()!! - 100_000)
-        assertEquals(Countdown.LEAD_MS + 2 * Countdown.REVEAL_EACH_MS + Countdown.SETTLE_MS, age)
+        assertEquals(6_000L, age)
+        s.timeUp()
+        assertEquals("then it waits for the host", 0 to Phase.REVEAL, s.state.index to s.state.phase)
+        assertNull(s.nextDeadline())
     }
 
     @Test

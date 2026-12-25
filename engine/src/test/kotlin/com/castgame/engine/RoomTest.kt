@@ -382,6 +382,50 @@ class RoomTest {
     }
 
     @Test
+    fun theHostCanPauseTheGame() {
+        val room = room()
+        val host = room.seat("Ben", host = true)
+        val guest = room.seat("Ann")
+        fun pause(on: Boolean, now: Long, who: String = host.id) = room.handle(who, msg("pause") { put("on", on) }, now)
+        fun paused() = room.tvState().getValue("room").jsonObject.getValue("paused").jsonPrimitive.boolean
+        for (player in listOf(host, guest)) room.setConnected(player.id, true, 0)
+        assertNotNull("there's nothing to pause", pause(true, 0))
+        room.handle(host.id, pick, 0)
+        room.handle(host.id, msg("start"), 0)
+        assertNull(pause(true, 0))
+        assertFalse("no clock is running", paused())
+        room.handle(host.id, msg("end"), 0)
+
+        room.handle(host.id, pick, 0)
+        room.handle(host.id, msg("options") { put("options", buildJsonObject { put("timer", 60) }) }, 0)
+        room.handle(host.id, msg("start"), 0)
+        assertEquals("Only the host can do that", pause(true, 55_000, guest.id))
+        assertNull(pause(true, 55_000))
+        assertTrue(paused())
+        assertNull(room.nextDeadline())
+
+        // Nothing happens in the game until they carry on, whoever comes and goes and even if the app closes.
+        val turn = room.session!!.waitingOn!!
+        val before = room.session!!.snapshot()
+        assertEquals("The game's paused", room.handle(turn, msg("act") { put("a", buildJsonObject { put("type", "pass") }) }, 60_000))
+        assertEquals("The game's paused", room.handle(host.id, msg("skip") { put("id", turn) }, 60_000))
+        for (on in listOf(false, true)) for (player in listOf(host, guest)) room.setConnected(player.id, on, 70_000)
+        assertEquals(before, room.session!!.snapshot())
+        val back = Room.restore(room.snapshot(), games, 80_000, Random(1))!!
+        back.setConnected(host.id, true, 80_000)
+        assertNull(back.nextDeadline())
+        assertNull(back.handle(host.id, msg("pause") { put("on", false) }, 90_000))
+        assertEquals("the five seconds that were left", 95_000L, back.nextDeadline())
+
+        // It can be stopped from there, and the next game isn't paused.
+        assertNull(room.handle(host.id, msg("end"), 100_000))
+        room.handle(host.id, pick, 100_000)
+        room.handle(host.id, msg("start"), 100_000)
+        assertFalse(paused())
+        assertNotNull(room.nextDeadline())
+    }
+
+    @Test
     fun theClockStopsWhileNoPlayerIsConnected() {
         val room = room()
         val host = room.seat("Ben", host = true)
@@ -629,7 +673,8 @@ class RoomTest {
         assertNull(room.handle(host.id, msg("start"), 0))
         val public = { room.tvState().getValue("public").jsonObject }
         while (public().getValue("round").jsonPrimitive.content != "conundrum" || public().getValue("phase").jsonPrimitive.content != "think") {
-            room.tick(room.nextDeadline()!!)
+            // From a result, it's up to the host.
+            room.nextDeadline()?.let(room::tick) ?: assertNull(room.handle(host.id, msg("skip"), 0))
         }
         val now = room.nextDeadline()!! - 10_000
         val left = public().getValue("letters").jsonPrimitive.content.toMutableList()

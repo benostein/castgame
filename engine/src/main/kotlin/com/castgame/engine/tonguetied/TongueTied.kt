@@ -85,9 +85,6 @@ class TongueTied(private val cards: Cards, private val seen: Seen = Seen()) : Ga
 
         internal const val PASSES = 3
 
-        /** After the last turn. The others stay up until the next person starts theirs. */
-        internal const val RECAP_MS = 20_000L
-
         /** Someone shouts it on the buzzer, and the describer still has to tap. */
         internal const val GRACE_MS = 1_000L
     }
@@ -172,9 +169,8 @@ class TongueTiedSession internal constructor(
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.DESCRIBE -> state.seconds * 1000L
-            Phase.RECAP -> TongueTied.RECAP_MS
-            // They start when their side is listening.
-            Phase.READY, Phase.OVER -> 0L
+            // They start when their side is listening, and the host ends it when everyone's seen the last turn.
+            Phase.READY, Phase.RECAP, Phase.OVER -> 0L
         }
 
     override fun nextDeadline(): Long? =
@@ -185,13 +181,14 @@ class TongueTiedSession internal constructor(
         if (now < deadline) return
         when (state.phase) {
             Phase.DESCRIBE -> endTurn(now)
-            Phase.RECAP -> finish(now)
+            // One saved by an app that timed it.
+            Phase.RECAP -> state = state.copy(clock = Clock())
             Phase.READY, Phase.OVER -> Unit
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
     /** The describer has gone quiet: whatever they got through still counts. Or everyone's seen enough of the last turn. */
@@ -312,14 +309,14 @@ class TongueTiedSession internal constructor(
         state = state.copy(card = seen.next(apart, rng) { it.word })
     }
 
-    /** Straight on to the next person, who starts when everyone's ready. After the last there's nobody to wait for, so it's timed. */
+    /** Straight on to the next person, who starts when everyone's ready. After the last, the host shows the scores. */
     private fun endTurn(now: Long) {
         val left = state.card?.let { listOf(Played(it, Outcome.UNSOLVED)) }.orEmpty()
         val done = state.copy(card = null, played = emptyList(), last = Turn(describer, state.played + left))
         state = if (state.turn + 1 < rota.turns) {
             done.copy(phase = Phase.READY, turn = state.turn + 1, clock = Clock())
         } else {
-            done.copy(phase = Phase.RECAP, clock = Clock.start(now, TongueTied.RECAP_MS))
+            done.copy(phase = Phase.RECAP, clock = Clock())
         }
     }
 

@@ -11,7 +11,7 @@ import { connect, fill, h, hostNow } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
-import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, winsTag } from '../shared/ui.js';
+import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -42,7 +42,8 @@ const client = connect({
   },
   // A game can show these itself, where they won't cover anything.
   onError(message) {
-    if (!game?.view.showError?.(message)) toast(message);
+    // Somebody was part-way through something when the host paused. What's over the game says why it didn't count.
+    if (!game?.view.showError?.(message) && !state?.room.paused) toast(message);
   },
   onRefused: leaveRoom,
   // Same screen, but the client keeps trying: the next state redraws the room.
@@ -477,7 +478,7 @@ function renderGame() {
     gameLoading = null;
     if (!state || state.room.phase !== 'game' || gameKey() !== key) return;
     const stage = h('div.stage');
-    show('game', h('div.chrome'), stage, h('div.after', { hidden: true }));
+    show('game', h('div.chrome'), h('div.table', stage, h('div.cover', { hidden: true })), h('div.after', { hidden: true }));
     const view = module.mount(stage, {
       /** A move in the game. */
       send: (action) => client.send({ t: 'act', a: action }),
@@ -526,6 +527,7 @@ function renderAroundGame() {
     fill(corner, inviteButton(over), over && castButton());
   }
   more.hidden = !isHost || over;
+  renderPaused(Boolean(state.room.paused), isHost);
   // Their phone has dropped and the game's stuck on them: skipping them is in the menu, so it says to look.
   const stuck = heldUpBy();
   const gone = !more.hidden && stuck && !stuck.connected;
@@ -539,6 +541,23 @@ function renderAroundGame() {
   renderAfter(after, over && wait <= 0, isHost);
 }
 
+/**
+ * While the host has it paused, there's nothing of the game to see: more time to look would be more time to think.
+ * It's all still there underneath, as it was.
+ */
+function renderPaused(paused, isHost) {
+  const [stage, cover] = app.querySelector('.table').children;
+  if (cover.hidden === !paused) return;
+  cover.hidden = !paused;
+  stage.classList.toggle('under', paused);
+  if (!paused) return cover.replaceChildren();
+  // Something the game was asking. The host's menu can stay.
+  if (menuShows === null) closeSheet();
+  const go = isHost ? h('button.primary', { onclick: () => client.send({ t: 'pause', on: false }) }, 'Carry on') : waitingForHost(state);
+  fill(cover, h('h1', { role: 'status' }, 'Paused'), go);
+  if (isHost && sheet.hidden) go.focus({ preventScroll: true });
+}
+
 /** What's next: up to the host, so everyone else is told they're waiting for that. */
 function renderAfter(after, over, isHost) {
   after.hidden = !over;
@@ -549,8 +568,8 @@ function renderAfter(after, over, isHost) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-/** Who the game is waiting for, which can be the host. */
-const heldUpBy = () => state.room.players.find((p) => p.id === state.room.waitingOn);
+/** Who the game is waiting for, which can be the host. Nobody while it's paused. */
+const heldUpBy = () => !state.room.paused && state.room.players.find((p) => p.id === state.room.waitingOn);
 
 // One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
@@ -622,7 +641,7 @@ for (const type of ['touchend', 'touchcancel']) {
   });
 }
 
-/** The host's menu: moving on without whoever it's waiting for, inviting people, the TV and how it sounds, or stopping here. */
+/** The host's menu: pausing, moving on without whoever it's waiting for, inviting people, the TV and how it sounds, or stopping here. */
 function openMenu(e) {
   menuShows = '';
   openSheet(renderMenu, e.currentTarget);
@@ -632,7 +651,9 @@ function renderMenu() {
   const { room } = state;
   const stuck = heldUpBy();
   const { tv } = host.status();
-  const key = `${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}/${tv}`;
+  // With no clock running, the game's waiting for people anyway.
+  const canPause = !room.paused && Boolean(state.public?.deadline);
+  const key = `${canPause}/${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}/${tv}`;
   // These slide over where they are, and keep the focus.
   for (const el of sheet.querySelectorAll('.switch')) el.setAttribute('aria-checked', String(state[el.dataset.plays] !== false));
   if (key === menuShows) return;
@@ -646,6 +667,7 @@ function renderMenu() {
   }, label, h('span.track'));
   fillSheet(picked().name,
     !host.inApp && h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
+    canPause && h('button', { onclick: act({ t: 'pause', on: true }) }, 'Pause'),
     stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     ...(!canCast() ? []

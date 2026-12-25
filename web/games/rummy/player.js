@@ -10,7 +10,7 @@
 import { fill, h } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, finalScores, isHost, isPlaying, MAKE_WAY, moveOnButton, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine } from '../../shared/ui.js';
+import { createStatusBar, createWarning, finalScores, isPlaying, MAKE_WAY, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine, whatsNext } from '../../shared/ui.js';
 import { cardBack, cardFace, cardName, fits as fitsOn, loadStyle, roundResult, sorted } from './cards.js';
 import { addTo, meldOf, swapInto } from './melds.js';
 
@@ -54,7 +54,7 @@ export function mount(root, api) {
   const actions = h('div.rm-actions', sort);
   const play = h('div.rm-play', table, mine, watching, actions);
   const result = h('div.rm-result', { hidden: true });
-  const next = moveOnButton(api);
+  let next = null;         // under the result of a round
   root.append(h('div.rm.rm-player', bar.el, play, result));
   const resizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTable) : null;
   resizer?.observe(table);
@@ -383,14 +383,14 @@ export function mount(root, api) {
   function tick() {
     bar.time(state, { timed: pub().phase === 'play', matters: myTurn() });
     if (myTurn()) warn(state, pub().move);
-    if (pub().phase === 'reveal') next.textContent = nextRoundLabel(state);
   }
 
   /** What happens after the game is up to the room, in the strip under this. */
   function renderResult() {
     const p = pub();
     if (p.over) return fill(result, finalScores(state, standings(p)));
-    fill(result, h('p.big', roundResult(state)), scoreList(state, standings(p)), isHost(state) && next);
+    if (next?.index !== p.index) next = { index: p.index, el: whatsNext(state, api, nextRoundLabel(state)) };
+    fill(result, h('p.big', roundResult(state)), scoreList(state, standings(p)), next.el);
   }
 
   function render() {

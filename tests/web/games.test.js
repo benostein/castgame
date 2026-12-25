@@ -328,7 +328,11 @@ test('Countdown keeps the points back until the TV has shown every answer', () =
   assert.deepEqual(standings(reveal(9000)).map((p) => [p.id, p.score]), [['a', 10], ['b', 8]]);
   assert.equal(revealed(reveal(10_600)), true);
   assert.deepEqual(standings(reveal(10_600)).map((p) => [p.id, p.score]), [['b', 12], ['a', 10]]);
-  assert.equal(revealed(reveal(0, { deadline: null })), true, 'paused: nothing left to wait for');
+  assert.equal(revealed(reveal(0, { deadline: null })), true, 'nothing left to wait for');
+  const paused = (left) => reveal(0, { deadline: null, paused: true, left });
+  const { time } = reveal(0).public;
+  assert.equal(answersShown(paused(time - 1600)), 1, 'it stays where it was');
+  assert.equal(revealed(paused(time - 9000)), false);
 });
 
 test('Countdown says who won a round', () => {
@@ -391,7 +395,7 @@ test('Harmony shows the guesses, then the spot, then the points', async () => {
   assert.deepEqual(shows(2300), [2, 40], 'on its way there');
   assert.ok(dialView(ringing(2700)).wind > 1400);
   assert.equal(dialView(ringing(4300)).wind, 0);
-  assert.deepEqual(shows(0, { deadline: null }), [2, 40], 'paused: nothing left to wait for');
+  assert.deepEqual(shows(0, { deadline: null }), [2, 40], 'nothing left to wait for');
   const scores = (age, more) => harmonyScores(ringing(age, more)).map((e) => [e.id ?? e.players.join(''), e.score, e.gain]);
   assert.deepEqual(scores(3000), [['b', 10, 0], ['c', 8, 0], ['a', 5, 0]]);
   assert.deepEqual(scores(5100), [['b', 15, 5], ['a', 10, 5], ['c', 9, 1]]);

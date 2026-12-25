@@ -357,6 +357,71 @@ const tests = {
     await endGame(room, 'sketchit', / tie$/);
   },
 
+  async pausing(room) {
+    const { phones, now, names, tv } = room;
+    const button = (name, label) => phones[name].getByRole('button', { name: label, exact: true });
+    await room.pick('sketchit');
+    await room.start();
+    const drawer = names[now().public.drawer];
+    const [guesser] = Object.keys(phones).filter((name) => name !== drawer);
+    await phones[drawer].locator('.si-word').first().click();
+    await phones[guesser].getByLabel('Your guess').fill('half a gue');
+    const pad = await phones[drawer].locator('.sk-pad').boundingBox();
+    const line = async () => {
+      await room.page.mouse.move(pad.x + 60, pad.y + 60);
+      await room.page.mouse.down();
+      await room.page.mouse.move(pad.x + 200, pad.y + 160, { steps: 6 });
+    };
+    await line();
+    await room.page.mouse.up();
+    await room.until(() => now().public.strokes.length === 1, 'the line');
+
+    await button('Host', 'Game menu').click();
+    await room.shot('pause-menu', { host: phones.Host });
+    await phones.Host.locator('#sheet').press('Escape');
+    await phones.Host.locator('#sheet').waitFor({ state: 'hidden' });
+
+    // Half-way through another, so that one's lost, and nobody's told off for it.
+    await line();
+    // By hand would let go of the line.
+    for (const label of ['Game menu', 'Pause']) await button('Host', label).evaluate((el) => el.click());
+    await tv.locator('#held:not(.hidden)').waitFor();
+    for (const phone of Object.values(phones)) {
+      await phone.getByRole('status').getByText('Paused').waitFor();
+      assert.equal(await phone.locator('.stage').evaluate((el) => getComputedStyle(el).visibility), 'hidden');
+    }
+    await room.page.mouse.up();
+    const { left } = now().public;
+    await phones.Gus.getByText('Waiting for Host').waitFor();
+    for (const name of Object.keys(phones)) assert.equal(await button(name, 'Carry on').count(), name === 'Host' ? 1 : 0, 'only the host can');
+    await room.shot('paused', { tv, host: phones.Host, guest: phones.Gus });
+    assert.equal(await phones[drawer].locator('#toast.visible').count(), 0);
+    await room.sleep(1500);
+    assert.equal(now().public.left, left, 'the clock has stopped');
+
+    await button('Host', 'Carry on').click();
+    await room.until(() => now().public.deadline, 'the clock to start again');
+    assert.ok(Math.abs(now().public.deadline - now().now - left) < 200, 'with what it had');
+    await tv.locator('#held.hidden').waitFor({ state: 'attached' });
+    assert.equal(await phones[guesser].getByLabel('Your guess').inputValue(), 'half a gue');
+    assert.equal(now().public.strokes.length, 1);
+    await line();
+    await room.page.mouse.up();
+    await room.until(() => now().public.strokes.length === 2, 'another line');
+
+    // The word stays up until the host goes on, so there's nothing to pause.
+    await room.act(drawer, { type: 'giveUp' });
+    await phones.Gus.getByText('Waiting for Host').waitFor();
+    await room.shot('sketchit-given-up');
+    await button('Host', 'Game menu').click();
+    assert.equal(await button('Host', 'Pause').count(), 0);
+    await phones.Host.locator('#sheet').press('Escape');
+    await phones.Host.locator('#sheet').waitFor({ state: 'hidden' });
+    await room.sleep(500);   // a tap any sooner was meant for what was there before
+    await button('Host', 'Next drawing').click();
+    await room.until(() => now().public.turn === 1 && now().public.phase === 'choose', 'the next drawing');
+  },
+
   async 'sketchit in teams'(room) {
     const { phones, now, names } = room;
     await room.pick('sketchit', { guessing: 'aloud' });
@@ -710,7 +775,10 @@ const tests = {
     const middle = () => tv.locator('.dial-knob').evaluate((el) => { const { left, top, width, height } = el.getBoundingClientRect(); return [left + width / 2, top + height / 2].map(Math.round); });
     const was = await middle();
     await tv.locator('.dial').evaluate((el) => { el.wasHere = true; });
-    await room.until(() => now().public.turn === 1 && now().public.phase === 'guess', 'the next clue', 15_000);
+    await room.until(() => !now().public.deadline, 'the reveal to finish');
+    await phones[a === 'Host' ? b : a].getByText('Waiting for Host').waitFor();
+    await phones.Host.getByRole('button', { name: 'Next clue' }).click();
+    await room.until(() => now().public.turn === 1 && now().public.phase === 'guess', 'the next clue');
     await points(tv, 50);
     assert.ok(await tv.locator('.dial').evaluate((el) => el.wasHere));
     assert.deepEqual(await middle(), was);
@@ -870,12 +938,12 @@ const tests = {
     await tapped(room, phones[next], 'Start');
     await room.until(() => now().public.phase === 'describe' && !now().public.last, 'the next turn');
 
-    // After the last one there's nobody to wait for, so it counts down, and the host can hurry it.
+    // The last one stays up until the host shows the scores.
     await room.send('Host', { t: 'skip', id: now().public.describer });
     await tapped(room, phones[names[now().public.describer]], 'Start');
     await room.until(() => now().public.phase === 'describe', 'the last turn');
     await room.send('Host', { t: 'skip', id: now().public.describer });
-    await room.tv.getByText(/^Final scores in \d+$/).waitFor();
+    await room.tv.getByText('That was the last turn').waitFor();
     await room.shot('tonguetied-last', everyone(room));
     await tapped(room, phones.Host, 'Show final scores');
     await room.tv.locator('.final .title', { hasText: / tie$/ }).waitFor();

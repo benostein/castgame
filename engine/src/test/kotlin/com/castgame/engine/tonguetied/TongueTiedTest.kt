@@ -218,18 +218,15 @@ class TongueTiedTest {
     }
 
     @Test
-    fun theLastTurnMovesOnByItself() {
+    fun theLastTurnIsUpUntilTheHostGoesOn() {
         val s = start()
         repeat(3) { s.skip(0) }
         s.ok("di", "start")
         s.onDeadline(91_000)
         assertEquals("recap", s.text("phase"))
         assertNull(s.waitingOn)
-        assertEquals(91_000 + TongueTied.RECAP_MS, s.nextDeadline())
-        val hurried = game.restore(s.snapshot(), Random(1))
-        assertTrue("or when the host does", hurried.skip(92_000) && hurried.isOver)
-        s.onDeadline(s.nextDeadline()!!)
-        assertTrue(s.isOver)
+        assertNull(s.nextDeadline())
+        assertTrue(s.skip(200_000) && s.isOver)
     }
 
     @Test
@@ -274,7 +271,7 @@ class TongueTiedTest {
         }
         assertEquals(16, words.toSet().size)
         assertTrue(words.all { it.startsWith("easy") })
-        s.onDeadline(s.nextDeadline()!!)
+        s.skip(0)
         assertTrue(s.isOver)
     }
 }

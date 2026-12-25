@@ -139,8 +139,8 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
     /** Everyone plays at once, so nobody is ever holding the game up. */

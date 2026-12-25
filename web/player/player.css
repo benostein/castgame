@@ -259,7 +259,15 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 /* Something in there needs the host. */
 .screen-game .chrome .more.look { color: var(--text); }
 .screen-game .chrome .more.look::after { content: ""; position: absolute; top: 11px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-soft); }
+.screen-game .table { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .screen-game .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Paused: hidden rather than taken out, so it all keeps its size, and what was half typed is still there. */
+.screen-game .stage.under { visibility: hidden; }
+.screen-game .cover { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 16px; background: var(--bg); }
+.screen-game .cover button { min-width: 200px; }
+
+/* Under the result of a round. As tall as the host's button, so the rest is the same on every phone. */
+.whats-next { min-height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; }
 
 /* Under a finished game: what the host can do next, or what everyone's waiting for. */
 .after { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 12px; text-align: center; }

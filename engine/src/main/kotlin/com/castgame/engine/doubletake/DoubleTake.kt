@@ -167,8 +167,8 @@ class DoubleTakeSession internal constructor(state: DoubleTakeState) : GameSessi
         state = state.copy(taken = taken, phase = Phase.TAKEN, clock = Clock.start(now, DoubleTake.TAKEN_MS))
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
     /** Everyone plays at once, so nobody is ever holding the game up. */

@@ -4,7 +4,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
-import { msLeft, playerOf, podium, reducedMotion } from '../../shared/ui.js';
+import { msLeft, phaseAge, playerOf, podium, reducedMotion } from '../../shared/ui.js';
 import { answersShown, describeAway, loadStyle, revealed, revealTimes, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import tune from './tune.js';
 
@@ -142,7 +142,7 @@ export function mount(root) {
   function renderStage() {
     const p = state.public;
     const solved = p.phase === 'reveal' && p.round === 'conundrum';
-    const age = p.phase === 'deal' && p.deadline ? p.time - msLeft(state) : Infinity;
+    const age = p.phase === 'deal' ? phaseAge(state) : Infinity;
     if (p.round === 'numbers') renderTarget(age);
     const turned = Math.max(0, Math.floor((age - DEAL_FIRST) / DEAL_EACH) + 1);
     const pieces = p.round === 'numbers' ? p.numbers.slice(0, turned).map(String) : [...(solved ? p.best.word : p.letters)];

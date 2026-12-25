@@ -32,7 +32,7 @@ const RAW_LIMIT = 4000;
  *   onChange({type: 'stroke', stroke} | {type: 'undo'} | {type: 'clear'})
  *   onFull()   the page can't take any more; undo or clear to carry on
  * pad: { el, setTool({colour, size}), tool(), undo(), clear(), load(strokes), strokes(),
- *        usage(), setEnabled(on), listen(fn), destroy() }
+ *        usage(), setEnabled(on), setPaused(on, strokes), listen(fn), destroy() }
  * listen(fn) calls fn() whenever the drawing changes, for things like the undo button.
  */
 export function createSketchPad(frame, { onChange = () => {}, onFull = () => {} } = {}) {
@@ -51,6 +51,7 @@ export function createSketchPad(frame, { onChange = () => {}, onFull = () => {} 
   let tool = { colour: 0, size: 1 };
   let live = null;    // { id, rect, points, start, colour, size }
   let enabled = true;
+  let paused = false;
   let side = 0;       // the pad's size, in CSS pixels
   let scale = 0;      // page units to canvas pixels, when it's not zoomed in
   let view = { zoom: 1, x: 0, y: 0 };   // and where the page's corner is from the pad's, in CSS pixels
@@ -346,6 +347,12 @@ export function createSketchPad(frame, { onChange = () => {}, onFull = () => {} 
       }
       enabled = on;
       page.classList.toggle('off', !on);
+    },
+    /** The host turns down whatever reaches it once the game's paused, so go back to what it has. */
+    setPaused(on, list) {
+      if (on === paused) return;
+      paused = on;
+      this.load(list);
     },
     listen(fn) {
       listeners.add(fn);

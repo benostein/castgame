@@ -442,8 +442,14 @@ export const LOW_SECONDS = 10;
 export const msLeft = (state) =>
   (state.public.deadline ? Math.max(0, state.public.deadline - hostNow(state)) : 0);
 
-/** How long this phase has been going, in ms, to show things one after another. A paused one has nothing left to wait for. */
-export const phaseAge = (state) => (state.public.deadline ? state.public.time - msLeft(state) : Infinity);
+/**
+ * How long this phase has been going, in ms, to show things one after another. It stays where it was while it's
+ * paused. Once the clock has gone there's nothing left to wait for.
+ */
+export function phaseAge(state) {
+  const { deadline, time, left } = state.public;
+  return deadline ? time - msLeft(state) : left != null ? time - left : Infinity;
+}
 
 /**
  * The line along the top of a game on a phone: what's going on, and the time left. `say` can take a
@@ -545,14 +551,24 @@ export function createAnswerBox({ label, placeholder, button, most, attrs, act }
 }
 
 /** The host's button for moving everyone on, when `skip` in the game's Kotlin takes it without a name. */
-export const moveOnButton = (api, label = '') => h('button.primary', { onclick: () => api.room({ t: 'skip' }) }, label);
+export function moveOnButton(api, label) {
+  const made = performance.now();
+  // A tap this soon was meant for whatever was there before.
+  return h('button.primary', { onclick: () => { if (performance.now() - made > SETTLE_MS) api.room({ t: 'skip' }); } }, label);
+}
+const SETTLE_MS = 400;
 
-/** "Next round (12)": it goes on by itself in the end, so the host can see how long there is. */
-export const countingDown = (state, label) =>
-  (state.public.deadline ? `${label} (${secondsLeft(state.public.deadline, state.clockOffset)})` : label);
+/**
+ * Under a result, which stays up until the host goes on: their button, or who everyone else is waiting for. Make it
+ * once for each result, as a button that's replaced under a finger never hears the tap.
+ */
+export const whatsNext = (state, api, label) => (isHost(state) ? moveOnButton(api, label) : waitingForHost(state));
 
-/** The same for a game of `rounds`, with `index` for which one this is. */
-export const nextRoundLabel = (state) => countingDown(state, state.public.index + 1 < state.public.rounds ? 'Next round' : 'See who won');
+export const waitingForHost = (state) =>
+  h('p.hint.whats-next', `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`);
+
+/** For a game of `rounds`, with `index` for which one this is. */
+export const nextRoundLabel = ({ public: p }) => (p.index + 1 < p.rounds ? 'Next round' : 'See who won');
 
 const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
