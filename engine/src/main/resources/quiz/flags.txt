@@ -1,5 +1,5 @@
-# Whose flags Far Flung shows, by how well known they are: the country, as the map has it, and its code, which is the
-# flag's file in web/games/farflung/flags. tools/build_flags.py copies them there, so run it again after adding one.
+# Whose flags the quiz shows, by how well known they are: the country, as the map has it, and its code, which is the
+# flag's file in web/games/quiz/flags. tools/build_flags.py copies them there, so run it again after adding one.
 #
 # Each line of [alike] is flags people could mix up, which is where the wrong answers come from first. The ones in a
 # line of [same] can't be told apart at all, so they're never both an answer.

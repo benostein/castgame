@@ -1,13 +1,15 @@
-// Far Flung on a phone: a map to drop a pin on, for each place in turn. Once the TV has shown everyone's pins it's
-// the same map that shows the real place, and how far off yours was. For anything else it's names to pick from instead.
+// The quiz on a phone: names to pick from, a map or a line of years to put a pin on, or a few things to put in order.
+// Once the TV has shown the answer it's the same thing that says how near yours was.
 //
-// The map's built once and stays for the whole game, as it takes a moment to draw. The names go over it.
+// The map's built once and stays for the whole game, as it takes a moment to draw. Everything else goes over it.
 
 import { fill, h } from '../../shared/client.js';
 import { createPinMap } from '../../shared/map/map.js';
 import { createScreens, createStatusBar, createWarning, finalScores, isPlaying, playerOf, refill, signed, watchingLine } from '../../shared/ui.js';
 import { createChoice } from './choice.js';
-import { answerIn, answerOut, distance, fullName, isAsking, isNaming, loadStyle, pointsOut, question, standings } from './common.js';
+import { answerIn, answerOut, distance, fullName, isAsking, isFinding, isNaming, loadStyle, pointsOut, question, standings, yearsOut } from './common.js';
+import { createSorter } from './sorting.js';
+import { createYearPicker } from './timeline.js';
 
 export function mount(root, api) {
   let state = null;
@@ -16,8 +18,8 @@ export function mount(root, api) {
 
   const bar = createStatusBar();
   const warn = createWarning();
-  const main = h('div.ff-main');
-  root.append(h('div.ff-player', bar.el, main));
+  const main = h('div.qz-main');
+  root.append(h('div.qz-player', bar.el, main));
   loadStyle();
 
   const pub = () => state.public;
@@ -25,6 +27,8 @@ export function mount(root, api) {
   const busy = () => isAsking(pub()) && isPlaying(state) && !locked();
 
   function hint() {
+    if (pub().kind === 'year') return 'Tap the line to guess a year';
+    if (pub().kind === 'order') return 'Tap whichever came first';
     if (!isNaming(pub())) return 'Tap the map to drop your pin';
     return pub().kind === 'nearer' ? 'You get one go, but there\'s no rush' : 'You get one go. The sooner, the more it scores';
   }
@@ -32,47 +36,66 @@ export function mount(root, api) {
   const BUILDERS = {
     /** Every question, from asking it to how you did. */
     play() {
-      const place = h('h2.ff-place');
-      const frame = h(`div.ff-map.seat-${playerOf(state, state.you).colour}`);
+      const place = h('h2.qz-place');
+      const frame = h(`div.qz-map.seat-${playerOf(state, state.you).colour}`);
       const map = createPinMap(frame, {
         borders: pub().borders,
         onPin(at) { api.send({ type: 'pin', n: pub().index, at }); update(); },
       });
       const choice = createChoice((option) => { known.add(hint()); api.send({ type: 'pick', n: pub().index, option }); });
-      const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, at: map.pin() }) });
+      const years = createYearPicker((year) => { api.send({ type: 'year', n: pub().index, year }); update(); });
+      const sorter = createSorter((order) => { api.send({ type: 'order', n: pub().index, order }); update(); });
+      /** What they've put down so far, as the host wants it, or null if there's nothing to lock in yet. */
+      function mine() {
+        const { kind } = pub();
+        if (kind === 'year') return years.year() == null ? null : { year: years.year() };
+        if (kind === 'order') return sorter.full() ? { order: sorter.order() } : null;
+        return map.pin() ? { at: map.pin() } : null;
+      }
+      const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, ...mine() }) });
       const note = h('p.hint');
-      const result = h('div.ff-result');
-      main.append(place, h('div.ff-room', frame, choice.el), h('div.ff-foot', lock, note, result));
+      const result = h('div.qz-result');
+      main.append(place, h('div.qz-room', frame, choice.el, years.el, sorter.el), h('div.qz-foot', lock, note, result));
       let index = null;
       let shown = false;
 
       function update() {
         const p = pub();
-        const naming = isNaming(p);
+        const [naming, finding] = [isNaming(p), isFinding(p)];
+        const { pin, year, order } = state.private || {};
         if (p.index !== index) {
           // The first one's the map as it comes, with a pin on it if this page has only been reloaded.
           if (index != null) map.clear();
           index = p.index;
           shown = false;
-          map.setPin(state.private?.pin || null);
+          map.setPin(pin || null);
+          if (p.kind === 'year') years.start({ from: p.from, to: p.to }, year);
+          if (p.kind === 'order') sorter.start(p.events, order);
           if (isAsking(p) && isPlaying(state) && !arriving) navigator.vibrate?.(60);
         }
-        map.lock(naming || !busy());
+        map.lock(!finding || !busy());
         if (answerOut(state) && !shown) {
           shown = true;
           // Whatever got to the host is what counted.
-          map.setPin(state.private?.pin || null);
-          if (!naming) map.show(answerIn(p));
+          map.setPin(pin || null);
+          years.put(year ?? null);
+          sorter.put(order || []);
+          if (finding) map.show(answerIn(p));
         }
-        frame.classList.toggle('under', naming);
+        frame.classList.toggle('under', !finding);
         choice.el.hidden = !naming;
+        years.el.hidden = p.kind !== 'year';
+        sorter.el.hidden = p.kind !== 'order';
         if (naming) choice.show({ options: p.options, picked: state.private?.option, answer: shown ? p.answer : null, open: busy() });
+        if (p.kind === 'year') years.show({ open: busy(), was: shown ? p.was : null });
+        if (p.kind === 'order') sorter.show({ open: busy(), right: shown ? p.right : null, when: p.when });
         place.textContent = shown ? fullName(p) : question(p);
-        const mine = map.pin();
-        lock.hidden = p.phase !== 'pin' || !isPlaying(state) || !mine;
+        const down = Boolean(mine());
+        lock.hidden = !isAsking(p) || naming || !isPlaying(state) || !down;
         lock.disabled = locked();
         lock.textContent = locked() ? 'Locked in' : 'Lock it in';
-        note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? known.has(hint()) || locked() : mine));
+        const started = down || (p.kind === 'order' && sorter.order().length > 0);
+        note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? known.has(hint()) || locked() : started));
         note.textContent = isPlaying(state) ? hint() : watchingLine(state);
         refill(result, p.phase === 'reveal' && pointsOut(state) ? outcome() : []);
       }
@@ -96,6 +119,17 @@ export function mount(root, api) {
       const mine = pub().picks.find((pick) => pick.id === state.you);
       // Right or wrong, that's marked on the names.
       return [mine ? h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0') : h('span', "You didn't pick one")];
+    }
+    const { years, orders } = pub();
+    if (orders) {
+      const mine = orders.find((one) => one.id === state.you && one.order.length);
+      return [mine ? h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0') : h('span', "You didn't put any in order")];
+    }
+    if (years) {
+      const mine = years.find((one) => one.id === state.you);
+      if (!mine) return [h('span', "You didn't guess a year")];
+      const how = yearsOut(mine.off);
+      return [h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0'), h('span', mine.closest && mine.off ? `Closest, ${how}` : how[0].toUpperCase() + how.slice(1))];
     }
     const mine = pub().pins.find((pin) => pin.id === state.you);
     if (!mine) return [h('span', "You didn't drop a pin")];

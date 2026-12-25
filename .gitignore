@@ -15,3 +15,6 @@ captures/
 # Browser tests
 node_modules/
 tests/browser/shots/
+
+# Songs we have permission to use, but not to hand out: see tools/build_songs.py
+/engine/src/main/resources/quiz/songs.txt

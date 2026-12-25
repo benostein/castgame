@@ -60,7 +60,7 @@
 .map-spot div { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #000; background: #fff; }
 .map-spot.landed div { animation: spot-land 360ms var(--ease-out); }
 
-/* The TV's (wall.js). The first map stretches while the close one comes up over it, and the pins and the spot go along
+/* The TV's (wall.js), and anything else on it that has pins. The first map stretches while the close one comes up over it, and the pins and the spot go along
    with them, so they all have to move the same way. */
 .map-wall { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .map-wall canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; }
@@ -71,22 +71,22 @@
 .map-wall.moving .map-pin, .map-wall.moving .map-spot { transition: transform var(--zoom) var(--ease-in-out); }
 .map-wall.close canvas { opacity: 0; transition-delay: 0s, var(--zoom); }
 .map-wall.close canvas + canvas { opacity: 1; transition-delay: 0s; }
-.map-wall .map-pin .body { left: -3.8vh; bottom: -0.8vh; width: 7.6vh; height: 9.5vh; cursor: default; transition: opacity 300ms ease-out; }
+.tv-pins .map-pin .body { left: -3.8vh; bottom: -0.8vh; width: 7.6vh; height: 9.5vh; cursor: default; transition: opacity 300ms ease-out; }
 .map-wall .map-pin.away .body { opacity: 0; }
-.map-wall .map-pin .lean { width: 100%; height: 100%; transform-origin: 50% 92%; transition: transform 500ms var(--ease-out); }
-.map-wall .map-pin .drop { width: 100%; height: 100%; animation: pin-drop 420ms var(--ease-out) backwards; }
+.tv-pins .map-pin .lean { width: 100%; height: 100%; transform-origin: 50% 92%; transition: transform 500ms var(--ease-out); }
+.tv-pins .map-pin .drop { width: 100%; height: 100%; animation: pin-drop 420ms var(--ease-out) backwards; }
 /* What's at the end of a way, once it gets there. */
 .map-end { position: absolute; top: 0; left: 0; padding: 0.7vh 1.6vh; border-radius: 1.2vh; background: var(--surface-3); color: var(--text); font-size: 3.4vh; line-height: 1.2; white-space: nowrap; opacity: 0; transition: opacity 200ms ease-out, background-color 300ms ease-out, color 300ms ease-out; font-variant-numeric: tabular-nums; }
 .map-end b { margin-right: 1.2vh; font-weight: 600; }
 .map-end.there { opacity: 1; }
 .map-end.best { background: var(--good); color: var(--tile-ink); }
-.map-wall .map-spot div { left: -1.5vh; top: -1.5vh; width: 3vh; height: 3vh; border-width: 0.5vh; }
+.tv-pins .map-spot div { left: -1.5vh; top: -1.5vh; width: 3vh; height: 3vh; border-width: 0.5vh; }
 
 @keyframes pin-drop { from { opacity: 0; transform: translateY(-26px) scale(1.12); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes spot-land { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .map-pin .body, .map-pin .under { transition: none; }
-  .map-pin.dropped .body, .map-spot.landed div, .map-wall .map-pin .drop { animation: none; }
-  .map-wall.moving canvas, .map-wall.moving .map-pin, .map-wall.moving .map-spot, .map-wall .map-pin .lean { transition: none; }
+  .map-pin.dropped .body, .map-spot.landed div, .tv-pins .map-pin .drop { animation: none; }
+  .map-wall.moving canvas, .map-wall.moving .map-pin, .map-wall.moving .map-spot, .tv-pins .map-pin .lean { transition: none; }
 }

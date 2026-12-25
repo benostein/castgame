@@ -1,0 +1,134 @@
+/* The quiz: the phone, then the TV. The map itself is in shared/map/map.css. The TV part sticks to margins
+   rather than flex gap, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.qz-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.qz-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.qz-main > .result { flex: 0 1 auto; min-height: 0; padding: 0 16px 12px; overflow-y: auto; }
+
+/* Two lines' worth, so the map doesn't move from one place to the next. */
+.qz-main > .qz-place { flex: none; display: flex; align-items: center; min-height: 72px; margin: 0 16px 8px; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; color: var(--text); text-wrap: balance; }
+.qz-room { position: relative; flex: 1; min-height: 0; margin: 0 8px; }
+.qz-map { width: 100%; height: 100%; }
+/* It keeps its size, so it's ready for the next place. */
+.qz-map.under { visibility: hidden; }
+/* Names to pick from, as big as there's room for. */
+.qz-room .choice { position: absolute; top: 0; left: 8px; right: 8px; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.qz-room .choice[hidden] { display: none; }
+.choice button { position: relative; flex: 0 1 84px; min-height: 48px; padding: 0 52px; font-size: 20px; line-height: 1.15; text-wrap: balance; transition: transform 120ms var(--ease-out), background-color 200ms ease-out, color 200ms ease-out; }
+.choice .icon { position: absolute; top: 50%; right: 16px; width: 24px; height: 24px; margin-top: -12px; }
+.choice .mine:disabled { background: var(--accent); color: var(--on-accent); }
+.choice .right:disabled { background: var(--good); color: var(--tile-ink); }
+.choice .wrong:disabled { background: var(--surface-2); color: var(--danger); }
+/* A line of years to put a pin on, under the one it's got to. */
+.qz-room .years, .qz-room .sorter { position: absolute; top: 0; left: 8px; right: 8px; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.qz-room .years[hidden], .qz-room .sorter[hidden] { display: none; }
+.years .readout { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+.years .readout button { width: 56px; min-height: 56px; padding: 0; display: flex; align-items: center; justify-content: center; }
+.years .readout .away { visibility: hidden; }
+.years .year { font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.years .year.right { color: var(--good); }
+/* Tall, so there's plenty to get hold of. */
+.years .line { position: relative; height: 172px; padding: 0 20px; touch-action: none; cursor: pointer; border-radius: var(--radius-m); }
+.years .line:focus-visible { outline: 2px solid var(--accent-soft); }
+.years .line[aria-disabled="true"] { cursor: default; }
+.years .scale { position: relative; height: 100%; }
+.years .scale::before { content: ''; position: absolute; left: -12px; right: -12px; top: 104px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--surface-3); }
+.years .mark { position: absolute; top: 112px; width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: var(--surface-3); }
+.years .mark.named { height: 14px; background: var(--text-3); }
+.mark span { position: absolute; font-style: normal; transform: translateX(-50%); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.years .mark span { top: 20px; font-size: 14px; }
+.years .map-pin, .years .map-spot { top: 104px; }
+.years .map-pin .body { cursor: inherit; }
+
+/* Things to tap in order. */
+.qz-room .sorter { gap: 10px; }
+.sorter button { flex: 0 1 84px; min-height: 52px; padding: 0 16px 0 12px; display: flex; align-items: center; text-align: left; font-size: 18px; line-height: 1.15; }
+.sorter button:disabled { color: var(--text); }
+.sorter .number { flex: none; width: 36px; height: 36px; margin-right: 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; box-shadow: inset 0 0 0 2px var(--text-3); }
+.sorter .in .number { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.sorter .right .number { background: var(--good); color: var(--tile-ink); }
+.sorter .wrong .number { background: var(--danger); color: var(--tile-ink); }
+.sorter .name { flex: 1; min-width: 0; text-wrap: balance; }
+.sorter .when { flex: none; max-width: 40%; margin-left: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sorter .when:empty { display: none; }
+/* The button, what to do or how it went, all in the same room. */
+.qz-foot { flex: none; min-height: 56px; margin: 12px 16px; display: flex; flex-direction: column; justify-content: center; }
+.qz-foot .hint { text-align: center; }
+.qz-result { display: flex; align-items: baseline; justify-content: center; gap: 10px; font-size: 18px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.qz-result b { font-size: 34px; font-weight: 600; color: var(--good); }
+.qz-result b.none { color: var(--text-2); }
+
+/* ---------- TV ---------- */
+
+.qz-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+/* Wider than it's tall, like the map. It still ends about where the join code begins. */
+.qz-tv .tv-board { width: 104vh; display: flex; flex-direction: column; }
+.qz-tv-top { flex: none; height: 20.8vh; padding-bottom: 1vh; display: flex; flex-direction: column; justify-content: center; }
+.qz-tv-place { text-wrap: balance; font-weight: 600; line-height: 1.06; letter-spacing: -0.02em; }
+/* Always there, so what's over it doesn't jump when it's filled in. */
+.qz-tv .qz-tv-line { height: 1.15em; margin: 1vh 0 0; color: var(--text-2); }
+.qz-tv-line span { flex: none; }
+.qz-tv-line .name { flex: 0 1 auto; color: var(--text); }
+.qz-tv-map { position: relative; flex: none; width: 104vh; height: 69.2vh; border-radius: 2vh; overflow: hidden; }
+/* The flag or the shape, in place of the map. */
+.qz-tv-map .map-wall, .qz-tv-picture, .qz-tv-years, .qz-tv-sorted { transition: opacity 400ms ease-out; }
+.qz-tv-map.pictured .map-wall, .qz-tv-map.dated .map-wall, .qz-tv-map.sorting .map-wall { opacity: 0; }
+.qz-tv-picture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 2vh; overflow: hidden; opacity: 0; }
+.qz-tv-map.pictured .qz-tv-picture { opacity: 1; }
+.qz-tv-picture.flag { width: 92.27vh; }
+.qz-tv-picture img { display: block; width: 100%; height: 100%; }
+/* A line round it, as some flags are black at the edge and so is the screen. */
+.qz-tv-picture.flag::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 2vh; box-shadow: inset 0 0 0 0.3vh rgba(255, 255, 255, 0.16); }
+.qz-tv-picture svg { display: block; width: 100%; height: 100%; padding: 3vh; overflow: visible; }
+.qz-tv-picture path { fill: var(--tile); stroke: var(--tile); stroke-width: 0.3vh; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* The land's colour, with black between them, like the map. */
+.qz-tv-picture .cover { position: absolute; margin: -0.1vh; background: #353841; box-shadow: inset 0 0 0 0.25vh #000; transition: opacity 500ms ease-out; }
+.qz-tv-picture .cover.off { opacity: 0; }
+/* The wooden bars the tune's played on, longest and lowest first. */
+.qz-tv-picture.tune { display: flex; align-items: center; justify-content: center; }
+.qz-tv-picture.tune[hidden] { display: none; }
+.qz-tv-picture.tune i { width: 8.4vh; margin: 0 0.9vh; border-radius: 1.6vh; background: var(--tile); }
+.qz-tv-picture.tune i:nth-child(1) { height: 56vh; animation-delay: -0.2s; }
+.qz-tv-picture.tune i:nth-child(2) { height: 52vh; animation-delay: -1.3s; }
+.qz-tv-picture.tune i:nth-child(3) { height: 48vh; animation-delay: -0.7s; }
+.qz-tv-picture.tune i:nth-child(4) { height: 44vh; animation-delay: -1.9s; }
+.qz-tv-picture.tune i:nth-child(5) { height: 40vh; animation-delay: -1s; }
+.qz-tv-picture.tune i:nth-child(6) { height: 36vh; animation-delay: -0.4s; }
+.qz-tv-picture.tune i:nth-child(7) { height: 32vh; animation-delay: -1.6s; }
+.qz-tv-picture.tune i:nth-child(8) { height: 28vh; animation-delay: -2.1s; }
+/* Not in time with the notes: what the page says is playing and what's heard are never quite together. */
+.qz-tv-picture.playing i { animation-name: qz-play; animation-duration: 2.4s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+@keyframes qz-play { 0%, 100% { transform: translateY(1.2vh); } 50% { transform: translateY(-1.2vh); } }
+@media (prefers-reduced-motion: reduce) { .qz-tv-picture.playing i { animation: none; } }
+/* A line of years, in place of the map. */
+.qz-tv-years, .qz-tv-sorted { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; }
+.qz-tv-map.dated .qz-tv-years, .qz-tv-map.sorting .qz-tv-sorted { opacity: 1; }
+.qz-tv-years { border-radius: 2vh; overflow: hidden; background: var(--surface); }
+/* 92vh of it, which is LONG in timeline.js. */
+.qz-tv-years .scale { position: absolute; top: 0; left: 6vh; width: 92vh; height: 50vh; border-bottom: 0.5vh solid var(--text-3); }
+.qz-tv-years .mark { position: absolute; top: 51vh; width: 0.3vh; height: 1.2vh; margin-left: -0.15vh; background: var(--text-3); }
+.qz-tv-years .mark.named { height: 2vh; background: var(--text-2); }
+.qz-tv-years .mark span { top: 2.2vh; font-size: 4.2vh; line-height: 1; }
+.qz-tv-years .map-pin { top: 49.5vh; }
+.qz-tv-years .stalk { position: absolute; left: 50%; top: 80%; width: 0.95vh; margin-left: -0.475vh; background: var(--tile); box-shadow: 0 0 0 0.3vh #000; }
+/* Lit the way the land is round a place. */
+.qz-tv-years .light { position: absolute; top: 0; bottom: 0; background: #131c3a; animation: qz-light 500ms var(--ease-out) backwards; }
+.qz-tv-years .light + .light { background: #202d58; }
+.qz-tv-years .light + .light + .light { background: #31457f; }
+.qz-tv-years .was { position: absolute; top: 0; bottom: 0; width: 0; animation: qz-was 300ms ease-out; }
+.qz-tv-years .was i { position: absolute; top: 0; bottom: 0; left: -0.3vh; width: 0.6vh; border-radius: 0.3vh; background: var(--good); }
+.qz-tv-years .was b { position: absolute; top: 58.4vh; transform: translateX(-50%); font-size: 9vh; line-height: 1; font-weight: 600; letter-spacing: -0.02em; color: var(--good); font-variant-numeric: tabular-nums; }
+@keyframes qz-light { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes qz-was { from { opacity: 0; } to { opacity: 1; } }
+/* Things to put in order. Each is as tall as its share, with the gap inside it, so moving one along is 100%. */
+.qz-tv-sorted .row { position: absolute; top: 0; left: 0; width: 100%; height: 25%; padding-bottom: 1.6vh; transition: transform 600ms var(--ease-in-out); }
+.qz-tv-sorted .row::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 1.6vh; border-radius: 1.6vh; background: var(--surface-2); }
+.qz-tv-sorted .row { display: flex; align-items: center; justify-content: space-between; }
+.qz-tv-sorted .row span { position: relative; margin-left: 4vh; max-width: 62vh; font-size: 5.6vh; line-height: 1.1; font-weight: 500; text-wrap: balance; }
+.qz-tv-sorted .row b { position: relative; flex: none; margin: 0 4vh 0 2vh; font-size: 5.6vh; font-weight: 600; white-space: nowrap; color: var(--good); opacity: 0; transition: opacity 250ms ease-out; font-variant-numeric: tabular-nums; }
+.qz-tv-sorted .row.told b { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .qz-tv-years .light, .qz-tv-years .was { animation: none; } .qz-tv-sorted .row { transition: none; } }
+/* As tall without the clock, so the scores stay where they are. */
+.qz-tv-clock { min-height: 20.8vh; }

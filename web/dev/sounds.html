@@ -31,11 +31,15 @@
     <h2>Music</h2>
     <div class="grid" id="tunes"></div>
     <p id="now" role="status"></p>
+    <h2>Quiz Night's tunes to name</h2>
+    <p>As the TV plays them. Each goes round until you stop it.</p>
+    <div class="grid" id="themes"></div>
     <div id="groups"></div>
   </main>
   <script type="module">
     import clock from '../games/countdown/tune.js';
     import waltz from '../games/crosstiles/tune.js';
+    import { tuneFrom } from '../games/quiz/theme.js';
     import harmony from '../games/harmony/tune.js';
     import swing from '../games/rummy/tune.js';
     import stroll from '../games/highfive/tune.js';
@@ -143,6 +147,13 @@
       ['Double Take', 'Round and round, until the last card', take],
       ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
+
+    // The engine keeps these, and the dev server hands them over. tunes.txt says how they're written.
+    const lines = (await fetch('./tunes.txt').then((r) => r.text())).split('\n').map((line) => line.replace(/#.*/, '').split('|').map((part) => part.trim()));
+    for (const [name, by, , beat, notes] of lines.filter((parts) => parts.length === 5)) {
+      const tune = tuneFrom({ beat: Number(beat), notes: notes.split(/\s+/).map((note) => note.replace('s', '#')) });
+      document.getElementById('themes').append(button(name, by, (el) => play(el, tune)));
+    }
 
     // [seconds, what's happening, sound]
     const ticks = (from) => [0, 1, 2, 3, 4].map((i) => [from + i, `${5 - i}`, 'tick']);

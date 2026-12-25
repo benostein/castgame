@@ -1,4 +1,4 @@
-# Where Far Flung asks about.
+# Where the quiz asks about.
 #
 #   Peru                                  a whole country, and anywhere in it is right. As the map has it, with or without "the"
 #   Lima | Peru | -12.05, -77.04          a spot, the country it's in (shown with the answer), and its latitude and longitude

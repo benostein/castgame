@@ -4,16 +4,21 @@ import com.castgame.engine.countdown.BundledConundrums
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.doubletake.DoubleTake
-import com.castgame.engine.farflung.BundledPlaces
-import com.castgame.engine.farflung.Capital
-import com.castgame.engine.farflung.FarFlung
-import com.castgame.engine.farflung.Flags
 import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.quiz.BundledPlaces
+import com.castgame.engine.quiz.Capital
+import com.castgame.engine.quiz.Event
+import com.castgame.engine.quiz.Flags
+import com.castgame.engine.quiz.Geography
+import com.castgame.engine.quiz.History
+import com.castgame.engine.quiz.Music
+import com.castgame.engine.quiz.Quiz
+import com.castgame.engine.quiz.Tune
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
@@ -35,6 +40,8 @@ object BundledGames {
     fun load(seen: SeenByGame = SeenByGame()): List<GameDefinition> {
         val words = BundledWords.load()
         val definitions = BundledDefinitions.load()
+        val world = WorldMap.load()
+        val asked = seen.of("quiz")
         return listOf(
             Crosstiles(words, definitions),
             SketchIt(BundledSketchWords.load(), seen.of("sketchit")),
@@ -46,7 +53,7 @@ object BundledGames {
             Rummy(),
             DoubleTake(),
             HighFive(),
-            FarFlung(BundledPlaces.load(), Flags.load(), Capital.load(), WorldMap.load(), seen.of("farflung")),
+            Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
         )
     }
 }

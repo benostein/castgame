@@ -1,45 +1,42 @@
-package com.castgame.engine.farflung
+package com.castgame.engine.quiz
 
 import com.castgame.engine.Seen
 import com.castgame.engine.map.Projection
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.map.wayTo
+import com.castgame.engine.quiz.Geography.Kind
 import com.castgame.engine.words.Levels
 import kotlin.random.Random
-import kotlinx.serialization.Serializable
 
-@Serializable
-enum class Kind {
-    /** Find it on the map. */
-    PIN,
-    /** Say whose flag it is. */
-    FLAG,
-    /** Say which country has that shape. */
-    SHAPE,
-    /** Say which city is a country's capital. */
-    CAPITAL,
-    /** Say which of two places is nearer to another. */
-    NEARER,
+/** The world: finding places on a map, and naming countries and cities. */
+class Geography(
+    private val places: Map<String, List<Target>>,
+    private val flags: Flags,
+    private val capitals: Map<String, List<Capital>>,
+    private val world: WorldMap,
+    private val seen: Seen = Seen(),
+) : Category {
+    override val id = "geography"
+    override val name = "Geography"
+
+    override fun prepare() = world.prepare()
+
+    override fun pick(count: Int, level: String, rng: Random): List<Question> = pick(count, level, rng, ROUND)
+
+    /** The same, going round [kinds]. */
+    internal fun pick(count: Int, level: String, rng: Random, kinds: List<Kind>) =
+        GeographyQuestions(places, flags, capitals, world, seen, level, rng).pick(count, kinds)
+
+    internal enum class Kind { PIN, FLAG, SHAPE, CAPITAL, NEARER }
+
+    internal companion object {
+        /** What it goes round. The map comes up most, as it's the most fun. */
+        val ROUND = listOf(Kind.PIN, Kind.FLAG, Kind.NEARER, Kind.PIN, Kind.CAPITAL, Kind.SHAPE)
+    }
 }
 
-@Serializable
-data class Question(
-    val kind: Kind,
-    val target: Target,
-    /** The flag's code, which is its file on the pages. */
-    val flag: String? = null,
-    /** The names to pick from, unless it's a pin that's wanted. */
-    val options: List<String> = emptyList(),
-    /** Where [target] is nearer to than [further] is. */
-    val from: Target? = null,
-    val further: Target? = null,
-) {
-    /** Which of [options] is right. */
-    internal val answer: Int get() = options.indexOf(target.plain)
-}
-
-/** What a game asks, from what there is at its [level]. */
-internal class Questions(
+/** What one game asks about the world, from what there is at its [level]. */
+internal class GeographyQuestions(
     places: Map<String, List<Target>>,
     private val flags: Flags,
     capitals: Map<String, List<Capital>>,
@@ -57,13 +54,11 @@ internal class Questions(
 
     private fun <T> Map<String, List<T>>.at(level: String) = if (level == Levels.MIXED) values.flatten() else getValue(level)
 
-    /** [count] of them, all of the one kind or going round [ROUND]. */
-    fun pick(rounds: String, count: Int): List<Question> {
-        val kinds = if (rounds == MIX) ROUND else listOf(Kind.valueOf(rounds.uppercase()))
+    fun pick(count: Int, kinds: List<Kind>): List<Question> {
         val asked = mutableSetOf<String>()
         return List(count) { i ->
             val kind = kinds[i % kinds.size]
-            if (kind == Kind.NEARER) return@List nearer(asked).also { q -> asked += listOf(q.from!!, q.target, q.further!!).flatMap { it.countries } }
+            if (kind == Kind.NEARER) return@List nearer(asked).also { q -> asked += listOf(q.from, q.target, q.further).flatMap { it.countries } }
             // Never the same country twice, as having just seen where France is makes Paris easy.
             val left = targets(kind).filter { target -> target.countries.none { it in asked } }
             check(left.isNotEmpty()) { "Only $i questions about different countries" }
@@ -71,10 +66,10 @@ internal class Questions(
             val target = seen.next(left, rng) { it.keyFor(kind) }
             asked += target.countries
             when (kind) {
-                Kind.PIN -> Question(kind, target)
-                Kind.FLAG -> Question(kind, target, flags.codes.getValue(target.name), among(target, flagsLike(target.name)))
-                Kind.SHAPE -> Question(kind, target, options = among(target, near(target.plain)))
-                Kind.CAPITAL -> Question(kind, target, options = among(target, mistakenFor(target)))
+                Kind.PIN -> Pin(target)
+                Kind.FLAG -> Flag(target, flags.codes.getValue(target.name), among(target, flagsLike(target.name)))
+                Kind.SHAPE -> Shape(target, among(target, near(target.plain)))
+                Kind.CAPITAL -> CapitalOf(target, among(target, mistakenFor(target)))
                 Kind.NEARER -> error("Not about one country")
             }
         }
@@ -86,7 +81,7 @@ internal class Questions(
      * Three places that haven't come up, or, once there aren't any, at least somewhere new to measure from. How far off
      * the two are is what makes it easy or hard.
      */
-    private fun nearer(asked: Set<String>): Question {
+    private fun nearer(asked: Set<String>): Nearer {
         fun Target.isNew() = countries.none { it in asked }
         for (pool in listOf(spots.filter { it.isNew() }, spots)) {
             var left = pool.filter { it.name !in measuredFrom }
@@ -95,7 +90,7 @@ internal class Questions(
                 val (near, far) = twoFrom(from, pool)
                 if (near != null && far != null) {
                     measuredFrom += from.name
-                    return Question(Kind.NEARER, near, options = listOf(near.plain, far.plain).shuffled(rng), from = from, further = far)
+                    return Nearer(near, further = far, from = from, options = listOf(near.plain, far.plain).shuffled(rng))
                 }
                 left = left - from
             }
@@ -128,11 +123,11 @@ internal class Questions(
         Kind.NEARER -> spots
     }
 
-    private fun among(target: Target, others: List<String>) = (others.take(OPTIONS - 1) + target.plain).shuffled(rng)
+    private fun among(target: Target, others: List<String>) = (others.take(Question.OPTIONS - 1) + target.plain).shuffled(rng)
 
     /** Two other cities in the same country, and the capital of somewhere nearby. */
     private fun mistakenFor(capital: Target): List<String> {
-        val own = capitals.first { it.target == capital }.others.shuffled(rng).take(OPTIONS - 2)
+        val own = capitals.first { it.target == capital }.others.shuffled(rng).take(Question.OPTIONS - 2)
         val nearby = capitals.map { it.target }.filter { it != capital && it.name !in own }.sortedBy { it.at!!.kmTo(capital.at!!) }
         return own + nearby.take(NEIGHBOURS / 2).random(rng).name
     }
@@ -160,18 +155,12 @@ internal class Questions(
     }
 
     companion object {
-        const val MIX = "mix"
-
-        /** What a mix goes round. The map comes up most, as it's what the game's about. */
-        val ROUND = listOf(Kind.PIN, Kind.FLAG, Kind.NEARER, Kind.PIN, Kind.CAPITAL, Kind.SHAPE)
-
         /** How many times further off the other one is. */
         internal val APART = mapOf(Levels.EASY to 1.5..4.0, Levels.MIXED to 1.25..2.5, Levels.HARD to 1.1..1.5)
 
         /** In km. Any nearer than this and two places are too close together to see on the TV. */
         private const val A_WAY_OFF = 400.0
 
-        const val OPTIONS = 4
         private const val NEIGHBOURS = 6
 
         /** In square km. */
@@ -204,6 +193,6 @@ class Flags(text: String) {
 
     companion object {
         /** The ones shipped with the app. */
-        fun load() = Flags(Flags::class.java.getResourceAsStream("/farflung/flags.txt")!!.bufferedReader(Charsets.UTF_8).use { it.readText() })
+        fun load() = Flags(Flags::class.java.getResourceAsStream("/quiz/flags.txt")!!.bufferedReader(Charsets.UTF_8).use { it.readText() })
     }
 }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Quiz Night: four cards, with a pin, a flag and a note on them, and a yellow one that's the question. -->
+<rect width="120" height="120" fill="#12D1B1"/>
+<g transform="rotate(-8 60 60)">
+<path d="M21 25H55V59H21ZM65 25H99V59H65ZM21 69H55V103H21ZM65 69H99V103H65Z" fill="#228370" stroke="#228370" stroke-width="6" stroke-linejoin="round"/>
+<path d="M21 21H55V55H21ZM65 21H99V55H65ZM21 65H55V99H21Z" fill="#F1EDE4" stroke="#F1EDE4" stroke-width="6" stroke-linejoin="round"/>
+<path d="M65 65H99V99H65Z" fill="#F2C744" stroke="#F2C744" stroke-width="6" stroke-linejoin="round"/>
+<path d="M38 52V36" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round"/><circle cx="38" cy="30" r="8" fill="#17181C"/>
+<path d="M73 52V26" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round"/><path d="M75 26H92L87 33L92 40H75Z" fill="#17181C" stroke="#17181C" stroke-width="4" stroke-linejoin="round"/>
+<path d="M42 90V70L50 74" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="36" cy="90" r="7" fill="#17181C"/>
+<path d="M75 75A7.5 7.5 0 1 1 82 82.5V86" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="82" cy="95" r="3.5" fill="#17181C"/>
+</g></svg>
