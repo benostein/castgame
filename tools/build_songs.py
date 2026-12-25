@@ -4,6 +4,8 @@
     python3 -I tools/build_songs.py --tracks <file.mid>     # what's in a file, to find who has the tune
     python3 -I tools/build_songs.py <folder>                # make them all
 
+For more than a few, tools/find_tunes.py writes the list below, and works out the last three things on each line.
+
 The folder has the MIDI files and a list of them, songs.txt, with a line for each:
 
     dancing.mid | Name of the Song | Who sang it | pop | easy | 4 | 32 | 32
@@ -27,7 +29,9 @@ TO_PICK_FROM = 4
 DRUMS = 10
 GRID = 24          # parts of a beat, so both quavers in three and semiquavers land on one
 GAP = 1 / 8        # of a beat. Any less between two notes is only how it was played
+CHORD = 1 / 12     # of a beat, near enough together
 MIDDLE = 72        # C5, about where the other tunes are
+LOWEST, HIGHEST = 36, 95        # C2 to B6, which is all the quiz takes
 
 
 def number(data, at):
@@ -99,12 +103,20 @@ def tempo_at(tempos, beat):
     return next((seconds for start, seconds in reversed(tempos) if start <= beat), 0.5)
 
 
+def tempo_over(tempos, start, beats):
+    """Seconds a beat on average, as some files slow down and speed up the way the band did."""
+    changes = [start, *(beat for beat, _ in tempos if start < beat < start + beats), start + beats]
+    return sum((b - a) * tempo_at(tempos, a) for a, b in zip(changes, changes[1:])) / beats
+
+
 def tune(notes, start, beats):
     """The notes from `start`, one at a time, as [pitch or None for a gap, beats]."""
     snap = lambda beat: round((beat - start) * GRID) / GRID
     top = {}
     for _, pitch, begins, ends in notes:
         at = snap(begins)
+        # Played by hand, the notes of a chord don't quite come together.
+        at = next((near for near in top if 0 < at - near <= CHORD), at)
         if 0 <= at < beats and (at not in top or pitch > top[at][0]):
             top[at] = (pitch, max(snap(ends), at + 1 / GRID))
     if not top:
@@ -122,7 +134,9 @@ def tune(notes, start, beats):
             out.append([None, following - ends])
     middle = sum(pitch * long for pitch, long in out if pitch) / sum(long for pitch, long in out if pitch)
     shift = round((MIDDLE - middle) / 12) * 12
-    return [[pitch and pitch + shift, long] for pitch, long in out]
+    # A stray note can still be far from the rest.
+    fit = lambda pitch: pitch + 12 * max(0, -((pitch - LOWEST) // 12)) - 12 * max(0, -((HIGHEST - pitch) // 12))
+    return [[pitch and fit(pitch + shift), long] for pitch, long in out]
 
 
 def written(pitch, long):
@@ -158,11 +172,11 @@ def build(folder):
                 raise ValueError(f"{level} isn't one of {', '.join(LEVELS)}")
             if not name or "#" in name + by + sort:
                 raise ValueError("a name can't be empty or have a # in it")
-            if Path(file).name != file:
+            if not (folder / file).resolve().is_relative_to(folder.resolve()):
                 raise ValueError("the file has to be in the folder")
             notes, tempos, _ = read(folder / file)
             found = tune([n for n in notes if n[0] == int(channel)], float(start), float(beats))
-            beat = tempo_at(tempos, float(start))
+            beat = tempo_over(tempos, float(start), float(beats))
             seconds = beat * sum(long for _, long in found)
             if not 3 <= seconds <= 21:
                 raise ValueError(f"it lasts {seconds:.1f} seconds")

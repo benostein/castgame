@@ -16,6 +16,7 @@ python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild Countdown'
 python3 -I tools/build_pictures.py <phosphor package dir>    # rebuild Double Take's pictures
 python3 -I tools/build_world.py <world-atlas package dir>     # rebuild the world map
 python3 -I tools/build_flags.py <flag-icons package dir>      # copy in the quiz's flags
+python3 -I tools/find_tunes.py <folder of MIDI files>         # find the tune in each, and list them for the next one
 python3 -I tools/build_songs.py <folder of MIDI files>        # make the quiz's songs, only ones we have permission for
 (cd store && npm run render)       # the Play Store images, into store/out/
 ```
@@ -218,7 +219,7 @@ Which of two is nearer is worth the same however long it takes, as it needs thin
 
 Name the tune the TV's playing. They're in `engine/src/main/resources/quiz/tunes.txt`, which says how they're written and which ones we can use: only the tune, written out by us, and out of copyright everywhere. The notes go to the TV in the question, so there's one list and an older TV page can play a newer app's tunes, and `theme.js` makes them into one the TV can play. The wrong answers are other tunes of the same sort.
 
-Songs that are still in copyright need permission from whoever owns the tune, as MIDI only gets round needing it for the recording. `tools/build_songs.py` makes them from MIDI files into `songs.txt`, beside `tunes.txt`. That one's ignored by git, as the repo is public, so never commit it or paste from it. Without it the quiz only has the old ones.
+Songs that are still in copyright need permission from whoever owns the tune, as MIDI only gets round needing it for the recording. `tools/build_songs.py` makes them from MIDI files into `songs.txt`, beside `tunes.txt`. It goes by a list in that folder, `songs.txt` too, which `tools/find_tunes.py` adds to: it works out which channel has the tune and which part people know, and isn't always right, so put a line right by hand there and never in the one it makes. That one's ignored by git, as the repo is public, so never commit it or paste from it. Without it the quiz only has the old ones.
 
 The tune is the question, so it plays with the host's music switch off (`always` in `speaker.js`). It has to be the very same object on every update, or it'd start again each time somebody answers. Listen to a new one on `/dev/sounds.html`, as no test knows whether it's the right tune.
 
