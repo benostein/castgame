@@ -5,11 +5,11 @@ import com.castgame.engine.words.Levels
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 
-/** A tune to name, from tunes.txt, which says how one's written. */
+/** A tune to name. tunes.txt says how one's written. */
 @Serializable
 data class Tune(
     val name: String,
-    /** Who wrote it, if anybody would know. */
+    /** Who wrote it or sang it, if anybody would know. */
     val by: String?,
     /** What sort of tune it is. The wrong answers are more of the same. */
     val sort: String,
@@ -30,11 +30,19 @@ data class Tune(
         }
 
         /** The ones shipped with the app, by level. */
-        fun load(): Map<String, List<Tune>> = Levels.load("/quiz/tunes.txt").mapValues { (_, lines) -> lines.map(::parse) }
+        fun load(): Map<String, List<Tune>> = Levels.parse(text()).mapValues { (_, lines) -> lines.map(::parse) }
+
+        /**
+         * tunes.txt, then any songs we have permission for. Those aren't in git, so a copy of the code might not have
+         * them: tools/build_songs.py says why, and makes them.
+         */
+        fun text(): String = listOf("/quiz/tunes.txt", "/quiz/songs.txt")
+            .mapNotNull { Tune::class.java.getResourceAsStream(it)?.bufferedReader(Charsets.UTF_8)?.use { file -> file.readText() } }
+            .joinToString("\n")
     }
 }
 
-/** Naming tunes. The TV plays them itself, so they're all old enough to belong to nobody. */
+/** Naming tunes. The TV plays them itself, so they're either old enough to belong to nobody or ones we have permission for. */
 class Music(private val tunes: Map<String, List<Tune>>, private val seen: Seen = Seen()) : Category {
     override val id = "music"
     override val name = "Music"

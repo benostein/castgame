@@ -35,8 +35,9 @@ const quizSpots = new Map(readFileSync(new URL('quiz/places.txt', resources)).to
   .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
   .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
 
-/** What each tune's called, by its notes. */
-const quizTunes = new Map(readFileSync(new URL('quiz/tunes.txt', resources)).toString().split('\n')
+/** What each tune's called, by its notes. Not everyone has the songs, as they aren't in git. */
+const quizTunes = new Map(['quiz/tunes.txt', 'quiz/songs.txt'].map((file) => new URL(file, resources)).filter(existsSync)
+  .flatMap((file) => readFileSync(file).toString().split('\n'))
   .map((line) => line.replace(/#.*/, '').split('|').map((part) => part.trim())).filter((parts) => parts.length === 5)
   .map(([name, , , , notes]) => [notes.replace(/s/g, '#').split(/\s+/).join(' '), name]));
 
