@@ -4,9 +4,12 @@ import com.castgame.engine.countdown.BundledConundrums
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.doubletake.DoubleTake
+import com.castgame.engine.farflung.BundledPlaces
+import com.castgame.engine.farflung.FarFlung
 import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.map.WorldMap
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.rummy.Rummy
@@ -41,6 +44,7 @@ object BundledGames {
             Rummy(),
             DoubleTake(),
             HighFive(),
+            FarFlung(BundledPlaces.load(), WorldMap.load(), seen.of("farflung")),
         )
     }
 }

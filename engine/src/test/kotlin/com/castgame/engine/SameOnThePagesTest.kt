@@ -2,7 +2,10 @@ package com.castgame.engine
 
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
+import com.castgame.engine.farflung.FarFlung
 import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.map.Place
+import com.castgame.engine.map.Projection
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Melds
@@ -17,6 +20,7 @@ import com.castgame.engine.tonguetied.TongueTied
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -91,6 +95,36 @@ class SameOnThePagesTest {
         assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())
         val points = constant("games/harmony/common.js", "POINTS_MS")
         assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
+    }
+
+    @Test
+    fun theMap() {
+        for (example in shared("map.json")) {
+            val numbers = example.jsonObject.mapValues { (_, list) -> list.jsonArray.map { it.jsonPrimitive.double } }
+            val place = numbers.getValue("place").let { (lon, lat) -> Place(lat, lon) }
+            val at = Projection.onMap(place)
+            val (x, y) = numbers.getValue("at")
+            assertTrue("$example is at $at", Math.abs(at.x - x) < 0.1 && Math.abs(at.y - y) < 0.1)
+            val back = Projection.placeAt(at)
+            assertTrue("$example came back as $back", Math.abs(back.lat - place.lat) < 1e-6 && Math.abs(back.lon - place.lon) < 1e-6)
+            val (km, across) = numbers.getValue("across")
+            assertEquals("$example", across, Projection.across(km, place.lat), 0.1)
+        }
+        // The same coasts, to say who's in a country and to draw it. Both are made by tools/build_world.py.
+        val lines = Regex("""^\[.*]""", RegexOption.MULTILINE)
+        val (engine, page) = listOf("engine/src/main/resources/map/world.json", "web/shared/map/world.js").map { path ->
+            lines.findAll(File(root, path).readText()).map { it.value }.toList()
+        }
+        assertTrue("There's no map", engine.size > 500)
+        assertEquals("Run tools/build_world.py again", page, engine)
+    }
+
+    @Test
+    fun farFlungsReveal() {
+        val points = constant("games/farflung/common.js", "POINTS_MS")
+        assertTrue("No time to read the points", points + 4_000 <= FarFlung.REVEAL_MS)
+        val landed = constant("games/farflung/common.js", "PINS_MS") + constant("games/farflung/common.js", "PIN_MS") * 8
+        assertTrue("The place shows up before everyone's pin has", landed <= constant("games/farflung/common.js", "SPOT_MS"))
     }
 
     @Test

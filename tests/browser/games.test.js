@@ -9,6 +9,8 @@ import { availableParallelism } from 'node:os';
 import { describe, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { addTo, meldOf, rankOf, suitOf } from '../../web/games/rummy/melds.js';
+import { countryBox } from '../../web/shared/map/draw.js';
+import { placeAt } from '../../web/shared/map/projection.js';
 import { openRoom } from './room.js';
 
 const resources = new URL('../../engine/src/main/resources/', import.meta.url);
@@ -26,6 +28,11 @@ const worst = (hand) => {
   const use = (card) => hand.filter((other) => near(card, other)).length;
   return [...hand].sort((a, b) => use(a) - use(b))[0];
 };
+
+/** Where Far Flung's spots are, as [longitude, latitude]. A whole country isn't in here. */
+const farFlungSpots = new Map(readFileSync(new URL('farflung/places.txt', resources)).toString().split('\n')
+  .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
+  .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
 
 /** Each in a room and a server of its own, a few at once. */
 const tests = {
@@ -953,6 +960,82 @@ const tests = {
     await room.until(() => names[now().room.waitingOn] !== 'Host', 'somebody else to be up');
   },
 
+  async farflung(room) {
+    const { phones, now, tv, page } = room;
+    const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
+    const pinned = (name) => room.secret(name).pin;
+    await room.pick('farflung', { count: 10, time: 45 });
+    await room.start();
+    await tv.locator('.ff-tv-place').waitFor();
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    assert.equal(await lock('Gus').isVisible(), false, 'nothing to lock in yet');
+    await room.shot('farflung-ask');
+
+    // A tap drops a pin and moves in on it. Another moves it, and so does dragging it.
+    const on = phones.Gus.locator('.map');
+    const { width, height } = await on.boundingBox();
+    await on.click({ position: { x: width * 0.5, y: height * 0.5 } });
+    await room.until(() => pinned('Gus'), 'the pin');
+    const first = pinned('Gus');
+    await phones.Gus.getByRole('button', { name: 'Zoom out' }).waitFor();
+    await room.sleep(600);
+    await on.click({ position: { x: width * 0.3, y: height * 0.4 } });
+    await room.until(() => String(pinned('Gus')) !== String(first), 'the pin to move');
+    const second = pinned('Gus');
+    assert.ok(second[0] < first[0] && second[1] > first[1], `${first} then ${second}`);
+    await room.shot('farflung-pin', { guest: phones.Gus });
+    const head = await phones.Gus.locator('.map-pin .body').boundingBox();
+    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 3);
+    await page.mouse.down();
+    await page.mouse.move(head.x + head.width / 2 + 60, head.y + head.height / 3 + 40, { steps: 6 });
+    await page.mouse.up();
+    await room.until(() => String(pinned('Gus')) !== String(second), 'the pin to be dragged');
+    assert.ok(pinned('Gus')[0] > second[0] && pinned('Gus')[1] < second[1]);
+    await lock('Gus').click();
+    await phones.Gus.getByRole('button', { name: 'Locked in' }).waitFor();
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    // Locked in, a tap doesn't move it.
+    const settled = String(pinned('Gus'));
+    await on.click({ position: { x: width * 0.7, y: height * 0.7 } });
+    await room.sleep(300);
+    assert.equal(String(pinned('Gus')), settled);
+
+    // One of each kind of place, however long that takes to come up. It stops short of the last, so there's a game to end.
+    const seen = new Set();
+    for (let i = 0; i < 9 && seen.size < 2; i++) {
+      await room.until(() => now().public.phase === 'pin' && now().public.index === i, `place ${i + 1}`);
+      const spot = farFlungSpots.get(now().public.name);
+      const kind = spot ? 'spot' : 'country';
+      const near = spot || [10, 48];
+      for (const [name, at] of [['Gus', [near[0] - 6, near[1] - 3]], ['Gwen', [near[0] + 1, near[1] + 1]], ['Host', [near[0] > 0 ? -60 : 100, 40]]]) {
+        if (name !== 'Gus' || i) await room.act(name, { type: 'lock', n: i, at });
+      }
+      await room.until(() => now().public.phase === 'reveal', 'the reveal');
+      assert.equal(await tv.locator('.map-pin').count(), 3);
+      if (!seen.has(kind)) {
+        await room.sleep(1600);
+        await room.shot(`farflung-${kind}-pins`, { tv });
+        await room.sleep(1700);
+        await room.shot(`farflung-${kind}-moving-in`, { tv });
+        await room.until(async () => (await tv.locator('.tv-score .note.up').count()) > 0, 'the points');
+        await room.shot(`farflung-${kind}`);
+        if (spot) {
+          await tv.getByText(/^Gwen was closest, \d+ km away$/).waitFor();
+          await phones.Gwen.getByText(/^Closest, \d+ km away$/).waitFor();
+          await phones.Gwen.getByText('+12').waitFor();
+        }
+        seen.add(kind);
+      } else await room.sleep(2600);
+      await room.skip();
+    }
+    await room.until(() => now().public.phase !== 'reveal', 'the next place');
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    await room.sleep(1000);
+    assert.equal(await tv.locator('.map-pin').count(), 0);
+    await room.shot('farflung-next');
+    await endGame(room, 'farflung', / wins$/);
+  },
+
   async doubletake(room) {
     const { phones, now, tv, idOf } = room;
     await room.pick('doubletake', { cards: 15 });
@@ -1316,6 +1399,22 @@ async function crowdTheDial(room) {
   await room.shot('full-harmony-reveal', { tv });
 }
 
+/** Everybody knows this one, so there are eight pins all but on top of each other. */
+async function crowdTheMap(room) {
+  const { phones, now, tv } = room;
+  const { name } = now().public;
+  let [lon, lat] = farFlungSpots.get(name) || [];
+  if (lon == null) {
+    const { left, right, top, bottom } = countryBox(name.replace(/^the /, ''));
+    [lon, lat] = placeAt({ x: (left + right) / 2, y: (top + bottom) / 2 });
+  }
+  for (const [i, who] of Object.keys(phones).entries()) await room.act(who, { type: 'lock', n: 0, at: [lon + (i % 3) - 1, lat + (i % 2)] });
+  await tv.locator('.ff-tv-line .name').waitFor();
+  assert.equal(await tv.locator('.map-pin').count(), 8);
+  assert.equal(await tv.locator('.map-pin.away').count(), 0);
+  await room.shot('full-farflung-reveal', { tv });
+}
+
 /** With a lot of people or a phone on its side, the final scores have to scroll. */
 async function scoresFitAShortPhone(phone) {
   const hidden = await phone.locator('.stage').evaluate((stage) => {
@@ -1487,6 +1586,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
       if (id === 'harmony') await crowdTheDial(room);
+      if (id === 'farflung') await crowdTheMap(room);
       if (id === 'rummy') {
         const playing = room.now().public.players.map((p) => room.names[p.id]);
         const watcher = room.phones[Object.keys(room.phones).find((name) => !playing.includes(room.names[room.idOf(name)]))];

@@ -49,6 +49,7 @@ class GameRulesTest {
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
+        "farflung" to Bot { me, public, private -> farFlung(me, public, private) },
     )
 
     @Test
@@ -380,6 +381,19 @@ class GameRulesTest {
         return move("spot") {
             put("turned", turned)
             put("picture", private.getValue("card").jsonArray.first { it in public.getValue("up").jsonArray })
+        }
+    }
+
+    /** The first two drop a pin, one of them locks it, and nobody else does anything. Now and then they're all done early. */
+    private fun farFlung(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val index = public.getValue("index").jsonPrimitive.int
+        if (public.text("phase") != "pin" || public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }) return null
+        val seat = public.getValue("players").jsonArray.indexOfFirst { it.jsonObject.text("id") == me }
+        fun drop(type: String) = move(type) { put("n", index); put("at", buildJsonArray { add(seat * 20.0); add(48.5 - index) }) }
+        return when {
+            "pin" !in private && seat < 2 -> drop("pin")
+            seat == 0 || index % 4 == 3 -> drop("lock")
+            else -> null
         }
     }
 

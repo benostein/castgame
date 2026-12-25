@@ -1,0 +1,85 @@
+/* The world map (map.js). It fills whatever it's put in. The sea is whatever's behind it. */
+
+.map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  /* zoom.js handles every touch here. The browser would scroll or zoom the whole page. */
+  touch-action: none;
+}
+.map canvas { display: block; width: 100%; height: 100%; }
+
+/* Over the sea in a corner of the map, for once it's zoomed in. */
+.map-out {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(31, 31, 31, 0.92);
+  color: var(--text-2);
+  transition: opacity 200ms ease-out, transform 120ms var(--ease-out);
+}
+.map-out.away { opacity: 0; pointer-events: none; }
+
+/* No size of their own: they're put where they point to. */
+.map-pin, .map-spot { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+
+/* All of it can be picked up, not just what's coloured in. */
+.map-pin .body {
+  position: absolute;
+  left: -24px;
+  bottom: -5px;
+  width: 48px;
+  height: 60px;
+  transform-origin: 50% 92%;
+  transition: transform 200ms var(--ease-out);
+  touch-action: none;
+  cursor: grab;
+}
+.map-pin svg { display: block; width: 100%; height: 100%; }
+.map-pin svg * { fill: none; stroke-linecap: round; }
+.map-pin .gap { stroke: #000; }
+.map-pin .stem { stroke: var(--tile); }
+.map-pin .head { fill: var(--seat, var(--accent)); }
+.map-pin text { fill: var(--tile-ink); font-size: 20px; font-weight: 700; text-anchor: middle; }
+/* Where it'll go, for while it's up in the air. */
+.map-pin .under { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #000; background: var(--tile); transform: scale(0); transition: transform 200ms var(--ease-out); }
+.map-pin.held .body { transform: translateY(-14px) scale(1.12); cursor: grabbing; }
+.map-pin.held .under { transform: none; }
+.map-pin.dropped .body { animation: pin-drop 320ms var(--ease-out); }
+.map.locked .map-pin .body { cursor: default; }
+
+.map-spot div { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #000; background: #fff; }
+.map-spot.landed div { animation: spot-land 360ms var(--ease-out); }
+
+/* The TV's (wall.js). The first map stretches while the close one comes up over it, and the pins and the spot go along
+   with them, so they all have to move the same way. */
+.map-wall { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.map-wall canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+.map-wall canvas + canvas { opacity: 0; }
+.map-wall.moving canvas { transition: transform var(--zoom) var(--ease-in-out), opacity 300ms ease-out; }
+.map-wall.moving .map-pin, .map-wall.moving .map-spot { transition: transform var(--zoom) var(--ease-in-out); }
+.map-wall.close canvas { opacity: 0; transition-delay: 0s, var(--zoom); }
+.map-wall.close canvas + canvas { opacity: 1; transition-delay: 0s; }
+.map-wall .map-pin .body { left: -3.8vh; bottom: -0.8vh; width: 7.6vh; height: 9.5vh; cursor: default; transition: opacity 300ms ease-out; }
+.map-wall .map-pin.away .body { opacity: 0; }
+.map-wall .map-pin .lean { width: 100%; height: 100%; transform-origin: 50% 92%; transition: transform 500ms var(--ease-out); }
+.map-wall .map-pin .drop { width: 100%; height: 100%; animation: pin-drop 420ms var(--ease-out) backwards; }
+.map-wall .map-spot div { left: -1.5vh; top: -1.5vh; width: 3vh; height: 3vh; border-width: 0.5vh; }
+
+@keyframes pin-drop { from { opacity: 0; transform: translateY(-26px) scale(1.12); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes spot-land { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-pin .body, .map-pin .under { transition: none; }
+  .map-pin.dropped .body, .map-spot.landed div, .map-wall .map-pin .drop { animation: none; }
+  .map-wall.moving canvas, .map-wall.moving .map-pin, .map-wall.moving .map-spot, .map-wall .map-pin .lean { transition: none; }
+}

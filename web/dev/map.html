@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Map</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../player/player.css">
+  <style>
+    /* Dropping a pin on the map, for trying on a real phone, laid out as a game would be. "Aim" shows where to
+       put it, so how far off you are is down to your finger. "Find" only says the name. */
+    .top { flex: none; display: flex; align-items: center; height: 44px; padding: 0 6px 0 16px; font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .top span { flex: 1; }
+    .ask { flex: none; min-height: 84px; padding: 4px 16px 0; }
+    .ask b { display: block; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+    .ask p { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 0; font-size: 18px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .ask p b { display: inline; font-size: 24px; color: var(--good); }
+    #map { flex: 1; min-height: 0; position: relative; margin: 0 8px; }
+    .foot { flex: none; min-height: 56px; margin: 12px 16px 16px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="app" class="seat-1">
+    <div class="top"><span id="stats"></span><button class="quiet" id="borders">Borders</button><button class="quiet" id="mode"></button></div>
+    <div class="ask"><b id="ask"></b><p id="result"></p></div>
+    <div id="map"></div>
+    <div class="foot"><p class="hint" id="hint">Tap the map to drop your pin</p><button class="primary" id="go" hidden></button></div>
+  </div>
+  <script type="module">
+    import { createPinMap, loadMapStyle } from '../shared/map/map.js';
+    import { across, onMap } from '../shared/map/projection.js';
+
+    // All over the world, with some that are close together and some on small islands.
+    const PLACES = {
+      London: [-0.13, 51.51], Paris: [2.35, 48.86], Lisbon: [-9.14, 38.72], Rome: [12.5, 41.9], Athens: [23.73, 37.98],
+      Oslo: [10.75, 59.91], Reykjavik: [-21.94, 64.15], Moscow: [37.62, 55.75], Cairo: [31.24, 30.04], Lagos: [3.38, 6.52],
+      Nairobi: [36.82, -1.29], 'Cape Town': [18.42, -33.92], Dubai: [55.27, 25.2], Mumbai: [72.88, 19.08], Bangkok: [100.5, 13.76],
+      Singapore: [103.82, 1.35], Beijing: [116.41, 39.9], Tokyo: [139.69, 35.69], Sydney: [151.21, -33.87], Auckland: [174.76, -36.85],
+      Honolulu: [-157.86, 21.31], Vancouver: [-123.12, 49.28], 'New York': [-74.01, 40.71], 'Mexico City': [-99.13, 19.43],
+      Havana: [-82.37, 23.11], Lima: [-77.04, -12.05], 'Rio de Janeiro': [-43.17, -22.91], Ushuaia: [-68.3, -54.8],
+    };
+    const $ = (id) => document.getElementById(id);
+    const rad = Math.PI / 180;
+    function km([lon1, lat1], [lon2, lat2]) {
+      const half = Math.sin(((lat2 - lat1) * rad) / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+      return 2 * 6371 * Math.asin(Math.sqrt(half));
+    }
+
+    // How far each light goes, and what it's worth, as a game might have it.
+    const LIGHTS = [[250, 10], [750, 6], [1500, 3]];
+
+    let aiming = !location.hash.includes('find');
+    let borders = true;
+    let name = '';
+    let began = 0;
+    let moves = 0;
+    let done = false;
+    let left = [];
+    let tries = [];
+
+    loadMapStyle();
+    const map = createPinMap($('map'), {
+      onPin() { moves++; draw(); },
+    });
+
+    const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+    function next() {
+      if (!left.length) left = Object.keys(PLACES).sort(() => Math.random() - 0.5);
+      name = left.pop();
+      [done, moves, began] = [false, 0, performance.now()];
+      map.lock(false);
+      map.clear();
+      map.mark(aiming ? PLACES[name] : null);
+      draw();
+    }
+    function check() {
+      done = true;
+      const off = km(map.pin(), PLACES[name]);
+      const took = (performance.now() - began) / 1000;
+      tries.push({ off, took });
+      map.lock(true);
+      map.show({ at: PLACES[name], far: LIGHTS.map(([far]) => across(far, PLACES[name])) });
+      draw(off);
+    }
+    function draw(off) {
+      $('ask').textContent = aiming ? name : `Where's ${name}?`;
+      $('mode').textContent = aiming ? 'Aim' : 'Find';
+      $('hint').hidden = Boolean(map.pin());
+      $('go').hidden = !map.pin();
+      $('go').textContent = done ? 'Next' : 'Lock it in';
+      $('result').replaceChildren();
+      if (done) {
+        // By the circles on the map, so what's lit is what scores.
+        const [mine, real] = [onMap(map.pin()), onMap(PLACES[name])];
+        const apart = Math.hypot(mine.x - real.x, mine.y - real.y);
+        const points = LIGHTS.find(([far]) => apart <= across(far, PLACES[name]))?.[1];
+        const gain = document.createElement('b');
+        gain.textContent = points ? `+${points}` : '';
+        $('result').append(`${Math.round(off).toLocaleString('en-GB')} km away`, gain);
+      }
+      $('stats').textContent = tries.length ? `Usually ${Math.round(middle(tries.map((t) => t.off)))} km, ${middle(tries.map((t) => t.took)).toFixed(1)}s, over ${tries.length}` : '';
+    }
+    $('go').onclick = () => (done ? next() : check());
+    $('mode').onclick = () => { aiming = !aiming; tries = []; next(); };
+    $('borders').onclick = () => { borders = !borders; map.setBorders(borders); };
+    next();
+    window.mapDev = { map, places: PLACES, tries: () => tries, name: () => name };
+  </script>
+</body>
+</html>
