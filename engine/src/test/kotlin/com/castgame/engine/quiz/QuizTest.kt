@@ -36,9 +36,10 @@ class QuizTest {
     private val flags = Flags.load()
     private val capitals = Capital.load()
     private val tunes = Tune.load()
+    private val events = Event.load()
 
     private fun geography() = Geography(BundledPlaces.load(), flags, capitals, world)
-    private fun quiz() = Quiz(listOf(geography(), Music(tunes)), world)
+    private fun quiz() = Quiz(listOf(geography(), Music(tunes), History(events)), world)
     private val peruFlag = Flag(peru, "pe", listOf("Austria", "Canada", "Peru", "Poland"))
 
     /** Those places, in order. */
@@ -287,8 +288,14 @@ class QuizTest {
             .state.questions.map { it.kind }
         assertEquals(listOf("pin", "flag", "nearer", "pin", "capital"), kinds("geography"))
         assertEquals(List(5) { "tune" }, kinds("music"))
-        val mixes = (0 until 20).map { kinds("mix", it) }.toSet()
-        assertEquals("either can go first", setOf(listOf("pin", "tune", "flag", "tune", "nearer"), listOf("tune", "pin", "tune", "flag", "tune")), mixes)
+        assertEquals(listOf("year", "order", "year", "order", "year"), kinds("history"))
+        val firsts = mapOf("pin" to "flag", "tune" to "tune", "year" to "order")
+        val mixes = (0 until 60).map { kinds("mix", it) }.toSet()
+        assertEquals("any of them can go first", firsts.keys, mixes.map { it[0] }.toSet())
+        for (mix in mixes) {
+            assertEquals("$mix", firsts.keys, mix.take(3).toSet())
+            assertEquals("$mix", mix.take(2).map(firsts::getValue), mix.drop(3))
+        }
     }
 
     @Test
@@ -306,7 +313,7 @@ class QuizTest {
                         is Shape -> listOf(question.target)
                         is CapitalOf -> listOf(question.target)
                         is Nearer -> listOf(question.target, question.from, question.further)
-                        is NameTune -> error("Not geography")
+                        is NameTune, is InYear, is InOrder -> error("Not geography")
                     }.flatMap { it.countries }
                     if (question !is Nearer) assertEquals("$question", emptySet<String>(), countries.toSet() intersect before)
                     before += countries
@@ -366,5 +373,117 @@ class QuizTest {
         for (who in listOf("a", "b", "c")) s.pick(who, 1, 1_000)
         assertEquals("Tchaikovsky", s.public().getValue("by").jsonPrimitive.content)
         assertEquals(mapOf("a" to 10, "b" to 10, "c" to 10), s.state.scores)
+    }
+
+    private val titanic = Event(1912, "1912", "When did the Titanic sink?", "The Titanic sinks")
+    private val hastings = Event(1066, "1066", "When was the Battle of Hastings?", "The Battle of Hastings")
+    private val caesar = Event(-44, "44 BC", null, "Julius Caesar is killed")
+    private val pyramid = Event(-2600, "about 2600 BC", null, "The Great Pyramid is built")
+
+    private fun QuizSession.year(who: PlayerId, year: Int, type: String = "lock") =
+        handle(who, buildJsonObject { put("type", type); put("n", state.index); put("year", year) }, 1)
+
+    private fun QuizSession.order(who: PlayerId, vararg order: Int, type: String = "lock") =
+        handle(who, buildJsonObject { put("type", type); put("n", state.index); put("order", buildJsonArray { order.forEach { add(it) } }) }, 1)
+
+    @Test
+    fun `the nearer a year is the more it scores, and the closest gets a bit extra`() {
+        val s = playing(listOf(InYear(titanic, 1800)), listOf("a", "b", "c", "d"))
+        assertEquals(Phase.YEAR, s.state.phase)
+        assertEquals(ActionResult.Ok, s.year("a", 1907))
+        assertEquals(ActionResult.Rejected("You've locked yours in"), s.year("a", 1912))
+        assertEquals("not locked in, but it counts", ActionResult.Ok, s.year("b", 1927, type = "year"))
+        assertEquals(ActionResult.Ok, s.year("c", 1871))
+        s.onDeadline(30_000)
+        assertEquals(mapOf("a" to 12, "b" to 6, "c" to 0, "d" to 0), s.state.scores)
+        val years = s.public().getValue("years").jsonArray.map { it.jsonObject }
+        assertEquals(listOf(5, 15, 41), years.map { it.int("off") })
+        assertEquals(listOf(true, false, false), years.map { it.yes("closest") })
+        assertEquals(1912, s.public().int("was"))
+    }
+
+    @Test
+    fun `a year has to be on the line, and stays secret until the reveal`() {
+        val s = playing(listOf(InYear(titanic, 1800)))
+        for (year in listOf(1799, 2001, -5)) assertEquals(ActionResult.Rejected("That didn't work. Try again."), s.year("a", year))
+        for (year in listOf(1800, 2000)) assertEquals(ActionResult.Ok, s.year("a", year, type = "year"))
+        assertTrue(s.order("a", 0, 1, 2, 3) is ActionResult.Rejected)
+        assertTrue(s.pick("a", 0, 1) is ActionResult.Rejected)
+        for (key in listOf("was", "years", "lights")) assertFalse(key, key in s.public())
+        assertEquals(2000, s.privateView("a").jsonObject.int("year"))
+        assertTrue(s.privateView("b").jsonObject.isEmpty())
+    }
+
+    @Test
+    fun `two for each in its right place, and ten for all of them`() {
+        val question = InOrder(listOf(titanic, caesar, hastings, pyramid))
+        assertEquals(listOf(3, 1, 2, 0), question.right)
+        assertEquals(listOf(10, 4, 2, 0, 0), listOf(listOf(3, 1, 2, 0), listOf(3, 2, 1, 0), listOf(3), listOf(1, 3, 0, 2), emptyList()).map(question::points))
+        val s = playing(listOf(question))
+        for (key in listOf("right", "when", "orders")) assertFalse(key, key in s.public())
+        assertTrue("they aren't all there", s.order("a", 3, 1) is ActionResult.Rejected)
+        assertEquals("but that's how far they've got", ActionResult.Ok, s.order("a", 3, 1, type = "order"))
+        assertEquals("taken back", ActionResult.Ok, s.order("b", type = "order"))
+        for (bad in listOf(intArrayOf(0, 0), intArrayOf(4), intArrayOf(-1), intArrayOf(0, 1, 2, 3, 0))) assertTrue(s.order("b", *bad, type = "order") is ActionResult.Rejected)
+        assertEquals(ActionResult.Ok, s.order("c", 3, 1, 2, 0))
+        assertEquals("[3,1]", s.privateView("a").jsonObject.getValue("order").toString())
+        s.onDeadline(30_000)
+        assertEquals(mapOf("a" to 4, "b" to 0, "c" to 10), s.state.scores)
+        assertEquals("[3,1,2,0]", s.public().getValue("right").toString())
+        assertEquals("44 BC", s.public().getValue("when").jsonArray[1].jsonPrimitive.content)
+    }
+
+    @Test
+    fun `history never asks about the same thing twice, and every question's a fair one`() {
+        for (level in listOf(Levels.EASY, Levels.MIXED, Levels.HARD)) repeat(100) { seed ->
+            // The longest game there is, then another straight after with the same people.
+            val history = History(events, Seen())
+            for (game in 0..1) {
+                val questions = history.pick(15, level, Random(seed * 2 + game))
+                val asked = questions.flatMap { if (it is InYear) listOf(it.event) else (it as InOrder).events }
+                assertEquals("$level", asked.size, asked.distinct().size)
+                for (q in questions) when (q) {
+                    is InYear -> {
+                        assertEquals("$q", 0, q.from % 10)
+                        assertTrue("$q", q.line.last <= InYear.LATEST && q.event.year in q.from + InYear.EDGE..q.line.last - 10)
+                    }
+                    is InOrder -> {
+                        val years = q.events.map { it.year }
+                        assertEquals("$q", InOrder.EVENTS, years.size)
+                        assertTrue("$q", years != years.sorted())
+                        assertTrue("$q", years.sorted().zipWithNext { a, b -> b - a }.min() >= 5)
+                    }
+                    else -> error("Not history")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `where something is on its line doesn't give it away`() {
+        val at = (0 until 300).map { History(mapOf(Levels.EASY to listOf(hastings))).pick(1, Levels.EASY, Random(it)).single() as InYear }.map { it.event.year - it.from }
+        assertTrue("$at", at.min() < 40 && at.max() > 160)
+    }
+
+    @Test
+    fun `what happened is written so it can be asked, and doesn't say when`() {
+        val all = events.values.flatten()
+        assertEquals("nothing twice", all.size, all.distinctBy { it.name }.size)
+        for (event in all) {
+            assertTrue(event.name, event.name.length <= 36)
+            assertFalse(event.name, event.name.any { it.isDigit() } && event.year.toString() in event.name)
+            val ask = event.ask ?: continue
+            assertTrue(ask, ask.startsWith("When ") && ask.endsWith("?") && ask.length <= 62)
+            assertFalse(ask, event.year.toString() in ask)
+            assertTrue("$event has room for a line round it", event.year in InYear.SPAN..InYear.LATEST - 10)
+        }
+        for (level in events.values) assertTrue(level.count { it.ask != null } >= 40)
+    }
+
+    @Test
+    fun `history's put in order as it was, BC and all`() {
+        assertEquals(Event(-2600, "about 2600 BC", null, "The Great Pyramid is built"), Event.parse("about 2600 BC | | The Great Pyramid is built"))
+        assertEquals(titanic, Event.parse("1912 | When did the Titanic sink? | The Titanic sinks"))
+        for (bad in listOf("then | | It", "44 BC | When? | It", "about 1455 | When? | It")) assertTrue(bad, runCatching { Event.parse(bad) }.isFailure)
     }
 }

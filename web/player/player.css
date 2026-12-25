@@ -237,7 +237,9 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 .picked .hint { margin-top: 4px; }
 
 .options { margin-top: 20px; }
-.options .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+/* The choices go under the name if there isn't room for them beside it. */
+.options .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 56px; padding: 3px 0; }
+.options .row > .choices { margin-left: auto; }
 .choices { position: relative; display: flex; background: var(--surface); border-radius: var(--radius-m); padding: 3px; }
 /* Sits behind the picked option and slides between them; placed from JS (slidePills). */
 .choices .pill { position: absolute; top: 0; left: 0; height: 44px; background: var(--surface-3); border-radius: 13px; }

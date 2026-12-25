@@ -6,6 +6,8 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
 import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.quiz.InOrder
+import com.castgame.engine.quiz.InYear
 import com.castgame.engine.quiz.Nearer
 import com.castgame.engine.quiz.Pick
 import com.castgame.engine.quiz.Pin
@@ -130,6 +132,11 @@ class SameOnThePagesTest {
         assertTrue("The place shows up before everyone's pin has", landed <= constant("games/quiz/common.js", "SPOT_MS"))
         assertTrue("No time to read the points for a flag", constant("games/quiz/common.js", "NAMED_POINTS_MS") + 4_000 <= Question.NAMED_MS)
         assertTrue("No time to read the points for a distance", constant("games/quiz/common.js", "MEASURED_POINTS_MS") + 4_000 <= Nearer.MEASURED_MS)
+        assertTrue("No time to read the points for a year", constant("games/quiz/common.js", "DATED_POINTS_MS") + 4_000 <= InYear.DATED_MS)
+        assertTrue("No time to read the points for an order", constant("games/quiz/common.js", "SORTED_POINTS_MS") + 4_000 <= InOrder.SORTED_MS)
+        val told = constant("games/quiz/common.js", "WHEN_MS") + constant("games/quiz/common.js", "EACH_MS") * (InOrder.EVENTS - 1)
+        assertTrue("Phones say when they were before the TV has", told <= constant("games/quiz/common.js", "SORTED_MS"))
+        assertEquals(InOrder.ALL.toLong(), constant("games/quiz/common.js", "ALL"))
         // What an answer's worth is counted down on the TV.
         assertEquals(Pick.MOST.toLong(), constant("games/quiz/common.js", "MOST"))
         assertEquals(Pick.LEAST.toLong(), constant("games/quiz/common.js", "LEAST"))

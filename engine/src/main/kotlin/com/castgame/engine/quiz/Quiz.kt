@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -34,13 +35,14 @@ import kotlinx.serialization.json.putJsonArray
  * Quiz Night: everyone answers the same question at once, on their own phone.
  *
  * What it asks about comes from a [Category], and how it's asked from the kind of [Question]. A [Pick] has a few names
- * to pick from and one go at it, and is mostly worth more the sooner it's right. A [Pin] is dropped on a map, and
- * scores by how near it is. Everything else, like the clock and who's done, is the same for all of them.
+ * to pick from and one go at it, and is mostly worth more the sooner it's right. A [Pin] is dropped on a map and a
+ * year goes on a line ([InYear]), and both score by how near they are. [InOrder] is a few things to sort. Everything
+ * else, like the clock and who's done, is the same for all of them.
  */
 class Quiz(private val categories: List<Category>, private val world: WorldMap) : GameDefinition {
     override val id = "quiz"
     override val name = "Quiz Night"
-    override val blurb = "Find it on the map, name the flag or guess the tune."
+    override val blurb = "Find it on the map, name the tune or guess the year."
     override val players = 2..8
 
     private val about = GameOption("about", "Category", MIX, MIX to "Mix", *categories.map { it.id to it.name }.toTypedArray())
@@ -95,6 +97,10 @@ enum class Phase {
     PIN,
     /** Picking a name. */
     PICK,
+    /** Putting something on a line of years. */
+    YEAR,
+    /** Putting things in order. */
+    ORDER,
     REVEAL,
     OVER,
 }
@@ -113,7 +119,11 @@ data class QuizState(
     val pins: Map<PlayerId, Place> = emptyMap(),
     /** What people went for, in a round with names to pick from. */
     val picks: Map<PlayerId, Went> = emptyMap(),
-    /** Who has locked their pin in, or picked a name. */
+    /** The year people have got to, in a round that asks for one. */
+    val years: Map<PlayerId, Int> = emptyMap(),
+    /** What people have put in order so far, as places in the list. */
+    val orders: Map<PlayerId, List<Int>> = emptyMap(),
+    /** Who has locked theirs in, or picked a name. */
     val ready: Set<PlayerId> = emptySet(),
     val clock: Clock = Clock(),
 )
@@ -128,7 +138,7 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
         private set
 
     private val question: Question get() = state.questions[state.index]
-    private val asking: Boolean get() = state.phase == Phase.PIN || state.phase == Phase.PICK
+    private val asking: Boolean get() = !isOver && state.phase != Phase.REVEAL
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
@@ -145,7 +155,7 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
 
     private val phaseMs: Long
         get() = when (state.phase) {
-            Phase.PIN, Phase.PICK -> state.askMs
+            Phase.PIN, Phase.PICK, Phase.YEAR, Phase.ORDER -> state.askMs
             Phase.REVEAL -> question.revealMs
             Phase.OVER -> 0L
         }
@@ -168,7 +178,7 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
     }
 
     private fun moveOn(now: Long) = when (state.phase) {
-        Phase.PIN, Phase.PICK -> reveal(now)
+        Phase.PIN, Phase.PICK, Phase.YEAR, Phase.ORDER -> reveal(now)
         Phase.REVEAL -> if (state.index + 1 < state.questions.size) ask(state.index + 1, now) else finish(now)
         Phase.OVER -> Unit
     }
@@ -181,10 +191,12 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
 
     internal fun ask(index: Int, now: Long) {
         state = state.copy(
-            phase = if (state.questions[index] is Pin) Phase.PIN else Phase.PICK,
+            phase = state.questions[index].phase,
             index = index,
             pins = emptyMap(),
             picks = emptyMap(),
+            years = emptyMap(),
+            orders = emptyMap(),
             ready = emptySet(),
             clock = Clock.start(now, state.askMs),
         )
@@ -194,18 +206,35 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
         if (player !in state.scores) return ActionResult.Rejected("You're not in this game")
         if (isOver) return ActionResult.Rejected("The game is over")
         val type = action.string("type")
-        if (type != "pin" && type != "lock" && type != "pick") return ActionResult.Rejected(GARBLED)
+        if (type !in TYPES) return ActionResult.Rejected(GARBLED)
         // `n` is which question it's for, in case that one has just gone.
         val n = action.int("n") ?: return ActionResult.Rejected(GARBLED)
         if (n != state.index || !asking) return ActionResult.Rejected("Time's up")
-        if ((type == "pick") != (state.phase == Phase.PICK)) return ActionResult.Rejected(GARBLED)
+        // A name's the only thing that can't be changed, so there's nothing to lock in.
+        val locking = type == "lock" && state.phase != Phase.PICK
+        if (!locking && type != state.phase.name.lowercase()) return ActionResult.Rejected(GARBLED)
         if (type == "pick") return pick(player, action, now)
         if (player in state.ready) return ActionResult.Rejected("You've locked yours in")
-        // Both say where it is, so locking it counts even if the last move never got here.
-        val at = place(action["at"]) ?: return ActionResult.Rejected(GARBLED)
-        state = state.copy(pins = state.pins + (player to at), ready = if (type == "lock") state.ready + player else state.ready)
+        // Locking says what it is as well, so it counts even if the last move never got here.
+        state = put(player, action, locking) ?: return ActionResult.Rejected(GARBLED)
+        if (locking) state = state.copy(ready = state.ready + player)
         if (outstanding.isEmpty()) moveOn(now)
         return ActionResult.Ok
+    }
+
+    /** With whatever they've just put down, or null if it makes no sense. */
+    private fun put(player: PlayerId, action: JsonObject, locking: Boolean): QuizState? = when (val asked = question) {
+        is Pin -> place(action["at"])?.let { state.copy(pins = state.pins + (player to it)) }
+        is InYear -> action.int("year")?.takeIf { it in asked.line }?.let { state.copy(years = state.years + (player to it)) }
+        is InOrder -> order(action["order"], asked)?.takeIf { !locking || it.size == asked.events.size }
+            ?.let { state.copy(orders = state.orders + (player to it)) }
+        is Pick -> null
+    }
+
+    /** Some or all of them, each once. */
+    private fun order(sent: JsonElement?, asked: InOrder): List<Int>? {
+        val order = (sent as? JsonArray)?.map { i -> i.int()?.takeIf { it in asked.events.indices } ?: return null } ?: return null
+        return order.takeIf { it.distinct().size == it.size }
     }
 
     private fun pick(player: PlayerId, action: JsonObject, now: Long): ActionResult {
@@ -229,11 +258,13 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
     /** To about 100 m, which is far finer than a finger. */
     private fun Double.rounded() = (this * 1000).roundToLong() / 1000.0
 
-    /** Wherever the pins have got to counts, locked in or not. */
+    /** Whatever people had got to counts, locked in or not. */
     private fun reveal(now: Long) {
         val made = when (val asked = question) {
             is Pin -> asked.points(state.pins, world)
             is Pick -> state.picks.mapValues { (_, went) -> asked.made(went) }
+            is InYear -> asked.points(state.years)
+            is InOrder -> state.orders.mapValues { (_, order) -> asked.points(order) }
         }
         state = state.copy(phase = Phase.REVEAL, scores = state.scores.mapValues { (id, score) -> score + (made[id] ?: 0) })
         state = state.copy(clock = Clock.start(now, phaseMs))
@@ -259,6 +290,8 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
             question.answer(this, world)
             when (val asked = question) {
                 is Pin -> asked.pins(this, s.order, s.pins, world)
+                is InYear -> asked.years(this, s.order, s.years)
+                is InOrder -> asked.orders(this, s.order, s.orders)
                 is Pick -> {
                     put("answer", asked.answer)
                     putJsonArray("picks") {
@@ -279,5 +312,11 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
         if (isOver) return@buildJsonObject
         state.pins[player]?.let { putPlace("pin", it) }
         state.picks[player]?.let { put("option", it.option) }
+        state.years[player]?.let { put("year", it) }
+        state.orders[player]?.let { putJsonArray("order") { it.forEach { i -> add(i) } } }
+    }
+
+    private companion object {
+        val TYPES = setOf("pin", "pick", "year", "order", "lock")
     }
 }

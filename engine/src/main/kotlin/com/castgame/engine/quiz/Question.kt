@@ -5,6 +5,7 @@ import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.putStrings
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.serialization.SerialName
@@ -34,6 +35,9 @@ sealed class Question {
     /** What the pages know it by. */
     abstract val kind: String
 
+    /** What people do to answer it. */
+    internal abstract val phase: Phase
+
     /** How long the answer's up for. The pages go through it in their own time: see common.js. */
     internal abstract val revealMs: Long
 
@@ -56,6 +60,7 @@ sealed class Question {
 @SerialName("pin")
 data class Pin(val target: Target) : Question() {
     override val kind get() = "pin"
+    override val phase get() = Phase.PIN
     override val revealMs get() = REVEAL_MS
 
     override fun ask(view: JsonObjectBuilder, world: WorldMap) {
@@ -151,6 +156,8 @@ data class Pin(val target: Target) : Question() {
 @Serializable
 sealed class Pick : Question() {
     abstract val options: List<String>
+
+    override val phase get() = Phase.PICK
 
     /** The right one of [options]. */
     internal abstract val right: String
@@ -277,6 +284,122 @@ data class NameTune(val tune: Tune, override val options: List<String>) : Pick()
     override fun answer(view: JsonObjectBuilder, world: WorldMap) {
         view.put("name", tune.name)
         tune.by?.let { view.put("by", it) }
+    }
+}
+
+/** Say what year something happened, on a line that's [SPAN] years long. */
+@Serializable
+@SerialName("year")
+data class InYear(
+    val event: Event,
+    /** The first year on the line. */
+    val from: Int,
+) : Question() {
+    override val kind get() = "year"
+    override val phase get() = Phase.YEAR
+    override val revealMs get() = DATED_MS
+
+    internal val line get() = from..from + SPAN
+
+    override fun ask(view: JsonObjectBuilder, world: WorldMap) {
+        view.put("ask", event.ask)
+        view.put("from", line.first)
+        view.put("to", line.last)
+    }
+
+    override fun answer(view: JsonObjectBuilder, world: WorldMap) {
+        view.put("was", event.year)
+        view.putJsonArray("lights") { NEAR.forEach { (years) -> add(years) } }
+    }
+
+    /** How everyone did. */
+    internal fun years(view: JsonObjectBuilder, order: List<PlayerId>, years: Map<PlayerId, Int>) {
+        val made = points(years)
+        val least = years.values.minOfOrNull(::off)
+        view.putJsonArray("years") {
+            for (id in order) years[id]?.let {
+                addJsonObject {
+                    put("id", id)
+                    put("year", it)
+                    put("off", off(it))
+                    put("points", made.getValue(id))
+                    put("closest", off(it) == least)
+                }
+            }
+        }
+    }
+
+    private fun off(year: Int) = abs(year - event.year)
+
+    /** Whoever's closest gets a bit more, the same as on the map. */
+    internal fun points(years: Map<PlayerId, Int>): Map<PlayerId, Int> {
+        val least = years.values.minOfOrNull(::off)
+        return years.mapValues { (_, year) ->
+            (NEAR.firstOrNull { (within) -> off(year) <= within }?.second ?: 0) + if (off(year) == least) Pin.CLOSEST else 0
+        }
+    }
+
+    internal companion object {
+        const val SPAN = 200
+
+        /** What happened is never nearer to the start of the line than this, or to the end unless that's about now. */
+        const val EDGE = 20
+
+        /** Where a line can go up to. */
+        const val LATEST = 2030
+
+        /** How many years out, and what it's worth. */
+        val NEAR = listOf(5 to 10, 15 to 6, 40 to 3)
+
+        /** Everyone's guesses land on the TV, then the year, then the points. */
+        const val DATED_MS = 9_000L
+    }
+}
+
+/** Put a few things in order, earliest first. */
+@Serializable
+@SerialName("order")
+data class InOrder(
+    /** As they're shown, which is never in order. */
+    val events: List<Event>,
+) : Question() {
+    override val kind get() = "order"
+    override val phase get() = Phase.ORDER
+    override val revealMs get() = SORTED_MS
+
+    /** Places in [events], earliest first. */
+    internal val right: List<Int> get() = events.indices.sortedBy { events[it].year }
+
+    override fun ask(view: JsonObjectBuilder, world: WorldMap) {
+        view.putStrings("events", events.map { it.name })
+    }
+
+    override fun answer(view: JsonObjectBuilder, world: WorldMap) {
+        view.putJsonArray("right") { right.forEach { add(it) } }
+        view.putStrings("when", events.map { it.at })
+    }
+
+    /** How everyone did. */
+    internal fun orders(view: JsonObjectBuilder, order: List<PlayerId>, orders: Map<PlayerId, List<Int>>) = view.putJsonArray("orders") {
+        for (id in order) orders[id]?.let {
+            addJsonObject {
+                put("id", id)
+                putJsonArray("order") { it.forEach { i -> add(i) } }
+                put("points", points(it))
+            }
+        }
+    }
+
+    /** So much for each that's in its right place, and more for all of them. Somebody who ran out of time may not have placed them all. */
+    internal fun points(order: List<Int>): Int = if (order == right) ALL else order.zip(right).count { (put, belongs) -> put == belongs } * EACH
+
+    internal companion object {
+        const val EVENTS = 4
+        const val EACH = 2
+        const val ALL = 10
+
+        /** They're sorted on the TV, then each gets its year, then the points. */
+        const val SORTED_MS = 10_000L
     }
 }
 

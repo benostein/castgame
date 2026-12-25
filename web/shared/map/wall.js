@@ -80,7 +80,7 @@ export function createWallMap(frame) {
   const [paintWorld, paintClose] = canvases.map(createPainter);
   const spot = h('div.map-spot', { hidden: true }, h('div'));
   const lines = h('canvas');
-  const el = h('div.map-wall', canvases, lines, spot);
+  const el = h('div.map-wall.tv-pins', canvases, lines, spot);
   el.style.setProperty('--zoom', `${ZOOM_MS}ms`);
   frame.append(el);
 

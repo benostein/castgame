@@ -12,8 +12,10 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.quiz.BundledPlaces
 import com.castgame.engine.quiz.Capital
+import com.castgame.engine.quiz.Event
 import com.castgame.engine.quiz.Flags
 import com.castgame.engine.quiz.Geography
+import com.castgame.engine.quiz.History
 import com.castgame.engine.quiz.Music
 import com.castgame.engine.quiz.Quiz
 import com.castgame.engine.quiz.Tune
@@ -51,7 +53,7 @@ object BundledGames {
             Rummy(),
             DoubleTake(),
             HighFive(),
-            Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked)), world),
+            Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
         )
     }
 }

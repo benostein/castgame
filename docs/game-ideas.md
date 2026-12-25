@@ -52,7 +52,7 @@ In the order worth building:
 
 ## Trivia and knowledge
 
-Quiz Night asks about geography and music so far. Closest guess (24), order (25) and higher or lower (27) would do better as kinds of question in it than as games of their own. Categories to add: film and TV, history, animals, food and drink, science and space, and words, then art, books, sport and odd facts. Each needs something to do that isn't only picking from four, and about 80 questions checked against a source.
+Quiz Night asks about geography, music and history so far, which covers putting things in order (25) and most of guessing a number (24), though only for years. Higher or lower (27) would do better as a kind of question in it than as a game of its own. Categories to add: film and TV, animals, food and drink, science and space, and words, then art, books, sport and odd facts. Each needs something to do that isn't only picking from four, and about 80 questions checked against a source.
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|

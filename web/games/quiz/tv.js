@@ -2,15 +2,18 @@
 // their pins land on the map together, then it moves in on the real place, the land round it lights up and the
 // points go on. A flag or the shape of a country goes where the map does, and is uncovered a tile at a time. For a
 // capital its country's lit up, and for which of two is nearer the map shows the way to each. A tune to name is played, with the bars it's played on.
+// A year goes on a line of them, where everyone's pins land in the same way, and things to put in order slide into it.
 
 import { fill, h } from '../../shared/client.js';
 import { countryOutline } from '../../shared/map/draw.js';
 import { createWallMap } from '../../shared/map/wall.js';
 import { createClockBar, createScoreRows, phaseAge, playerOf, podium, reducedMotion, refill } from '../../shared/ui.js';
 import {
-  answerIn, answerOut, fullName, hasPicture, howItWent, isAsking, isNaming, loadStyle, LOOK_MS, NAME_MS, PIN_MS, PINS_MS, pointsOut, question, SPOT_MS, standings,
-  timesFor, uncovered, worth,
+  ALL, answerIn, answerOut, EACH_MS, fullName, hasPicture, howItWent, isAsking, isFinding, isNaming, loadStyle, LOOK_MS, NAME_MS, PIN_MS, PINS_MS, pointsOut,
+  question, SORT_MS, SPOT_MS, standings, timesFor, uncovered, WHEN_MS, worth,
 } from './common.js';
+import { createSorted } from './sorting.js';
+import { createTimeline } from './timeline.js';
 import tune from './tune.js';
 import { tuneFrom } from './theme.js';
 import { createUncover } from './uncover.js';
@@ -41,7 +44,9 @@ export function cues(p) {
   if (p.phase !== 'reveal' || !p.deadline) return [];
   const from = p.deadline - p.time;
   if (isNaming(p)) return [[p.picks.some((pick) => pick.points) ? 'good' : 'play', from + timesFor(p)[0]]];
-  return [...p.pins.map((_, i) => ['play', from + PINS_MS + i * PIN_MS]), [p.pins.some((pin) => pin.points > 2) ? 'good' : 'play', from + SPOT_MS]];
+  if (p.kind === 'order') return p.right.map((_, i) => [i === p.right.length - 1 && p.orders.some((one) => one.points === ALL) ? 'good' : 'play', from + WHEN_MS + i * EACH_MS]);
+  const pins = p.years || p.pins;
+  return [...pins.map((_, i) => ['play', from + PINS_MS + i * PIN_MS]), [pins.some((pin) => pin.points > 2) ? 'good' : 'play', from + SPOT_MS]];
 }
 
 export const tickTo = (p) => (isAsking(p) ? p.deadline : null);
@@ -66,7 +71,9 @@ export function mount(root) {
   const picture = h('div.qz-tv-picture', { hidden: true });
   const cover = createUncover(picture);
   let up = null;        // which question the picture's for
-  frame.append(picture);
+  const timeline = createTimeline();
+  const sorted = createSorted();
+  frame.append(picture, timeline.el, sorted.el);
   const clock = createClockBar();
   const scores = createScoreRows();
   const layout = h('div.tv-split', h('div.tv-board', h('div.qz-tv-top', place, line), frame), h('div.tv-side', h('div.qz-tv-clock', clock.el), scores.el));
@@ -92,6 +99,31 @@ export function mount(root) {
   function renderClock() {
     const p = state.public;
     clock.show(state, { timed: isAsking(p) || p.paused, note: `${p.index + 1} of ${p.rounds}` });
+  }
+
+  /** The line of years, with everyone's pins on it once they're done. */
+  function renderYears() {
+    const p = state.public;
+    if (p.kind !== 'year') return;
+    timeline.show({
+      line: { from: p.from, to: p.to },
+      pins: (p.years || []).map(({ id, year }, i) => ({ id, year, ...pinFor(id, i) })),
+      was: answerOut(state) ? p.was : null,
+      lights: p.lights,
+    });
+  }
+
+  function renderOrder() {
+    const p = state.public;
+    if (p.kind !== 'order') return;
+    const age = p.phase === 'reveal' ? phaseAge(state) : -1;
+    sorted.show({ key: p.index, names: p.events, right: age >= SORT_MS ? p.right : null, when: p.when, said: Math.floor((age - WHEN_MS) / EACH_MS) + 1 });
+  }
+
+  /** How somebody's pin looks, and how long until it lands. */
+  function pinFor(id, i) {
+    const { name, colour } = playerOf(state, id);
+    return { colour, letter: [...name][0].toUpperCase(), wait: Math.max(0, PINS_MS + i * PIN_MS - Math.min(phaseAge(state), SPOT_MS)) };
   }
 
   /** The flag or the shape. It stays for the answer, but a shape gives way to where it is on the map. */
@@ -138,7 +170,7 @@ export function mount(root) {
   function onTheMap() {
     const p = state.public;
     const out = answerOut(state);
-    if (p.kind === 'flag' || p.kind === 'tune') return {};
+    if (['flag', 'tune', 'year', 'order'].includes(p.kind)) return {};
     if (p.kind === 'capital') return looked() ? { answer: answerIn(p), spot: out ? p.at : null } : {};
     if (p.kind !== 'nearer') return { answer: out ? answerIn(p) : null };
     const going = p.phase === 'reveal' && phaseAge(state) >= NAME_MS;
@@ -157,12 +189,13 @@ export function mount(root) {
     say(answerOut(state) ? fullName(p) : question(p));
     renderLine();
     renderPicture();
+    renderYears();
+    renderOrder();
+    frame.classList.toggle('dated', p.kind === 'year');
+    frame.classList.toggle('sorting', p.kind === 'order');
     map.show({
       borders: p.borders,
-      pins: !revealing || isNaming(p) ? [] : p.pins.map(({ id, at }, i) => {
-        const { name, colour } = playerOf(state, id);
-        return { id, at, colour, letter: [...name][0].toUpperCase(), wait: Math.max(0, PINS_MS + i * PIN_MS - Math.min(phaseAge(state), SPOT_MS)) };
-      }),
+      pins: revealing && isFinding(p) ? p.pins.map(({ id, at }, i) => ({ id, at, ...pinFor(id, i) })) : [],
       answer: null,
       ...onTheMap(),
     });

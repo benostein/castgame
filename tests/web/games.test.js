@@ -9,6 +9,8 @@ import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js'
 import { keepUnder, settle } from '../../web/shared/zoom.js';
 import * as quiz from '../../web/games/quiz/common.js';
 import { tuneFrom } from '../../web/games/quiz/theme.js';
+import { tapped } from '../../web/games/quiz/sorting.js';
+import { lanes } from '../../web/games/quiz/timeline.js';
 import { shuffled } from '../../web/games/quiz/uncover.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
@@ -305,6 +307,43 @@ test('The quiz goes both ways before it says which is nearer', async () => {
   assert.ok(quiz.answerIn({ kind: 'capital', country: 'Tonga' }).far.length > 1, 'too small to see without a glow');
 });
 
+test('The quiz says how many years out people were, and who had everything in order', async () => {
+  const { cues } = await import(new URL('quiz/tv.js', folder));
+  const heard = (p) => cues(p).map(([name, at]) => [name, at - (p.deadline - p.time)]);
+  const { pins, at, lights, where, name, ...rest } = landing(0).public;
+  const dated = (age, years) => ({ ...landing(0), public: { ...rest, kind: 'year', ask: 'When did the Titanic sink?', from: 1800, to: 2000, was: 1912, lights: [5, 15, 40], years, time: 9000, deadline: Date.now() + 9000 - age } });
+  const year = (id, off, more) => ({ id, year: 1912 + off, off, points: 0, closest: false, ...more });
+  const some = [year('a', 14, { points: 6 }), year('b', 1, { points: 12, closest: true })];
+  assert.equal(quiz.question(dated(0, []).public), 'When did the Titanic sink?');
+  assert.equal(quiz.fullName(dated(0, []).public), 'When did the Titanic sink?', 'the year goes on the line');
+  assert.deepEqual(heard(dated(0, some).public), [['play', 600], ['play', 820], ['good', 2900]]);
+  const line = (years) => quiz.howItWent(dated(0, years)).join('');
+  assert.deepEqual([some, [year('b', 0, { closest: true })], [year('a', 3, { closest: true }), year('b', 3, { closest: true })], []].map(line),
+    ['Bob was closest, 1 year out', 'Bob got it exactly', 'You and Bob were closest, 3 years out', '']);
+  assert.deepEqual([4000, 4500].map((age) => quiz.standings(dated(age, some)).find((e) => e.id === 'b').gain), [0, 12]);
+
+  const sorted = (age, orders) => ({ ...landing(0), public: { ...rest, kind: 'order', events: ['A', 'B', 'C', 'D'], right: [3, 1, 2, 0], when: ['1912', '44 BC', '1066', '79'], orders, time: 10_000, deadline: Date.now() + 10_000 - age } });
+  const two = [{ id: 'a', order: [3, 1, 2, 0], points: 10 }, { id: 'b', order: [3], points: 2 }];
+  assert.deepEqual(heard(sorted(0, two).public), [['play', 1500], ['play', 2050], ['play', 2600], ['good', 3150]]);
+  assert.equal(heard(sorted(0, []).public)[3][0], 'play');
+  assert.deepEqual([3000, 3400].map((age) => quiz.answerOut(sorted(age, two))), [false, true], 'once every year is up');
+  assert.deepEqual([two, two.slice(1)].map((orders) => quiz.howItWent(sorted(0, orders)).join('')), ['You got them all', 'Nobody got them all']);
+});
+
+test('things to put in order go in one by one, and back out again', () => {
+  assert.deepEqual(tapped([], 2, 4), [2]);
+  assert.deepEqual(tapped([2], 0, 4), [2, 0]);
+  assert.deepEqual(tapped([2, 0], 3, 4), [2, 0, 3, 1], 'the last has only one place to go');
+  assert.deepEqual(tapped([2, 0, 3, 1], 0, 4), [2], 'back to before that one');
+  assert.deepEqual(tapped([2], 2, 4), []);
+});
+
+test("pins for the same years stack, and the rest stay down", () => {
+  assert.deepEqual(lanes([10, 40, 80]), [0, 0, 0]);
+  assert.deepEqual(lanes([40, 41, 40, 80]), [0, 2, 1, 0]);
+  assert.deepEqual(lanes([10, 14, 18]), [0, 1, 0], 'the third clears the first');
+});
+
 test('a tune to name is made from its notes, and plays even with the music off', async () => {
   const { cues, music, sounds: heard } = await import(new URL('quiz/tv.js', folder));
   const p = { phase: 'pick', kind: 'tune', index: 0, beat: 0.5, notes: ['F#5:4', '-', 'Bb4', 'C5:0.5'], options: ['Swan Lake', 'Spring'], ready: [] };
@@ -353,7 +392,7 @@ const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
-    ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+    ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
