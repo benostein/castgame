@@ -102,6 +102,8 @@ const tests = {
   async crosstiles(room) {
     const { phones, now, names } = room;
     const turn = () => names[now().public.turn];
+    // Or a good hand first time starts the game before there's a tune to cut short.
+    await room.until(() => room.tv.evaluate(() => window.heard.some((h) => h.from)), "the join screen's tune");
     // Dealt again until whoever's first has a blank to try, and a word to play.
     for (;;) {
       await room.pick('crosstiles');
