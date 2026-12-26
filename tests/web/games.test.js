@@ -9,6 +9,7 @@ import { arrangeHands, arrangeTable, folded } from '../../web/games/rummy/tv.js'
 import { keepUnder, settle } from '../../web/shared/zoom.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
+import { fits as begins } from '../../web/games/headstart/common.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
 import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
 import { whoWon } from '../../web/shared/ui.js';
@@ -42,6 +43,11 @@ test('a zoomed board stays under the fingers and never leaves a gap', () => {
   assert.equal(settle(10, 200, 100), 0);
   assert.equal(settle(-130, 200, 100), -100);
   assert.equal(settle(-25, 100, 160), 30, 'it fits, so it sits in the middle');
+});
+
+test('a phone knows which answers begin with the letter', () => {
+  const examples = JSON.parse(readFileSync(new URL('../shared/starts.json', import.meta.url)));
+  for (const { text, letter, fits } of examples) assert.equal(begins(text, letter), fits, `${text}, ${letter}`);
 });
 
 test('the tiles still to draw are counted in words', () => {
@@ -79,6 +85,20 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('mistitled', { ...title, phase: 'vote' }, { ...title, phase: 'reveal' }), ['end']);
   assert.deepEqual(await sounds('mistitled', { ...title, phase: 'reveal' }, { ...title, at: 1 }), ['start']);
   assert.deepEqual(await sounds('mistitled', title, { over: true }), ['win']);
+  const list = { phase: 'write', index: 0, ready: [] };
+  const looking = { phase: 'check', index: 0, at: 0, answers: [{ verdict: 'counts' }] };
+  const voting = { ...looking, phase: 'vote', ready: ['b'] };
+  assert.deepEqual(await sounds('headstart', null, { phase: 'rules', index: 0 }), ['start']);
+  assert.deepEqual(await sounds('headstart', { phase: 'rules', index: 0 }, { phase: 'deal', index: 0 }), [], 'see cues');
+  assert.deepEqual(await sounds('headstart', { phase: 'deal', index: 0 }, list), ['start']);
+  assert.deepEqual(await sounds('headstart', list, { ...list, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('headstart', list, looking), ['end']);
+  assert.deepEqual(await sounds('headstart', looking, { ...looking, at: 1 }), ['play']);
+  assert.deepEqual(await sounds('headstart', looking, voting), ['good']);
+  assert.deepEqual(await sounds('headstart', voting, { ...voting, ready: ['b', 'c'] }), ['play']);
+  assert.deepEqual(await sounds('headstart', voting, { ...looking, answers: [{ verdict: 'out' }] }), ['wrong']);
+  assert.deepEqual(await sounds('headstart', voting, looking), ['play'], 'it stands');
+  assert.deepEqual(await sounds('headstart', looking, { over: true }), ['win']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
   const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
@@ -197,6 +217,16 @@ test('Countdown can be heard turning things over', async () => {
   assert.deepEqual(deal.map(([name]) => name), [...Array(6).fill('play'), 'good']);
 });
 
+test("Head Start's letter and categories are heard as they come up", async () => {
+  const { cues } = await import(new URL('headstart/tv.js', folder));
+  const p = { phase: 'deal', time: 8500, deadline: 9500, categories: ['A', 'B', 'C', 'D', 'E'] };
+  const heard = cues(p);
+  assert.deepEqual(heard.map(([name]) => name), ['good', ...Array(5).fill('play')]);
+  assert.ok(heard.every(([, at], i) => at > (heard[i - 1]?.[1] ?? 1000) && at < p.deadline));
+  assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
+  assert.deepEqual(cues({ ...p, phase: 'write' }), []);
+});
+
 test('Mistitled goes through who was fooled, then the real title, before any points', async () => {
   const { cues } = await import(new URL('mistitled/tv.js', folder));
   const at = (age, more = {}) => ({
@@ -223,7 +253,7 @@ const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
-    ['tonguetied', 'describe'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+    ['tonguetied', 'describe'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'], ['headstart', 'write'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
@@ -247,7 +277,7 @@ test('music plays while people are playing, and stops with the clock if there is
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
   for (const [id, lengths] of [
     ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
-    ['mistitled', [25, 45, 60, 90, 120]],
+    ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]],
   ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {

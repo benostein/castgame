@@ -29,6 +29,10 @@ import com.castgame.engine.mistitled.Page
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.rummy.RummyState
+import com.castgame.engine.headstart.BundledCategories
+import com.castgame.engine.headstart.Categories
+import com.castgame.engine.headstart.HeadStart
+import com.castgame.engine.headstart.HeadStartState
 import com.castgame.engine.highfive.Box
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.highfive.HighFiveState
@@ -63,6 +67,7 @@ import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
 import com.castgame.engine.harmony.Card as HarmonyCard
 import com.castgame.engine.harmony.Phase as HarmonyPhase
+import com.castgame.engine.headstart.Phase as HeadStartPhase
 import com.castgame.engine.mistitled.Phase as MistitledPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
@@ -107,6 +112,7 @@ private class StoreStates(private val store: File) {
         rummy()
         highFive()
         doubleTake()
+        headStart()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -225,6 +231,35 @@ private class StoreStates(private val store: File) {
         }
         table.pass(8_000)
         table.save("mistitled")
+    }
+
+    /** The last round, and Gran and Leo have both gone for the obvious one. */
+    private fun headStart() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val order = listOf("Maya", "Gran", "Dad", "Leo", "Priya").map(table::id)
+        val categories = BundledCategories.load()
+        val asked = listOf("Something you'd regret sitting on", "An animal", "Something in a shed", "A film", "A city")
+        check(categories.all.map { it.text }.containsAll(asked))
+        val state = HeadStartState(
+            order = order,
+            writeMs = 90_000,
+            rounds = 3,
+            scores = mapOf("Maya" to 6, "Dad" to 5, "Gran" to 7, "Leo" to 4, "Priya" to 6).mapKeys { table.id(it.key) },
+            index = 2,
+            phase = HeadStartPhase.WRITE,
+            letters = listOf('S', 'M', 'C'),
+            categories = asked,
+            sheets = order.associateWith { List(Categories.PER_ROUND) { "" } },
+            clock = Clock.start(table.now, 90_000),
+            lasts = 90_000,
+        )
+        table.start(HeadStart(categories, words), Json.encodeToString(HeadStartState.serializer(), state))
+        for ((who, answer) in listOf("Maya" to "Chocolate cake", "Gran" to "Cactus", "Dad" to "Crocodile", "Leo" to "A cactus", "Priya" to "Crown")) {
+            table.act(who, buildJsonObject { put("type", "answer"); put("i", 0); put("text", answer) })
+            table.act(who, buildJsonObject { put("type", "done"); put("on", true) })
+        }
+        table.pass(5_000)
+        table.save("headstart")
     }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */

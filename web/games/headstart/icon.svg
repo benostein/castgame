@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Head Start: a list, with the letter at the front of a line getting away. -->
+<rect width="120" height="120" fill="#FD617F"/>
+<g transform="rotate(-8 60 60)">
+<g fill="#963A4B"><rect x="34" y="22" width="70" height="84" rx="6"/><rect x="14" y="47" width="36" height="36" rx="6" transform="rotate(-10 32 65)"/></g>
+<g fill="#F1EDE4"><rect x="34" y="18" width="70" height="84" rx="6"/></g>
+<g fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round"><path d="M48 34H90M62 60H90M48 86H78"/></g>
+<g fill="#F2C744"><rect x="14" y="43" width="36" height="36" rx="6" transform="rotate(-10 32 61)"/></g>
+</g></svg>
