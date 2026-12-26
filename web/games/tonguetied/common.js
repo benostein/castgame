@@ -38,6 +38,7 @@ export const mark = ({ how }) => h(`span.tt-mark.${how}`, MARKS[how] && icon(MAR
 /** What happened to one of `describer`'s cards, or '' if the mark says it all. */
 export function whatHappened(state, describer, { how, by, said }) {
   if (how === 'got') return by ? `${nameFor(state, by)} got it` : '';
-  if (how === 'buzzed') return `${nameFor(state, describer)} said “${said}”`;
+  // One that was put in afterwards doesn't say which word it was.
+  if (how === 'buzzed') return `${nameFor(state, describer)} ${said ? `said “${said}”` : 'slipped up'}`;
   return how === 'passed' ? 'Passed' : 'Not guessed';
 }

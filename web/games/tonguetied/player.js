@@ -1,14 +1,17 @@
 // Tongue Tied on a phone. The describer gets the card, with buttons for how it went. The listeners get the
-// same card, and tap the word they heard. Whoever's guessing has nothing to look at: they should be
-// looking at the describer. With two people there are no listeners, so the describer owns up to their own slips.
+// same card, and tap the word they heard, twice so that a brush of the hand isn't a slip. Whoever's guessing
+// has nothing to look at: they should be looking at the describer. With two people there are no listeners, so
+// the describer owns up to their own slips.
 //
 // On the describer's, blue is always for a right answer and sits just under the card, whoever's playing, so
 // it can be found without reading.
+//
+// Once a turn's over, whoever had the card can put right what was tapped by mistake.
 
 import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, namesFor, playerOf, replay, scoreList, standings, waitingForHost, watchingLine,
+  ARMED_MS, createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, nameFor, namesFor, playerOf, replay, scoreList, standings, waitingForHost, watchingLine,
 } from '../../shared/ui.js';
 import { loadStyle, mark, tally, whatHappened } from './common.js';
 
@@ -21,6 +24,7 @@ export function mount(root, api) {
   let changed = 0;          // when something was last tapped, or what there is to tap last changed
   let hasDescribed = false; // the rules are only worth saying until they've done it once
   let hasBuzzed = false;
+  let hasFixed = false;
 
   loadStyle();
   const bar = createStatusBar();
@@ -33,11 +37,13 @@ export function mount(root, api) {
   const describing = () => pub().describer === state.you;
   const listening = () => pub().listeners.includes(state.you);
   const together = () => !pub().listeners.length;
+  const hasLast = () => Boolean(pub().last?.cards.length);
   const people = (ids) => joinNames(namesFor(state, ids));
-  const tap = (act) => () => {
-    if (performance.now() - changed < SETTLE_MS) return;
+  const settling = () => performance.now() - changed < SETTLE_MS;
+  const tap = (act) => (...args) => {
+    if (settling()) return;
     changed = performance.now();
-    act();
+    act(...args);
   };
 
   function mode() {
@@ -62,9 +68,9 @@ export function mount(root, api) {
 
   function renderTop() {
     const p = pub();
-    // The result says it all.
-    bar.el.hidden = p.over;
-    if (p.over) return;
+    // The result says it all, and between turns the drawer says who's next: up here it would be over the last turn.
+    bar.el.hidden = p.over || (p.phase === 'ready' && hasLast());
+    if (bar.el.hidden) return;
     const who = player(p.describer);
     if (p.phase === 'ready' && describing()) bar.say('Your turn to describe', who.colour);
     else if (p.phase === 'describe') bar.say(describing() ? "You're describing" : `${who.name} is describing`, who.colour);
@@ -80,20 +86,45 @@ export function mount(root, api) {
     return guessers.includes(state.you) ? "You're guessing. Shout out whatever comes to mind." : watchingLine(state);
   }
 
-  /** The card, to read or with words to tap. It stays where it is, and only the words on it change. */
-  function createCard({ short, tapping } = {}) {
+  /**
+   * The card, to read or with words to tap. It stays where it is, and only the words on it change. With `twice`,
+   * the first tap on a word asks and the second does it, unless they leave it or the card changes.
+   */
+  function createCard({ short, tapping, twice } = {}) {
     const words = Array.from({ length: 5 }, () => h('span.tt-text'));
     const [word, ...off] = words;
     const el = tapping
-      ? h('div.tt-card.tap', words.map((it, i) => h(`button${i ? '' : '.tt-word'}`, { onclick: tap(() => buzz(i)) }, it)))
+      ? h('div.tt-card.tap', words.map((it, i) => h(`button${i ? '' : '.tt-word'}`, { onclick: () => choose(i) }, it)))
       : h(`div.tt-card${short ? '.short' : ''}`, h('div.tt-word', word), h('div.tt-off', off));
+    const again = twice && h('small', `Tap again if ${player(pub().describer).name} said it`);
+    let asked = null;
+    let lapse = 0;
+    function ask(i) {
+      clearTimeout(lapse);
+      asked = i;
+      el.classList.toggle('asking', i !== null);
+      [...el.children].forEach((button, at) => button.classList.toggle('armed', at === i));
+      if (i === null) return again.remove();
+      el.children[i].append(again);
+      lapse = setTimeout(() => ask(null), ARMED_MS);
+    }
+    const slipped = tap((i) => {
+      if (twice) ask(null);
+      buzz(i);
+    });
+    function choose(i) {
+      if (!twice || asked === i) slipped(i);
+      else if (!settling()) ask(i);
+    }
     let n = -1;
     return {
       el,
+      destroy: () => clearTimeout(lapse),
       update() {
         const card = state.private?.card;
         const now = pub().cards.length;
         if (!card || n === now) return;
+        if (twice) ask(null);
         [card.word, ...card.off].forEach((text, i) => { words[i].textContent = text; });
         if (n >= 0) replay(el, 'next');
         n = now;
@@ -128,17 +159,47 @@ export function mount(root, api) {
     };
   }
 
-  /** How the turn before went. Whoever buzzed can think better of it. */
+  /** How the turn before went. Whoever had the card can change what became of it. */
   function lastTurn() {
+    if (!hasLast()) return null;
     const { last } = pub();
-    if (!last?.cards.length) return null;
+    const canFix = [last.describer, ...last.listeners].includes(state.you);
+    const row = (card) => [mark(card), h('div', h('b', card.word), h('small', whatHappened(state, last.describer, card)))];
     return h('section',
-      h('h3', `${people([last.describer])}: ${tally(last.cards)}`),
-      h('ul.tt-recap', last.cards.map((card, n) => h('li',
-        mark(card),
-        h('div', h('b', card.word), h('small', whatHappened(state, last.describer, card))),
-        card.how === 'buzzed' && card.by === state.you
-          && h('button', { onclick: tap(() => api.send({ type: 'unbuzz', n })) }, 'Take it back')))));
+      h('h2', `How ${last.describer === state.you ? 'you' : player(last.describer).name} did`),
+      h('p.tt-tally', tally(last.cards)),
+      canFix && !hasFixed && h('p.tt-hint', 'Something wrong? Tap a card to change it.'),
+      h(`ul.tt-recap${canFix ? '.fix' : ''}`, last.cards.map((card, n) => h('li',
+        canFix ? h('button', { 'aria-haspopup': 'dialog', onclick: tap(() => openFix(last, n)) }, row(card)) : row(card)))));
+  }
+
+  /** What really happened to a card. */
+  function openFix({ describer, listeners, cards }, n) {
+    const { sides, players } = pub();
+    const { word, how: was, by } = cards[n];
+    const guessers = players.map((p) => p.id).filter((id) => id !== describer && !listeners.includes(id));
+    const choice = (how, label, id, short) => {
+      const on = how === 'unsolved' ? was === how || was === 'passed' : was === how && (!id || by === id);
+      return h('button.tt-choice', {
+        'aria-pressed': `${on}`,
+        'aria-label': label,
+        onclick: tap(() => {
+          hasFixed = true;
+          api.closeSheet();
+          api.send({ type: 'fix', n, word, how, player: id });
+        }),
+      }, mark({ how }), h('span.name', short || label));
+    };
+    // A row each for a lot of people would push the rest off a small phone.
+    const many = guessers.length > 2;
+    const names = guessers.map((id) => choice('got', `${player(id).name} got it`, id, many && player(id).name));
+    api.sheet(`What happened with ${word}?`,
+      h('h2', word),
+      // In teams the point is the team's, as it is when they're describing.
+      sides ? choice('got', guessers.length === 1 ? `${player(guessers[0]).name} got it` : 'They got it')
+        : many ? h('div.tt-names', names) : names,
+      choice('buzzed', `${nameFor(state, describer)} slipped up`),
+      choice('unsolved', 'Nobody got it'));
   }
 
   /** A page that's drawn again whenever something changes. */
@@ -148,27 +209,56 @@ export function mount(root, api) {
     return { update: () => fill(box, draw()) };
   }
 
+  /**
+   * Between turns. How the last one went is the page, and what's next is in a drawer under it, the same as the
+   * room's, so nobody takes one for the other. Before anyone's had a turn there's only what's next.
+   * `next` is the heading, `lines` what to know, and `instead` what else to show when there's no last turn.
+   */
+  function between({ next, lines, instead, button }) {
+    if (!hasLast()) {
+      const screen = page(() => [...lines(), instead?.()]);
+      if (button) main.append(button);
+      return screen;
+    }
+    const how = page(lastTurn);
+    const words = h('div');
+    main.append(h('div.step.new.tt-next', words, button));
+    return {
+      update() {
+        how.update();
+        fill(words, h('div.tt-up', next()), lines());
+      },
+      destroy: api.closeSheet,
+    };
+  }
+
   const BUILDERS = {
     /** The describer, before the clock starts. */
-    start() {
-      const screen = page(() => {
-        const { guessers, listeners } = pub();
+    start: () => between({
+      next: () => h(`b.seat-${player(state.you).colour}`, 'Your turn to describe'),
+      lines() {
+        const { sides, guessers, listeners } = pub();
+        // With a lot of them it's shorter to say who isn't.
+        const guessing = !sides && guessers.length > 2 ? `Everyone but ${people(listeners)} is guessing`
+          : `${people(guessers)} ${guessers.length > 1 ? 'are' : 'is'} guessing`;
         return [
-          h('h2', `${people(guessers)} ${guessers.length > 1 ? 'are' : 'is'} guessing`),
+          hasLast() ? h('p.tt-hint', guessing) : h('h2', guessing),
           !hasDescribed && h('p.tt-hint', 'Describe the word on each card. If you say it, or any of the four under it, you lose a point.'),
           !hasDescribed && h('p.tt-hint', together() ? "Nobody else can see your card, so own up if you do." : `${people(listeners)} will be listening for slips.`),
-          lastTurn(),
         ];
-      });
-      main.append(h('button.primary.tt-big', { onclick: tap(() => api.send({ type: 'start' })) }, 'Start'));
-      return screen;
-    },
+      },
+      button: h('button.primary.tt-big', { onclick: tap(() => api.send({ type: 'start' })) }, 'Start'),
+    }),
 
-    waiting: () => page(() => [
-      h('h2', `${player(pub().describer).name} is up next`),
-      h('p.tt-hint', myPart()),
-      lastTurn() || scoreList(state, standings(pub())),
-    ]),
+    waiting: () => between({
+      next() {
+        const { describer, turn, turns } = pub();
+        const { name, colour } = player(describer);
+        return [h('b', h(`span.seat-${colour}`, name), ' is up next'), h('small', `Turn ${turn + 1} of ${turns}`)];
+      },
+      lines: () => [!hasLast() && h('h2', `${player(pub().describer).name} is up next`), h('p.tt-hint', myPart())],
+      instead: () => scoreList(state, standings(pub())),
+    }),
 
     describe() {
       hasDescribed = true;
@@ -216,7 +306,7 @@ export function mount(root, api) {
     },
 
     listen() {
-      const card = createCard({ tapping: true });
+      const card = createCard({ tapping: true, twice: true });
       const news = createNews();
       // Not for when it's guessed, which is the describer's to say.
       const hint = h('p.tt-label', `Tap a word only if ${player(pub().describer).name} says it`);
@@ -228,6 +318,7 @@ export function mount(root, api) {
           // Keeps its height, so the card doesn't grow under a thumb.
           hint.style.visibility = hasBuzzed ? 'hidden' : '';
         },
+        destroy: card.destroy,
       };
     },
 
@@ -245,7 +336,7 @@ export function mount(root, api) {
     recap() {
       const screen = page(lastTurn);
       main.append(isHost(state) ? h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores') : waitingForHost(state));
-      return screen;
+      return { ...screen, destroy: api.closeSheet };
     },
 
     over: () => ({ update: () => fill(main, finalScores(state, standings(pub()))) }),

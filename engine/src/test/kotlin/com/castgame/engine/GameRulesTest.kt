@@ -345,7 +345,7 @@ class GameRulesTest {
         val listening = if (listeners.isEmpty()) describing else me in listeners
         val done = public["cards"]?.jsonArray?.map { it.jsonObject }.orEmpty()
         val slip = (public["last"] as? JsonObject)?.getValue("cards")?.jsonArray?.get(1)?.jsonObject
-        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("unbuzz") { put("n", 1) }
+        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("fix") { put("n", 1); put("word", slip.getValue("word")); put("how", "unsolved") }
         return when (public.text("phase")) {
             "ready" -> if (describing) move("start") else null
             "describe" -> {
