@@ -10,8 +10,8 @@ import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, msLeft, nameFor, namesFor,
-  scoreList, twoTap, watchingLine, whatsNext,
+  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, listNames, msLeft, nameFor, namesFor,
+  scoreList, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
 
@@ -31,7 +31,6 @@ export function mount(root, api) {
   const pub = () => state.public;
   const priv = () => state.private || {};
   const inGame = () => isPlaying(state);
-  const hosting = () => isHost(state);
   const mine = () => pub().artist === state.you;
   const ready = () => Boolean(pub().ready?.includes(state.you));
 
@@ -76,23 +75,12 @@ export function mount(root, api) {
     return { show: () => view.show(pub().strokes || [], { animate: false }), destroy: () => view.destroy() };
   }
 
-  /** What there is to say to somebody who's done their part, and for the host, a way to go on without the rest. */
-  function waitingNote() {
-    const el = h('div.mt-waiting');
-    const text = h('p.mt-hint', { role: 'status' });
-    // Two taps, as it cuts off whatever they were doing.
-    const go = twoTap(`goOn:${partOf(pub())}`, { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
-    return {
-      el,
-      update(on, before = '') {
-        const p = pub();
-        const others = p.players.filter(({ id }) => id !== state.you && !p.ready.includes(id) && (id !== p.artist || p.phase === 'vote'));
-        const left = others.map(({ id }) => id);
-        text.textContent = [before, on && left.length === 1 ? `Waiting for ${nameFor(state, left[0])}` : on && left.length ? `Waiting for ${left.length} people` : ''].filter(Boolean).join(' ');
-        if (el.firstChild !== text) fill(el, text, go);
-        go.hidden = !(on && hosting() && left.length);
-      },
-    };
+  const waitingNote = () => createWaitingNote(api, partOf(pub()));
+
+  /** Whoever hasn't done their part yet, other than whoever's reading. */
+  function left() {
+    const p = pub();
+    return p.players.map(({ id }) => id).filter((id) => id !== state.you && !p.ready.includes(id) && (id !== p.artist || p.phase === 'vote'));
   }
 
   const BUILDERS = {
@@ -122,7 +110,7 @@ export function mount(root, api) {
         pad.setEnabled(!on);
         under.classList.toggle('off', on);
         note.el.hidden = !on;
-        note.update(on);
+        note.update(state, on ? left() : []);
         done.className = on ? '' : 'primary';
         done.textContent = on ? 'Draw some more' : 'Done';
         done.disabled = !on && !pad.strokes().length;
@@ -166,7 +154,7 @@ export function mount(root, api) {
         again.hidden = !settled;
         box.el.hidden = settled;
         note.el.hidden = !settled;
-        note.update(settled);
+        note.update(state, settled ? left() : []);
       }
       return {
         update() { view.show(); render(); },
@@ -203,7 +191,7 @@ export function mount(root, api) {
             el.classList.toggle('on', i === picked);
             el.setAttribute('aria-pressed', String(i === picked));
           }
-          note.update(picked != null);
+          note.update(state, picked != null ? left() : []);
         },
         destroy: view.destroy,
       };
@@ -224,7 +212,7 @@ export function mount(root, api) {
             : titling ? priv().prompt : 'Nobody made one up in time';
           // Who's left is worth more than what they're doing, once somebody's finished.
           const begun = pub().ready.length > 0;
-          note.update(inGame() && (begun || !titling), mine() && titling && !begun ? "Everyone's making up a title for it" : '');
+          note.update(state, inGame() && (begun || !titling) ? left() : [], mine() && titling && !begun ? "Everyone's making up a title for it" : '');
         },
         destroy: view.destroy,
       };

@@ -24,6 +24,35 @@ class GuessesTest {
     }
 
     @Test
+    fun accentsDontMatter() {
+        assertMatch(Match.RIGHT, "cafe", "caf\u00e9")
+        assertMatch(Match.RIGHT, "Beyonc\u00e9", "beyonce")
+        // The same letter, but as an e with an accent after it.
+        assertMatch(Match.RIGHT, "cafe\u0301", "cafe")
+    }
+
+    @Test
+    fun twoPeoplePuttingTheSameThing() {
+        val known = setOf("BROCCOLI", "BREAD", "BEARD", "BUS", "BERRY", "PRINCES", "PRINCESS")
+        fun assertSame(expected: Boolean, a: String, b: String) {
+            assertEquals("\"$a\" and \"$b\"", expected, Guesses.same(a, b) { it in known })
+            assertEquals("\"$b\" and \"$a\"", expected, Guesses.same(b, a) { it in known })
+        }
+        assertSame(true, "The Beatles", "beatles")
+        assertSame(true, "bus", "Buses")
+        assertSame(true, "berry", "berries")
+        assertSame(true, "Beyonc\u00e9", "beyonce")
+        assertSame(true, "ice cream", "ice-cream")
+        assertSame(true, "brocoli", "broccoli")
+        assertSame(true, "Boris Jonson", "Boris Johnson")
+        assertSame(false, "bread", "beard")
+        assertSame(false, "princes", "princess")
+        assertSame(false, "Batman", "Bateman")
+        assertSame(false, "bus", "bud")
+        assertSame(false, "bike", "bicycle")
+    }
+
+    @Test
     fun oneSlipIsFineInLongerWords() {
         assertMatch(Match.RIGHT, "elephnat", "elephant")
         assertMatch(Match.CLOSE, "elefant", "elephant")

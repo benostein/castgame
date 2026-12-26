@@ -341,6 +341,10 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 .status-bar .timer { flex: none; margin-left: auto; padding-left: 12px; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .status-bar .timer.low { color: var(--danger); }
 
+/* Who's still to go, and the host's way on without them */
+.waiting-note { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
+.waiting-note button { flex: none; margin-right: -12px; }
+
 /* Everyone's scores */
 .scores { flex: none; list-style: none; margin: 0; padding: 6px 16px; border-radius: var(--radius-m); background: var(--surface); }
 .scores li { display: flex; align-items: center; min-height: 38px; font-size: 16px; }
