@@ -6,6 +6,8 @@ import com.castgame.engine.crosstiles.Crosstiles
 import com.castgame.engine.doubletake.DoubleTake
 import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.headstart.BundledCategories
+import com.castgame.engine.headstart.HeadStart
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
@@ -41,6 +43,7 @@ object BundledGames {
             Rummy(),
             DoubleTake(),
             HighFive(),
+            HeadStart(BundledCategories.load(), words, seen.of("headstart")),
         )
     }
 }

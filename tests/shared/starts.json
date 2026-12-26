@@ -1,0 +1,18 @@
+[
+  { "text": "Bagpipes", "letter": "B", "fits": true },
+  { "text": "bagpipes", "letter": "B", "fits": true },
+  { "text": "The Beatles", "letter": "B", "fits": true },
+  { "text": "The Beatles", "letter": "T", "fits": false },
+  { "text": "a big dog", "letter": "B", "fits": true },
+  { "text": "an apple", "letter": "A", "fits": true },
+  { "text": "The", "letter": "T", "fits": true },
+  { "text": "\u00c9clair", "letter": "E", "fits": true },
+  { "text": "E\u0301clair", "letter": "E", "fits": true },
+  { "text": "\u201cBagpipes\u201d", "letter": "B", "fits": true },
+  { "text": "O'Neill", "letter": "O", "fits": true },
+  { "text": "7 Up", "letter": "U", "fits": true },
+  { "text": "David Bowie", "letter": "B", "fits": false },
+  { "text": "carrot", "letter": "B", "fits": false },
+  { "text": "", "letter": "B", "fits": false },
+  { "text": "!!", "letter": "B", "fits": false }
+]

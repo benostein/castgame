@@ -48,6 +48,7 @@ class GameRulesTest {
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
+        "headstart" to Bot { me, public, private -> headStart(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
     )
 
@@ -396,6 +397,39 @@ class GameRulesTest {
         return move("spot") {
             put("turned", turned)
             put("picture", private.getValue("card").jsonArray.first { it in public.getValue("up").jsonArray })
+        }
+    }
+
+    /** One of its own, then one that everybody has. Then somebody challenges the first, and nobody else minds it. */
+    private fun headStart(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val ids = public.getValue("players").jsonArray.map { it.jsonObject.text("id") }
+        val at = public["at"] ?: JsonPrimitive(0)
+        return when (public.text("phase")) {
+            "write" -> {
+                val sheet = private.getValue("sheet").jsonArray.map { it.jsonPrimitive.content }
+                val letter = public.text("letter")
+                when {
+                    public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me } -> null
+                    sheet[0].isEmpty() -> move("answer") { put("i", 0); put("text", letter + "${'a' + ids.indexOf(me)}".repeat(5)) }
+                    sheet[1].isEmpty() -> move("answer") { put("i", 1); put("text", "${letter}zz") }
+                    else -> move("done") { put("on", true) }
+                }
+            }
+            "check" -> {
+                val open = public.getValue("answers").jsonArray.map { it.jsonObject }
+                val first = open[0].getValue("by").jsonArray[0]
+                if (at != JsonPrimitive(0) || open.any { it.getValue("challenged").jsonPrimitive.boolean } || first.jsonPrimitive.content == me) null
+                else move("challenge") { put("at", at); put("by", first) }
+            }
+            "vote" -> {
+                val by = public.view("challenge").getValue("by")
+                when {
+                    "vote" in private -> null
+                    by.jsonPrimitive.content == me -> null
+                    else -> move("vote") { put("at", at); put("by", by); put("yes", true) }
+                }
+            }
+            else -> null
         }
     }
 

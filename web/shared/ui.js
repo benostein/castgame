@@ -603,3 +603,21 @@ export function twoTap(key, { label, armed = 'Tap again', name, spec = 'button.q
   draw();
   return el;
 }
+
+/**
+ * Who everyone's waiting for, to show somebody who's done their part. The host gets a way to go on without
+ * them, which takes two taps as it cuts off whatever they were doing. `key` is for the part of the game it's in.
+ * `left` is who's still to go, without whoever's reading, and `before` is anything to say first.
+ */
+export function createWaitingNote(api, key) {
+  const text = h('p.hint', { role: 'status' });
+  const go = twoTap(`goOn:${key}`, { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
+  return {
+    el: h('div.waiting-note', text, go),
+    update(state, left, before = '') {
+      const who = left.length === 1 ? nameFor(state, left[0]) : `${left.length} people`;
+      text.textContent = [before, left.length ? `Waiting for ${who}` : ''].filter(Boolean).join(' ');
+      go.hidden = !(isHost(state) && left.length);
+    },
+  };
+}

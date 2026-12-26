@@ -29,8 +29,7 @@ Raise `versionCode` in `app/build.gradle.kts` for every upload, and `versionName
 
 ```
 export CASTGAME_KEYSTORE=~/keys/castgame-upload.jks
-read -rs CASTGAME_KEYSTORE_PASSWORD && export CASTGAME_KEYSTORE_PASSWORD
-./gradlew :app:bundleRelease
+read -rs CASTGAME_KEYSTORE_PASSWORD && export CASTGAME_KEYSTORE_PASSWORD && ./gradlew :app:bundleRelease
 ```
 
 `read` waits for the password without showing it or leaving it in the shell's history. The bundle is `app/build/outputs/bundle/release/app-release.aab`. Without the key it still builds, but Play won't take it.
