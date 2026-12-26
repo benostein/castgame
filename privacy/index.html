@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CastGame privacy policy</title>
+<style>
+  @font-face {
+    font-family: "CastGame Sans";
+    src: local("Google Sans"), url("../web/shared/fonts/GoogleSans.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
+  }
+  :root { --accent: #8fb1ff; --muted: #a8a8a8; }
+  body {
+    margin: 0;
+    background: #000;
+    color: #f2f2f2;
+    font: 17px/1.6 "CastGame Sans", "Google Sans", Roboto, system-ui, sans-serif;
+  }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 24px 80px; }
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 32px; }
+  header img { width: 56px; height: 56px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0; line-height: 1.2; }
+  h2 { font-size: 20px; font-weight: 600; margin: 40px 0 8px; }
+  .date { color: var(--muted); margin: 2px 0 0; font-size: 15px; }
+  .summary { background: #1f1f1f; border-radius: 20px; padding: 4px 24px; }
+  a { color: var(--accent); }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../web/shared/logo.svg" alt="">
+    <div>
+      <h1>CastGame privacy policy</h1>
+      <p class="date">Last updated 26 December 2026</p>
+    </div>
+  </header>
+
+  <div class="summary">
+    <p><strong>In short:</strong> we don't collect your data. Games run on the host's phone and stay between the phones and the TV on your own Wi-Fi. There are no accounts, ads, analytics or CastGame servers.</p>
+  </div>
+
+  <h2>Who we are</h2>
+  <p>CastGame is made by Ben Stein, an independent developer. If you have a question about this policy, email <a href="mailto:apps@benostein.com">apps@benostein.com</a>.</p>
+
+  <h2>How a game works</h2>
+  <p>The host's phone runs a small web server while a room is open. Everyone else's phone connects to it directly over the local network, and the host's phone sends what's on the TV through the Cast connection. What people type, draw and play goes between those devices and nowhere else.</p>
+  <p>The link between players' phones and the host's phone isn't encrypted, so only play on a Wi-Fi network you trust. The names, guesses and drawings in a game can be seen by the others in the room.</p>
+
+  <h2>What's kept, and where</h2>
+  <ul>
+    <li><strong>On the host's phone:</strong> the room, which is the names people typed in, their wins and any game in progress, so it can be carried on later. "Stop hosting" clears it. The app also remembers which words and cards have come up, so they don't repeat, and your sound settings.</li>
+    <li><strong>In a guest's browser:</strong> the name they typed in, and a code that gives them their place back if they reload. Clearing the browser's data for the page removes both.</li>
+  </ul>
+  <p>Uninstalling CastGame removes everything it kept on the host's phone. None of it is included in Android's backups.</p>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><strong>Notifications</strong> are for one that shows while you're hosting, so you can get back to the game or stop it. The app works without it.</li>
+    <li><strong>Network and running in the background</strong> keep the game going for everyone else while the host's screen is off.</li>
+  </ul>
+  <p>CastGame doesn't ask for your location, contacts, photos, camera or microphone.</p>
+
+  <h2>Third parties</h2>
+  <ul>
+    <li><strong>Google Cast.</strong> CastGame uses Google's Cast SDK to find and talk to your TV. Google says the SDK collects anonymous information about its interactions with Cast devices and sends it to Google, encrypted, without sharing it with anyone else. See <a href="https://developers.google.com/cast/docs/android_sender/data_disclosure">Google's Cast SDK data disclosure</a>. Your Chromecast or Google TV itself is covered by <a href="https://policies.google.com/privacy">Google's privacy policy</a>.</li>
+    <li><strong>GitHub Pages.</strong> The page your TV shows, and this one, are hosted on GitHub Pages, so GitHub sees the usual details of a web request (such as your IP address) when they load. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</li>
+  </ul>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>No accounts or sign-in.</li>
+    <li>No advertising, analytics or tracking.</li>
+    <li>No selling or sharing of your data. We never receive it in the first place.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>Families play CastGame together, and it works the same way for everyone: we don't collect anyone's personal information, children's included. A nickname is enough to play.</p>
+
+  <h2>Changes</h2>
+  <p>If this policy changes, we'll update this page and the date at the top.</p>
+</main>
+</body>
+</html>

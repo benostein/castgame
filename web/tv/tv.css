@@ -3,7 +3,7 @@
 
 /* Every size of text on the TV, so it's the same in each game and can be read from the sofa. Nothing is
    smaller than --tv-small, except what's printed on a board. Things there's only one of, like
-   Countdown's target, can be bigger. */
+   Crunch Time's target, can be bigger. */
 :root {
   --tv-small: 3.4vh;    /* what you can do without: how far through it is, what a word means */
   --tv-text: 3.8vh;     /* names, guesses, notes */

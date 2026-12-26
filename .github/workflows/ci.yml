@@ -83,8 +83,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}web/tv/
     steps:
       - uses: actions/checkout@v7
-      # The Cast console has the address of web/tv/, so it has to stay where it is.
-      - run: mkdir -p site && cp -R web site/web && rm -r site/web/dev
+      # The Cast console has the address of web/tv/, and the Play Console and the app have
+      # privacy/, so they have to stay where they are.
+      - run: mkdir -p site && cp -R web privacy site && rm -r site/web/dev
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - id: deploy

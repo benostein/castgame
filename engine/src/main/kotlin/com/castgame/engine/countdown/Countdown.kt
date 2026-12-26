@@ -33,7 +33,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * Countdown: letters rounds (longest word from nine letters), numbers rounds (make the target from
+ * Crunch Time (`countdown` in the code, its first name): letters rounds (longest word from nine letters), numbers rounds (make the target from
  * six numbers) and a conundrum to finish (first to unscramble a nine-letter word). Everyone plays
  * every round on their phone, and only the best answer scores. If it's shared, so are the points.
  *
@@ -47,7 +47,7 @@ class Countdown(
     private val seen: Seen = Seen(),
 ) : GameDefinition {
     override val id = "countdown"
-    override val name = "Countdown"
+    override val name = "Crunch Time"
     override val blurb = "Longest word, closest sum, against the clock."
     override val players = 2..8
 
@@ -60,7 +60,7 @@ class Countdown(
         now: Long,
         sides: List<List<PlayerId>>,
     ): GameSession {
-        require(players.size in this.players) { "Countdown needs ${this.players.first} to ${this.players.last} players" }
+        require(players.size in this.players) { "Crunch Time needs ${this.players.first} to ${this.players.last} players" }
         val state = CountdownState(
             order = players,
             thinkMs = TIME.of(options) * 1000L,

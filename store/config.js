@@ -86,7 +86,7 @@ window.STORE = {
       phone: { name: 'Maya', css: '.chrome, .th-under { display: none !important; } .th-scores { margin-top: 18px !important; }', act: [{ trace: [15, 10, 17, 23, 22, 16, 21, 14] }] }, // TREASURE
     },
     {
-      id: '05-countdown',
+      id: '05-crunch-time',
       look: 'countdown',
       title: 'Make the\n*longest word*',
       sub: 'You get nine letters and 45 seconds to find it.',
@@ -214,7 +214,7 @@ window.STORE = {
     },
     // Slides side by side, one for each game that has one, in the order the README lists them. Transparent around them, to suit
     // light and dark mode.
-    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-crunch-time', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
