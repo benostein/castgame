@@ -126,10 +126,10 @@
       timers.push(setTimeout(stop, left * 1000 + 1500));
     }
     for (const [name, note, ...how] of [
-      ['Countdown, 30s', 'As it was written', clock, 30],
-      ['Countdown, 45s', 'Twice at each step but the last', clock, 45],
-      ['Countdown, 60s', 'Drops back half-way', clock, 60],
-      ['Countdown, the end', 'The last ten seconds', clock, 45, 10],
+      ['Crunch Time, 30s', 'As it was written', clock, 30],
+      ['Crunch Time, 45s', 'Twice at each step but the last', clock, 45],
+      ['Crunch Time, 60s', 'Drops back half-way', clock, 60],
+      ['Crunch Time, the end', 'The last ten seconds', clock, 45, 10],
       ['Tile Heist, 2 min', 'Something added every so often', heistTune, 120],
       ['Tile Heist, the end', 'The last fifteen seconds', heistTune, 180, 15],
       ['Sketch It, 60s', 'Easy going until the end', sketch, 60],
@@ -155,7 +155,7 @@
       ['Tile Heist', 'The busiest game, with ticks at the end', [...heist, ...ticks(14), [16.4, 'Ann claims one', 'play'], [19, "Time's up", 'end'], [21, 'Winner', 'win']]],
       ['Crosstiles', 'A few turns, sped up', [[0, 'Ann plays a word', 'play'], [0.9, "Bob's turn", 'turn'], [4, 'Bob plays a word', 'play'], [4.9, "Cat's turn", 'turn'], [8, 'Cat plays all seven', 'good'], [9, "Ann's turn", 'turn'], [12, 'Ann plays a word', 'play'], [14, 'Winner', 'win']]],
       ['Sketch It', 'One drawing, sped up', [[0, "Cat's go", 'turn'], [2.5, 'Cat picks a word', 'start'], [5, 'Bob guesses wrong', 'play'], [6.2, 'Dev guesses wrong', 'play'], [8, 'Another letter', 'play'], [9.5, 'Bob got it', 'good'], [12, 'Dev got it', 'good'], [13.2, 'Ann got it', 'good'], [13.8, 'The word', 'end']]],
-      ['Countdown', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
+      ['Crunch Time', 'The answers', [[0, "Time's up", 'end'], [1.5, "Ann's answer", 'play'], [5.5, "Bob's answer", 'play'], [9.5, "Cat's answer", 'play'], [14.5, 'Cat gets 7', 'good']]],
       ['Harmony', 'One clue, sped up', [[0, 'The clue', 'start'], [2, 'Ann is in', 'play'], [3.4, 'Bob is in', 'play'], [5, 'Everyone is in', 'end'], [5.7, 'The guesses', 'play'], [9.2, 'The zones', 'good']]],
       ['Tongue Tied', 'Part of a turn, over its tune', [[0, 'Ann starts', 'start'], [4, 'Bob got it', 'good'], [7, 'Ann passes', 'play'], [10, 'Ann said “sand”', 'wrong'], [13.5, 'Bob got it', 'good']], tongue],
       ['High Five', 'Two turns, over the tune', [[0, 'Ann rolls', 'roll5'], [2.6, 'Ann keeps one', 'keep'], [3.1, 'And another', 'keep'], [4.9, 'Ann rolls again', 'roll3'], [7.4, 'Ann keeps a third', 'keep'], [8.4, 'And again', 'roll2'], [9.4, 'Five the same', 'good'], [12, 'Ann scores it', 'good'], [14.2, "Bob's turn", 'turn'], [17, 'Bob rolls', 'roll5'], [21, 'Bob takes Chance', 'play'], [23.2, "Ann's turn", 'turn']], stroll],

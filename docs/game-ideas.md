@@ -2,7 +2,7 @@
 
 Games we could add. There's now one each of drawing, bluffing, describing, cards, dice and spotting, so the biggest gaps are trivia and hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
 
-**Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Countdown, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
+**Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
 ## Best next
 

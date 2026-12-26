@@ -2,6 +2,8 @@
 
 Phone screenshots (1080 x 1920), foldable screenshots, the feature graphic (1024 x 500) and the Play icon (512 x 512) for the CastGame listing. Built from HTML, so the copy, colours and moments are easy to change and re-export. The kit started as CastPic's.
 
+The words for the listing and the answers for the Play Console are in [listing.md](listing.md), and the steps to release are in [release.md](release.md).
+
 What's shown is the real pages from `web/`: in a drawn phone or TV, or one piece of a page on its own. Each page gets a saved moment from a game instead of a connection. Only the devices are mocks.
 
 Each slide says one thing, and neighbours look different. They're mostly seen as thumbnails, so anything too small to read there is hidden or left out. A TV and phone together are only for the slides about how the two work together.

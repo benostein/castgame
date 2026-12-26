@@ -23,7 +23,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +68,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -83,6 +81,7 @@ import com.castgame.host.FirstScreen
 import com.castgame.host.GameHost
 import com.castgame.host.LeftRoom
 import com.castgame.server.TvCode
+import com.castgame.ui.AboutSheet
 import com.castgame.ui.Accent
 import com.castgame.ui.CastGameTheme
 import com.castgame.ui.CastSheetFrame
@@ -262,30 +261,6 @@ private fun SheetText(title: String, text: String, bottom: Dp = 24.dp) {
 private fun QuietButton(label: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(52.dp)) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-/** What the app is, and which version. */
-@Composable
-private fun AboutSheet(onDismiss: () -> Unit) {
-    CastSheetFrame(onDismiss) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
-            Image(painterResource(R.drawable.ic_logo), contentDescription = null, modifier = Modifier.size(56.dp))
-            Column(Modifier.padding(start = 16.dp)) {
-                Text("CastGame", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text(
-                    "Version ${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Text(
-            "Games night on your TV. You host from this phone. Everyone else scans a code and plays in their browser, on the same Wi-Fi.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
     }
 }
 
