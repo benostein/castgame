@@ -10,7 +10,7 @@ const ANSWER_MS = 4000;
 const SETTLE_MS = 1000;
 const timing = timedReveal({ lead: LEAD_MS, each: ANSWER_MS, settle: SETTLE_MS });
 
-export const ROUND_NAMES = { letters: 'Letters', numbers: 'Numbers', conundrum: 'Conundrum' };
+export const ROUND_NAMES = { letters: 'Letters', numbers: 'Numbers', conundrum: 'Scramble' };
 
 export const loadStyle = () => addStyle(new URL('./countdown.css', import.meta.url));
 
