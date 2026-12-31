@@ -1408,9 +1408,11 @@ const tests = {
     const { phones, now, tv } = room;
     await room.send('Host', { t: 'audio', music: false, sounds: true });
     await room.pick('quiz', { about: 'music', count: 5, time: 30 });
+    // The join screen's may have started, and been stopped, before that.
+    const before = await tv.locator('body').evaluate(() => window.heard.length);
     await room.start();
     await tv.getByText("What's this tune?").waitFor();
-    const heard = () => tv.locator('body').evaluate(() => window.heard);
+    const heard = () => tv.locator('body').evaluate((_, from) => window.heard.slice(from), before);
     await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
     const p = now().public;
     assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
@@ -1939,6 +1941,7 @@ async function crowdTheDial(room) {
   await room.start();
   await room.until(() => now().public?.phase === 'write', 'the writing');
   await write();
+  await room.until(() => now().public.giver, 'the first clue');
   const giver = room.names[now().public.giver];
   const { secret } = room.secret(giver);
   for (const name of Object.keys(phones)) {
@@ -2142,6 +2145,31 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
   test('hosting from the app', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 0, { tv: 'off', wifi: true, bottom: 24 });
     await hostInTheApp(room);
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Drawn by the graphics chip, slopes come out in steps, with about 20 shades along them instead of hundreds.
+  test('the icons and the logo have smooth edges', { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 1);
+    const smooth = async (page, selector, count) => {
+      await page.locator(selector).first().waitFor();
+      const drawn = await page.locator(selector).evaluateAll((all) => all.map((canvas) => {
+        const { width, height, data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        const shown = parseFloat(getComputedStyle(canvas).width) * devicePixelRatio;
+        return { shades: new Set(new Uint32Array(data.buffer)).size, sharp: width === height && Math.abs(width - shown) <= 1 };
+      }));
+      assert.equal(drawn.length, count, selector);
+      for (const { shades, sharp } of drawn) assert.ok(sharp && shades > 100, `${selector}: ${shades} shades, ${sharp ? 'the right size' : 'stretched'}`);
+    };
+    const host = room.phones.Host;
+    await smooth(host, '.shelf canvas.game-icon', room.now().room.games.length);
+    await room.shot('icons', { host, tv: room.tv });
+    await smooth(host, '.brand canvas.logo', 1);
+    await smooth(room.tv, '#lobby canvas.logo', 1);
+    await room.pick('quiz');
+    await smooth(host, '.picked canvas.game-icon', 1);
+    await smooth(room.tv, '#lobby-next canvas', 1);
+    await room.shot('icons-setup', { host, tv: room.tv });
     assert.deepEqual(room.errors, []);
   });
 

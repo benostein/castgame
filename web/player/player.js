@@ -12,7 +12,7 @@ import { feel, feelButtons } from '../shared/feel.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
-import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
+import { choices, getReady, lastGameLine, optionRow, picture, reducedMotion, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -114,7 +114,7 @@ function join(name) {
 }
 
 function showMessage(text) {
-  show('message', h('div.message', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('p', text)));
+  show('message', h('div.message', logo(), h('p', text)));
 }
 
 /** Asks for a name, to join with or to change to. onSubmit gets it trimmed, and maybe empty. */
@@ -126,7 +126,7 @@ function showNameForm(name, { value = '', submit, onSubmit, onCancel }) {
   input.value = value;
   show(name,
     h('form.join', { onsubmit: (e) => { e.preventDefault(); onSubmit(input.value.trim()); } },
-      h('img.logo', { src: '../shared/logo.svg', alt: '' }),
+      logo(),
       h('h1', 'CastGame'),
       h('p.hint', 'What should we call you?'),
       input,
@@ -235,17 +235,20 @@ function playerList(extra, row) {
   }), host.inApp && h('li.add', h('button', { onclick: host.invite }, icon('plus'), 'Invite players')));
 }
 
-// Kept between redraws: the room redraws on every update, and a new <img> each time can blink.
-// With a size, so its place is kept until it arrives.
-const icons = new Map(); // game id -> its <img>
+// Kept between redraws, as the room redraws on every update.
+const icons = new Map(); // game id -> its picture
 function gameIcon(id) {
-  if (!icons.has(id)) icons.set(id, h('img.game-icon', { src: `../games/${id}/icon.svg`, alt: '', width: 120, height: 120 }));
+  if (!icons.has(id)) icons.set(id, picture('canvas.game-icon', `../games/${id}/icon.svg`));
   return icons.get(id);
 }
 
 const canCast = () => host.inApp && host.status().tv !== 'none';
 
-const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'), castButton());
+function logo() {
+  return picture('canvas.logo', '../shared/logo.svg');
+}
+
+const brand = () => h('header.brand', logo(), h('span', 'CastGame'), castButton());
 
 /** In the corner of every screen the host sees, as in any app that casts. During a game it's in the menu. */
 function castButton() {
@@ -299,7 +302,7 @@ let stepLeft = 0;       // when it went, as a tap meant for it mustn't pick the 
 const here = () => state.room.players.filter((p) => p.connected).length;
 
 /** A game up close: what it looks like, and what's missing before it can be played. */
-let looking = null;     // { id, shows, picture }: the game, what the sheet says about it, and its <img>, kept as gameIcon's are
+let looking = null;     // { id, shows, picture }: the game, what the sheet says about it, and its <img>, kept as a new one each time can blink
 
 function lookAt(id) {
   const { name } = state.room.games.find((g) => g.id === id);
