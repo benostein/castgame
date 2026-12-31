@@ -162,6 +162,21 @@ class QuizTest {
     }
 
     @Test
+    fun `one that's locked can be had back until everyone's in`() {
+        val s = playing(lima)
+        fun change(who: PlayerId) = s.handle(who, buildJsonObject { put("type", "lock"); put("n", 0); put("on", false) }, 1)
+        s.lock("a", 10.0, 10.0)
+        assertEquals(ActionResult.Ok, change("a"))
+        assertEquals(listOf("a", "b", "c"), s.stillToGo)
+        assertEquals("a second tap does no harm", ActionResult.Ok, change("a"))
+        assertEquals("it's still where it was", setOf("a"), s.state.pins.keys)
+        assertEquals(ActionResult.Ok, s.act("pin", "a", -12.0, -77.0))
+        for (who in listOf("a", "b", "c")) s.lock(who, -12.0, -77.0)
+        assertEquals(Phase.REVEAL, s.state.phase)
+        assertEquals(ActionResult.Rejected("Time's up"), change("a"))
+    }
+
+    @Test
     fun `nonsense for a place is turned down`() {
         val s = playing(lima)
         val bad = listOf(

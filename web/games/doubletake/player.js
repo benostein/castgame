@@ -4,8 +4,8 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
-import { createStatusBar, finalScores, lineUp, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
-import { cardsLeft, createCard, createDemo, loadStyle, takenBy } from './card.js';
+import { createReady, createStatusBar, finalScores, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
+import { cardsLeft, createCard, loadStyle, takenBy } from './card.js';
 
 /** The clock only shows once it matters. Most cards are gone long before. */
 const LATE_SECONDS = 10;
@@ -22,13 +22,11 @@ export function mount(root, api) {
 
   loadStyle();
   const bar = createStatusBar();
-  const heading = h('p.dt-with');
-  const countdown = h('div.dt-countdown');
-  const ready = h('div.dt-ready', heading, createDemo(), h('p.dt-how', 'One picture is on both. Tap it first to take the card.', h('span', 'You get one tap for each card.')), countdown);
+  const ready = createReady();
   const frame = h('div.dt-frame');
   const note = h('div.dt-note', { role: 'status' });
   const over = h('div.dt-over');
-  root.append(h('div.dt.dt-player', bar.el, ready, frame, note, over));
+  root.append(h('div.dt.dt-player', bar.el, ready.el, frame, note, over));
 
   const pub = () => state.public;
   const priv = () => state.private || {};
@@ -87,7 +85,7 @@ export function mount(root, api) {
   function renderTime() {
     const p = pub();
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : 0;
-    countdown.textContent = p.paused ? 'Paused' : String(left);
+    if (p.phase === 'ready') ready.update(state);
     bar.time(state, { timed: p.phase === 'find' && left <= LATE_SECONDS });
   }
 
@@ -96,17 +94,13 @@ export function mount(root, api) {
     const p = pub();
     if (!p) return;
     const playing = p.phase === 'find' || p.phase === 'taken';
-    ready.hidden = p.phase !== 'ready';
+    ready.el.hidden = p.phase !== 'ready';
     bar.el.hidden = !playing;
     frame.hidden = !playing;
     note.hidden = !playing;
     over.hidden = !p.over;
 
-    if (p.phase === 'ready') {
-      const { title: who, against, colour } = lineUp(state);
-      heading.className = `dt-with${colour == null ? '' : ` seat-${colour}`}`;
-      fill(heading, h('b', who), against && h('span', against));
-    } else if (playing) {
+    if (playing) {
       const side = mySide();
       if (side) bar.say(`${side.score} ${side.score === 1 ? 'card' : 'cards'}`, playerOf(state, side.players[0]).colour);
       else bar.say(cardsLeft(p));
@@ -114,7 +108,7 @@ export function mount(root, api) {
       if (priv().out != null && !was.out) feel('wrong');
       if (p.phase === 'taken' && was.phase === 'find' && p.taken?.id === state.you) feel('good');
       renderNote();
-    } else {
+    } else if (p.over) {
       fill(over, finalScores(state, standings(p)));
     }
     if (was.phase === 'ready' && p.phase === 'find') feel('start');

@@ -1,10 +1,10 @@
 // Tile Heist on a phone: the grid to trace words on, the word as it's traced, and who holds how many
 // tiles. People who aren't in the game see the same grid without being able to play.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
 import { feel, feelDrag } from '../../shared/feel.js';
-import { createStatusBar, createWarning, finalScores, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
-import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
+import { createReady, createStatusBar, createWarning, finalScores, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
+import { createBoard, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
 const MIN_WORD = 3;
@@ -30,12 +30,9 @@ export function mount(root, api) {
   const scores = h('ul.th-scores');
   const board = createBoard();
   const frame = h('div.th-frame', board.el);
-  const team = h('p.th-with');
-  const demo = h('div');
-  const countdown = h('div.th-countdown');
-  const ready = h('div.th-ready', team, demo, countdown);
+  const ready = createReady();
   const result = h('div.th-result', { hidden: true });
-  const el = h('div.th.th-player', bar.el, ready, result, word, frame, h('div.th-under', buttons, feed), scores);
+  const el = h('div.th.th-player', bar.el, ready.el, result, word, frame, h('div.th-under', buttons, feed), scores);
   root.append(el);
 
   const pub = () => state.public;
@@ -106,10 +103,9 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     const side = mySide();
-    const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : null;
     const tiles = side >= 0 ? p.sides[side].tiles : 0;
     if (side >= 0) bar.say(`${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`, sideColour(state, side));
-    countdown.textContent = p.paused ? 'Paused' : String(left ?? '');
+    if (p.phase === 'ready') ready.update(state);
     bar.time(state);
     if (p.phase === 'play' && side >= 0) warn(state, p.phase);
   }
@@ -118,16 +114,6 @@ export function mount(root, api) {
     const p = pub();
     fill(scores, standings(p).map((s) => h(`li.seat-${sideColour(state, s.i)}${s.i === mySide() ? '.you' : ''}`,
       h('span.dot'), h('span.name', sideName(state, s.i)), h('span.points', String(s.tiles)))));
-  }
-
-  /** The get ready screen: who you're with if there are teams, and the rules acted out in your colour. */
-  function renderReady() {
-    const side = mySide();
-    // Once only: drawing it again would start the animation over.
-    if (!demo.firstChild) demo.append(createDemo(sideColour(state, Math.max(side, 0)), sideColour(state, side === 1 ? 0 : 1)));
-    const { title, against, colour } = lineUp(state);
-    team.className = `th-with${colour == null ? '' : ` seat-${colour}`}`;
-    fill(team, h('b', title), against && h('span', against));
   }
 
   function update(next) {
@@ -145,7 +131,7 @@ export function mount(root, api) {
     }
     count = p.count;
 
-    ready.hidden = p.phase !== 'ready';
+    ready.el.hidden = p.phase !== 'ready';
     bar.el.hidden = p.phase !== 'play';
     scores.hidden = p.phase !== 'play';
     word.hidden = p.phase !== 'play';
@@ -167,7 +153,6 @@ export function mount(root, api) {
     }
     renderTop();
     renderScores();
-    if (p.phase === 'ready') renderReady();
     board.update(state);
     notch ??= feelDrag(board.el);
     fit();

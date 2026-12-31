@@ -1,12 +1,15 @@
 // The quiz on a phone: names to pick from, a map or a line of years to put a pin on, or a few things to put in order.
-// Once the TV has shown the answer it's the same thing that says how near yours was.
+// Once the TV has shown the answer it's the same thing that says how near yours was, with
+// everyone's scores under it.
 //
 // The map's built once and stays for the whole game, as it takes a moment to draw. Everything else goes over it.
 
 import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
 import { createPinMap } from '../../shared/map/map.js';
-import { createScreens, createStatusBar, createWarning, finalScores, isPlaying, nextRoundLabel, playerOf, signed, watchingLine, whatsNext } from '../../shared/ui.js';
+import {
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nextUp, playerOf, scoreList, watchingLine,
+} from '../../shared/ui.js';
 import { createChoice } from './choice.js';
 import { answerIn, answerOut, distance, fullName, isAsking, isFinding, isNaming, loadStyle, madeBy, pointsOut, question, standings, yearsOut } from './common.js';
 import { createSorter } from './sorting.js';
@@ -53,13 +56,21 @@ export function mount(root, api) {
         if (kind === 'order') return sorter.full() ? { order: sorter.order() } : null;
         return map.pin() ? { at: map.pin() } : null;
       }
-      const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, ...mine() }) });
-      const note = h('p.hint');
-      const result = h('div.qz-result');
-      main.append(place, h('div.qz-room', frame, choice.el, years.el, sorter.el), h('div.qz-foot', lock, note, result));
+      const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', n: pub().index, ...mine() }) }, 'Lock it in');
+      const hintLine = h('p.hint');
+      const waiting = createWaitingNote();
+      const undo = h('button', { onclick: () => api.send({ type: 'lock', n: pub().index, on: false }) }, 'Change it');
+      const done = h('div.qz-done', waiting.el, undo);
+      const foot = h('div.qz-foot', lock, hintLine, done);
+      const made = h('p.qz-made');
+      const scores = h('div');
+      const room = h('div.qz-room', frame, choice.el, years.el, sorter.el);
+      // The same page for asking and for the answer, as the map can't be drawn afresh each time. What's under it changes.
+      const page = h('div.qz-page', place, made, room, scores);
+      main.append(page, foot);
       let index = null;
       let shown = false;
-      let next = null;   // beside what they made
+      let next = null;   // the drawer under the answer
 
       function update() {
         const p = pub();
@@ -70,13 +81,22 @@ export function mount(root, api) {
           if (index != null) map.clear();
           index = p.index;
           shown = false;
+          next?.remove();
+          next = null;
+          page.scrollTop = 0;
           map.setPin(pin || null);
           if (p.kind === 'year') years.start({ from: p.from, to: p.to }, year);
           if (p.kind === 'order') sorter.start(p.events, order);
           if (isAsking(p) && isPlaying(state) && !arriving) feel('start');
         }
         map.lock(!finding || !busy());
-        if (answerOut(state) && !shown) {
+        const telling = answerOut(state);
+        page.classList.toggle('outcome', telling);
+        made.hidden = scores.hidden = !telling;
+        foot.hidden = telling;
+        // Two names don't need the room that four do.
+        room.classList.toggle('few', naming && p.options.length < 3);
+        if (telling && !shown) {
           shown = true;
           // Whatever got to the host is what counted.
           map.setPin(pin || null);
@@ -95,16 +115,25 @@ export function mount(root, api) {
         if (p.kind === 'order') sorter.show({ open: busy(), right: shown ? p.right : null, when: p.when });
         place.textContent = shown ? fullName(p) : question(p);
         const down = Boolean(mine());
-        lock.hidden = !isAsking(p) || naming || !isPlaying(state) || !down;
-        lock.disabled = locked();
-        lock.textContent = locked() ? 'Locked in' : 'Lock it in';
+        const playing = isPlaying(state);
+        lock.hidden = !isAsking(p) || naming || !playing || !down || locked();
         const started = down || (p.kind === 'order' && sorter.order().length > 0);
-        note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? known.has(hint()) || locked() : started));
-        note.textContent = isPlaying(state) ? hint() : watchingLine(state);
-        if (p.phase !== 'reveal' || !pointsOut(state)) return result.replaceChildren();
-        if (next?.index !== p.index && !naming && !arriving && madeBy(p, state.you)) feel('good');
-        if (next?.index !== p.index) next = { index: p.index, el: whatsNext(state, api, nextRoundLabel(state).replace('round', 'question')) };
-        if (!result.contains(next.el)) fill(result, h('div.qz-made', outcome()), next.el);
+        const waits = isAsking(p) && (!playing || locked());
+        hintLine.hidden = isAsking(p) && playing && (waits || (naming ? known.has(hint()) : started));
+        hintLine.textContent = !isAsking(p) ? 'Look at the TV' : playing ? hint() : watchingLine(state);
+        done.hidden = !waits;
+        // A name's the only thing that can't be changed.
+        undo.hidden = !playing || naming;
+        if (waits) waiting.update(state, p.players.map(({ id }) => id).filter((id) => id !== state.you && !p.ready.includes(id)));
+        if (!telling) return;
+        made.textContent = pointsOut(state) ? outcome() : '';
+        fill(scores, scoreList(state, standings(state)));
+        if (next || !pointsOut(state)) return;
+        if (!naming && !arriving && madeBy(p, state.you)) feel('good');
+        next = nextUp(state, api, p.index + 1 < p.rounds
+          ? { what: `Question ${p.index + 2} of ${p.rounds}`, label: 'Next question' }
+          : { what: 'That was the last question', label: lastLabel(state) });
+        main.append(next);
       }
       return {
         update,
@@ -119,37 +148,33 @@ export function mount(root, api) {
     },
   };
 
-  /** How whoever's reading did. */
+  /** How whoever's reading did. What they made is beside their name. */
   function outcome() {
-    if (!isPlaying(state)) return [];
-    if (isNaming(pub())) {
-      const mine = pub().picks.find((pick) => pick.id === state.you);
-      // Right or wrong, that's marked on the names.
-      return [mine ? h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0') : h('span', "You didn't pick one")];
+    if (!isPlaying(state)) return '';
+    const mineIn = (list) => list.find((entry) => entry.id === state.you);
+    const { kind, picks, years, orders, pins } = pub();
+    if (picks) {
+      const mine = mineIn(picks);
+      return !mine ? "You didn't pick one" : mine.points ? 'You got it' : 'Not this time';
     }
-    const { years, orders } = pub();
     if (orders) {
-      const mine = orders.find((one) => one.id === state.you && one.order.length);
-      return [mine ? h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0') : h('span', "You didn't put any in order")];
+      const mine = mineIn(orders);
+      if (!mine?.order.length) return "You didn't put any in order";
+      const right = mine.order.filter((event, i) => pub().right[i] === event).length;
+      return right === pub().right.length ? 'You got them all' : right ? `${right} in the right place` : 'None in the right place';
     }
-    if (years) {
-      const mine = years.find((one) => one.id === state.you);
-      if (!mine) return [h('span', "You didn't guess a year")];
-      const how = yearsOut(mine.off);
-      return [h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0'), h('span', mine.closest && mine.off ? `Closest, ${how}` : how[0].toUpperCase() + how.slice(1))];
-    }
-    const mine = pub().pins.find((pin) => pin.id === state.you);
-    if (!mine) return [h('span', "You didn't drop a pin")];
-    return [
-      h(`b${mine.points ? '' : '.none'}`, signed(mine.points) || '+0'),
-      h('span', mine.inside ? 'You found it' : `${mine.closest ? 'Closest, ' : ''}${distance(mine.km)}`),
-    ];
+    const mine = mineIn(years || pins);
+    if (!mine) return kind === 'year' ? "You didn't guess a year" : "You didn't drop a pin";
+    if (mine.inside) return 'You found it';
+    const how = years ? yearsOut(mine.off) : distance(mine.km);
+    return mine.closest && (years ? mine.off : mine.km) ? `Closest, ${how}` : how[0].toUpperCase() + how.slice(1);
   }
 
   function renderTop() {
     const p = pub();
-    bar.el.hidden = p.over;
-    if (p.over) return;
+    // The answer says it all, and how far through it is comes under that.
+    bar.el.hidden = p.over || answerOut(state);
+    if (bar.el.hidden) return;
     bar.say(`${p.index + 1} of ${p.rounds}`);
     bar.time(state, { timed: isAsking(p) });
   }

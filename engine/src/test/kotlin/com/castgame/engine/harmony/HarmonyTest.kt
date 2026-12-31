@@ -157,11 +157,14 @@ class HarmonyTest {
         s.write("c")
         s.onDeadline(s.nextDeadline()!!)
         val turns = mutableListOf<Int>()
+        val next = mutableListOf<Pair<Int, String>?>()
         while (!s.isOver) {
             if (s.state.phase == Phase.GUESS) turns += s.state.turn
+            if (s.state.phase == Phase.REVEAL) next += (s.public()["next"] as? JsonObject)?.let { it.number("turn") to it.text("giver") }
             s.goOn()
         }
         assertEquals(listOf(1, 2, 5), turns)
+        assertEquals("each result says whose is next", listOf(2 to "c", 5 to "c", null), next)
         // And nobody at all.
         val none = start(together)
         none.onDeadline(none.nextDeadline()!!)
@@ -339,6 +342,21 @@ class HarmonyTest {
         assertEquals("You've locked yours in", s.no("b", "pin") { put("at", 40) })
         assertEquals("It's your clue", s.no("a", "pin") { put("at", 40) })
         assertEquals("c", s.waitingOn)
+        // Unless they have another think.
+        s.ok("b", "lock") { put("on", false) }
+        assertEquals(emptyList<String>(), s.public().strings("ready"))
+        s.guess("b", 40)
+        assertEquals(40, s.private("b").number("at"))
+    }
+
+    @Test
+    fun aGuesserCanStopAgreeingWithoutTurningTheDial() {
+        val s = start(together).written()
+        s.ok("b", "pin") { put("at", 20) }
+        s.ok("b", "lock") { put("at", 20) }
+        s.ok("b", "lock") { put("on", false) }
+        assertEquals(emptyList<String>(), s.public().strings("ready"))
+        assertEquals("it stays where it was", 20, s.public().number("dial"))
     }
 
     @Test

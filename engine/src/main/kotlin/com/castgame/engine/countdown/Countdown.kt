@@ -208,19 +208,22 @@ class CountdownSession internal constructor(
      * separately: taking the rounds as they come would have the same person pick every numbers
      * round whenever the pattern of rounds and the number of players line up.
      */
-    private val picker: PlayerId?
-        get() {
-            val before = state.rounds.take(state.index).count { it == round } % state.order.size
-            return when (round) {
-                Round.LETTERS -> state.order[before]
-                Round.NUMBERS -> state.order[state.order.size - 1 - before]
-                Round.CONUNDRUM -> null
-            }
+    private fun pickerOf(index: Int): PlayerId? {
+        val kind = state.rounds[index]
+        val before = state.rounds.take(index).count { it == kind } % state.order.size
+        return when (kind) {
+            Round.LETTERS -> state.order[before]
+            Round.NUMBERS -> state.order[state.order.size - 1 - before]
+            Round.CONUNDRUM -> null
         }
+    }
+
+    private val picker: PlayerId? get() = pickerOf(state.index)
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
     override val waitingOn: PlayerId? get() = if (state.phase == Phase.PICK) picker else null
+    override val stillToGo: List<PlayerId> get() = if (state.phase == Phase.CHOOSE) state.order.filter { it in undecided() } else emptyList()
 
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 
@@ -557,6 +560,11 @@ class CountdownSession internal constructor(
     /** Everyone's answers, worst first, which is the order the TV shows them in. */
     private fun JsonObjectBuilder.putReveal() {
         val s = state
+        // Left out if that was the last round.
+        if (s.index + 1 < s.rounds.size) putJsonObject("next") {
+            put("round", s.rounds[s.index + 1].name.lowercase())
+            put("picker", pickerOf(s.index + 1))
+        }
         putJsonArray("answers") {
             if (round == Round.NUMBERS) {
                 for ((id, working) in s.sums.entries.sortedByDescending { away(it.value) }) add(buildJsonObject {

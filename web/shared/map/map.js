@@ -210,7 +210,8 @@ export function createPinMap(frame, { onPin = () => {}, borders = true } = {}) {
     },
     mark,
     show({ at: place = null, country = null, far = [] }) {
-      if (!view) zoom.fit();
+      // It may have been given less room for this only just now.
+      zoom.fit();
       mark(place);
       answer = answerOn({ at: marked, country, far });
       shown = performance.now();
