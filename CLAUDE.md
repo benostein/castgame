@@ -14,12 +14,16 @@ python3 -I tools/build_words.py <enable1.txt> <2of4brif.txt> <3of6game.txt> <sco
 python3 -I tools/build_definitions.py <wordnet dict dir>    # rebuild the meanings shown on the TV
 python3 -I tools/build_conundrums.py <2of4brif.txt>         # rebuild the words for Crunch Time's scramble, after either of those
 python3 -I tools/build_pictures.py <phosphor package dir>    # rebuild Double Take's pictures
+python3 -I tools/build_world.py <world-atlas package dir>     # rebuild the world map
+python3 -I tools/build_flags.py <flag-icons package dir>      # copy in the quiz's flags
+python3 -I tools/find_tunes.py <folder of MIDI files>         # find the tune in each, and list them for the next one
+python3 -I tools/build_songs.py <folder of MIDI files>        # make the quiz's songs, only ones we have permission for
 (cd store && npm run render)       # the Play Store images, into store/out/
 ```
 
 `/dev/` on the dev server is the way to test a feature: the TV, the host and some guests on one page, all in one room, with a log of every message (rejected moves in red, the size of each TV message, full JSON on click). It can add and remove guests, take one offline, show the join code over a game and start a fresh room. `?seats=2,3,4&size=small` picks the guests and the phone size. To drive it from a browser script, the frames are titled `TV`, `Host`, `Guest 2`, `Guest 3`, and a phone's `contentWindow.castgameDev.send({t:"act", a:{...}})` sends a message as that player. It doesn't cover the Cast channel, old Chromecast browsers or real touch, so check those on devices.
 
-The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. What has come up in the games is beside it, in `dev-seen.json`. The pages are read from disk each time, but Kotlin changes need a restart; `/dev/` says so when the server is older than the code. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/dice.html` does the same for the dice; `/dev/sounds.html` plays every sound and tune, alone and as they'd come in a game; `/dev/pictures.html` has all of Double Take's pictures. `web/dev/` isn't bundled into the APK.
+The port is 8765 or the next free one, so use the address it prints. For a single screen in a tab, add `&p=2` (3, 4) to the guest address for extra seats in one browser. The room is kept in `build/dev-room.json`; delete it for a fresh one. What has come up in the games is beside it, in `dev-seen.json`. The pages are read from disk each time, but Kotlin changes need a restart; `/dev/` says so when the server is older than the code. `/dev/sketch.html` (add `?demo` for a scripted drawing) tries the drawing kit on its own; `/dev/dice.html` does the same for the dice; `/dev/feel.html` has every touch, for a real phone; `/dev/sounds.html` plays every sound and tune, alone and as they'd come in a game, and the quiz's tunes to name; `/dev/pictures.html` has all of Double Take's pictures; `/dev/map.html` is for dropping pins on the map, best on a real phone. `web/dev/` isn't bundled into the APK.
 
 ## Architecture
 
@@ -30,11 +34,11 @@ Guest browsers --ws--> [ host phone: GameServer + Room + game ] --Cast channel--
 Host WebView   --ws-->
 ```
 
-- `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game and its options, teams, who plays and who watches, reconnect by secret, snapshots). `words/` is what the word games share. No Android, no network: all of it is unit tested.
+- `engine/` - pure Kotlin. `Game.kt` is the game API, `sketch/Sketch.kt` checks drawings from the drawing kit (same format and limits as `web/shared/sketch/sketch.js`; change both together), `map/WorldMap.kt` says what's where on the world map (it puts places where `web/shared/map/projection.js` does; change both together), `Room.kt` is everything shared between games (seats, host rights, picking a game and its options, teams, who plays and who watches, reconnect by secret, snapshots). `words/` is what the word games share. No Android, no network: all of it is unit tested.
 - `server/` - pure Kotlin, Ktor. `GameServer` serves the player pages and a WebSocket per player, saves the room within a second of a change (`keepSaving`) and runs timers. `DevServer.kt` runs it on a laptop, and `DevTools.kt` feeds `web/dev/`, for this machine only as it shows everyone's hands. Wire format is documented at the top of `GameServer.kt`.
 - `app/` - Android (Compose, minSdk 28). `host/GameHost` runs the server, `host/HostService` is the foreground service that keeps it alive, `cast/CastController` forwards `GameHost.tv` to the TV. The host's screen is the player page in a WebView on `127.0.0.1`, all of it: the app adds only what a page can't do (casting, the join code, stopping), in sheets the page asks for through `castgameApp` (`web/player/app.js` and `PageBridge` in `MainActivity.kt`; change both together).
   Release builds are shrunk by R8 (`app/proguard-rules.pro`), and debug ones aren't. After adding a library, or anything looked up by name, try a release build on a device.
-- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `zoom.js` (the sums for zooming with two fingers, for Crosstiles' board and the drawing pad), `drag.js` (dragging a tile or a card on a phone, and gliding it back if it isn't going anywhere), `sound.js` (see Sounds), `music.js` (see Music), `speaker.js` (how the TV plays both, see How the TV plays it; `mixer.js` makes them in a worker), `dice.js` (dice for any game that rolls them, with how they fly in `throw.js` and how they're drawn in `cube.js`) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `games/<id>/` has each game's `player.js`, `tv.js` and, if it has music, `tune.js`.
+- `web/` - plain ES modules, no build step. `player/` is served by the phone (bundled as APK assets), `tv/` is the Cast receiver (hosted on HTTPS), `shared/` has the design tokens, the icons (`icons.js`, inline SVG, no library), the connection client, `ui.js` (pieces games and the room share, see Shared screen pieces), `drag.js` (dragging a tile or a card on a phone, and gliding it back if it isn't going anywhere), `zoom.js` (pinching and dragging a board that's too small to tap, whether it's elements or drawn on a canvas, and the sums for that, which the drawing pad uses too), `feel.js` (what a phone does in your hand, see Touch), `sound.js` (see Sounds), `music.js` (see Music), `speaker.js` (how the TV plays both, see How the TV plays it; `mixer.js` makes them in a worker), `dice.js` (dice for any game that rolls them, with how they fly in `throw.js` and how they're drawn in `cube.js`) and `sketch/` (the drawing kit for drawing games: phone pad, TV replay, stroke format), `map/` (the world map: `map.js` for dropping a pin on it on a phone, `wall.js` for the TV, `draw.js` for how both are drawn. `world.js` is generated, and its borders go the way the UN has them. The map is the board, dark on black with gaps between the countries, so the pins and the answer are what's bright), `games/<id>/` has each game's `player.js`, `tv.js` and, if it has music, `tune.js`.
 - `store/` - builds the Play Store images. They show the real pages from `web/`, fed moments the engine made (`StoreStates.kt` in the server's tests), so re-render after a visible change, and run `npm run states` first if rules or views changed. `store/config.js` hides and picks out parts of pages by class name. See `store/README.md`. `listing.md` has the Play Console text and `release.md` the steps.
 - `privacy/` - the privacy policy, published with `web/`. The app and the Play Console link to it, so it can't move. Update it, and Data safety in `store/listing.md`, when anything new is kept or sent. A new library or font needs its licence in `AboutSheet.kt`.
 
@@ -102,9 +106,9 @@ Rules, and what a tap will cost someone, are worth a line. Write them the way yo
 - **People:** `playerOf`, `nameFor`, `namesFor`, `teamName`, who's reading (`isPlaying`, `isHost`), who you're with on a get ready screen (`lineUp`), and who's on whose side (`playingWith`).
 - **Scores:** `standings` reads them from any view with `players` or `sides`, and `standingsWhen` holds back what a reveal hasn't got to yet. `scoreList` shows them on a phone and `createScoreRows` beside a board on the TV. What somebody's just made is their `gain`, always green beside their name.
 - **The end:** `finalScores` on a phone and `podium` on the TV, for people, teams or everyone on one side, with or without a `target` in the view. Every game ends the same way: on a phone the result is at the top, never over the game, and one with a board to look back over (Crosstiles, Tile Heist) keeps it underneath. On the TV those two leave the board up with who won beside it, and the rest fill the screen.
-- **Screens and time:** a phone's screens (`createScreens`), clocks (`createStatusBar` on a phone, `createClockBar` on the TV, `createWarning` for the ten-second buzz), showing things one after another (`phaseAge`), and a reveal the TV goes through by itself while phones and scores wait (`timedReveal`), which stays where it was while it's paused.
+- **Screens and time:** a phone's screens (`createScreens`), clocks (`createStatusBar` on a phone, `createClockBar` on the TV, `createWarning` for the buzz with ten seconds left), showing things one after another (`phaseAge`), and a reveal the TV goes through by itself while phones and scores wait (`timedReveal`), which stays where it was while it's paused.
 - **Things to tap:** answers to type (`createAnswerBox`), the host's button to move everyone on (`moveOnButton`), what's under a result (`whatsNext`, `nextRoundLabel`), who's still to go and the host's way on without them (`createWaitingNote`), buttons that take two taps (`twoTap`), and `button.tool`, a small one with a picture over a word.
-- **The rest:** a word that has to fit on one line on the TV (`wordSize`), sliding things to a new order (`slide`), and lines for screen readers (`say`, with the class `unseen`).
+- **The rest:** an SVG file like an icon or the logo with smooth edges (`picture`, as an `<img>` of one has steps along its slopes), a word that has to fit on one line on the TV (`wordSize`), sliding things to a new order (`slide`), and lines for screen readers (`say`, with the class `unseen`).
 
 Something moves there when a second game needs the same thing. A game that needs something different on purpose keeps its own, like Tile Heist's scores on a phone during play, which leave room for the grid.
 
@@ -190,6 +194,50 @@ It's a race, so a tap says which card it was for (`turned`), and one that comes 
 
 The pictures (`pictures.js`) are generated by `tools/build_pictures.py` (`COLOURED` there is for an area it leaves blank by mistake), all from one icon set and in one palette (`COLOURS` in `card.js`), so they look like one family. Every one has an ink outline, which is what makes it show up on the card, and the web tests check the contrast. What's inside the lines is either coloured or painted the colour of the card, never left empty, as a match has somebody's colour behind it. Saved games know a picture by its place in the list. `layout` in `card.js` scatters them, the same way every time for the same card.
 
+## Quiz Night
+
+Everyone answers the same question at once, on their own phone. The name's a working one, so the id is just `quiz`.
+
+What it asks about and how it's asked are separate. A `Category` (`Geography.kt`, `Music.kt`, `History.kt`) only makes up questions, and `BundledGames.kt` has the list, which is also the option on the setup screen. A kind of `Question` (`Question.kt`) says what's shown while people answer (`ask`, where nothing may give it away) and afterwards (`answer`), and any category can use any kind. `Pick` is one with a few names to pick from and one go, `Pin` is dropped on the map, `InYear` is a pin on a line of years and `InOrder` is four things to sort. The clock, who's done and the scores are the same for them all, in `Quiz.kt`. The pages go by the question's `kind`. A mix takes one from each category in turn.
+
+Every category needs something to do that isn't only picking from four, or it's a dull one. A category's questions share the game's `Seen`, so start each key with something of its own, except for a map pin's, which is only the place.
+
+It goes `PIN`, `PICK`, `YEAR` or `ORDER` -> `REVEAL` for each question, and the answer stays up until the host goes on. All but a pick can be changed until they're locked in, and count as they are when time runs out. A pick is worth 10 falling to 4 the longer it takes (`falling`, and `worth` in `common.js`).
+
+### Geography
+
+Find a place on a map with no names on it, or pick from a few names: whose flag or shape it is, a country's capital, or which of two places is nearer to another. It goes round them all, with the map most often (`ROUND` in `Geography.kt`). A game never asks about the same country twice, whichever way it's asking, except that distances use up three at a time and may go back over some. The places are in `engine/src/main/resources/quiz/places.txt`, which says how it's written: a spot, or a whole country, when anywhere in it is right. Too small to hit with a finger, and a country's a spot instead. `PlacesTest` checks each one is in the country it says, and nobody's asked about anywhere that's disputed.
+
+How near counts goes by circles on the map, not km on the ground, because the map stretches as it goes north and those circles are what lights up: if it's lit, it scores. Round a country it's how far from its edge. Only the engine works that out, and sends how far each light goes (`lights`) and what each pin made. Whoever's closest gets a bit more, so somebody always scores, but not if anyone's in the right country, as nobody could get closer than that.
+
+Who's locked in is public and where their pin is isn't, until the reveal. `scores` already include the place at the start of that, so screens hold them back until the TV has shown it (`pointsOut` in `common.js`). A pin counts when time runs out, locked in or not.
+
+Drawing the land is too slow for an old Chromecast to do on every frame. So the TV has two maps, the whole world and the close one, each drawn once, and moves in by stretching one while the other comes up over it (`wall.js`). While the lights spread the land is only copied (`createPainter` in `draw.js`). Pins close together lean apart, and any that end up off the side of the close one go: they've had their moment on the whole map.
+
+The flags are in `flags.txt` beside the places, with which ones could be mistaken for each other, as that's where the wrong answers come from. For a shape they're its neighbours. It's worth the least from when the whole of the picture is showing (`uncovered` in `common.js`). Until the reveal the view has only the flag's code or the shape's place in the map's list, never its name. `countryOutline` in `draw.js` draws a shape, leaving out parts that are far off, like French Guiana.
+
+The capitals are in `capitals.txt`, each with other cities that people might think it is. The country's lit up on the TV while they decide.
+
+Which of two is nearer is worth the same however long it takes, as it needs thinking about, and half as much, as half of all guesses are right. Distances are the shortest way over the ground, which bends on the map (`wayTo` in `projection.js` and `WorldMap.kt`; change both together). Only ones that stay on the map are asked about. The TV goes along both at the same speed (`goneAlong` in `wall.js`), so whichever's there first is the answer, and phones wait for that. `APART` is how close a call it is at each level.
+
+### Music
+
+Name the tune the TV's playing. They're in `engine/src/main/resources/quiz/tunes.txt`, which says how they're written and which ones we can use: only the tune, written out by us, and out of copyright everywhere. The notes go to the TV in the question, so there's one list and an older TV page can play a newer app's tunes, and `theme.js` makes them into one the TV can play. The wrong answers are other tunes of the same sort.
+
+Songs that are still in copyright need permission from whoever owns the tune, as MIDI only gets round needing it for the recording. `tools/build_songs.py` makes them from MIDI files into `songs.txt`, beside `tunes.txt`. It goes by a list in that folder, `songs.txt` too, which `tools/find_tunes.py` adds to: it works out which channel has the tune and which part people know, and isn't always right, so put a line right by hand there and never in the one it makes. That one's ignored by git, as the repo is public, so never commit it or paste from it. Without it the quiz only has the old ones.
+
+The tune is the question, so it plays with the host's music switch off (`always` in `speaker.js`). It has to be the very same object on every update, or it'd start again each time somebody answers. Listen to a new one on `/dev/sounds.html`, as no test knows whether it's the right tune.
+
+### History
+
+Guess the year, then put four things in order, turn about. Both come from one list, `engine/src/main/resources/quiz/events.txt`, which says how it's written. Nothing comes up twice in a game, as the first time gives away when it was. Check a new one against a source before adding it, and leave out anything where the year depends on how you look at it.
+
+The line's always 200 years long, whatever's being asked about, so how near counts is the same every time and there's no new scale to learn. Where it starts is random, or everyone would go for the middle. The answer goes in the view as `was`, as `year` is what somebody's guessed. Pins for about the same year stack instead of leaning like the ones on the map (`lanes` in `timeline.js`), as everyone knowing roughly when is what usually happens.
+
+What's in order scores 2 for each in its right place, or 10 for them all, and is worth the same however long it takes. On a phone the last goes in by itself, and tapping one that's in goes back to before it (`tapped` in `sorting.js`). `APART` is the fewest years between any two at each level.
+
+`choice.js` (names to pick from on a phone) and `uncover.js` (a picture on the TV under tiles that come off), `timeline.js` and `sorting.js` know nothing about the game: move them to `shared/` when another game wants one.
+
 ## Head Start
 
 One letter, five categories, and only what nobody else put scores. An old parlour game (Categories, or Guggenheim), our own version: none of Scattergories' name, categories, look or wording. The categories are in `engine/src/main/resources/headstart/categories.txt` in three sorts, `[things]`, `[names]` and `[silly]`, so that a round has some of each. A letter one's no good with goes after a `|`.
@@ -210,7 +258,7 @@ One question, one real answer and a lot of lies, all said out loud. Our own vers
 
 `THINK`, while everyone but the guesser works out what to say, then `ASK` -> `TURN` for each person the guesser picks, then `RESULT`. `TURN` is only the TV keeping people waiting, and it's a phase of its own so that nobody's sent the outcome before it's out. `ASK` isn't timed, as people are talking. A question ends when the guesser stops, picks the honest one or has caught every liar, and the host skipping counts as stopping.
 
-The guesser is sitting next to people whose phones say whether they're lying. So the honest one has the same screen as everyone else, with lines of about the same length and nothing in another colour, and the TV doesn't show who's ready, as whoever has nothing to make up is often first: keep it that way. Who's honest is left to chance every time and never goes round, or the guesser could work out who's due. Watchers aren't told the answer either. A guesser who knows it can have another question until the time's up, and actions carry the question's number (`n`), so a tap for the last one doesn't count.
+The guesser is sitting next to people whose phones say whether they're lying. So the honest one has the same screen as everyone else, with lines of about the same length and nothing in another colour, and neither the TV nor a phone's ten-second buzz says who's ready, as whoever has nothing to make up is often first: keep it that way. Who's honest is left to chance every time and never goes round, or the guesser could work out who's due. Watchers aren't told the answer either. A guesser who knows it can have another question until the time's up, and actions carry the question's number (`n`), so a tap for the last one doesn't count.
 
 The guesser gets one for each liar and one more for all of them, or nothing at all for picking the honest one. A liar who isn't caught gets one for each person picked. The honest one gets one for each liar still hidden when they're picked, so they want to look like they're lying.
 
@@ -225,6 +273,14 @@ A game's `tv.js` exports `sounds(was, now)`, given the public view before and af
 The host has two switches, "Music" and "Sound effects", with the TV's volume in the app's Cast sheet and in its Sound sheet, which the menu over a game opens while there's a TV. A host in a browser has the two in the menu itself. Any place works part-way through a round. The page sends `{t:"audio", music, sounds}`, `GameServer` holds both (`Audio`) and sends them out, and `GameHost` remembers them.
 
 Browsers stay silent until a page has been tapped, so a phone that's just reloaded may miss a nudge.
+
+## Touch
+
+Phones buzz, through `feel(name)` in `web/shared/feel.js`. As with sounds, the same kind of moment feels the same in every game, so pick from `TOUCHES` there rather than calling `navigator.vibrate`. `tick` and `tap` are texture, for what a finger's doing, and never cut short the rest, which are news: `start` when it's your turn or the clock's started, `low` with ten seconds left, `ok`, `good`, `wrong`, `end` and `win`. Only buzz for what the person holding the phone did or needs to know. Like their screen, it mustn't get ahead of the TV, and a phone on a table can be heard, so nothing secret: Sketch It's "So close!" has none.
+
+Every button ticks by itself (`feelButtons`), and `win` is the room's job, so a new game needs neither. For something dragged through notches, `feelDrag(el)` gives back what to call at each.
+
+iPhones have no vibration. Since iOS 26.5 the only thing that can be felt is a finger on one of Safari's own switches, so that's what `feel.js` puts over every button, and under what's dragged (`vendor/ios-haptics.js`). They get the texture and none of the news. So on an iPhone every button has one more thing in it, a `label.feel` on the end: don't use `lastChild` or `:last-child` in a button, and give one that sends a form `type="submit"`, which leaves it out. In the browser tests Gus's phone is an iPhone, as far as the page can tell, but only a real one says whether it can be felt. The host's page can only buzz because the app has the `VIBRATE` permission.
 
 ### How the TV plays it
 

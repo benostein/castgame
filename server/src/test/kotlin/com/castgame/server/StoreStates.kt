@@ -22,6 +22,7 @@ import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.HarmonyState
 import com.castgame.engine.harmony.Line
+import com.castgame.engine.map.WorldMap
 import com.castgame.engine.bitsus.BitSus
 import com.castgame.engine.bitsus.BitSusState
 import com.castgame.engine.bitsus.BundledQuestions
@@ -29,6 +30,13 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
 import com.castgame.engine.mistitled.Page
+import com.castgame.engine.quiz.BundledPlaces
+import com.castgame.engine.quiz.Capital
+import com.castgame.engine.quiz.Flags
+import com.castgame.engine.quiz.Geography
+import com.castgame.engine.quiz.Pin
+import com.castgame.engine.quiz.Quiz
+import com.castgame.engine.quiz.QuizState
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.rummy.RummyState
@@ -116,6 +124,7 @@ private class StoreStates(private val store: File) {
         rummy()
         highFive()
         doubleTake()
+        quiz()
         headStart()
         bitSus()
     }
@@ -476,6 +485,25 @@ private class StoreStates(private val store: File) {
         }
         table.pass(1_000)
         table.save("doubletake")
+    }
+
+    /** Everyone's pins are down and the light's on, with somebody close, somebody nearly and somebody way off. */
+    private fun quiz() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val players = listOf("Maya", "Dad", "Gran", "Leo", "Priya").map(table::id)
+        val places = BundledPlaces.load()
+        val game = WorldMap.load().let { Quiz(listOf(Geography(places, Flags.load(), Capital.load(), it)), it) }
+        val made = Json.decodeFromString(QuizState.serializer(), game.create(players, JsonObject(emptyMap()), Random(3), table.now).snapshot())
+        val rome = places.values.flatten().first { it.name == "Rome" }
+        val scores = players.zip(listOf(28, 31, 19, 22, 14)).toMap()
+        table.start(game, Json.encodeToString(QuizState.serializer(), made.copy(questions = made.questions.take(4) + Pin(rome) + made.questions.drop(5), index = 4, scores = scores)))
+        table.pass(9_000)
+        for ((who, lat, lon) in listOf(Triple("Maya", 43.2, 11.6), Triple("Leo", 39.3, 16.4), Triple("Gran", 48.6, 9.5), Triple("Priya", 40.2, -4.0), Triple("Dad", 38.6, 22.4))) {
+            table.pass(1_000)
+            table.act(who, buildJsonObject { put("type", "lock"); put("n", 4); putJsonArray("at") { add(JsonPrimitive(lon)); add(JsonPrimitive(lat)) } })
+        }
+        table.pass(8_000)
+        table.save("quiz")
     }
 
     /** A word on the Crosstiles board. */

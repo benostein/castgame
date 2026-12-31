@@ -5,6 +5,7 @@
 // next to them.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, nameFor, playerOf, scoreList, standings, twoTap,
   watchingLine, whatsNext,
@@ -44,6 +45,13 @@ export function mount(root, api) {
     else bar.say(`${nameFor(state, p.guesser)} is guessing`, playerOf(state, p.guesser).colour);
     // The pause after a pick has one too, but there's nothing to hurry over.
     bar.time(state, { timed: p.phase === 'think', matters: mode() === 'say' && !ready() });
+  }
+
+  function feelResult(was) {
+    const { players, caught, fooled } = pub();
+    if (players.some((p) => p.id === state.you && p.gain)) feel('good');
+    // The last one to be caught, or a guesser who's lost the lot.
+    else if ((was === 'say' && caught.includes(state.you)) || (was === 'guess' && fooled)) feel('wrong');
   }
 
   const BUILDERS = {
@@ -116,6 +124,7 @@ export function mount(root, api) {
             fill(person.el, h('p.bs-out', h('span', person.name), h('b', 'Caught')));
           }
           if (count !== caught.length) {
+            if (count >= 0) feel('good');
             count = caught.length;
             stop = twoTap(`stop:${n}:${count}`, { label: count ? `Stop there and keep ${count}` : "Don't pick anyone", spec: 'button', act: () => act('stop') });
             fill(foot, stop);
@@ -149,9 +158,15 @@ export function mount(root, api) {
     mode,
     part: () => pub().n,
     each: renderTop,
-    tick() { if (mode() === 'say' && !ready()) warn(state, pub().n); },
+    // Ready or not, as a phone on the table can be heard, and whoever isn't ready is probably making something up.
+    tick() { if (mode() === 'say') warn(state, pub().n); },
     // The TV has a sound for these, so phones only buzz.
-    began(name, was) { if (was && (name === 'say' || name === 'guess')) navigator.vibrate?.(60); },
+    began(name, was) {
+      if (!was) return;
+      if (name === 'say' || name === 'guess') feel('start');
+      else if (name === 'caught') feel('wrong');
+      else if (name === 'result') feelResult(was);
+    },
   });
 
   return {

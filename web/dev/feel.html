@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Touches</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../player/player.css">
+  <style>
+    /* Every touch, on a real phone, no game needed. */
+    body { overflow: auto; }
+    main { padding: 24px 16px 48px; max-width: 480px; margin: 0 auto; }
+    .touches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .touches button { min-height: 64px; }
+    #dial { height: 300px; font-size: 18px; }
+    #dial .dial { height: 100%; }
+    #said { min-height: 1.4em; color: var(--text-2); }
+  </style>
+</head>
+<body>
+  <main class="seat-0">
+    <p id="said" role="status"></p>
+    <h2>News, on Android only</h2>
+    <div class="touches" id="touches"></div>
+    <h2>A button, tapped a few times</h2>
+    <button type="button" class="primary" id="count">0 taps</button>
+    <h2>One that's off, which shouldn't tick</h2>
+    <button type="button" aria-disabled="true">Off</button>
+    <h2>A dial. On an iPhone it starts to tick once it's been held for a moment</h2>
+    <div id="dial"></div>
+  </main>
+  <script type="module">
+    import { h } from '../shared/client.js';
+    import { feel, feelButtons, TOUCHES } from '../shared/feel.js';
+    import { createDial, loadDialStyle } from '../games/harmony/dial.js';
+
+    const $ = (id) => document.getElementById(id);
+    feelButtons();
+    $('said').textContent = navigator.vibrate ? 'This phone has vibration.'
+      : 'switch' in HTMLInputElement.prototype ? 'No vibration, but there are switches: buttons and the dial should tick.'
+        : "Nothing can be felt in this browser.";
+
+    $('touches').append(...Object.keys(TOUCHES).map((name) => h('button', { type: 'button', onclick: () => feel(name) }, name)));
+
+    let taps = 0;
+    // Changing what's in the button takes the label out, so this checks it's put back.
+    $('count').onclick = () => { taps += 1; $('count').textContent = `${taps} ${taps === 1 ? 'tap' : 'taps'}`; };
+
+    loadDialStyle(() => dial.fit());
+    const dial = createDial({ label: 'A dial', onPlace() {} });
+    $('dial').append(dial.el);
+    dial.offer(true);
+    dial.show({ top: 'Cold', bottom: 'Hot', rest: 50 });
+  </script>
+</body>
+</html>

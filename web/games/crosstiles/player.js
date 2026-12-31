@@ -14,10 +14,11 @@
 
 import { fill, formatTime, h, secondsLeft } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import { createWarning, finalScores, isPlaying, LOW_SECONDS, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
-import { createZoom } from './zoom.js';
+import { createZoom } from '../../shared/zoom.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const ZOOM = 2;   // from a tap or the button; pinching goes further
@@ -82,6 +83,8 @@ export function mount(root, api) {
       placed = myTurn() ? adopt(state.private?.pending || []) : [];
       api.closeSheet();   // the letter picker
       if (!first && myTurn()) api.nudge();
+      // All seven at once.
+      else if (!first && pub().lastMove?.player === state.you && pub().lastMove.bonus) feel('good');
     }
     placed = placed.filter((p) => slots.some((s) => s.id === p.slot));
     render();
@@ -155,6 +158,7 @@ export function mount(root, api) {
     if (swapping) return;
     if (!myTurn()) return pub().board[r][c] === '.' ? notYet() : undefined;
     const mine = placed.findIndex((p) => p.r === r && p.c === c);
+    if (mine >= 0 || pub().board[r][c] === '.') feel('tap');
     if (mine >= 0) {
       placed.splice(mine, 1);
       cursor = { r, c, down: cursor?.down ?? false };
@@ -232,7 +236,7 @@ export function mount(root, api) {
 
     start({ slot }) {
       drag = { slot, over: null, onBoard: false, inside: false };
-      navigator.vibrate?.(8);
+      feel('tap');
       render();
     },
 
@@ -300,6 +304,7 @@ export function mount(root, api) {
           laid.r = over.r;
           laid.c = over.c;
           cursor = null;
+          feel('tap');
           sendPlaced();
         } else if (tile.tile === '?') {
           pickLetter((letter) => placeAt(slot, over, letter, true));
@@ -333,6 +338,7 @@ export function mount(root, api) {
     if (cell === lit) return;
     lit?.classList.remove('drop');
     cell?.classList.add('drop');
+    if (cell) feel('tick');
     lit = cell;
   }
 
@@ -347,6 +353,7 @@ export function mount(root, api) {
     if (from < 0 || from === to) return;
     const [moved] = slots.splice(from, 1);
     slots.splice(to, 0, moved);
+    feel('tick');
     renderRack();
   }
 
@@ -355,6 +362,7 @@ export function mount(root, api) {
     if (!slots.some((s) => s.id === slot) || placed.some((p) => p.slot === slot) || !canDrop(slot, at)) return;
     placed.push({ slot, r: at.r, c: at.c, letter, blank });
     cursor = null;
+    feel('tap');
     sendPlaced();
     // Like a first tap, the first tile down zooms in on where it went.
     if (!view.zoomed) view.into(board.cell(at.r, at.c), ZOOM);

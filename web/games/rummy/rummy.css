@@ -32,7 +32,7 @@
 /* Each card covers most of the one before. The line down its edge keeps them apart. */
 .rm-meld { display: flex; flex: none; }
 .rm-meld .rm-card + .rm-card { margin-left: -0.95em; box-shadow: -0.06em 0 0 rgba(0, 0, 0, 0.35); }
-.rm-meld .rm-card:not(:last-child) .pip { display: none; }
+.rm-meld .rm-card:not(:last-of-type) .pip { display: none; }
 
 .rm-card.fresh { animation: rm-land 320ms var(--ease-out) backwards; }
 @keyframes rm-land {

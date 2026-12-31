@@ -7,6 +7,7 @@
 // in the middle, each with what it's worth.
 
 import { h } from '../../shared/client.js';
+import { feelDrag } from '../../shared/feel.js';
 import { addStyle, reducedMotion } from '../../shared/ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -402,9 +403,13 @@ export function createDial({ onPlace, live = false, label, zones = [] } = {}) {
     sent = { at: knobAt, when: now };
     onPlace(knobAt, held);
   }
+  const notch = feelDrag(el);
+  const mark = () => Math.round((knobAt / LENGTH) * TICKS);
   function place(to) {
+    const was = mark();
     turned = true;
     turnTo(Math.max(0, Math.min(LENGTH, to)));
+    if (mark() !== was) notch();
     el.setAttribute('aria-valuenow', String(knobAt));
     el.setAttribute('aria-valuetext', `${LENGTH - knobAt}% ${view.top}, ${knobAt}% ${view.bottom}`);
   }

@@ -1,6 +1,7 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
 import { fill, formatTime, h, hostNow, secondsLeft } from './client.js';
+import { feel } from './feel.js';
 import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
@@ -28,6 +29,38 @@ export function getReady(id, page) {
 }
 
 export const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+const pictures = new Map();     // address -> its <img>, so one that's been shown before is there at once
+const drawings = new WeakMap(); // canvas -> draws it again, if it's a new size
+let sizes = null;               // what says when one is
+
+/**
+ * An SVG file with smooth edges, on a canvas the size it's shown at. In an <img> the graphics chip draws
+ * it, and that leaves steps along anything at an angle. It doesn't draw a canvas that's to be read from.
+ * `from` is the file's address, or an <img> that has loaded.
+ */
+export function picture(spec, from) {
+  const canvas = h(spec, { width: 120, height: 120, 'aria-hidden': 'true' });
+  let img = from;
+  if (typeof from === 'string') {
+    img = pictures.get(from);
+    // One that couldn't be had is asked for again next time.
+    if (!img) pictures.set(from, img = h('img', { src: from, alt: '', onerror: () => pictures.delete(from) }));
+  }
+  let drawn = 0;
+  const draw = () => {
+    const size = Math.round(parseFloat(getComputedStyle(canvas).width) * (window.devicePixelRatio || 1)) || 0;
+    if (!size || size === drawn || !img.naturalWidth) return;
+    drawn = canvas.width = canvas.height = size;
+    canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, size, size);
+  };
+  drawings.set(canvas, draw);
+  if (!img.complete) img.addEventListener('load', draw, { once: true });
+  // Heard before the page is painted, so it's never seen empty or the wrong size.
+  if (!sizes) sizes = new ResizeObserver((all) => { for (const { target } of all) drawings.get(target)?.(); });
+  sizes.observe(canvas);
+  return canvas;
+}
 
 /** Changes a message only when it's different, so a screen reader isn't told the same thing again and again. */
 export function say(el, ...content) {
@@ -358,9 +391,12 @@ export function watchingLine(state) {
   return self?.next ? "You're watching this one. You'll be in the next." : "You're watching this one.";
 }
 
+/** Any more than this and they go over two lines. */
+const IN_A_ROW = 4;
+
 /** Buttons for picking one of `list`, each [value, text] and a name for a screen reader if the text won't do. */
 export function choices(list, value, onPick, attrs) {
-  return h('div.choices', attrs, list.map(([choice, text, name]) =>
+  return h(`div.choices${list.length > IN_A_ROW ? '.many' : ''}`, attrs, list.map(([choice, text, name]) =>
     h(`button${choice === value ? '.on' : ''}`, { 'aria-pressed': String(choice === value), 'aria-label': name, onclick: () => onPick(choice) }, text)));
 }
 
@@ -369,7 +405,7 @@ export function choices(list, value, onPick, attrs) {
  * answer as plain text, so nothing looks like it could be tapped.
  */
 export function optionRow(label, list, value, canEdit, onPick) {
-  return h('div.row',
+  return h(`div.row${canEdit && list.length > IN_A_ROW ? '.tall' : ''}`,
     h('span', label),
     canEdit
       ? choices(list, value, onPick)
@@ -481,7 +517,7 @@ export function createWarning() {
     const { deadline } = state.public;
     if (!deadline || warned === key || secondsLeft(deadline, state.clockOffset) > LOW_SECONDS) return;
     warned = key;
-    navigator.vibrate?.(30);
+    feel('low');
   };
 }
 

@@ -51,7 +51,7 @@ private val licences = listOf(
     Licence("Apache License 2.0", "AndroidX, Jetpack Compose, Kotlin, Ktor, ZXing, Config and Jansi") {
         it.resources.openRawResource(R.raw.license_apache2)
     },
-    Licence("MIT License", "Phosphor Icons, QR Code Generator and SLF4J") { it.resources.openRawResource(R.raw.license_mit) },
+    Licence("MIT License", "Phosphor Icons, flag-icons, QR Code Generator, ios-haptics and SLF4J") { it.resources.openRawResource(R.raw.license_mit) },
     Licence("SIL Open Font License 1.1", "Google Sans font") { it.assets.open("web/shared/fonts/OFL.txt") },
     Licence("WordNet licence", "What words mean", wordLicence("WORDNET-LICENSE.txt")),
     Licence("SCOWL licence", "Part of the word list", wordLicence("SCOWL-LICENSE.txt")),

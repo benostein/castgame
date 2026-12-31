@@ -9,6 +9,9 @@ import { availableParallelism } from 'node:os';
 import { describe, test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { addTo, meldOf, rankOf, suitOf } from '../../web/games/rummy/melds.js';
+import { countryBox } from '../../web/shared/map/draw.js';
+import { COUNTRIES } from '../../web/shared/map/world.js';
+import { placeAt } from '../../web/shared/map/projection.js';
 import { openRoom } from './room.js';
 
 const resources = new URL('../../engine/src/main/resources/', import.meta.url);
@@ -25,6 +28,36 @@ const worst = (hand) => {
   const near = (a, b) => a !== b && (a[0] === '?' || rankOf(a) === rankOf(b) || (suitOf(a) === suitOf(b) && Math.abs(rankOf(a) - rankOf(b)) <= 2));
   const use = (card) => hand.filter((other) => near(card, other)).length;
   return [...hand].sort((a, b) => use(a) - use(b))[0];
+};
+
+/** Where the quiz's spots are, as [longitude, latitude]. A whole country isn't in here. */
+const quizSpots = new Map(readFileSync(new URL('quiz/places.txt', resources)).toString().split('\n')
+  .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
+  .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
+
+/** What each tune's called, by its notes. Not everyone has the songs, as they aren't in git. */
+const quizTunes = new Map(['quiz/tunes.txt', 'quiz/songs.txt'].map((file) => new URL(file, resources)).filter(existsSync)
+  .flatMap((file) => readFileSync(file).toString().split('\n'))
+  .map((line) => line.replace(/#.*/, '').split('|').map((part) => part.trim())).filter((parts) => parts.length === 5)
+  .map(([name, , , , notes]) => [notes.replace(/s/g, '#').split(/\s+/).join(' '), name]));
+
+/** Whose flag each code is. */
+const quizFlags = new Map(readFileSync(new URL('quiz/flags.txt', resources)).toString().split('\n')
+  .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 2).map(([name, code]) => [code, name]));
+
+/** The capital of each country, and where it is. */
+const quizCapitals = new Map(readFileSync(new URL('quiz/capitals.txt', resources)).toString().split('\n')
+  .filter((line) => !line.startsWith('#')).map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 4)
+  .map(([country, name, at]) => [country, [name, at.split(',').map(Number).reverse()]]));
+
+/** What the quiz asks about in history, by name and by question. */
+const quizEvents = readFileSync(new URL('quiz/events.txt', resources)).toString().split('\n')
+  .filter((line) => !line.startsWith('#')).map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
+  .map(([at, ask, name]) => ({ at, ask, name, year: Number(at.match(/\d+/)[0]) * (at.endsWith('BC') ? -1 : 1) }));
+
+const kmBetween = (a, b) => {
+  const [lonA, latA, lonB, latB] = [...a, ...b].map((n) => (n * Math.PI) / 180);
+  return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((latB - latA) / 2) ** 2 + Math.cos(latA) * Math.cos(latB) * Math.sin((lonB - lonA) / 2) ** 2));
 };
 
 /** Each in a room and a server of its own, a few at once. */
@@ -495,7 +528,7 @@ const tests = {
     // Enter goes on to the next, and one that doesn't begin with the letter says so.
     await type(a, 0, `${letter}ananas`);
     assert.equal(await boxes(a).nth(1).evaluate((el) => el === document.activeElement), true);
-    await type(a, 1, '9 nope');
+    await type(a, 1, 'xylophone');   // X never comes up
     await phones[a].locator('.hs-field.wrong').waitFor();
     assert.equal(await phones[a].locator('.hs-wrong:visible').count(), 1);
     await room.until(() => room.secret(a).sheet[0] === `${letter}ananas`, 'the first answer to get there');
@@ -603,7 +636,7 @@ const tests = {
     for (const name of liars) await phones[name].getByText('Make something up').waitFor();
     for (const page of [tv, phones[guesser], phones[watcher]]) assert.ok(!(await page.locator('body').textContent()).includes(real), 'the answer is out');
     // The honest one's phone looks like everyone else's from where the guesser's sitting.
-    const shape = (name) => phones[name].locator('.bs-screen').evaluate((el) => [...el.querySelectorAll('*')].map((it) => [it.className, getComputedStyle(it).color, Math.round(it.getBoundingClientRect().top)].join()));
+    const shape = (name) => phones[name].locator('.bs-screen').evaluate((el) => [...el.querySelectorAll('*:not(.feel):not(.feel *)')].map((it) => [it.className, getComputedStyle(it).color, Math.round(it.getBoundingClientRect().top)].join()));
     assert.deepEqual(await shape(honest), await shape(liars[0]));
     await button(liars[0], "I'm ready").click();
     await room.until(() => now().public.ready.length === 1, 'the first to be ready');
@@ -633,6 +666,11 @@ const tests = {
     await tv.getByText(`Who else is lying, ${guesser}?`).waitFor();
     await phones[liars[0]].getByText(`${guesser} caught you`).waitFor();
     assert.equal(await listTop(), list, 'the names stay where they are');
+    // Gus's phone is an iPhone, so there's nothing to feel on it.
+    const feels = async (name, touch) => name === 'Gus' || (await room.felt(name)).includes(touch);
+    assert.ok(await feels(liars[0], '120'), 'whoever is caught feels it');
+    assert.ok(await feels(guesser, '30 40 30'), 'and so does whoever caught them');
+    assert.ok(liars[1] === 'Gus' || !(await room.felt(liars[1])).includes('120'));
     await room.shot('bitsus-caught', { tv, guesser: phones[guesser], caught: phones[liars[0]], liar: phones[liars[1]] });
 
     // They stop while they're ahead.
@@ -925,7 +963,7 @@ const tests = {
     await write('Host', 'Karaoke');
     await phones.Host.getByText(/^(Gus and Gwen|Gwen and Gus) are still writing$/).waitFor();
     await tv.locator('.tv-score.got', { hasText: 'Host' }).waitFor();
-    await write('Gus', 'Zigzagging down a hill');
+    await write('Gus', 'Zigzagging across a hill');
     await phones.Host.getByText('Gwen is still writing').waitFor();
     await phones.Host.getByRole('button', { name: 'Go on without them' }).waitFor();
     assert.equal(await phones.Gus.getByRole('button', { name: 'Go on without them' }).count(), 0, 'only the host can');
@@ -1274,6 +1312,378 @@ const tests = {
     await room.until(() => names[now().room.waitingOn] !== 'Host', 'somebody else to be up');
   },
 
+  async quiz(room) {
+    const { phones, now, tv, page } = room;
+    const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
+    const pinned = (name) => room.secret(name).pin;
+    /** Everyone picks something, to get past one that isn't about the map. */
+    const pass = async (index) => {
+      for (const name of Object.keys(phones)) await room.act(name, { type: 'pick', n: index, option: 0 });
+      await room.until(() => now().public.phase === 'reveal', 'the answer');
+      await room.sleep(1100);
+      await room.skip();
+    };
+    await room.pick('quiz', { about: 'geography', count: 15, time: 45 });
+    await room.start();
+    await tv.locator('.qz-tv-place').waitFor();
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    assert.equal(await lock('Gus').isVisible(), false, 'nothing to lock in yet');
+    await room.shot('quiz-ask');
+
+    // A tap drops a pin and moves in on it. Another moves it, and so does dragging it.
+    const on = phones.Gus.locator('.map');
+    const { width, height } = await on.boundingBox();
+    await on.click({ position: { x: width * 0.5, y: height * 0.5 } });
+    await room.until(() => pinned('Gus'), 'the pin');
+    const first = pinned('Gus');
+    await phones.Gus.getByRole('button', { name: 'Zoom out' }).waitFor();
+    await room.sleep(600);
+    await on.click({ position: { x: width * 0.3, y: height * 0.4 } });
+    await room.until(() => String(pinned('Gus')) !== String(first), 'the pin to move');
+    const second = pinned('Gus');
+    assert.ok(second[0] < first[0] && second[1] > first[1], `${first} then ${second}`);
+    await room.shot('quiz-pin', { guest: phones.Gus });
+    const head = await phones.Gus.locator('.map-pin .body').boundingBox();
+    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 3);
+    await page.mouse.down();
+    await page.mouse.move(head.x + head.width / 2 + 60, head.y + head.height / 3 + 40, { steps: 6 });
+    await page.mouse.up();
+    await room.until(() => String(pinned('Gus')) !== String(second), 'the pin to be dragged');
+    assert.ok(pinned('Gus')[0] > second[0] && pinned('Gus')[1] < second[1]);
+    await lock('Gus').click();
+    await phones.Gus.getByRole('button', { name: 'Locked in' }).waitFor();
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    // Locked in, a tap doesn't move it.
+    const settled = String(pinned('Gus'));
+    await on.click({ position: { x: width * 0.7, y: height * 0.7 } });
+    await room.sleep(300);
+    assert.equal(String(pinned('Gus')), settled);
+
+    // One of each kind of place, however long that takes to come up. It stops short of the last, so there's a game to end.
+    const seen = new Set();
+    for (let i = 0; i < 14 && seen.size < 2; i++) {
+      await room.until(() => ['pin', 'pick'].includes(now().public.phase) && now().public.index === i, `question ${i + 1}`);
+      if (now().public.phase === 'pick') {
+        await pass(i);
+        continue;
+      }
+      const spot = quizSpots.get(now().public.name);
+      const kind = spot ? 'spot' : 'country';
+      const near = spot || [10, 48];
+      for (const [name, at] of [['Gus', [near[0] - 6, near[1] - 3]], ['Gwen', [near[0] + 1, near[1] + 1]], ['Host', [near[0] > 0 ? -60 : 100, 40]]]) {
+        if (name !== 'Gus' || i) await room.act(name, { type: 'lock', n: i, at });
+      }
+      await room.until(() => now().public.phase === 'reveal', 'the reveal');
+      assert.equal(await tv.locator('.map-pin').count(), 3);
+      if (!seen.has(kind)) {
+        await room.sleep(1600);
+        await room.shot(`quiz-${kind}-pins`, { tv });
+        await room.sleep(1700);
+        await room.shot(`quiz-${kind}-moving-in`, { tv });
+        await room.until(async () => (await tv.locator('.tv-score .note.up').count()) > 0, 'the points');
+        await room.shot(`quiz-${kind}`);
+        if (spot) {
+          await tv.getByText(/^Gwen was closest, \d+ km away$/).waitFor();
+          await phones.Gwen.getByText(/^Closest, \d+ km away$/).waitFor();
+          await phones.Gwen.getByText('+12').waitFor();
+        }
+        seen.add(kind);
+      } else await room.sleep(2600);
+      await room.skip();
+    }
+    await room.until(() => now().public.phase !== 'reveal', 'the next question');
+    // The map comes up every third time, so there isn't another after the 13th.
+    if (now().public.index > 12) {
+      await room.send('Host', { t: 'end' });
+      await room.pick('quiz', { about: 'geography', count: 15, time: 45 });
+      await room.start();
+      await room.until(() => now().public.phase === 'pin', 'the map in another game');
+      // Only she drops a pin, so there's a winner to end on.
+      await room.act('Gwen', { type: 'lock', n: 0, at: [10, 48] });
+      await room.sleep(1100);
+      await room.skip();
+      await room.until(() => now().public.phase === 'reveal', 'the reveal');
+      await room.sleep(1100);
+      await room.skip();
+      await room.until(() => now().public.index === 1, 'the next question');
+    }
+    while (now().public.phase === 'pick') {
+      const { index } = now().public;
+      await pass(index);
+      await room.until(() => now().public.index > index, 'the next question');
+    }
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    await room.sleep(1000);
+    assert.equal(await tv.locator('.map-pin').count(), 0);
+    await room.shot('quiz-next');
+    await endGame(room, 'quiz', / wins$/);
+  },
+
+  async 'names to pick from in the quiz'(room) {
+    const { phones, now, tv } = room;
+    const everyone = Object.keys(phones);
+    const at = (index, phase) => room.until(() => now().public.index === index && now().public.phase === phase, `question ${index + 1}`);
+    /** Everyone puts a pin somewhere, to get past the map. */
+    const past = async (index) => {
+      await at(index, 'pin');
+      for (const [i, name] of everyone.entries()) await room.act(name, { type: 'lock', n: index, at: [i * 20, 10] });
+      await room.sleep(1100);
+      await room.skip();
+    };
+    /** Which is right, worked out from what a phone's been sent and our own lists. */
+    const rightOf = (p) => {
+      if (p.kind === 'flag') return quizFlags.get(p.flag);
+      if (p.kind === 'shape') return COUNTRIES[p.shape][0];
+      if (p.kind === 'capital') return quizCapitals.get(p.where)[0];
+      const spots = new Map([...quizSpots, ...quizCapitals.values()].map(([name, spot]) => [name.replace(/^the /, ''), spot]));
+      const km = (name) => kmBetween(p.start, spots.get(name));
+      return km(p.options[0]) < km(p.options[1]) ? p.options[0] : p.options[1];
+    };
+    await room.pick('quiz', { about: 'geography', count: 10, time: 20 });
+    await room.shot('quiz-setup', { host: phones.Host, guest: phones.Gus });
+    await room.start();
+    await past(0);
+    for (const [index, kind] of [[1, 'flag'], [2, 'nearer'], [4, 'capital'], [5, 'shape']]) {
+      if (index === 4) await past(3);
+      await at(index, 'pick');
+      const p = now().public;
+      assert.deepEqual([p.kind, p.name, p.answer, p.at, p.kms], [kind, undefined, undefined, undefined, undefined]);
+      const right = rightOf(p);
+      const wrong = p.options.find((name) => name !== right);
+      assert.ok(p.options.includes(right), `${right} is one of ${p.options}`);
+      const names = (who) => phones[who].locator('.choice button');
+      const pick = (who, name) => phones[who].locator('.choice').getByRole('button', { name, exact: true });
+      await pick('Gus', right).waitFor();
+      assert.deepEqual(await names('Gus').allTextContents(), p.options);
+      if (kind === 'flag') {
+        // The longest there is fits, on whichever phone.
+        const cut = await names('Host').evaluateAll((all) => all.some((button) => {
+          const was = button.firstChild.textContent;
+          button.firstChild.textContent = 'Saint Vincent and the Grenadines';
+          const over = button.scrollHeight > button.clientHeight || button.scrollWidth > button.clientWidth;
+          button.firstChild.textContent = was;
+          return over;
+        }));
+        assert.equal(cut, false, 'a long name is cut off');
+      }
+      const covered = kind === 'flag' || kind === 'shape';
+      const off = () => tv.locator('.qz-tv-picture .cover.off').count();
+      if (covered) await room.until(async () => (await off()) >= 6, 'some of it to be uncovered');
+      else if (kind === 'capital') await tv.locator('.map-wall.close').waitFor();
+      else await tv.locator('.map-spot div').waitFor();
+      if (!covered) await room.sleep(1100);
+      await room.shot(`quiz-${kind}-ask`);
+      await pick('Gus', right).click();
+      await phones.Gus.locator('.choice .mine').waitFor();
+      assert.equal(await names('Gus').and(phones.Gus.locator(':enabled')).count(), 0, 'one go');
+      await pick('Gwen', wrong).click();
+      await tv.locator('.tv-score.got', { hasText: 'Gwen' }).waitFor();
+      if (covered) {
+        const before = await off();
+        await room.until(async () => (await off()) >= before + 8, 'more of it');
+        await room.shot(`quiz-${kind}-picked`);
+      }
+      if (kind === 'nearer') assert.equal(await tv.getByText(/^Worth /).count(), 0, "it's worth the same all along");
+      else assert.ok(await tv.getByText(/^Worth ([4-9]|10) points$/).isVisible());
+      await pick('Host', wrong).click();
+      await at(index, 'reveal');
+      if (kind === 'nearer') {
+        await tv.locator('.map-end.there').first().waitFor();
+        assert.equal(await phones.Gwen.locator('.choice .right').count(), 0, "it's still on its way");
+      }
+      await phones.Gwen.locator('.choice .right', { hasText: right }).waitFor();
+      await phones.Gwen.locator('.choice .wrong', { hasText: wrong }).waitFor();
+      assert.equal(await tv.locator('.qz-tv-picture .cover:not(.off)').count(), 0);
+      await tv.getByText('Gus got it').waitFor();
+      await phones.Gus.getByText(kind === 'nearer' ? '+5' : /^\+([5-9]|10)$/).waitFor();
+      await phones.Gwen.getByText('+0').waitFor();
+      await room.sleep(700);
+      await room.shot(`quiz-${kind}-answer`);
+      if (kind === 'shape' || kind === 'capital') assert.ok(await tv.locator('.map-wall.close').count(), 'moved in on it');
+      if (kind === 'capital') assert.ok(await tv.locator('.map-spot div').isVisible());
+      if (kind === 'nearer') assert.equal(await tv.locator('.map-end.best').textContent(), `${right}${now().public.kms[now().public.answer].toLocaleString('en-GB')} km`);
+      await room.skip();
+    }
+    // Back to the map, with nothing left over from last time.
+    await at(6, 'pin');
+    await phones.Gus.getByText('Tap the map to drop your pin').waitFor();
+    await room.sleep(1000);
+    assert.equal(await tv.locator('.map-end').count(), 0);
+    assert.equal(await tv.locator('.map-spot div').isVisible(), false);
+    await room.shot('quiz-back-to-the-map');
+    await endGame(room, 'quiz', / wins$/);
+  },
+
+  async 'tunes to name in the quiz'(room) {
+    const { phones, now, tv } = room;
+    await room.send('Host', { t: 'audio', music: false, sounds: true });
+    await room.pick('quiz', { about: 'music', count: 5, time: 30 });
+    // The join screen's may have started, and been stopped, before that.
+    const before = await tv.locator('body').evaluate(() => window.heard.length);
+    await room.start();
+    await tv.getByText("What's this tune?").waitFor();
+    const heard = () => tv.locator('body').evaluate((_, from) => window.heard.slice(from), before);
+    await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
+    const p = now().public;
+    assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
+    const right = quizTunes.get(p.notes.join(' '));
+    assert.ok(p.options.includes(right), `${right} is one of ${p.options}`);
+    const wrong = p.options.find((name) => name !== right);
+    assert.equal(await tv.locator('.qz-tv-picture.playing i').count(), 8);
+    await room.shot('quiz-tune-ask');
+    const pick = (who, name) => phones[who].locator('.choice').getByRole('button', { name, exact: true }).click();
+    await pick('Gus', right);
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    assert.equal((await heard()).filter((one) => one.cut).length, 0, 'somebody answering starts it again');
+    await pick('Gwen', wrong);
+    await pick('Host', wrong);
+    await tv.getByText('Gus got it').waitFor();
+    assert.ok((await tv.locator('.qz-tv-place').textContent()).startsWith(right));
+    assert.equal((await heard()).filter((one) => one.cut).length, 1, 'it stops for the answer');
+    await room.sleep(700);
+    await room.shot('quiz-tune-answer');
+    // It stays up until the host goes on.
+    await phones.Gus.getByText('Waiting for Host').waitFor();
+    await room.sleep(500);
+    await phones.Host.getByRole('button', { name: 'Next question' }).click();
+    await room.until(async () => (await heard()).filter((one) => one.from).length === 2, 'the next tune');
+    await endGame(room, 'quiz', / wins$/);
+  },
+
+  async 'history in the quiz'(room) {
+    const { phones, now, tv, page } = room;
+    const lock = (name) => phones[name].getByRole('button', { name: 'Lock it in' });
+    await room.pick('quiz', { about: 'history', count: 5, time: 45 });
+    await room.start();
+    await room.until(() => now().public.phase === 'year', 'a year to guess');
+    const { ask, from, to, was } = now().public;
+    assert.equal(was, undefined);
+    const right = quizEvents.find((event) => event.ask === ask).year;
+    await tv.getByText(ask).waitFor();
+    await phones.Gus.getByText('Tap the line to guess a year').waitFor();
+    assert.equal(await lock('Gus').isVisible(), false);
+    await room.shot('quiz-year-ask');
+
+    // A tap puts the pin there, dragging moves it, and the buttons go a year at a time.
+    const guess = () => room.secret('Gus').year;
+    const readout = phones.Gus.locator('.years .year');
+    const box = await phones.Gus.locator('.years .scale').boundingBox();
+    const at = (part) => [box.x + box.width * part, box.y + box.height * 0.6];
+    await page.mouse.click(...at(0.25));
+    await room.until(() => Math.abs(guess() - (from + 50)) <= 1, 'the pin');
+    await page.mouse.move(...at(0.25));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.6), { steps: 6 });
+    await page.mouse.up();
+    await room.until(() => Math.abs(guess() - (from + 120)) <= 1, 'the pin to be dragged');
+    const dragged = guess();
+    await phones.Gus.getByRole('button', { name: 'A year later' }).click();
+    await phones.Gus.getByRole('button', { name: 'A year later' }).click();
+    await room.until(() => guess() === dragged + 2, 'two years later');
+    assert.equal(await readout.textContent(), String(dragged + 2));
+    await phones.Gus.getByRole('slider').press('ArrowLeft');
+    await room.until(() => guess() === dragged + 1, 'a year back');
+    // It's still there if the page reloads.
+    await phones.Gus.evaluate(() => window.location.reload());
+    await room.until(async () => (await readout.textContent().catch(() => '')) === String(dragged + 1), 'the year to come back');
+    await room.shot('quiz-year-guess', { guest: phones.Gus });
+    // Exactly right, by going there from the far end of the line.
+    const slider = phones.Gus.getByRole('slider');
+    for (let year = guess(); year !== right;) {
+      const by = Math.abs(right - year) >= 10 ? 10 : 1;
+      await slider.press(right > year ? (by > 1 ? 'PageUp' : 'ArrowRight') : (by > 1 ? 'PageDown' : 'ArrowLeft'));
+      year += right > year ? by : -by;
+    }
+    await lock('Gus').click();
+    await phones.Gus.getByRole('button', { name: 'Locked in' }).waitFor();
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    await room.until(() => guess() === right, 'the year that was locked in');
+    await room.act('Gwen', { type: 'lock', n: 0, year: Math.min(right + 3, to) });
+    // Dragging along the line ticks past every ten years. Gus's would too, but only his hand could tell.
+    const line = await phones.Host.locator('.years .scale').boundingBox();
+    const ticks = async () => (await room.felt('Host')).filter((touch) => touch === '8').length;
+    const along = (part) => page.mouse.move(line.x + line.width * part, line.y + line.height * 0.6);
+    await along(0.21);
+    await page.mouse.down();
+    const before = await ticks();
+    for (const part of [0.26, 0.31, 0.36, 0.41]) { await room.sleep(80); await along(part); }
+    await page.mouse.up();
+    assert.equal(await ticks() - before, 4);
+    await room.act('Host', { type: 'lock', n: 0, year: from });
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await room.sleep(1500);
+    assert.equal(await tv.locator('.qz-tv-years .map-pin').count(), 3);
+    assert.equal(await tv.locator('.qz-tv-years .was').count(), 0, 'not yet');
+    assert.equal(await phones.Gwen.locator('.year.right').count(), 0, 'and not on a phone either');
+    await room.shot('quiz-year-pins', { tv });
+    await tv.locator('.qz-tv-years .was b', { hasText: String(right) }).waitFor();
+    await phones.Gwen.locator('.year.right', { hasText: String(right) }).waitFor();
+    await tv.getByText('Gus got it exactly').waitFor();
+    await phones.Gus.getByText('Exactly right').waitFor();
+    await phones.Gus.getByText('+12').waitFor();
+    await room.sleep(500);
+    await room.shot('quiz-year');
+    await room.skip();
+
+    await room.until(() => now().public.phase === 'order', 'things to put in order');
+    const { events } = now().public;
+    const year = (name) => quizEvents.find((event) => event.name === name).year;
+    const sorted = [...events].sort((a, b) => year(a) - year(b));
+    const tap = (who, name) => phones[who].locator('.sorter button', { hasText: name }).click();
+    await phones.Gus.getByText('Tap whichever came first').waitFor();
+    await tv.locator('.qz-tv-sorted .row').first().waitFor();
+    await room.sleep(500);
+    await room.shot('quiz-order-ask');
+    // The longest there are fit, on the TV and on a phone.
+    const longest = (key) => quizEvents.map((event) => event[key]).sort((a, b) => b.length - a.length)[0];
+    for (const [where, row, name, when] of [[tv, '.qz-tv-sorted .row', 'span', 'b'], [phones.Host, '.sorter button', '.name', '.when']]) {
+      const over = await where.locator(row).first().evaluate((el, [name, when, texts]) => {
+        const parts = [name, when].map((part) => el.querySelector(part));
+        const was = parts.map((part) => part.textContent);
+        parts.forEach((part, i) => { part.textContent = texts[i]; });
+        const box = el.getBoundingClientRect();
+        const bad = parts.some((part) => { const at = part.getBoundingClientRect(); return at.top < box.top || at.bottom > box.bottom || at.right > box.right; });
+        parts.forEach((part, i) => { part.textContent = was[i]; });
+        return bad;
+      }, [name, when, [longest('name'), longest('at')]]);
+      assert.equal(over, false, `a long name doesn't fit in ${row}`);
+    }
+    for (const name of sorted.slice(0, 2)) await tap('Gus', name);
+    await room.until(() => room.secret('Gus').order?.length === 2, 'two of them');
+    assert.equal(await lock('Gus').isVisible(), false, 'not until they all are');
+    // Going back to before the second, then on. The last goes in by itself.
+    await tap('Gus', sorted[1]);
+    await room.until(() => room.secret('Gus').order.length === 1, 'the second to come out');
+    for (const name of sorted.slice(1, 3)) await tap('Gus', name);
+    await room.until(() => room.secret('Gus').order.length === 4, 'all of them');
+    await room.shot('quiz-order-guess', { guest: phones.Gus });
+    await lock('Gus').click();
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    const index = (name) => events.indexOf(name);
+    await room.act('Gwen', { type: 'lock', n: 1, order: [sorted[0], sorted[1], sorted[3], sorted[2]].map(index) });
+    await room.act('Host', { type: 'order', n: 1, order: [index(sorted[3])] });
+    await room.skip();
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await phones.Gwen.locator('.sorter .when', { hasText: /\d/ }).first().waitFor();
+    assert.deepEqual(await phones.Gwen.locator('.sorter .name').allTextContents(), sorted);
+    assert.equal(await phones.Gwen.locator('.sorter .right').count(), 2);
+    await tv.getByText('Gus got them all').waitFor();
+    await phones.Gus.getByText('+10').waitFor();
+    await phones.Gwen.getByText('+4').waitFor();
+    // From top to bottom, whatever order they're in on the page.
+    const rows = await tv.locator('.qz-tv-sorted .row').evaluateAll((all) => all.map((el) => [el.getBoundingClientRect().top, el.firstChild.textContent, el.lastChild.textContent]).sort((a, b) => a[0] - b[0]));
+    assert.deepEqual(rows.map((row) => row.slice(1)), sorted.map((name) => [name, quizEvents.find((event) => event.name === name).at]));
+    await room.sleep(500);
+    await room.shot('quiz-order');
+    await room.skip();
+    // On to another year, with nothing left over from the first.
+    await room.until(() => now().public.phase === 'year', 'the next year');
+    await phones.Gus.getByText('Tap the line to guess a year').waitFor();
+    assert.equal(await tv.locator('.qz-tv-years .map-pin, .qz-tv-years .was').count(), 0);
+    assert.equal(await readout.textContent(), '');
+    await endGame(room, 'quiz', / wins$/);
+  },
+
   async doubletake(room) {
     const { phones, now, tv, idOf } = room;
     await room.pick('doubletake', { cards: 15 });
@@ -1299,6 +1709,7 @@ const tests = {
     await phones.Gwen.getByText('Not that one').waitFor();
     assert.deepEqual(await phones.Gwen.locator('.dt-picture.wrong').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label'))), [first]);
     await room.shot('doubletake-wrong', { tv, host: phones.Host, guest: phones.Gwen });
+    assert.ok((await room.felt('Gwen')).includes('120'), 'she feels it');
     await picture('Gwen', match()).click();
     assert.equal(now().public.phase, 'find', 'the right one is no use after that');
 
@@ -1331,6 +1742,9 @@ const tests = {
     assert.equal(await phones.Gwen.locator('#toast.visible').count(), 0);
     assert.equal(await phones.Gwen.locator('.dt-card.out').count(), 0);
     await endGame(room, 'doubletake', /^(Host and Gus|Gus and Host) tie$/);
+    const WIN = '40 50 40 50 90';
+    assert.equal((await room.felt('Host')).filter((touch) => touch === WIN).length, 1, 'whoever won feels it');
+    assert.ok(!(await room.felt('Gwen')).includes(WIN));
   },
 
   async 'doubletake in teams'(room) {
@@ -1637,6 +2051,7 @@ async function crowdTheDial(room) {
   await room.start();
   await room.until(() => now().public?.phase === 'write', 'the writing');
   await write();
+  await room.until(() => now().public.giver, 'the first clue');
   const giver = room.names[now().public.giver];
   const { secret } = room.secret(giver);
   for (const name of Object.keys(phones)) {
@@ -1651,6 +2066,36 @@ async function crowdTheDial(room) {
   boxes.sort((x, y) => x[0] - y[0]);
   assert.ok(boxes.every(([top], i) => !i || top >= boxes[i - 1][1] - 1), 'names on top of each other');
   await room.shot('full-harmony-reveal', { tv });
+}
+
+/** Everybody knows this one, so there are eight pins all but on top of each other. */
+async function crowdTheMap(room) {
+  const { phones, now, tv } = room;
+  const { name } = now().public;
+  let [lon, lat] = quizSpots.get(name) || [];
+  if (lon == null) {
+    const { left, right, top, bottom } = countryBox(name.replace(/^the /, ''));
+    [lon, lat] = placeAt({ x: (left + right) / 2, y: (top + bottom) / 2 });
+  }
+  for (const [i, who] of Object.keys(phones).entries()) await room.act(who, { type: 'lock', n: 0, at: [lon + (i % 3) - 1, lat + (i % 2)] });
+  await tv.locator('.qz-tv-line .name').waitFor();
+  assert.equal(await tv.locator('.map-pin').count(), 8);
+  assert.equal(await tv.locator('.map-pin.away').count(), 0);
+  await room.shot('full-quiz-reveal', { tv });
+}
+
+/** Everybody has a rough idea when it was, so there are eight pins all within a few years. */
+async function crowdTheYears(room) {
+  const { phones, now, tv } = room;
+  const { year } = quizEvents.find((event) => event.ask === now().public.ask);
+  for (const [i, who] of Object.keys(phones).entries()) await room.act(who, { type: 'lock', n: 0, year: year + (i % 3) - 1 });
+  await tv.locator('.qz-tv-line .name').waitFor();
+  const heads = await tv.locator('.qz-tv-years .map-pin .head').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => [x, y, width]));
+  assert.equal(heads.length, 8);
+  for (const [i, a] of heads.entries()) for (const b of heads.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > a[2] * 0.9, "one pin's hiding another");
+  const top = await tv.locator('.qz-tv-years').evaluate((el) => el.getBoundingClientRect().top);
+  assert.ok(heads.every(([, y]) => y >= top), 'a pin goes off the top');
+  await room.shot('full-quiz-years', { tv });
 }
 
 /** With a lot of people or a phone on its side, the final scores have to scroll. */
@@ -1813,17 +2258,56 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(room.errors, []);
   });
 
+  // Drawn by the graphics chip, slopes come out in steps, with about 20 shades along them instead of hundreds.
+  test('the icons and the logo have smooth edges', { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 1);
+    const smooth = async (page, selector, count) => {
+      await page.locator(selector).first().waitFor();
+      const drawn = await page.locator(selector).evaluateAll((all) => all.map((canvas) => {
+        const { width, height, data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        const shown = parseFloat(getComputedStyle(canvas).width) * devicePixelRatio;
+        return { shades: new Set(new Uint32Array(data.buffer)).size, sharp: width === height && Math.abs(width - shown) <= 1 };
+      }));
+      assert.equal(drawn.length, count, selector);
+      for (const { shades, sharp } of drawn) assert.ok(sharp && shades > 100, `${selector}: ${shades} shades, ${sharp ? 'the right size' : 'stretched'}`);
+    };
+    const host = room.phones.Host;
+    await smooth(host, '.shelf canvas.game-icon', room.now().room.games.length);
+    await room.shot('icons', { host, tv: room.tv });
+    await smooth(host, '.brand canvas.logo', 1);
+    await smooth(room.tv, '#lobby canvas.logo', 1);
+    await room.pick('quiz');
+    await smooth(host, '.picked canvas.game-icon', 1);
+    await smooth(room.tv, '#lobby-next canvas', 1);
+    await room.shot('icons-setup', { host, tv: room.tv });
+    assert.deepEqual(room.errors, []);
+  });
+
   // Any game in the list, with no need to add it here.
   test('a full room of long names can be read from the sofa', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 7);
     for (const [i, name] of Object.keys(room.phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
     for (const { id } of room.now().room.games) {
-      await room.pick(id);
+      // The map's the one that gets crowded.
+      await room.pick(id, id === 'quiz' ? { about: 'geography' } : undefined);
+      const sticksOut = await room.phones.Host.locator('.options .row').evaluateAll((rows) => rows.filter((row) => {
+        const { left, right } = row.getBoundingClientRect();
+        return [...row.children].some((el) => el.getBoundingClientRect().left < left - 1 || el.getBoundingClientRect().right > right + 1);
+      }).map((row) => row.textContent));
+      assert.deepEqual(sticksOut, [], `${id}'s options don't fit on a phone`);
       await room.start();
       await room.tv.locator('#game > *').first().waitFor();
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
       if (id === 'harmony') await crowdTheDial(room);
+      if (id === 'quiz') {
+        await crowdTheMap(room);
+        await room.send('Host', { t: 'end' });
+        await room.pick(id, { about: 'history' });
+        await room.start();
+        await room.until(() => room.now().public.phase === 'year', 'a year to guess');
+        await crowdTheYears(room);
+      }
       if (id === 'rummy') {
         const playing = room.now().public.players.map((p) => room.names[p.id]);
         const watcher = room.phones[Object.keys(room.phones).find((name) => !playing.includes(room.names[room.idOf(name)]))];
@@ -2081,6 +2565,8 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
         throw e;
       }
       assert.deepEqual(room.errors, []);
+      // A game that builds or changes its buttons in some new way could lose it.
+      assert.deepEqual(await room.dead(), [], 'every button ticks on an iPhone');
     });
   }
 });

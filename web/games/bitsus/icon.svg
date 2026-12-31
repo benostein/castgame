@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Bit Sus: three cards, and the one in front is up to something. -->
-  <rect width="120" height="120" fill="#12D1B1"/>
+  <rect width="120" height="120" fill="#A4DA1F"/>
   <g transform="rotate(-8 60 60)">
-    <g fill="#228370">
+    <g fill="#628122">
       <rect x="17" y="35" width="38" height="54" rx="6" transform="translate(0 4) rotate(-10 36 62)"/>
       <rect x="65" y="35" width="38" height="54" rx="6" transform="translate(0 4) rotate(10 84 62)"/>
     </g>
@@ -9,7 +9,7 @@
       <rect x="17" y="35" width="38" height="54" rx="6" transform="rotate(-10 36 62)"/>
       <rect x="65" y="35" width="38" height="54" rx="6" transform="rotate(10 84 62)"/>
     </g>
-    <rect x="35" y="23" width="50" height="70" rx="6" transform="translate(0 4)" fill="#228370"/>
+    <rect x="35" y="23" width="50" height="70" rx="6" transform="translate(0 4)" fill="#628122"/>
     <rect x="35" y="23" width="50" height="70" rx="6" fill="#F2C744"/>
     <g fill="#F1EDE4"><ellipse cx="49.5" cy="54" rx="9" ry="11"/><ellipse cx="70.5" cy="54" rx="9" ry="11"/></g>
     <g fill="#17181C"><circle cx="54" cy="55" r="4.5"/><circle cx="75" cy="55" r="4.5"/></g>

@@ -7,6 +7,7 @@
 // writing is one screen and all the guessing another, so the dial turns from one clue to the next.
 
 import { fill, h, hostNow } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import {
   createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, nameFor, playerOf, refill, signed,
   teamName, twoTap, watchingLine, whatsNext,
@@ -179,6 +180,7 @@ export function mount(root, api) {
         if (turning()) drawLock();
         else if (revealing && !pointsOut(state)) result.replaceChildren();
         else if (revealing) {
+          if (next?.turn !== p.turn && !arriving && made() > 0) feel('good');
           if (next?.turn !== p.turn) next = { turn: p.turn, el: whatsNext(state, api, !p.last ? 'Next clue' : together(p) ? 'See how you did' : 'See who won') };
           if (!result.contains(next.el)) fill(result, h('div.hm-made', outcome()), next.el);
         }
@@ -188,7 +190,7 @@ export function mount(root, api) {
         }
         // Everyone starts together, and the TV has a sound for that, so phones only buzz.
         const go = turning() ? p.turn : null;
-        if (go != null && go !== buzzed && !arriving) navigator.vibrate?.(60);
+        if (go != null && go !== buzzed && !arriving) feel('start');
         buzzed = go;
       }
       return {
@@ -206,6 +208,13 @@ export function mount(root, api) {
       return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
+
+  /** What this clue made whoever's reading, or their team. */
+  function made() {
+    const p = pub();
+    if (p.sides ? p.sides.some((side) => side.players.includes(p.giver) && side.players.includes(state.you)) : p.giver === state.you) return p.points;
+    return p.pins?.find((pin) => pin.id === state.you)?.points || 0;
+  }
 
   /** What this clue came to for whoever's reading. */
   function outcome() {

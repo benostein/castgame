@@ -1,0 +1,120 @@
+# What the quiz asks about in history, by how well known it is.
+#
+#   1912 | When did the Titanic sink? | The Titanic sinks
+#   about 2560 BC | | The Great Pyramid is built
+#
+# That's when it was, how to ask for the year, and what it's called when it's one of four to put in order. With no
+# question it's only ever put in order, which is the way to have one that's BC or that nobody knows the exact year of.
+#
+# Check each one against a source, and leave out anything where people would argue over the year: something that was
+# announced in one and happened in another, say. Nothing can have its own year in it, or give away another's. It's for
+# a party, so nothing too grim.
+
+[easy]
+about 2600 BC | | The Great Pyramid is built
+44 BC | | Julius Caesar is killed
+79 | | Vesuvius buries Pompeii
+1066 | When was the Battle of Hastings? | The Battle of Hastings
+1215 | When did King John agree to Magna Carta? | King John agrees to Magna Carta
+1492 | When did Columbus first reach the Americas? | Columbus reaches the Americas
+1509 | When did Henry VIII become king? | Henry VIII becomes king
+1588 | When did the Spanish Armada set sail for England? | The Spanish Armada sets sail
+1605 | When was the Gunpowder Plot? | The Gunpowder Plot
+1616 | When did William Shakespeare die? | William Shakespeare dies
+1666 | When was the Great Fire of London? | The Great Fire of London
+1776 | When did the United States declare independence? | The US declares independence
+1789 | When was the storming of the Bastille? | The storming of the Bastille
+1805 | When was the Battle of Trafalgar? | The Battle of Trafalgar
+1815 | When was the Battle of Waterloo? | The Battle of Waterloo
+1837 | When did Victoria become queen? | Victoria becomes queen
+1865 | When was Abraham Lincoln shot? | Abraham Lincoln is shot
+1876 | When did Alexander Graham Bell patent the telephone? | The telephone is patented
+1886 | When was the Statue of Liberty unveiled? | The Statue of Liberty is unveiled
+1889 | When did the Eiffel Tower open? | The Eiffel Tower opens
+1896 | When were the first modern Olympics? | The first modern Olympics
+1903 | When did the Wright brothers first fly a plane? | The Wright brothers' first flight
+1912 | When did the Titanic sink? | The Titanic sinks
+1914 | When did the First World War begin? | The First World War begins
+1922 | When was Tutankhamun's tomb found? | Tutankhamun's tomb is found
+1928 | When did Alexander Fleming discover penicillin? | Penicillin is discovered
+1930 | When was the first football World Cup? | The first football World Cup
+1937 | When was Disney's Snow White first shown? | Disney's Snow White is first shown
+1945 | When did the Second World War end? | The Second World War ends
+1953 | When did anyone first reach the top of Everest? | Everest is climbed
+1955 | When did the first Disneyland open? | The first Disneyland opens
+1961 | When did Yuri Gagarin go into space? | The first person in space
+1966 | When did England's men win the World Cup? | England's men win the World Cup
+1969 | When did people first walk on the Moon? | The first walk on the Moon
+1977 | When did the first Star Wars film come out? | The first Star Wars film
+1981 | When did Charles and Diana get married? | Charles and Diana get married
+1985 | When was Live Aid? | Live Aid
+1989 | When did the Berlin Wall come down? | The Berlin Wall comes down
+1990 | When was Nelson Mandela freed? | Nelson Mandela is freed
+1994 | When did the Channel Tunnel open? | The Channel Tunnel opens
+1997 | When was the first Harry Potter book published? | The first Harry Potter book
+2001 | When did Wikipedia start? | Wikipedia starts
+2005 | When was the first video put on YouTube? | The first video on YouTube
+2007 | When did the first iPhone go on sale? | The first iPhone goes on sale
+2008 | When was Barack Obama first elected president? | Barack Obama is first elected
+2011 | When did William and Kate get married? | William and Kate get married
+
+[hard]
+221 BC | | China gets its first emperor
+122 | | Hadrian's Wall is started
+476 | | Rome loses its last western emperor
+793 | | Vikings raid Lindisfarne
+800 | | Charlemagne is crowned emperor
+1086 | When was the Domesday Book finished? | The Domesday Book is finished
+1170 | When was Thomas Becket murdered? | Thomas Becket is murdered
+1173 | When did work start on the Leaning Tower of Pisa? | Work starts on the Tower of Pisa
+1206 | When did Genghis Khan become ruler of the Mongols? | Genghis Khan rules the Mongols
+1314 | When was the Battle of Bannockburn? | The Battle of Bannockburn
+1348 | When did the Black Death reach England? | The Black Death reaches England
+1415 | When was the Battle of Agincourt? | The Battle of Agincourt
+1431 | When did Joan of Arc die? | Joan of Arc dies
+1453 | When did Constantinople fall to the Ottomans? | Constantinople falls
+about 1455 | | Gutenberg prints his Bible
+1512 | When did Michelangelo finish the Sistine Chapel's ceiling? | Michelangelo finishes his ceiling
+1522 | When did a ship first make it all the way round the world? | A ship first goes round the world
+1620 | When did the Mayflower sail to America? | The Mayflower sails
+1649 | When was Charles I executed? | Charles I is executed
+1687 | When did Isaac Newton publish his law of gravity? | Newton explains gravity
+1707 | When did England and Scotland become Great Britain? | England and Scotland unite
+1746 | When was the Battle of Culloden? | The Battle of Culloden
+1752 | When did Britain skip 11 days to fix its calendar? | Britain skips 11 days
+1773 | When was the Boston Tea Party? | The Boston Tea Party
+1783 | When did people first fly in a hot air balloon? | The first people in a balloon
+1796 | When did Edward Jenner give the first vaccine? | The first vaccine
+1799 | When was the Rosetta Stone found? | The Rosetta Stone is found
+1804 | When was Napoleon crowned emperor? | Napoleon is crowned emperor
+1818 | When was Frankenstein published? | Frankenstein is published
+1824 | When was Beethoven's Ninth Symphony first played? | Beethoven's Ninth is first played
+1840 | When was the first postage stamp issued? | The first postage stamp
+1851 | When was the Great Exhibition in London? | The Great Exhibition
+1859 | When did Darwin publish On the Origin of Species? | On the Origin of Species comes out
+1863 | When did the first underground railway open? | The first underground railway
+1869 | When did the Suez Canal open? | The Suez Canal opens
+1872 | When did Yellowstone become a national park? | The first US national park
+1893 | When did women in New Zealand win the vote? | New Zealand's women win the vote
+1901 | When were the first Nobel Prizes given out? | The first Nobel Prizes
+1908 | When did Ford start making the Model T? | Ford starts making the Model T
+1911 | When did anyone first reach the South Pole? | The South Pole is reached
+1913 | When was the first crossword published? | The first crossword
+1926 | When was the first Winnie-the-Pooh book published? | The first Winnie-the-Pooh book
+1929 | When were the first Oscars? | The first Oscars
+1931 | When did the Empire State Building open? | The Empire State Building opens
+1936 | When did Edward VIII give up the throne? | Edward VIII gives up the throne
+1948 | When did the NHS start? | The NHS starts
+1954 | When did anyone first run a mile in four minutes? | The first four-minute mile
+1956 | When was the first Eurovision? | The first Eurovision
+1957 | When did Sputnik go into orbit? | Sputnik goes into orbit
+1967 | When was the first human heart transplant? | The first human heart transplant
+1973 | When did the Sydney Opera House open? | The Sydney Opera House opens
+1974 | When did ABBA win Eurovision? | ABBA win Eurovision
+1978 | When was the first test-tube baby born? | The first test-tube baby
+1982 | When was the Mary Rose raised? | The Mary Rose is raised
+1990 | When was the Hubble Space Telescope launched? | The Hubble telescope is launched
+1996 | When was Dolly the sheep born? | Dolly the sheep is born
+2002 | When did euro notes and coins come in? | Euro notes and coins come in
+2003 | When was Concorde's last flight? | Concorde's last flight
+2019 | When did we first see a picture of a black hole? | The first picture of a black hole
