@@ -358,9 +358,12 @@ export function watchingLine(state) {
   return self?.next ? "You're watching this one. You'll be in the next." : "You're watching this one.";
 }
 
+/** Any more than this and they go over two lines. */
+const IN_A_ROW = 4;
+
 /** Buttons for picking one of `list`, each [value, text] and a name for a screen reader if the text won't do. */
 export function choices(list, value, onPick, attrs) {
-  return h('div.choices', attrs, list.map(([choice, text, name]) =>
+  return h(`div.choices${list.length > IN_A_ROW ? '.many' : ''}`, attrs, list.map(([choice, text, name]) =>
     h(`button${choice === value ? '.on' : ''}`, { 'aria-pressed': String(choice === value), 'aria-label': name, onclick: () => onPick(choice) }, text)));
 }
 
@@ -369,7 +372,7 @@ export function choices(list, value, onPick, attrs) {
  * answer as plain text, so nothing looks like it could be tapped.
  */
 export function optionRow(label, list, value, canEdit, onPick) {
-  return h('div.row',
+  return h(`div.row${canEdit && list.length > IN_A_ROW ? '.tall' : ''}`,
     h('span', label),
     canEdit
       ? choices(list, value, onPick)
