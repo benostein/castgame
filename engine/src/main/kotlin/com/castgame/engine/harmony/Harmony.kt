@@ -27,6 +27,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * Harmony: a dial goes from one opposite to another, with a hidden spot somewhere on it. One person knows
@@ -212,7 +213,7 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
     /** Whoever has yet to finish what everyone's doing at once. */
-    private val outstanding: List<PlayerId>
+    override val stillToGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.WRITE -> state.order.filter { toWrite(it).isNotEmpty() }
             Phase.GUESS -> guessers - state.ready
@@ -220,7 +221,7 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
         }
 
     /** Only once it's down to one person. Until then it isn't any one person's doing. */
-    override val waitingOn: PlayerId? get() = outstanding.singleOrNull()
+    override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 
@@ -318,7 +319,7 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
         val clue = typed(action.string("text"), Harmony.MAX_CLUE) ?: return ActionResult.Rejected("Write a clue")
         Harmony.problemWith(clue, card.line)?.let { return ActionResult.Rejected(it) }
         setCard(at, card.copy(clue = clue))
-        if (outstanding.isEmpty()) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 
@@ -354,12 +355,17 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     private fun place(action: JsonObject): Int? = action.int("at")?.takeIf { it in 0..Harmony.LENGTH }
 
+    /** Agreeing to where the dial is or, with `on` false, having another think. */
     private fun lock(player: PlayerId, action: JsonObject, now: Long): ActionResult {
+        if (action.boolean("on") == false) {
+            state = state.copy(ready = state.ready - player)
+            return ActionResult.Ok
+        }
         val at = (if (shared) state.dial else state.pins[player]) ?: return ActionResult.Rejected("Turn the dial first")
         // It may have moved just as they said yes to it.
         if (shared && action.int("at") != at) return ActionResult.Rejected("It's just moved. Have another look.")
         state = state.copy(ready = state.ready + player)
-        if (outstanding.isEmpty()) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 
@@ -408,8 +414,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
         put("turns", rota.turns)
         putClock(s.clock, phaseMs)
         // Who's done, but never what. That would give away where to look.
-        if (s.phase == Phase.WRITE) putStrings("ready", s.order - outstanding.toSet())
-        if (s.phase == Phase.GUESS) putStrings("ready", guessers - outstanding.toSet())
+        if (s.phase == Phase.WRITE) putStrings("ready", s.order - stillToGo.toSet())
+        if (s.phase == Phase.GUESS) putStrings("ready", guessers - stillToGo.toSet())
         if (s.phase == Phase.GUESS || s.phase == Phase.REVEAL) {
             put("giver", giver)
             put("top", card.line.top)
@@ -421,8 +427,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
             s.holder?.let { put("holder", it); put("heldUntil", s.heldUntil) }
         }
         if (s.phase == Phase.REVEAL) {
-            // A clue nobody wrote is left out, so this can be the last before `turns` says so.
-            put("last", clueFrom(s.turn + 1) == null)
+            // Left out if that was the last. A clue nobody wrote is passed over, so that can be before `turns` says so.
+            clueFrom(s.turn + 1)?.let { putJsonObject("next") { put("turn", it); put("giver", rota.person(it)) } }
             put("spot", card.spot)
             put("points", s.points)
             if (!shared) putJsonArray("pins") {

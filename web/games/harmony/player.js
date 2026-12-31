@@ -9,14 +9,16 @@
 import { fill, h, hostNow } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, nameFor, playerOf, refill, signed,
-  teamName, twoTap, watchingLine, whatsNext,
+  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nextUp, playerOf, signed,
+  teamName, watchingLine, whoNext,
 } from '../../shared/ui.js';
 import { dialColour, dialView, guessers, loadStyle, pointsOut, sayClue, standings, tint, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
 
 /** As in Harmony.kt. */
 const MAX_CLUE = 30;
+
+const SETTLE_MS = 400;
 
 export function mount(root, api) {
   let state = null;
@@ -32,6 +34,8 @@ export function mount(root, api) {
   const priv = () => state.private || {};
   const inGame = () => isPlaying(state);
   const guessing = () => guessers(pub()).includes(state.you);
+  /** Whoever hasn't done their part yet, other than whoever's reading. */
+  const left = (from) => from.filter((id) => id !== state.you && !pub().ready.includes(id));
   const seat = () => playerOf(state, state.you).colour;
 
   function mode() {
@@ -107,18 +111,12 @@ export function mount(root, api) {
 
     /** Theirs is in, or they're only watching. */
     waiting() {
-      const box = h('div.hm-waiting');
-      // Two taps, as it cuts off whatever they're writing.
-      const go = twoTap('goOn:write', { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
-      main.append(box, isHost(state) ? go : '');
-      return {
-        update() {
-          const left = pub().players.map((p) => p.id).filter((id) => !pub().ready.includes(id));
-          refill(box,
-            h('h2', `${listNames(left.map((id) => nameFor(state, id)))} ${left.length > 1 ? 'are' : 'is'} still writing`),
-            !inGame() && h('p.hint', watchingLine(state)));
-        },
-      };
+      const note = createWaitingNote();
+      main.append(
+        h('div.hm-waiting', h('h2', !inGame() ? "Everyone's writing clues" : priv().clues > 1 ? 'Your clues are in' : 'Your clue is in'),
+          !inGame() && h('p.hint', watchingLine(state))),
+        note.el);
+      return { update() { note.update(state, left(pub().players.map(({ id }) => id))); } };
     },
 
     /** A clue on the dial, from everyone turning it to what that was worth, then the next one. */
@@ -129,13 +127,24 @@ export function mount(root, api) {
         label: 'Where the clue belongs', live: shared, zones: ZONES,
         onPlace(at, held) { api.send(shared ? { type: 'pin', at, held } : { type: 'pin', at }); drawLock(); },
       });
-      const lock = h('button.primary', { onclick: () => api.send({ type: 'lock', at: dial.at() }) });
-      const note = h('p.hint');
-      const result = h('div.hm-result');
-      const foot = h('div.hm-foot', lock, note, result);
+      const locked = () => pub().ready.includes(state.you);
+      let agreed = 0;   // when they last said they were ready
+      const lock = h('button', {
+        onclick() {
+          if (!locked()) {
+            agreed = performance.now();
+            api.send({ type: 'lock', at: dial.at() });
+            // A second tap straight after was for the same thing.
+          } else if (performance.now() - agreed > SETTLE_MS) api.send({ type: 'lock', on: false });
+        },
+      });
+      const line = h('p.hint');
+      const note = createWaitingNote();
+      const tally = h('div.hm-made');
+      const foot = h('div.hm-foot', line, note.el, tally, lock);
       main.append(clue, dial.el, foot);
       let buzzed = null;
-      let next = null;   // beside what a clue made
+      let next = null;   // under what a clue made
 
       /** Whoever else has hold of it. */
       function other() {
@@ -146,17 +155,18 @@ export function mount(root, api) {
       const turning = () => pub().phase === 'guess' && guessing();
 
       function drawLock() {
-        const ready = pub().ready.includes(state.you);
+        const ready = locked();
         const busy = other();
         const alone = guessers(pub()).length === 1;
-        const left = guessers(pub()).filter((id) => !pub().ready.includes(id));
-        // Your own stays put once it's locked. A shared one can always be turned, and then nobody's agreed to it.
+        // Your own stays put once it's locked, unless you have another think. A shared one can always be turned, and
+        // then nobody's agreed to it.
         dial.setFree(!pub().paused && (shared ? !busy : !ready));
-        lock.disabled = dial.at() == null || ready || Boolean(busy);
+        lock.disabled = dial.at() == null || Boolean(busy);
+        lock.className = ready ? '' : 'primary';
         lock.textContent = busy ? `${busy} is turning it`
           : dial.at() == null ? 'Turn the dial'
-          : !ready ? (shared && !alone ? 'Ready' : 'Lock it in')
-          : shared ? `Waiting for ${listNames(left.map((id) => nameFor(state, id)))}` : 'Locked in';
+          : ready ? 'Change it'
+          : shared && !alone ? 'Ready' : 'Lock it in';
       }
 
       function look() {
@@ -175,17 +185,25 @@ export function mount(root, api) {
         dial.offer(turning());
         dial.show(look());
         lock.hidden = !turning();
-        note.hidden = revealing || turning();
-        result.hidden = !revealing;
-        if (turning()) drawLock();
-        else if (revealing && !pointsOut(state)) result.replaceChildren();
-        else if (revealing) {
-          if (next?.turn !== p.turn && !arriving && made() > 0) feel('good');
-          if (next?.turn !== p.turn) next = { turn: p.turn, el: whatsNext(state, api, !p.last ? 'Next clue' : together(p) ? 'See how you did' : 'See who won') };
-          if (!result.contains(next.el)) fill(result, h('div.hm-made', outcome()), next.el);
+        line.hidden = revealing || turning();
+        note.el.hidden = revealing || (turning() && !locked());
+        if (!note.el.hidden) note.update(state, left(guessers(p)));
+        const done = revealing && pointsOut(state);
+        if (!done && next) {
+          next.remove();
+          tally.replaceChildren();
+          next = null;
+        } else if (done && !next) {
+          fill(tally, outcome());
+          if (!arriving && made() > 0) feel('good');
+          next = nextUp(state, api, p.next
+            ? { what: whoNext(state, p.next.giver, "'s clue is next", 'Your clue is next'), about: `Clue ${p.next.turn + 1} of ${p.turns}`, label: 'Next clue' }
+            : { what: 'That was the last clue', label: lastLabel(state) });
+          main.append(next);
         }
-        else {
-          note.textContent = p.giver === state.you ? "Keep a straight face. They'll be watching you."
+        if (turning()) drawLock();
+        else if (!revealing) {
+          line.textContent = p.giver === state.you ? "Keep a straight face. They'll be watching you."
             : inGame() ? `Only ${teamName(state, guessers(p))} can guess this one` : watchingLine(state);
         }
         // Everyone starts together, and the TV has a sound for that, so phones only buzz.

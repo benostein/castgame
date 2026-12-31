@@ -4,8 +4,8 @@
 /* ---------- Phone ---------- */
 
 .bluff-writing { display: flex; flex-direction: column; gap: 10px; }
-.bluff-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
-.bluff-row button { flex: none; }
+.bluff-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.bluff-row button { flex: none; margin-right: -12px; }
 p.bluff-kept { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
 p.bluff-kept.hint { font-size: 15px; font-weight: 400; color: var(--text-2); }
 

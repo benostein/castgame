@@ -36,5 +36,12 @@ export function letterCount(blanks) {
 /** How wide the blanks are, in em: the sizes are in sketchit.css, with the TV's margins. */
 export const blanksWidth = (blanks) => [...blanks].reduce((sum, ch) => sum + (ch === '_' || /\p{L}/u.test(ch) ? 1.02 : 0.6), 0);
 
+/** What this drawing has made for each person: id -> points. In teams it's all with whoever got it. */
+export function gains(pub) {
+  const made = new Map((pub.correct || []).map((c) => [c.id, c.points]));
+  if (pub.drawer && pub.drawerPoints) made.set(pub.drawer, pub.drawerPoints);
+  return made;
+}
+
 /** Who can guess: everyone but the drawer or, in teams, the rest of the drawer's team. */
 export const guessers = (pub) => playingWith(pub, pub.drawer);

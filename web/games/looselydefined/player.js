@@ -5,7 +5,8 @@ import { createVote, createWriting, howYouDid, revealed, standings } from '../..
 import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, keepClear, scoreList, watchingLine, whatsNext,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, keepClear, lastLabel, nextUp, scoreList,
+  watchingLine,
 } from '../../shared/ui.js';
 import { KINDS, loadStyle, MAX_MEANING, partOf, progress, question } from './common.js';
 
@@ -42,8 +43,8 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over;
-    if (p.over) return;
+    bar.el.hidden = p.over || mode() === 'result';
+    if (bar.el.hidden) return;
     bar.say(progress(p));
     bar.time(state, { timed: p.phase !== 'reveal', matters: inGame() && !ready() });
   }
@@ -55,7 +56,7 @@ export function mount(root, api) {
       const { index, kind } = pub();
       const writing = createWriting({
         label: 'Your meaning', placeholder: BEGINNINGS[kind], most: MAX_MEANING, rows: 2,
-        note: createWaitingNote(api, partOf(pub())),
+        note: createWaitingNote(),
         saved: () => priv().meaning,
         changing: () => priv().changing,
         change: () => api.send({ type: 'change', n: index }),
@@ -76,7 +77,7 @@ export function mount(root, api) {
     vote() {
       const { index, answers } = pub();
       const { mine } = priv();
-      const note = createWaitingNote(api, partOf(pub()));
+      const note = createWaitingNote();
       const list = createVote(answers, (i) => i !== mine, (i) => api.send({ type: 'vote', i, n: index }));
       main.append(
         h('h2.ld-question', question(pub())), list.el,
@@ -92,27 +93,27 @@ export function mount(root, api) {
 
     /** Nothing to do for this one: you know what it means, or you're not playing. */
     look() {
-      const note = createWaitingNote(api, partOf(pub()));
-      main.append(word(), h('p.ld-big', inGame() ? "That's what it means! You've found it." : watchingLine(state)), note.el);
-      return { update() { note.update(state, inGame() ? left() : []); } };
+      const note = createWaitingNote();
+      main.append(word(), h('p.big', inGame() ? "That's what it means! You've found it." : watchingLine(state)), h('div.ld-foot.ld-bottom', note.el));
+      return { update() { note.update(state, left()); } };
     },
 
     /** The TV is going through the answers. */
     hush() {
-      main.append(h('p.ld-big.ld-middle', 'Look at the TV'));
+      main.append(h('p.big.ld-middle', 'Look at the TV'));
       return { update() {} };
     },
 
     result() {
-      const box = h('div.ld-result');
-      const p = pub();
-      const next = whatsNext(state, api, p.index + 1 < p.rounds ? 'Next word' : 'See who won');
-      main.append(box, h('div.ld-foot.ld-bottom', next));
+      const box = h('div.outcome');
+      const { index, rounds } = pub();
+      main.append(box, nextUp(state, api, index + 1 < rounds
+        ? { what: `Word ${index + 2} of ${rounds}`, label: 'Next word' }
+        : { what: 'That was the last word', label: lastLabel(state) }));
       return {
         update() {
           fill(box,
-            word(),
-            h('p.ld-big', pub().answers[pub().real].text),
+            h('div', h('p.hint', `What ${pub().word} means`), h('h2', pub().answers[pub().real].text)),
             howYouDid(state, pub().answers).map((line) => h('p.hint', line)),
             scoreList(state, standings(state)));
         },

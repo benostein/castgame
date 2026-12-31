@@ -21,11 +21,12 @@
   to { transform: none; opacity: 1; }
 }
 
-/* How it's played. */
-.dt-demo { display: flex; justify-content: center; text-align: center; }
-.dt-demo > div { --seat: #f2c744; }
-.dt-demo .match::before { animation-delay: 900ms !important; animation-fill-mode: backwards !important; }
-.dt-demo .dt-picture:not(.match) { animation: dt-fade 300ms 900ms ease-out backwards; }
+/* The example on the TV, for anyone it's new to (rules.js). */
+.dt-demo { display: flex; text-align: center; }
+.dt-demo > div { --seat: #f2c744; width: 46vh; margin-right: 6vh; }
+.dt-demo p { margin-top: 2vh; }
+.dt-demo .match::before { animation-delay: 3600ms !important; animation-fill-mode: backwards !important; }
+.dt-demo .dt-picture:not(.match) { animation: dt-fade 300ms 3600ms ease-out backwards; }
 @keyframes dt-fade { from { opacity: 1; } }
 
 /* ---------- Phone ---------- */
@@ -33,16 +34,6 @@
 .dt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .dt-player > * { flex-shrink: 0; }
 
-.dt-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; text-align: center; }
-.dt-with { margin: 0; font-size: 17px; color: var(--text-2); }
-.dt-with b { display: block; font-size: 28px; font-weight: 600; color: var(--seat, var(--text)); }
-.dt-with span { display: block; margin-top: 4px; }
-.dt-player .dt-demo { --line: 3px; width: 100%; }
-.dt-player .dt-demo > div { width: 44%; max-width: 200px; margin: 0 6px; }
-.dt-player .dt-demo p { margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
-.dt-how { max-width: 17em; margin: 0; font-size: 20px; font-weight: 500; }
-.dt-how span { display: block; margin-top: 10px; font-size: 15px; font-weight: 400; color: var(--text-2); }
-.dt-countdown { font-size: 72px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* The card is as wide as the phone, unless that would push what's under it off a short one. */
 .dt-frame { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
@@ -90,12 +81,6 @@
 .dt-tv-board .dt-card + .dt-card { box-shadow: 0 0 0 0.5vh #bdb7aa; }
 .dt-landed { animation: dt-land 350ms var(--ease-out); transform-origin: 100% 50%; }
 
-.dt-tv-ready { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.dt-tv-ready .dt-demo > div { width: 42vh; margin: 0 1.5vh; }
-.dt-tv-ready .dt-demo p { margin: 2vh 0 0; font-size: var(--tv-text); color: var(--text-2); }
-.dt-tv-ready > p { margin: 4vh 0 0; font-size: var(--tv-heading); font-weight: 500; }
-.dt-tv-ready > p span { display: block; margin-top: 1.4vh; font-size: var(--tv-text); font-weight: 400; color: var(--text-2); }
-.dt-tv-countdown { margin-top: 2.4vh; font-size: 13vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
 @keyframes dt-land {
   40% { transform: scale(1.5); }

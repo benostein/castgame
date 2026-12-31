@@ -78,9 +78,15 @@ interface GameSession {
     val waitingOn: PlayerId?
 
     /**
-     * The host wants to move on without [waitingOn], because their phone has dropped or they're
-     * taking for ever. It's also how the host moves everyone on when [waitingOn] is null, say from the
-     * answers to the next round, which never happens by itself. False if there's nothing to move on from.
+     * Who hasn't finished, while everyone's doing something at once. It's empty when it's one person's turn, which is
+     * what [waitingOn] is for, and when only the clock can end it, as then the host can't.
+     */
+    val stillToGo: List<PlayerId> get() = emptyList()
+
+    /**
+     * The host wants to move on without [waitingOn], or everyone in [stillToGo], because a phone has dropped or
+     * they're taking for ever. It's also how the host moves everyone on when there's nobody to wait for, say from
+     * the answers to the next round, which never happens by itself. False if there's nothing to move on from.
      */
     fun skip(now: Long): Boolean
 

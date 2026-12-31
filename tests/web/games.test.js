@@ -99,8 +99,7 @@ test('games start, end and are won with the same sounds', async () => {
   const list = { phase: 'write', index: 0, ready: [] };
   const looking = { phase: 'check', index: 0, at: 0, answers: [{ verdict: 'counts' }] };
   const voting = { ...looking, phase: 'vote', ready: ['b'] };
-  assert.deepEqual(await sounds('headstart', null, { phase: 'rules', index: 0 }), ['start']);
-  assert.deepEqual(await sounds('headstart', { phase: 'rules', index: 0 }, { phase: 'deal', index: 0 }), [], 'see cues');
+  assert.deepEqual(await sounds('headstart', null, { phase: 'deal', index: 0 }), ['start']);
   assert.deepEqual(await sounds('headstart', { phase: 'deal', index: 0 }, list), ['start']);
   assert.deepEqual(await sounds('headstart', list, { ...list, ready: ['a'] }), ['play']);
   assert.deepEqual(await sounds('headstart', list, looking), ['end']);

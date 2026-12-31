@@ -5,26 +5,19 @@
 
 .ld-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ld-player p { margin: 0; }
-.ld-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 12px 12px; overflow-y: auto; }
-.ld-main > * { flex: none; }
+.ld-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 16px 16px; overflow-y: auto; }
+.ld-main > :not(.outcome) { flex: none; }
 /* The same page as on the TV, so it's plain that it's the same word. */
 .ld-word { margin-bottom: 12px; padding: 14px 16px 16px; border-radius: var(--radius-m); background: var(--tile); color: var(--tile-ink); }
 .ld-word h2 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; color: inherit; overflow-wrap: anywhere; }
 .ld-word p { margin-top: 2px; font-size: 15px; font-style: italic; color: #5d594f; }
-.ld-question { margin: 8px 4px 12px; font-size: 20px; color: var(--text); overflow-wrap: anywhere; }
-.ld-big { padding: 0 4px; font-size: 22px; font-weight: 500; text-wrap: balance; }
+.ld-question { margin: 8px 0 12px; font-size: 20px; color: var(--text); overflow-wrap: anywhere; }
 .ld-main > .ld-middle { margin: auto; text-align: center; }
-.ld-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
-.ld-main > .ld-bottom { margin-top: auto; padding: 12px 0 0; }
-.ld-bottom button { min-height: 56px; }
-/* It scrolls by itself, so the host's button under it is always there. */
-.ld-main > .ld-result { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.ld-result > * { flex: none; }
-.ld-result .ld-word { margin-bottom: 4px; }
-.ld-result .hint { padding: 0 4px; }
+.ld-foot { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
+.ld-main > .ld-bottom { margin-top: auto; }
 
 /* With a keyboard up, so the button's over it too. */
-.ld-player.short .ld-main { padding: 0 12px 6px; }
+.ld-player.short .ld-main { padding: 0 16px 6px; }
 .short .ld-word { display: flex; align-items: baseline; margin-bottom: 6px; padding: 6px 16px 8px; }
 .short .ld-word h2 { min-width: 0; font-size: 26px; }
 .short .ld-word p { flex: none; margin: 0 0 0 10px; }
@@ -43,6 +36,12 @@
 .ld-tv-meaning > i { display: block; height: 9vh; border-bottom: 0.5vh solid #cfc8b8; }
 .ld-tv-meaning > i:last-child { width: 55%; }
 .ld-tv-meaning.written { font-size: 7vh; font-weight: 500; line-height: 1.25; text-wrap: balance; animation: ld-in 300ms var(--ease-out); }
+
+/* A smaller one, for how it goes */
+.tv-example .ld-tv-page { position: relative; width: 50vh; height: 38vh; padding: 4vh 3.4vh 0; }
+.tv-example .ld-tv-word { font-size: 7vh; }
+.tv-example .ld-tv-meaning { margin-top: 0; }
+.tv-example .ld-tv-meaning > i { height: 5vh; }
 
 .ld-tv-vote { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
 .ld-tv-top { display: flex; align-items: flex-start; justify-content: space-between; height: 17vh; }

@@ -10,7 +10,7 @@ import { render, SOUNDS } from '../../web/shared/sound.js';
 import { light, then, turned } from '../../web/shared/cube.js';
 import { sidesOf } from '../../web/shared/dice.js';
 import { flight, knocks, landsAfter, stops } from '../../web/shared/throw.js';
-import { createScreens, isHost, isPlaying, lastGameLine, listNames, namesFor, nextRoundLabel, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
+import { createScreens, isHost, isPlaying, lastGameLine, listNames, namesFor, lastLabel, playerOf, points, ranked, resultTitle, whoWon } from '../../web/shared/ui.js';
 
 // The same examples go through the engine, in SameOnThePagesTest.kt.
 const examples = (name) => JSON.parse(readFileSync(new URL(`../shared/${name}`, import.meta.url)));
@@ -154,11 +154,11 @@ test('melds match the engine', () => {
   }
 });
 
-test('who is reading, and what comes after a round', () => {
+test('who is reading, and what comes after the last round', () => {
   const state = (you, more) => ({ you, clockOffset: 0, room: { players: [{ id: 'a', host: true }, { id: 'b' }, { id: 'c' }] }, public: { players: [{ id: 'a' }, { id: 'b' }], index: 0, rounds: 2, ...more } });
   assert.deepEqual(['a', 'b', 'c'].map((id) => [isPlaying(state(id)), isHost(state(id))]), [[true, true], [true, false], [false, false]]);
-  assert.equal(nextRoundLabel(state('a')), 'Next round');
-  assert.equal(nextRoundLabel(state('a', { index: 1 })), 'See who won');
+  assert.equal(lastLabel(state('a')), 'See who won');
+  assert.equal(lastLabel(state('a', { sides: [{ players: ['a', 'b'] }] })), 'See how you did');
 });
 
 test('screens are built once, and again for a new turn or when time moves things on', (t) => {
@@ -169,7 +169,7 @@ test('screens are built once, and again for a new turn or when time moves things
     log.push(`build ${which}`);
     return { update: () => log.push('update'), tick: () => log.push('tick'), destroy: () => log.push(`destroy ${which}`) };
   };
-  const screens = createScreens({ replaceChildren() {} }, { guess: builder('guess'), reveal: builder('reveal') }, {
+  const screens = createScreens({ replaceChildren() {}, children: [], classList: { toggle() {} } }, { guess: builder('guess'), reveal: builder('reveal') }, {
     mode: () => name, part: () => turn, each() {}, began: (now, was) => log.push(`${was} to ${now}`),
   });
   const heard = (act) => { log.length = 0; act(); return [...log]; };

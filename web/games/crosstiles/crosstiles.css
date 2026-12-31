@@ -314,3 +314,6 @@
   .tile, .ct-rack-tile.dealt, .points.pop, .ct-hurry, .ct-tv-move.fresh * { animation: none; }
   .ct-board-wrap.easing .board { transition: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.ct-strip .board { --u: 1.36vh; width: 157vh; grid-template-columns: repeat(13, 1fr); grid-template-rows: repeat(4, 11.6vh); }

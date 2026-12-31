@@ -14,6 +14,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -474,15 +475,20 @@ class CountdownTest {
         for ((length, rounds) in listOf("short" to 3, "normal" to 7, "long" to 10, "nonsense" to 7)) {
             val s = start(length)
             val seen = mutableListOf<Pair<Round, String?>>()
+            val next = mutableListOf<Pair<Round, String?>?>()
             while (!s.isOver) {
                 if (s.state.phase == Phase.PICK) {
                     seen += s.state.rounds[s.state.index] to s.pub()["picker"]!!.jsonPrimitive.let { if (it is JsonNull) null else it.content }
+                }
+                if (s.state.phase == Phase.REVEAL && s.nextDeadline() == null) next += (s.pub()["next"] as? JsonObject)?.let {
+                    Round.valueOf(it.text("round").uppercase()) to it["picker"]!!.jsonPrimitive.contentOrNull
                 }
                 // From a result, it's up to the host.
                 if (s.nextDeadline() != null) s.timeUp() else assertTrue(s.skip(0))
             }
             assertEquals(rounds, seen.size)
             assertEquals(Round.CONUNDRUM to null, seen.last())
+            assertEquals("each result says what's next, and who picks", seen.drop(1) + null, next)
             val pickers = { round: Round -> seen.filter { it.first == round }.mapNotNull { it.second } }
             assertEquals(List(pickers(Round.LETTERS).size) { people[it % 3] }, pickers(Round.LETTERS))
             assertEquals(List(pickers(Round.NUMBERS).size) { people.reversed()[it % 3] }, pickers(Round.NUMBERS))

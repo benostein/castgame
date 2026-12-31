@@ -122,3 +122,9 @@
 @media (prefers-reduced-motion: reduce) {
   .hf-mine.fresh, .hf-call.cheer.fresh, .hf-tv .hf-box.just { animation: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.hf-example .dice { justify-content: flex-start; font-size: 17vh; }
+.hf-example .die { margin: 0 3vh 0 0; }
+.hf-example > div:last-child { display: flex; margin-top: 5vh; }
+.hf-example .eg-row { width: 60vh; margin-right: 2vh; }

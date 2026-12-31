@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -218,7 +219,7 @@ class MistitledTest {
         repeat(2) {
             seen += s.state.pages.values.map { it.prompt.text }
             s.everyoneDraws()
-            repeat(4) {
+            repeat(4) { i ->
                 hung++
                 s.others.forEach { s.title(it, "fake by $it").ok() }
                 s.others.forEach { s.vote(it, s.real).ok() }
@@ -228,7 +229,9 @@ class MistitledTest {
                 s.onDeadline(shown)
                 assertNull("it's up until the host goes on", s.nextDeadline())
                 assertEquals(Phase.REVEAL, s.state.phase)
+                val next = s.pub()["next"]!!.jsonPrimitive.contentOrNull
                 assertTrue(s.skip(shown + 60_000))
+                assertEquals("whose is up after this one", if (i < 3) s.artist else null, next)
             }
         }
         assertEquals(8, hung)

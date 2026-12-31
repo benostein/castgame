@@ -27,6 +27,7 @@ import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tonguetied.TongueTied
+import com.castgame.engine.words.Tiles
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
@@ -55,6 +56,14 @@ class SameOnThePagesTest {
     private fun constant(path: String, name: String): Long {
         val found = Regex("""^(?:export )?const $name = (\d+);""", RegexOption.MULTILINE).find(File(root, "web/$path").readText())
         return requireNotNull(found) { "No $name in $path" }.groupValues[1].toLong()
+    }
+
+    @Test
+    fun `the letters in the example of how Crosstiles goes are worth what they are in it`() {
+        val line = File(root, "web/games/crosstiles/rules.js").readLines().single { it.startsWith("export const VALUES") }
+        val shown = Regex("""([A-Z]): (\d+)""").findAll(line).associate { it.groupValues[1].single() to it.groupValues[2].toInt() }
+        assertTrue(shown.isNotEmpty())
+        assertEquals(Tiles.values.filterKeys { it in shown }, shown)
     }
 
     @Test

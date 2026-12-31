@@ -45,9 +45,6 @@ class HeadStart(
 
     override val options = listOf(TIME, ROUNDS)
 
-    /** Who's been shown how it goes, so that going again gets straight to the letter. Ids are never used twice. */
-    private val shown = mutableSetOf<PlayerId>()
-
     override fun prepare() = words.prepare()
 
     override fun create(
@@ -63,13 +60,12 @@ class HeadStart(
             writeMs = TIME.of(options) * 1000L,
             rounds = ROUNDS.of(options),
             scores = players.associateWith { 0 },
-            notBefore = now + Clock.LATE_SKIP_MS,
         )
-        return HeadStartSession(state, categories, words, seen, shown, rng).apply { if (shown.containsAll(players)) startRound(0, now) }
+        return HeadStartSession(state, categories, words, seen, rng).apply { startRound(0, now) }
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =
-        HeadStartSession(Json.decodeFromString(HeadStartState.serializer(), snapshot), categories, words, seen, shown, rng)
+        HeadStartSession(Json.decodeFromString(HeadStartState.serializer(), snapshot), categories, words, seen, rng)
 
     companion object {
         /** Seconds to write. */
@@ -95,7 +91,7 @@ class HeadStart(
 }
 
 @Serializable
-enum class Phase { RULES, DEAL, WRITE, CHECK, VOTE, RESULT, OVER }
+enum class Phase { DEAL, WRITE, CHECK, VOTE, RESULT, OVER }
 
 /** Somebody doesn't think [by]'s answer counts. */
 @Serializable
@@ -110,7 +106,7 @@ data class HeadStartState(
     val scores: Map<PlayerId, Int>,
     /** Which round it is. */
     val index: Int = 0,
-    val phase: Phase = Phase.RULES,
+    val phase: Phase = Phase.DEAL,
     /** This round's letter, after the ones there've been. */
     val letters: List<Char> = emptyList(),
     val categories: List<String> = emptyList(),
@@ -136,7 +132,6 @@ class HeadStartSession internal constructor(
     private val categories: Categories,
     private val words: WordList,
     private val seen: Seen,
-    private val shown: MutableSet<PlayerId>,
     private val rng: Random,
 ) : GameSession {
 
@@ -151,14 +146,14 @@ class HeadStartSession internal constructor(
         get() = if (isOver && hasScores) state.order.withTheMost(state.scores) else emptyList()
 
     /** Everyone this part of the game is waiting for. */
-    private val toGo: List<PlayerId>
+    override val stillToGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.WRITE -> state.order - state.done
             Phase.VOTE -> state.challenge!!.let { state.order - it.by - it.votes.keys }
             else -> emptyList()
         }
 
-    override val waitingOn: PlayerId? get() = toGo.singleOrNull()
+    override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
     override fun nextDeadline(): Long? =
         state.clock.deadline?.let { if (state.phase == Phase.WRITE) it + HeadStart.GRACE_MS else it }
@@ -198,7 +193,7 @@ class HeadStartSession internal constructor(
             "withdraw" -> return withdraw(player, action, now)
             else -> return ActionResult.Rejected(GARBLED)
         }
-        if (result == ActionResult.Ok && (state.phase == Phase.WRITE || state.phase == Phase.VOTE) && toGo.isEmpty()) moveOn(now)
+        if (result == ActionResult.Ok && (state.phase == Phase.WRITE || state.phase == Phase.VOTE) && stillToGo.isEmpty()) moveOn(now)
         return result
     }
 
@@ -276,10 +271,6 @@ class HeadStartSession internal constructor(
 
     private fun moveOn(now: Long) {
         when (state.phase) {
-            Phase.RULES -> {
-                shown += state.order
-                startRound(0, now)
-            }
             Phase.DEAL -> {
                 state = state.copy(phase = Phase.WRITE)
                 startClock(state.writeMs, now)
@@ -374,7 +365,8 @@ class HeadStartSession internal constructor(
             // Only the one that's up: there could be something good still to come.
             put("at", s.at)
             put("category", s.categories[s.at])
-            put("more", (s.at + 1 until s.categories.size).any { answersFor(it).isNotEmpty() })
+            // Null if that was the last with anything in it. The TV's had them all up already, so it gives nothing away.
+            put("next", (s.at + 1 until s.categories.size).firstOrNull { answersFor(it).isNotEmpty() }?.let(s.categories::get))
             putJsonArray("answers") {
                 for (answer in s.answers) add(buildJsonObject {
                     put("text", answer.text)

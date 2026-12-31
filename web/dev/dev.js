@@ -226,7 +226,7 @@ function onState(at, who, msg, text) {
     players = msg.room.players;
     codeUp = msg.showCode;
     $('code').textContent = codeUp ? 'Hide the code' : 'Show the code';
-    $('code').disabled = msg.room.phase !== 'game';
+    $('code').disabled = !['rules', 'game'].includes(msg.room.phase);
     label();
   }
   const changes = changed(last.get(who), msg, who);

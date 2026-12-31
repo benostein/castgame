@@ -139,14 +139,14 @@ class LooselyDefinedSession internal constructor(
         get() = if (isOver && hasScores) state.order.withTheMost(state.scores) else emptyList()
 
     /** Everyone this part of the game is waiting for. */
-    private val toGo: List<PlayerId>
+    override val stillToGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.WRITE -> state.order - (state.meanings.keys - state.changing) - state.knew
             Phase.VOTE -> state.order - state.knew - state.ballot!!.votes.keys
             Phase.REVEAL, Phase.OVER -> emptyList()
         }
 
-    override val waitingOn: PlayerId? get() = toGo.singleOrNull()
+    override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
     private val phaseMs: Long
         get() = when (state.phase) {
@@ -205,7 +205,7 @@ class LooselyDefinedSession internal constructor(
             "change" -> change(player)
             else -> vote(player, action)
         }
-        if (result == ActionResult.Ok && toGo.isEmpty()) moveOn(now)
+        if (result == ActionResult.Ok && stillToGo.isEmpty()) moveOn(now)
         return result
     }
 
@@ -265,7 +265,7 @@ class LooselyDefinedSession internal constructor(
         val wrote = state.meanings.mapValues { LooselyDefined.bare(it.value) }
         state = state.copy(phase = Phase.VOTE, ballot = Ballot.of(word.meaning, wrote, word.spares, LooselyDefined.LEAST_ANSWERS, rng))
         // Everyone knew it, so there's nothing left to choose.
-        if (toGo.isEmpty()) reveal(now) else startClock(now)
+        if (stillToGo.isEmpty()) reveal(now) else startClock(now)
     }
 
     private fun reveal(now: Long) {
@@ -296,7 +296,7 @@ class LooselyDefinedSession internal constructor(
         put("kind", s.word.kind.name.lowercase())
         putClock(s.clock, phaseMs)
         // Who isn't being waited for. What they've put is their business until the reveal.
-        if (s.phase != Phase.REVEAL && !isOver) putStrings("ready", s.order - toGo.toSet())
+        if (s.phase != Phase.REVEAL && !isOver) putStrings("ready", s.order - stillToGo.toSet())
         val ballot = s.ballot
         if (ballot != null && !isOver) {
             val told = s.phase == Phase.REVEAL

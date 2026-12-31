@@ -93,8 +93,6 @@ div.rm-pack, div.rm-pile { background: var(--surface-2); color: var(--text-2); }
 .rm-watching { flex: none; margin: 8px 0; color: var(--text-2); font-size: 16px; text-align: center; text-wrap: balance; }
 
 .rm-result { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 16px 16px; }
-.rm-result .big { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; margin: 0; padding: 12px 0; font-size: 28px; font-weight: 500; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
-.rm-result > button, .rm-result > .whats-next { flex: none; margin-top: 12px; }
 
 /* ---------- TV ---------- */
 
@@ -122,3 +120,9 @@ div.rm-pack, div.rm-pile { background: var(--surface-2); color: var(--text-2); }
   .rm-card.fresh, .rm-hand .dealt, .rm-tv-left > div { animation: none; }
   .rm-hand .rm-card { transition: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.rm-example { display: flex; }
+.rm-example > div { margin-right: 12vh; }
+.rm-example .rm-meld { font-size: 13vh; }
+.rm-example p { margin-top: 2.6vh; font-size: 4.6vh; }
