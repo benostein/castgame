@@ -252,6 +252,21 @@ A category's points go on when it's finished with, so unlike Crunch Time and Mis
 
 A phone's keyboard covers the page instead of shrinking it, so while it's up the page keeps to what's left above it (`keepClear` in `player.js`), or the letter and the clock would go off the top.
 
+## Nod Along
+
+Everyone knows the secret word but one person, the bluffer, who has to nod along. Our own version of an old idea: none of The Chameleon's name, cards or wording, nor Undercover's. It's `oddoneout` in the code, which is the kind of game it is, as an id can't change and a name might. The boards are ours, in `engine/src/main/resources/oddoneout/boards.txt`, which says what makes a good one.
+
+It goes the way people who've played one of these expect, with one thing to do at a time. `RULES` if anyone's new, as in Head Start. `LOOK`, where everyone turns over their word and says when they've thought of something. `CLUE`, one go each, said out loud: the phone only has a button for when they have. `VOTE`, once they've talked it over. `UNMASK` while the TV goes through who it was, `GUESS` if they were caught, then `RESULT`. Only the guess has a clock. A tie lets the bluffer get away with it, and so does nobody voting.
+
+Getting away with it is worth 2, being caught but naming the word 1, and if they can't, everyone else gets 2. That last part is what stops people saying things that are too easy. A round's points go on once the TV has been through it, so `scores` never has anything it hasn't shown.
+
+Everything here is about not giving away who it is. So before the votes are in:
+
+- The public view is the same whoever it is, and `OddOneOutTest` checks. The private one says which word by its place on the board.
+- Phones look the same from the next seat, down to how many lines there are. So the bluffer gets a card like everyone else's, which turns itself face down again (`createCard` in `player.js`), and the board is only on the TV: whoever's reading twelve words on their phone is the one who needs to.
+- The TV says who has voted, and not who for.
+- It's anybody, every round. Taking turns would give it away by the last one.
+
 ## Sounds
 
 `web/shared/sound.js` makes every sound in code from one instrument, a soft wooden bar, so there are no audio files. The TV plays nearly everything. A phone only plays `nudge`, when it needs its player: anything else there would clash with the other phones or give away something private (Sketch It's "So close!").

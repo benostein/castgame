@@ -493,6 +493,120 @@ const tests = {
     assert.equal(await phones[mate].locator('.scores li').count(), 2, 'a row for each team');
   },
 
+  async oddoneout(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('oddoneout', { rounds: 3 });
+    await room.start();
+    await phones.Gus.getByText('Take turns to say one word').waitFor();
+    assert.equal(await phones.Gus.getByRole('button', { name: 'Start' }).count(), 0);
+    await room.sleep(2500);   // for all of it to come up
+    await room.shot('oddoneout-rules');
+    await phones.Host.getByRole('button', { name: 'Start' }).click();
+    await room.until(() => now().public.phase === 'look', 'the first word');
+    const button = (name, label) => phones[name].getByRole('button', { name: label });
+    const people = Object.keys(phones);
+    const speaker = () => names[now().public.speaker];
+
+    // Nothing's showing until they turn it over, and then there's no telling them apart from the next seat.
+    const bluffer = people.find((name) => room.secret(name).bluffing);
+    const others = people.filter((name) => name !== bluffer);
+    const secret = now().public.words[room.secret(others[0]).word];
+    await room.shot('oddoneout-cover', { tv, phone: phones[others[0]] });
+    const looks = [];
+    for (const name of people) {
+      const card = phones[name].locator('.na-card:visible');
+      assert.match(await card.textContent(), /Tap to look/);
+      assert.equal(await button(name, "I'm ready").count(), 0);
+      await card.click();
+      assert.equal(await card.locator('b').textContent(), name === bluffer ? "You're the bluffer" : secret);
+      looks.push(await card.evaluate((el) => `${el.offsetHeight} ${el.nextElementSibling.offsetHeight} ${getComputedStyle(el.querySelector('b')).color}`));
+    }
+    assert.equal(new Set(looks).size, 1, looks.join());
+    await room.shot('oddoneout-look', { tv, knows: phones[others[0]], bluffer: phones[bluffer] });
+    // On a narrow phone it goes over two lines, and so do some of the words.
+    const heights = await Promise.all([bluffer, others[0]].map((name) => phones[name].locator('.na-main').evaluate((el) => {
+      el.style.width = '320px';
+      const all = [...el.querySelectorAll('.na-card, .na-what')].map((part) => part.offsetHeight).join();
+      el.style.width = '';
+      return all;
+    })));
+    assert.equal(heights[0], heights[1]);
+    // It turns itself back, and what's under it goes too.
+    for (const name of [bluffer, others[0]]) {
+      await phones[name].locator('.na-card').getByText('Tap to look').waitFor();
+      assert.equal(await phones[name].locator('.na-what').isVisible(), false);
+    }
+    await button(people[0], "I'm ready").click();
+    await tv.locator('.na-tv-person.got').waitFor();
+    await phones[people[0]].getByText('Waiting for 2 people').waitFor();
+    for (const name of people.slice(1)) await button(name, "I'm ready").click();
+
+    // One go each, out loud.
+    const goRound = async (shot) => {
+      for (let n = 0; n < 3; n++) {
+        await room.until(() => now().public.said === n, `go ${n}`);
+        const name = speaker();
+        await tv.locator('.na-tv-line').getByText(`${name}'s go`).waitFor();
+        await button(name, "I've said it").waitFor();
+        assert.equal(await phones[people.find((other) => other !== name)].getByRole('button', { name: "I've said it" }).count(), 0);
+        if (shot && n === 1) await room.shot('oddoneout-go', { tv, speaker: phones[name], other: phones[people.find((other) => other !== name)] });
+        await room.sleep(450);   // a tap any sooner was meant for the button before
+        await button(name, "I've said it").click();
+      }
+      await room.until(() => now().public.phase === 'vote', 'the vote');
+    };
+    await goRound(true);
+
+    // Everyone argues for as long as they like, and can change their mind.
+    assert.equal(now().public.deadline, null);
+    await tv.getByText('Talk it over, then vote').waitFor();
+    const suspect = (name, who) => phones[name].locator('.na-suspect').filter({ hasText: who });
+    assert.equal(await phones[bluffer].locator('.na-suspect').count(), 2, "nobody's asked about themselves");
+    await suspect(others[0], others[1]).click();
+    await suspect(others[0], bluffer).click();
+    await phones[others[0]].locator('.na-suspect.on').filter({ hasText: bluffer }).waitFor();
+    await suspect(bluffer, others[0]).click();
+    await tv.locator('.na-tv-person.got').nth(1).waitFor();
+    assert.equal(await tv.locator('.na-tv-for').count(), 0, 'only that they have voted');
+    await room.shot('oddoneout-vote', { tv, voted: phones[others[0]], other: phones[others[1]] });
+    await suspect(others[1], bluffer).click();
+
+    await phones[bluffer].getByText('Look at the TV').waitFor();
+    await tv.locator('.na-tv-name.up').getByText(bluffer).waitFor();
+    assert.equal(await tv.locator('.na-tv-is.up').count(), 0, 'the votes come first');
+    await tv.locator('.na-tv-person').filter({ hasText: new RegExp(`^${others[0]}for ${bluffer}$`) }).waitFor();
+    await room.shot('oddoneout-votes', { tv });
+    await tv.locator('.na-tv-is.up').getByText('The bluffer!').waitFor();
+    await room.shot('oddoneout-caught', { tv, phone: phones[bluffer] });
+    await room.until(() => now().public.phase === 'guess', 'their guess');
+    assert.equal(await button(bluffer, "That's the word").isDisabled(), true);
+    await phones[bluffer].getByRole('button', { name: secret, exact: true }).click();
+    await room.shot('oddoneout-guess', { tv, bluffer: phones[bluffer], other: phones[others[0]] });
+    await button(bluffer, "That's the word").click();
+    await tv.locator('.na-tv-board > .secret').getByText(secret, { exact: true }).waitFor();
+    await phones[bluffer].getByText('Caught, but you knew the word').waitFor();
+    assert.deepEqual(now().public.players.filter(({ score }) => score).map(({ id, score }) => [names[id], score]), [[bluffer, 1]]);
+    await room.shot('oddoneout-named', { tv, bluffer: phones[bluffer], host: phones.Host });
+
+    // Nobody can agree the next time.
+    await room.sleep(500);
+    await phones.Host.getByRole('button', { name: 'Next round' }).click();
+    await room.until(() => now().public.index === 1, 'round two');
+    for (const name of people) {
+      await phones[name].getByText('Tap to look').click();
+      await room.sleep(150);
+      await button(name, "I'm ready").click();
+    }
+    await goRound();
+    for (const [i, name] of people.entries()) await suspect(name, people[(i + 1) % 3]).click();
+    await tv.locator('.na-tv-name.up').getByText("It's a tie").waitFor();
+    await tv.locator('p.up').getByText('It was').waitFor();
+    await room.shot('oddoneout-tie', { tv });
+    await phones.Host.getByText('got away with it').waitFor({ timeout: 15_000 });
+    await room.shot('oddoneout-away');
+    await endGame(room, 'oddoneout', /wins|tie$/);
+  },
+
   async headstart(room) {
     const { phones, now, names, tv } = room;
     await room.pick('headstart', { rounds: 2 });
@@ -2282,6 +2396,60 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     }
     await room.until(() => now().public.phase === 'result', 'the scores');
     await room.shot('headstart-full-result', { tv, phone: room.phones[people[1]] });
+    assert.deepEqual(room.errors, []);
+  });
+
+  test('eight people with long names fit beside the words', { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    const { now, names, tv } = room;
+    const people = Object.keys(room.phones);
+    for (const [i, name] of people.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    await room.pick('oddoneout');
+    await room.start();
+    await room.phones.Host.getByRole('button', { name: 'Start' }).waitFor();
+    await room.sleep(1000);
+    await room.skip();
+    await room.until(() => now().public.phase === 'look', 'the first word');
+    const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a });
+    const cut = () => tv.locator('.na-tv-board > div, .na-tv-line, .na-tv-what p, .na-tv-name, .na-tv-aside .topic').evaluateAll((els) => els.filter((el) => el.offsetParent && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 6)).map((el) => el.textContent));
+    // Every word there is, on whichever board, and every topic.
+    const boards = readFileSync(new URL('oddoneout/boards.txt', resources)).toString().split('\n').filter((line) => /^[^#].*: /.test(line)).map((line) => line.split(': '));
+    const { sizeOf } = await import('../../web/games/oddoneout/tv.js');
+    const tooBig = (at, all) => tv.locator(at).first().evaluate((el, list) => {
+      const [was, cls] = [el.textContent, el.className];
+      const wide = list.filter(([word, size]) => { el.textContent = word; el.className = size; return el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight; });
+      el.textContent = was;
+      el.className = cls;
+      return wide;
+    }, all);
+    assert.deepEqual(await tooBig('.na-tv-board > div', boards.flatMap(([, list]) => list.split(', ')).map((word) => [word, sizeOf(word).slice(1)])), []);
+    assert.deepEqual(await tooBig('.na-tv-aside .topic', boards.map(([topic]) => [topic, 'topic'])), []);
+
+    for (const name of people) await act(name, { type: 'ready', index: 0 });
+    for (let n = 0; n < 8; n++) {
+      await room.until(() => now().public.said === n, `go ${n}`);
+      if (n === 5) {
+        await room.shot('oddoneout-full-go', { tv, phone: room.phones[people[1]] });
+        assert.deepEqual(await cut(), []);
+      }
+      await act(names[now().public.speaker], { type: 'said', n });
+    }
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    // Who it's waiting for is still on the screen under seven names, on a short phone.
+    await act(people[1], { type: 'vote', index: 0, who: room.idOf(people[2]) });
+    await room.phones[people[1]].getByText('Waiting for').waitFor();
+    assert.ok(await room.phones[people[1]].getByText('Waiting for').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight), 'the note is on the screen');
+    await room.shot('oddoneout-full-vote', { tv, phone: room.phones[people[1]] });
+    const bluffer = people.find((name) => room.secret(name).bluffing);
+    const [blamed, second, ...rest] = people.filter((name) => name !== bluffer);
+    for (const name of [...rest, second]) await act(name, { type: 'vote', index: 0, who: room.idOf(blamed) });
+    for (const name of [blamed, bluffer]) await act(name, { type: 'vote', index: 0, who: room.idOf(second) });
+    await tv.locator('.na-tv-name.up').nth(1).waitFor();
+    await room.shot('oddoneout-full-unmask', { tv });
+    assert.deepEqual(await cut(), []);
+    await room.until(() => now().public.phase === 'result', 'the scores');
+    await room.shot('oddoneout-full-result', { tv, phone: room.phones[people[1]] });
+    assert.deepEqual(await cut(), []);
     assert.deepEqual(room.errors, []);
   });
 

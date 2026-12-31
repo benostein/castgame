@@ -32,6 +32,7 @@ window.STORE = {
     headstart: { bg: '#FD617F', text: '#17181C', sub: '#17181C', em: '#17181C' },
     doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
     quiz: { bg: '#12D1B1', text: '#17181C', sub: '#17181C', em: '#17181C' },
+    oddoneout: { bg: '#CB87FF', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
 
   // Phone screenshots, in store order. `look` picks a background above.
@@ -67,15 +68,15 @@ window.STORE = {
     {
       id: '03-games',
       look: 'night',
-      title: 'Twelve games\n*to choose from*',
+      title: 'Thirteen games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      // Rows of three.
+      // Rows of four, with the last in the middle.
       games: {
         name: 'Maya', pick: '.shelf',
-        css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(6, 1fr) !important; gap: 14px 14px !important; }
-          .game-card { grid-column: span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
+        css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(8, 1fr) !important; gap: 14px 12px !important; }
+          .game-card { grid-column: span 2; } .game-card:nth-child(13) { grid-column: 4 / span 2; } .game-card .title { font-size: 13px !important; margin-top: 6px !important; }`,
       },
     },
     {
@@ -225,7 +226,7 @@ window.STORE = {
     crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
     tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
     quiz: 'quiz',
-    headstart: 'headstart',
+    headstart: 'headstart', oddoneout: 'oddoneout',
   },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.
