@@ -528,7 +528,7 @@ const tests = {
     // Enter goes on to the next, and one that doesn't begin with the letter says so.
     await type(a, 0, `${letter}ananas`);
     assert.equal(await boxes(a).nth(1).evaluate((el) => el === document.activeElement), true);
-    await type(a, 1, '9 nope');
+    await type(a, 1, 'xylophone');   // X never comes up
     await phones[a].locator('.hs-field.wrong').waitFor();
     assert.equal(await phones[a].locator('.hs-wrong:visible').count(), 1);
     await room.until(() => room.secret(a).sheet[0] === `${letter}ananas`, 'the first answer to get there');
