@@ -43,6 +43,7 @@
     import harmony from '../games/harmony/tune.js';
     import swing from '../games/rummy/tune.js';
     import stroll from '../games/highfive/tune.js';
+    import creep from '../games/saynomore/tune.js';
     import take from '../games/doubletake/tune.js';
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
@@ -144,6 +145,7 @@
       ['Harmony', 'Round and round, until everyone is done', harmony],
       ['Rummy', 'Round and round, until the round is over', swing],
       ['High Five', 'Round and round, until the game is over', stroll],
+      ['Say No More', 'Round and round, until the game is over', creep],
       ['Double Take', 'Round and round, until the last card', take],
       ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
@@ -170,6 +172,7 @@
       ['Harmony', 'One clue, sped up', [[0, 'The clue', 'start'], [2, 'Ann is in', 'play'], [3.4, 'Bob is in', 'play'], [5, 'Everyone is in', 'end'], [5.7, 'The guesses', 'play'], [9.2, 'The zones', 'good']]],
       ['Tongue Tied', 'Part of a turn, over its tune', [[0, 'Ann starts', 'start'], [4, 'Bob got it', 'good'], [7, 'Ann passes', 'play'], [10, 'Ann said “sand”', 'wrong'], [13.5, 'Bob got it', 'good']], tongue],
       ['High Five', 'Two turns, over the tune', [[0, 'Ann rolls', 'roll5'], [2.6, 'Ann keeps one', 'keep'], [3.1, 'And another', 'keep'], [4.9, 'Ann rolls again', 'roll3'], [7.4, 'Ann keeps a third', 'keep'], [8.4, 'And again', 'roll2'], [9.4, 'Five the same', 'good'], [12, 'Ann scores it', 'good'], [14.2, "Bob's turn", 'turn'], [17, 'Bob rolls', 'roll5'], [21, 'Bob takes Chance', 'play'], [23.2, "Ann's turn", 'turn']], stroll],
+      ['Say No More', 'Two turns, sped up, over the tune', [[0, 'The board goes up', 'start'], [3, "Ann's clue", 'turn'], [6, 'One of theirs', 'good'], [9, 'And another', 'good'], [12, "Nobody's", 'wrong'], [16, "Cat's clue", 'turn'], [19, 'One of theirs', 'good'], [22, 'The trap', 'wrong'], [23.2, 'Winner', 'win']], creep],
       ['Double Take', 'A few cards, over the tune', [[0, 'The first card', 'start'], [3.2, 'Ann got it', 'good'], [5, 'Next card', 'play'], [7.4, 'Bob got it', 'good'], [9.2, 'Next card', 'play'], [14, 'Cat got it', 'good'], [15.8, 'Winner', 'win']], take],
       ['Crosstiles, out of time', 'A timed turn that runs out', [...ticks(0), [5, "Time's up", 'end'], [5.9, "Bob's turn", 'turn']]],
       ['Picking a game', 'Over the tune, which drops back for it', [[0, 'The join screen'], [5, 'A game is picked', 'pick'], [8, 'Another one instead', 'pick'], [10, 'Choosing who plays']], lobby],

@@ -14,12 +14,22 @@ class TeamOption(
     private val together: Boolean = false,
     /** Teams unless the host turns them off, for a game that's better that way. */
     on: Boolean = false,
+    /** Whether it can be everyone for themselves. Without that it needs [together], for when there aren't enough for teams. */
+    solo: Boolean = true,
 ) : GameOption<String>(
-    "teams", if (together) "How to play" else "Teams", if (together) TOGETHER else if (on) TWO else SOLO,
-    *if (together) arrayOf(TOGETHER to "Together", TWO to "Two teams", SOLO to "Solo") else arrayOf(SOLO to "Off", TWO to "Two teams"),
+    "teams", if (together) "How to play" else "Teams", if (on) TWO else if (together) TOGETHER else SOLO,
+    *when {
+        !solo -> arrayOf(TWO to "Two teams", TOGETHER to "Together")
+        together -> arrayOf(TOGETHER to "Together", TWO to "Two teams", SOLO to "Solo")
+        else -> arrayOf(SOLO to "Off", TWO to "Two teams")
+    },
     // Two people in teams are just two people.
-    minPlayers = if (together) 3 else fewest(leastEach),
+    minPlayers = if (together && solo) 3 else fewest(leastEach),
 ) {
+    init {
+        require(solo || together) { "There's no way to play with too few for teams" }
+    }
+
     /** The fewest people that make two teams. */
     val minForTeams: Int = fewest(leastEach)
 

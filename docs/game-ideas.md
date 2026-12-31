@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. There's now one each of drawing, bluffing, describing, cards, dice, spotting and quizzes, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
+Games we could add. There's now one each of drawing, bluffing, describing, cards, dice, spotting and quizzes, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Say No More 30, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
@@ -64,7 +64,6 @@ Quiz Night asks about geography, music and history so far, which covers putting 
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
-| 30 | Secret Words | Two teams, one-word clues to find your words on a grid | Codenames | 4-8, teams | M |
 | 32 | Short Fuse | Type a word containing "ENT" before it goes bang | BombParty | 2-8 | S |
 | 33 | Five Letters | Race to crack the same word, with the TV showing colours only | Wordle | 2-8 | S |
 | 34 | Charades | The word goes to one phone, the TV keeps time and score | Traditional | 4-8, teams | S |
