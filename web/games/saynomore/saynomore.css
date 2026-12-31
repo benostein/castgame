@@ -1,0 +1,126 @@
+/* Say No More: the board, then the phone, then the TV. The TV part sticks to margins rather than flex gap and
+   aspect-ratio, because old Chromecasts run old browsers. --cell is how wide a word can be, and --ems how
+   many of its own font size the word takes up. */
+
+.sn-board { display: flex; flex-wrap: wrap; }
+.sn-card { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0; background: var(--tile); color: var(--tile-ink); font-weight: 600; letter-spacing: -0.01em; line-height: 1; white-space: nowrap; }
+.sn-card > .icon { display: none; position: absolute; stroke-width: 3; }
+.sn-card.trap > .icon-x, .sn-card.meant > .icon-check { display: block; }
+
+/* Turned over */
+.sn-card.up { background: var(--surface-2); color: var(--text-3); }
+.sn-card.side.up { background: var(--seat); color: var(--tile-ink); }
+/* Striped, as either team could be a red or a pink. */
+.sn-card.trap { --stripe: #3a3a3a; background: repeating-linear-gradient(-45deg, var(--stripe), var(--stripe) 0.5em, #101010 0.5em, #101010 1em); color: #fff; }
+.sn-card.trap.up { --stripe: #b3262c; }
+
+/* Whose it is, for whoever gives the clues, and for everyone once it's over. Theirs are filled in, so they stand out. */
+.sn-card.known:not(.trap) { background: var(--surface); color: var(--text-2); }
+.sn-card.side.known { box-shadow: inset 0 0 0 var(--ring) var(--seat); color: var(--seat); }
+.sn-card.own.side.known { background: var(--seat); color: var(--tile-ink); }
+
+/* Who's suggested it */
+.sn-picks { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; max-width: 92%; background: var(--tile-ink); color: var(--text); font-weight: 500; letter-spacing: 0; }
+.sn-picks i { flex: none; border-radius: 50%; background: var(--seat); }
+.sn-picks span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.sn-clue { display: flex; align-items: center; min-width: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.sn-clue span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-clue b { flex: none; min-width: 1.4em; margin-left: 0.4em; padding: 0.12em 0.3em; border-radius: 0.28em; background: var(--tile); color: var(--tile-ink); font-weight: 600; font-size: 0.8em; text-align: center; }
+
+@keyframes sn-flip {
+  from { transform: perspective(600px) rotateY(-90deg); }
+}
+.sn-card.flip { animation: sn-flip 420ms var(--ease-out); }
+
+/* ---------- Phone ---------- */
+
+.sn-player { flex: 1; min-height: 0; display: flex; flex-direction: column; --ring: 2px; }
+.sn-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; overflow-y: auto; }
+.sn-main > * { flex: none; }
+.sn-main p { margin: 0; }
+.sn-page { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
+.sn-foot { display: flex; flex-direction: column; gap: 8px; }
+.sn-foot button { min-height: 56px; }
+
+.sn-main > .sn-board { flex: 1 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(46px, 1fr); gap: 5px; max-height: 480px; --cell: calc((min(100vw, 560px) - 24px - 20px) / 5 - 5px); }
+.sn-main .sn-card { min-height: 46px; border-radius: 10px; }
+.sn-main .sn-word { font-size: min(17px, calc(var(--cell) / var(--ems))); }
+.sn-main .sn-card:disabled { cursor: default; }
+/* They're dark on a pale tile, or the other way round, so being off doesn't change that. */
+.sn-main .sn-card:disabled:not(.known):not(.up) { color: var(--tile-ink); }
+.sn-main .sn-card.side.known:not(.own):disabled { color: var(--seat); }
+.sn-main .sn-card.own:disabled, .sn-main .sn-card.side.up:disabled { color: var(--tile-ink); }
+.sn-main .sn-card.trap:disabled { color: #fff; }
+.sn-main .sn-card.nobody.known:disabled { color: var(--text-2); }
+.sn-main .sn-card > .icon { top: 3px; right: 3px; width: 12px; height: 12px; }
+/* The board stays as it was given out for whoever knows it, with what's gone faded. */
+.sn-main .key .sn-card.up { opacity: 0.3; }
+.sn-main .sn-card.mine, .sn-main .sn-card.meant { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); z-index: 1; }
+.sn-main .sn-picks { bottom: 3px; padding: 3px 4px; border-radius: 6px; }
+.sn-main .sn-picks i { width: 7px; height: 7px; margin: 0 1px; }
+
+/* What's over the board. As tall as the box to type in, so the board stays where it is. */
+.sn-top { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 26px; }
+.sn-top small { flex: none; margin-left: 12px; font-size: 15px; font-weight: 400; color: var(--text-2); }
+.sn-line { min-height: 19px; padding: 0 4px; }
+.sn-line.wrong { color: var(--danger); }
+.sn-legend { display: flex; justify-content: center; gap: 18px; font-size: 14px; color: var(--text-2); }
+.sn-legend span { display: flex; align-items: center; }
+.sn-legend span::before { content: ""; width: 14px; height: 14px; margin-right: 7px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--seat); }
+.sn-legend .own::before { background: var(--seat); }
+.sn-legend .trap::before { background: repeating-linear-gradient(-45deg, #5a5a5a, #5a5a5a 3px, #101010 3px, #101010 6px); box-shadow: none; }
+
+/* ---------- TV ---------- */
+
+.sn-tv-board { flex: none; width: 110vh; height: 90vh; --ring: 0.5vh; }
+/* The last of each row and column has a gap as well, which goes over the edge. */
+.sn-tv-board .sn-board { width: 111.2vh; height: 91.2vh; }
+.sn-tv-board .sn-card { width: 21.04vh; height: 17.04vh; margin: 0 1.2vh 1.2vh 0; border-radius: 2vh; --cell: 18.6vh; }
+.sn-tv-board .sn-word { font-size: min(4.8vh, calc(var(--cell) / var(--ems))); }
+/* Up out of the way of whoever suggested it */
+.sn-tv-board .sn-word { transition: transform 200ms var(--ease-out); }
+.sn-tv-board .picked .sn-word { transform: translateY(-1.8vh); }
+.sn-tv-board .sn-card > .icon { top: 1.2vh; right: 1.2vh; width: 3.4vh; height: 3.4vh; }
+.sn-tv-board .sn-picks { bottom: 1vh; height: 4.8vh; padding: 0 1.4vh; border-radius: 1.4vh; font-size: var(--tv-small); }
+.sn-tv-board .sn-picks i { width: 1.9vh; height: 1.9vh; margin: 0 0.3vh; }
+.sn-tv-board .sn-picks span { margin-left: 0.7vh; line-height: 1.3; }
+
+/* Always two lines, so what's under it stays put */
+.sn-tv-who { height: 13vh; font-size: var(--tv-heading); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; }
+.sn-tv-who.first { margin-bottom: 3vh; }
+.sn-tv-who > * { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sn-tv-who b[class*="seat-"] { color: var(--seat); font-weight: 600; }
+.sn-tv-who span { font-size: 4.6vh; color: var(--text-2); }
+.sn-tv-who.over { height: auto; margin-bottom: 4vh; }
+.sn-tv-who.over > * { white-space: normal; }
+.sn-tv-who.over b { font-size: var(--tv-title); }
+.sn-tv-who.over span { margin-top: 1.4vh; }
+.sn-tv-clue { height: 19vh; }
+.sn-tv-clue .sn-clue { height: 11vh; animation: tv-in 420ms var(--ease-out); }
+/* A long one has the number under it instead of beside it. */
+.sn-tv-clue [data-under="true"] { flex-wrap: wrap; align-content: flex-start; }
+.sn-tv-clue [data-under="true"] span { flex: 0 0 100%; }
+.sn-tv-clue [data-under="true"] b { margin: 0.8vh 0 0; font-size: 4vh; }
+.sn-tv-clue small { font-size: var(--tv-small); color: var(--text-2); }
+
+.sn-tv-side { margin-bottom: 1.6vh; padding: 1.5vh 2.2vh 1.9vh; border: 0.4vh solid transparent; border-radius: 1.8vh; background: var(--surface); font-size: var(--tv-text); }
+.sn-tv-side.active { border-color: var(--seat); background: var(--surface-2); }
+.sn-tv-side .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The one time everyone wants to know who they're with, and there's room */
+.sn-tv-who.first ~ .sn-tv-sides .name { line-height: 1.2; white-space: normal; }
+.sn-tv-giver { display: block; height: 4.2vh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--tv-small); line-height: 1.2; color: var(--seat); }
+.sn-tv-dots { display: flex; margin-top: 1.2vh; }
+.sn-tv-dots i { width: 3vh; height: 3vh; margin-right: 1vh; border-radius: 50%; box-shadow: inset 0 0 0 0.35vh var(--seat); transition: background-color 300ms ease-out; }
+.sn-tv-dots .on { background: var(--seat); }
+.sn-tv-left { padding: 0.6vh 0; font-size: var(--tv-text); color: var(--text-2); }
+.tv-side > .sn-tv-before { margin-top: 1.6vh; }
+
+/* The example, for anyone it's new to (rules.js) */
+.sn-example .sn-board { width: 78vh; }
+.sn-example .sn-card { width: 24.4vh; height: 17vh; margin: 0 1.4vh 1.4vh 0; border-radius: 2vh; font-size: 5vh; }
+.sn-example .sn-clue { margin-top: 1.4vh; font-size: 10vh; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-card.flip, .sn-tv-clue .sn-clue { animation: none; }
+}

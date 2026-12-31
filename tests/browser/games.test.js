@@ -2053,6 +2053,134 @@ const tests = {
     await phones.Host.getByRole('button', { name: /Crosstiles/ }).waitFor();
   },
 
+  // Three can only play together.
+  async saynomore(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('saynomore');
+    assert.equal(await phones.Host.getByText('How to play').count(), 0, "there's only one way with three");
+    await room.shot('saynomore-setup', { host: phones.Host });
+    await room.start();
+    await phones.Gus.getByRole('button', { name: "I'll give the clues" }).waitFor();
+    await room.shot('saynomore-givers');
+    await phones.Gus.getByRole('button', { name: "I'll give the clues" }).click();
+    await room.until(() => now().public.phase === 'clue', 'a clue to be wanted');
+    await tv.getByText('5 clues left').waitFor();
+
+    const { words } = now().public;
+    const { key } = room.secret('Gus');
+    const ours = key.flatMap((whose, i) => (whose === 0 ? [i] : []));
+    const card = (name, i) => phones[name].locator('.sn-card').nth(i);
+    assert.equal(await phones.Host.locator('.sn-card.known').count(), 0, 'nobody else can see whose they are');
+    assert.equal(await card('Gus', key.indexOf(-2)).isDisabled(), true, 'a clue is only for their own');
+    await phones.Gus.getByLabel('Your clue').fill('zyzzyva');
+    await phones.Gus.getByRole('button', { name: 'Give it' }).click();
+    await phones.Gus.getByText('Tap the words it goes with first').waitFor();
+    for (const i of ours.slice(0, 3)) await card('Gus', i).click();
+    await card('Gus', ours[2]).click();
+    await phones.Gus.getByLabel('Your clue').fill(words[ours[0]]);
+    await phones.Gus.getByRole('button', { name: 'Give it for 2' }).click();
+    await phones.Gus.getByText('is on the board').waitFor();
+    await room.shot('saynomore-clue');
+    await phones.Gus.getByLabel('Your clue').fill('zyzzyva');
+    await phones.Gus.getByRole('button', { name: 'Give it for 2' }).click();
+    await tv.getByText('3 guesses left').waitFor();
+
+    // Two people guessing: one suggests, and the other sees it but can only turn over their own.
+    const turnOver = async (name, i) => {
+      const before = now().public.turned.length;
+      // A second tap takes a suggestion back.
+      if (!(await card(name, i).getAttribute('class')).includes('mine')) await card(name, i).click();
+      await phones[name].getByRole('button', { name: new RegExp(`^Turn over ${words[i]}$`, 'i') }).click();
+      await room.until(() => now().public.turned.length > before, `${words[i]} to be turned over`);
+    };
+    await card('Gwen', ours[1]).click();
+    await tv.locator('.sn-picks', { hasText: 'Gwen' }).waitFor();
+    await phones.Host.locator('.sn-picks:visible').waitFor();
+    assert.equal(await phones.Host.getByRole('button', { name: 'Tap a word to suggest it' }).isDisabled(), true);
+    await room.shot('saynomore-suggested', everyone(room));
+    await turnOver('Host', ours[0]);
+    await turnOver('Gwen', ours[1]);
+    await room.shot('saynomore-found', everyone(room));
+    await phones.Host.getByRole('button', { name: 'Stop there' }).click();
+    await phones.Host.getByRole('button', { name: 'Tap again to stop' }).click();
+    await tv.getByText('4 clues left').waitFor();
+    assert.equal(names[now().public.givers[0]], 'Gus', 'the same person gives them all');
+
+    await phones.Gus.getByLabel('Your clue').fill('zyzzyva');
+    assert.equal(await phones.Gus.locator('.sn-card.meant').count(), 0, 'a fresh start for each clue');
+    await card('Gus', ours[2]).click();
+    await phones.Gus.getByRole('button', { name: 'Give it for 1' }).click();
+    await room.until(() => now().public.phase === 'guess', 'the clue');
+    await turnOver('Host', key.indexOf(-2));
+    await tv.getByText('That was the trap').waitFor();
+    await phones.Gus.getByText('Not this time').waitFor();
+    await room.sleep(500);
+    await room.shot('saynomore-over', everyone(room));
+  },
+
+  async 'saynomore in teams'(room) {
+    const { phones, now, names, tv, idOf } = room;
+    await room.pick('saynomore');
+    await phones.Host.getByRole('button', { name: 'Two teams', pressed: true }).waitFor();
+    await room.start();
+    const [first, second] = now().public.sides.map((side) => side.players.map((id) => names[id]));
+    const offer = (name) => phones[name].getByRole('button', { name: "I'll give the clues" });
+    await offer(first[0]).click();
+    await phones[first[0]].getByRole('button', { name: "I'd rather guess" }).waitFor();
+    await phones[first[1]].getByText(`${first[0]} is giving your clues`).waitFor();
+    await room.shot('saynomore-teams-givers', everyone(room));
+    await offer(second[0]).click();
+    await room.until(() => now().public.phase === 'clue', 'a clue to be wanted');
+
+    const { key } = room.secret(first[0]);
+    assert.deepEqual(room.secret(second[0]).key, key);
+    const mine = (side) => key.flatMap((whose, i) => (whose === side && !now().public.turned.includes(i) ? [i] : []));
+    // The other one can be getting theirs ready, and what they've done so far stays put.
+    const later = phones[second[0]];
+    await later.locator('.sn-card').nth(mine(1)[0]).click();
+    await later.getByLabel('Your clue').fill('quokka');
+    assert.equal(await later.getByRole('button', { name: 'Give it for 1' }).isDisabled(), true);
+    await room.shot('saynomore-teams-clue', everyone(room));
+    const go = (name, a) => room.act(name, { ...a, go: now().public.go });
+    const clue = async (name, count) => {
+      await go(name, { type: 'clue', text: 'zyzzyva', count });
+      await room.until(() => now().public.phase === 'guess', 'the clue');
+    };
+    const turnOver = async (name, i) => {
+      await go(name, { type: 'pick', i });
+      await go(name, { type: 'turn', i });
+      await room.until(() => now().public.turned.includes(i), 'it to be turned over');
+    };
+    await clue(first[0], 3);
+    await turnOver(first[1], mine(0)[0]);
+    await turnOver(first[1], mine(0)[0]);
+    await turnOver(first[1], key.indexOf(-1));
+    await tv.locator('.sn-tv-who').getByText(second[0]).waitFor();
+    assert.equal(await later.getByLabel('Your clue').inputValue(), 'quokka');
+    await later.getByRole('button', { name: 'Give it for 1' }).click();
+    await room.until(() => now().public.phase === 'guess', 'their clue');
+    await tv.getByText('Quokka', { exact: false }).first().waitFor();
+    await phones[second[1]].locator('.sn-card').nth(mine(1)[0]).click();
+    await room.shot('saynomore-teams-guess', everyone(room));
+    assert.equal(await phones[first[1]].locator('.sn-card:enabled').count(), 0, "it's not their turn");
+    await turnOver(second[1], mine(1)[0]);
+    await go(second[1], { type: 'stop' });
+    await room.until(() => now().public.turn === 2, 'the next turn');
+
+    // Somebody else's last word would do it too, but this is quicker.
+    await clue(first[0], mine(0).length);
+    while (mine(0).length > 1) await turnOver(first[1], mine(0)[0]);
+    const last = mine(0)[0];
+    await go(first[1], { type: 'pick', i: last });
+    await go(first[1], { type: 'turn', i: last });
+    await room.until(() => now().public.over, 'the end');
+    assert.deepEqual(now().public.winners.map((id) => names[id]).sort(), [...first].sort());
+    assert.ok(idOf(first[0]));
+    await tv.getByText(/ & .* win$/).waitFor();
+    await room.sleep(500);
+    await room.shot('saynomore-teams-over', everyone(room));
+  },
+
   async 'removing someone'(room) {
     const { phones, now } = room;
     await phones.Host.getByRole('button', { name: 'Remove Gus' }).click();
@@ -2317,6 +2445,30 @@ async function turnsTheMusicOff({ phones, tv, now, until, shot }) {
   await phones.Host.locator('#sheet').waitFor({ state: 'hidden' });
 }
 
+/** Three guessing at once with long names, against the clock, with a clue as long as they come and others before it. */
+async function crowdTheBoard(room) {
+  const { now, names, tv } = room;
+  const go = (id, a) => room.act(names[id], { ...a, go: now().public.go });
+  for (const side of now().public.sides) await room.act(names[side.players[0]], { type: 'give', on: true });
+  for (const text of ['quokka', 'zyzzyva', 'electroencephalogram']) {
+    await room.until(() => now().public.phase === 'clue', 'a clue to be wanted');
+    const { givers, side } = now().public;
+    const giver = names[givers[side]];
+    await go(givers[side], { type: 'clue', text, count: 2 });
+    await room.until(() => now().public.phase === 'guess', 'the clue');
+    const { guessers } = now().public;
+    const mine = room.secret(giver).key.flatMap((whose, i) => (whose === side && !now().public.turned.includes(i) ? [i] : []));
+    for (const id of guessers) await go(id, { type: 'pick', i: mine[0] });
+    if (text.length < 20) {
+      await go(guessers[0], { type: 'turn', i: mine[0] });
+      await room.until(() => now().public.turned.includes(mine[0]), 'it to be turned over');
+      await go(guessers[0], { type: 'stop' });
+    } else await go(guessers[0], { type: 'pick', i: mine[1] });
+  }
+  await tv.locator('.sn-picks:visible').nth(1).waitFor();
+  await room.shot('full-saynomore-guess', { tv });
+}
+
 /** Eight people together. Then everyone for themselves, with all their dials in the same place. The clue is as long as they come. */
 async function crowdTheDial(room) {
   const { phones, now, tv } = room;
@@ -2566,12 +2718,12 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
   });
 
   // Any game in the list, with no need to add it here.
-  test('a full room of long names can be read from the sofa', { timeout: 120_000 }, async (t) => {
+  test('a full room of long names can be read from the sofa', { timeout: 180_000 }, async (t) => {
     const room = await openRoom(t, 7);
     for (const [i, name] of Object.keys(room.phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
     for (const { id } of room.now().room.games) {
       // The map's the one that gets crowded.
-      await room.pick(id, id === 'quiz' ? { about: 'geography' } : undefined);
+      await room.pick(id, { quiz: { about: 'geography' }, saynomore: { timer: 120 } }[id]);
       const sticksOut = await room.phones.Host.locator('.options .row').evaluateAll((rows) => rows.filter((row) => {
         const { left, right } = row.getBoundingClientRect();
         return [...row.children].some((el) => el.getBoundingClientRect().left < left - 1 || el.getBoundingClientRect().right > right + 1);
@@ -2581,6 +2733,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       await room.tv.locator('#game > *').first().waitFor();
       await room.shot(`full-${id}`, { tv: room.tv });
       if (id === 'harmony') await crowdTheDial(room);
+      if (id === 'saynomore') await crowdTheBoard(room);
       if (id === 'quiz') {
         await crowdTheMap(room);
         await room.send('Host', { t: 'end' });
@@ -2598,6 +2751,34 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       await room.send('Host', { t: 'end' });
       if (room.now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
     }
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Five to a row, on the smallest phone anyone's likely to have, and on the TV.
+  test('every word in Say No More fits its card', { timeout: 60_000 }, async (t) => {
+    const all = readFileSync(new URL('saynomore/words.txt', resources)).toString().split('\n').filter((line) => /^[a-z]+$/.test(line));
+    assert.ok(all.length >= 400);
+    const room = await openRoom(t, 1);
+    await room.pick('saynomore');
+    await room.start();
+    await room.act('Host', { type: 'give', on: true });
+    await room.until(() => room.now().public.phase === 'clue', 'the board');
+    for (const [where, page] of [['the TV', room.tv], ['a phone', room.phones.Gus]]) {
+      if (page !== room.tv) await (await page.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
+      await page.locator('.sn-card').first().waitFor();
+      const tooLong = await page.evaluate(async (words) => {
+        const { capital, emsWide } = await import('/games/saynomore/common.js');
+        const card = document.querySelector('.sn-card');
+        const word = card.querySelector('.sn-word');
+        return words.filter((it) => {
+          word.textContent = capital(it);
+          word.style.setProperty('--ems', emsWide(it).toFixed(2));
+          return word.getBoundingClientRect().width > card.clientWidth - 2 || parseFloat(getComputedStyle(word).fontSize) < 10.5;
+        });
+      }, all);
+      assert.deepEqual(tooLong, [], `on ${where}`);
+    }
+    await room.shot('saynomore-small', { phone: room.phones.Host });
     assert.deepEqual(room.errors, []);
   });
 
@@ -3110,6 +3291,8 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await next.waitFor();
     await (await phone.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
     await phone.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+    // The drawer slides up into place first.
+    await next.evaluate((el) => Promise.all(el.closest('.next').getAnimations().map((a) => a.finished)));
     const { y, height } = await next.evaluate((el) => { const { top, height } = el.getBoundingClientRect(); return { y: top, height }; });
     assert.ok(y > 0 && y + height <= 568, `the button is at ${y}`);
     await room.shot('looselydefined-full-told', { tv, phone });

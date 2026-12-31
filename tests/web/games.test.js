@@ -25,6 +25,7 @@ import { letterCount } from '../../web/games/sketchit/common.js';
 import * as threads from '../../web/games/threads/common.js';
 import { squares } from '../../web/shared/trace.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
+import { apart } from '../../web/games/saynomore/common.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
 import { arrange, hits, mix, perform, pitch, RATE, renderPart } from '../../web/shared/music.js';
 import { loudest, SOUNDS } from '../../web/shared/sound.js';
@@ -150,6 +151,23 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('bitsus', picked, { ...asking, phase: 'result', fooled: true }), ['wrong']);
   assert.deepEqual(await sounds('bitsus', asking, { ...asking, phase: 'result', fooled: false }), ['end'], 'they stopped');
   assert.deepEqual(await sounds('bitsus', asking, { over: true }), ['win']);
+  const board = { phase: 'givers', turn: 0, side: 0, givers: [null, null], turned: [], owners: [0, 1, -1, -2], winners: [], trapped: null };
+  const thinking = { ...board, phase: 'clue', givers: ['a', 'b'] };
+  const asked = { ...thinking, phase: 'guess' };
+  assert.deepEqual(await sounds('saynomore', null, board), ['start']);
+  assert.deepEqual(await sounds('saynomore', board, { ...board, givers: ['a', null] }), ['play']);
+  assert.deepEqual(await sounds('saynomore', { ...board, givers: ['a', null] }, thinking), ['turn']);
+  assert.deepEqual(await sounds('saynomore', thinking, asked), ['turn'], 'the clue is there');
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, picks: { c: 1 } }), [], 'only a suggestion');
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, turned: [0] }), ['good']);
+  assert.deepEqual(await sounds('saynomore', asked, { ...thinking, turn: 1, side: 1, turned: [0] }), ['good'], 'their last guess, and it was right');
+  assert.deepEqual(await sounds('saynomore', asked, { ...thinking, turn: 1, side: 1, turned: [1] }), ['wrong']);
+  assert.deepEqual(await sounds('saynomore', asked, { ...thinking, turn: 1, side: 1 }), ['turn'], 'they stopped');
+  assert.deepEqual(await sounds('saynomore', asked, { ...thinking, turn: 1, side: 1, ranOut: true }), ['end', 'turn']);
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, over: true, turned: [3], trapped: 0, winners: ['b'] }), ['wrong', 'win']);
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, over: true, turned: [3], trapped: 0, target: 9 }), ['wrong'], 'nobody wins');
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, over: true, turned: [0], winners: ['a'] }), ['win']);
+  assert.deepEqual(await sounds('saynomore', asked, { ...asked, over: true, target: 9 }), ['end'], 'out of clues');
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
   const hunt = { phase: 'play', index: 0, sides: [{ count: 1 }, { count: 0 }] };
@@ -520,9 +538,8 @@ test('music plays while people are playing, and stops with the clock if there is
     assert.equal(music({ phase, paused: true }).on, false, id);
     assert.equal(music({ phase: 'reveal', paused: false }).on, false, id);
   }
-  for (const id of ['crosstiles', 'rummy', 'highfive']) {
+  for (const [id, phase] of [['crosstiles', 'play'], ['rummy', 'play'], ['highfive', 'play'], ['saynomore', 'clue'], ['saynomore', 'guess']]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
-    const phase = 'play';
     assert.equal(music({ phase, timer: 60, deadline: 1, paused: false }).on, true, id);
     assert.equal(music({ phase, timer: 60, deadline: null, paused: true }).on, false, id);
     assert.equal(music({ phase, timer: 60, deadline: null, paused: false }).on, false, `${id}: nobody's turn is running`);
@@ -759,6 +776,19 @@ test('a finger turns the dial to where it is, and past the end is the end', () =
   assert.equal(turnedTo(-1, 0), 17);
   assert.equal(turnedTo(-0.1, 1), 0, 'in the gap, nearer the start');
   assert.equal(turnedTo(0.1, 1), 100);
+});
+
+test('Say No More gives its teams colours that are easy to tell apart', () => {
+  const people = (colours) => colours.map((colour, i) => ({ id: `${i}`, name: `${i}`, colour }));
+  const state = (colours, ...sides) => ({ room: { players: people(colours) }, public: { sides: sides.map((players) => ({ players, of: 9 })) } });
+  // Yellow, orange, lime and green: only the last two pairs up well with the first two.
+  const four = apart(state([0, 1, 7, 2], ['0', '1'], ['2', '3']));
+  assert.deepEqual(four.public.sides.map((side) => side.players), [['1', '0'], ['3', '2']]);
+  assert.equal(four.public.sides[0].of, 9);
+  assert.deepEqual(apart(four), four, 'the same on every page');
+  const one = state([0, 1], ['0', '1']);
+  assert.equal(apart(one), one);
+  assert.equal(apart({ room: {}, public: null }).public, null);
 });
 
 test('Tongue Tied adds up a turn', () => {
