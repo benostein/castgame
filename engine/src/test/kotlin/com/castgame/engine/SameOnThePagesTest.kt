@@ -1,5 +1,6 @@
 package com.castgame.engine
 
+import com.castgame.engine.bitsus.BitSus
 import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
@@ -196,6 +197,7 @@ class SameOnThePagesTest {
             "headstart" to lengths(HeadStart.TIME),
             "mistitled" to mistitled,
             "looselydefined" to lengths(LooselyDefined.TIME) + (LooselyDefined.VOTE_MS / 1000).toInt(),
+            "bitsus" to listOf((BitSus.THINK_MS / 1000).toInt()),
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()

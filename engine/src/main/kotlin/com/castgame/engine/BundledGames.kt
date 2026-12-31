@@ -1,5 +1,7 @@
 package com.castgame.engine
 
+import com.castgame.engine.bitsus.BitSus
+import com.castgame.engine.bitsus.BundledQuestions
 import com.castgame.engine.countdown.BundledConundrums
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.crosstiles.Crosstiles
@@ -60,6 +62,7 @@ object BundledGames {
             Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
             HeadStart(BundledCategories.load(), words, seen.of("headstart")),
             LooselyDefined(BundledLooseWords.load(), seen.of("looselydefined")),
+            BitSus(BundledQuestions.load(), seen.of("bitsus")),
         )
     }
 }
