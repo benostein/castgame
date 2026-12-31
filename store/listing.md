@@ -27,7 +27,7 @@ Limit 4,000 characters.
 ```
 Put a game on your TV and play it on your phones. You host from CastGame and cast to your Chromecast or Google TV. Everyone else scans the code on the TV and joins in their browser, so nobody else needs the app.
 
-Thirteen games to choose from
+Fourteen games to choose from
 
 Crosstiles: build words on a shared board, with your tiles on your phone.
 Sketch It: one of you draws and everyone else guesses.
@@ -42,6 +42,7 @@ Rummy: collect sets and runs, and be the first to get rid of your cards.
 Double Take: spot the one picture that's on both cards before anyone else does.
 High Five: roll five dice, keep the good ones and fill your card.
 Quiz Night: find places on a map, name tunes and guess when things happened.
+Bit Sus: one of you is telling the truth and the rest are making it up. Catch the liars.
 
 Made for a room full of people
 Most games take 2 to 8 players, and several can be played in teams. The TV shows what everyone needs to see, and your phone has what's only for you.
@@ -67,7 +68,7 @@ The host needs Android 9 or later and a Chromecast or Google TV. Everyone else n
 Limit 500 characters per language.
 
 ```
-First release. Twelve games to play on your TV, with everyone's own phone as their controller.
+First release. Fourteen games to play on your TV, with everyone's own phone as their controller.
 ```
 
 ## App access

@@ -23,6 +23,9 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.HarmonyState
 import com.castgame.engine.harmony.Line
 import com.castgame.engine.map.WorldMap
+import com.castgame.engine.bitsus.BitSus
+import com.castgame.engine.bitsus.BitSusState
+import com.castgame.engine.bitsus.BundledQuestions
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
@@ -79,6 +82,7 @@ import kotlinx.serialization.json.putJsonObject
 import com.castgame.engine.countdown.Phase as CountdownPhase
 import com.castgame.engine.harmony.Card as HarmonyCard
 import com.castgame.engine.harmony.Phase as HarmonyPhase
+import com.castgame.engine.bitsus.Phase as BitSusPhase
 import com.castgame.engine.headstart.Phase as HeadStartPhase
 import com.castgame.engine.mistitled.Phase as MistitledPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
@@ -127,6 +131,7 @@ private class StoreStates(private val store: File) {
         doubleTake()
         quiz()
         headStart()
+        bitSus()
         sayNoMore()
     }
 
@@ -275,6 +280,26 @@ private class StoreStates(private val store: File) {
         }
         table.pass(5_000)
         table.save("headstart")
+    }
+
+    /** Gran has caught Dad, and has to decide whether to go on. */
+    private fun bitSus() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val questions = BundledQuestions.load()
+        val state = BitSusState(
+            order = listOf("Leo", "Gran", "Maya", "Dad", "Priya").map(table::id),
+            laps = 2,
+            scores = mapOf("Leo" to 2, "Gran" to 0, "Maya" to 2, "Dad" to 0, "Priya" to 2).mapKeys { table.id(it.key) },
+            turn = 1,
+            phase = BitSusPhase.ASK,
+            dealt = 2,
+            question = questions.single { it.text == "What does a boxer crab hold in each claw?" },
+            honest = table.id("Maya"),
+        )
+        table.start(BitSus(questions), Json.encodeToString(BitSusState.serializer(), state))
+        table.act("Gran", buildJsonObject { put("type", "pick"); put("n", 2); put("player", table.id("Dad")) })
+        table.pass(3_000)
+        table.save("bitsus")
     }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */
