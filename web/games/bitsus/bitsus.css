@@ -1,0 +1,102 @@
+/* Bit Sus: the phone, then the TV. The TV part sticks to margins rather than flex gap and positions with
+   top/left, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.bs-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bs-player p { margin: 0; }
+.bs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
+.bs-screen { flex: 1 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 8px 0 0; }
+.bs-centre { justify-content: center; text-align: center; }
+.bs-question { font-size: 20px; font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.bs-real { padding: 14px 16px 16px; border-radius: var(--radius-m); background: var(--surface); }
+.bs-answer { margin-top: 2px; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.bs-job { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.bs-job + .hint { margin-top: 6px; }
+
+/* As tall with nothing in it, so what's above stays put. It's always in view, over the end of a long list of names. */
+.bs-foot { position: sticky; bottom: -16px; z-index: 1; flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 80px; margin: auto 0 -16px; padding: 12px 0 16px; background: var(--bg); }
+.bs-foot button { min-height: 56px; }
+.bs-turn { text-align: center; font-size: 17px; font-weight: 500; line-height: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bs-people { display: flex; flex-direction: column; gap: 8px; }
+.bs-person button, .bs-out { width: 100%; min-height: 52px; padding: 0 16px; border-radius: var(--radius-m); font-size: 17px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bs-person button:not(.armed):not(:disabled) { color: var(--seat); }
+.bs-out { display: flex; align-items: center; justify-content: space-between; color: var(--text-3); }
+.bs-out span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-decoration: line-through; }
+.bs-out b { flex: none; margin-left: 12px; font-size: 15px; font-weight: 500; color: var(--text-2); }
+
+/* ---------- TV ---------- */
+
+.bs-tv, .bs-tv-play { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.bs-tv p { margin: 0; }
+
+.bs-tv-ask, .bs-tv-told { position: absolute; top: 5vh; left: 5vw; width: 90vw; }
+/* As tall without the clock, so the question stays where it is once there isn't one. */
+.bs-tv-ask .clock-bar { height: 10.4vh; margin-bottom: 2.4vh; }
+.bs-tv-ask .clock-bar .note { margin-left: auto; }
+.bs-tv-question { font-size: 10vh; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.bs-tv-question.long { font-size: 7.4vh; }
+.bs-tv-line { margin-top: 2vh; font-size: 4.8vh; line-height: 1.2; color: var(--text-2); }
+/* Everyone's waiting on this one. */
+.bs-tv-line.now { color: var(--text); font-weight: 600; }
+
+/* The card turns over first, as that's what everyone's watching. */
+.bs-tv-asked { font-size: 4.6vh; line-height: 1.2; color: var(--text-2); }
+.bs-tv-answer { margin-top: 1.6vh; font-size: 11vh; font-weight: 600; line-height: 1.08; letter-spacing: -0.02em; animation: bs-in 500ms var(--ease-out) 600ms backwards; }
+.bs-tv-answer.long { font-size: 8.4vh; }
+.bs-tv .bs-tv-more { margin-top: 2vh; font-size: 4.4vh; line-height: 1.25; animation: bs-in 500ms var(--ease-out) 1000ms backwards; }
+
+.bs-tv-row { position: absolute; left: 5vw; bottom: 5vh; width: 90vw; display: flex; justify-content: center; }
+.bs-tv-row > div { flex: none; width: var(--w); text-align: center; transition: opacity 300ms ease-out; }
+.bs-tv-row > .guesser { margin-right: 4vh; }
+/* The same colours as the cards in the icon. */
+.bs-card { position: relative; width: calc(var(--w) * 0.9); height: 26vh; margin: 0 auto; border-radius: 2.4vh; background: var(--tile); color: var(--tile-ink); transition: transform 400ms var(--ease-out), background-color 300ms ease-out; }
+.guesser .bs-card { background: var(--accent); }
+.asleep .bs-card { background: var(--surface-2); }
+.picked .bs-card { background: #f2c744; transform: translateY(-2vh) scale(1.06); }
+.aside { opacity: 0.4; }
+
+/* As big as there's room for, which goes by how many cards there are. */
+.bs-eyes { --eye: calc(var(--w) * 0.31); position: absolute; top: 4.6vh; left: 0; width: 100%; display: flex; justify-content: center; }
+.bs-eyes span { position: relative; width: var(--eye); height: calc(var(--eye) * 1.24); margin: 0 0.4vh; border: 0.6vh solid #17181c; border-radius: 50%; background: #fff; transition: transform 200ms ease-out, border-color 200ms ease-out; }
+.bs-eyes i { position: absolute; top: 28%; left: 28%; width: 44%; height: 44%; border-radius: 50%; background: #17181c; transform: translateX(calc(var(--look) * 40%)); transition: transform 300ms ease-out; }
+/* Shut: squashed to a line. */
+.asleep .bs-eyes span { transform: scaleY(0.1); background: var(--text-3); border-color: var(--text-3); }
+.asleep .bs-eyes i { opacity: 0; }
+
+.bs-mark { position: absolute; left: 0; bottom: 2vh; width: 100%; font-size: var(--word); font-weight: 600; line-height: 1.1; }
+.bs-mark .icon { display: block; width: 13vh; height: 13vh; margin: 0 auto 3vh; stroke-width: 3; }
+.caught .bs-eyes, .honest .bs-eyes { display: none; }
+.caught .icon { color: #c2342b; }
+.honest .icon { color: #178a57; }
+.caught .bs-card, .honest .bs-card { animation: bs-turn 450ms var(--ease-out); }
+.away .bs-mark { animation: bs-in 500ms var(--ease-out) 600ms backwards; }
+.fooled .bs-mark, .perfect .bs-mark { color: #fff; }
+.perfect .bs-mark { font-size: var(--words); }
+
+/* A long one goes over two lines, as there isn't the width for it. */
+.bs-tv-row.tall .name { height: 9vh; }
+.bs-tv-row .name { max-height: 9vh; margin: 1.2vh 0.4vh 0; font-size: var(--tv-text); line-height: 4.5vh; color: var(--seat); overflow: hidden; overflow-wrap: anywhere; }
+.bs-tv-row.full .name { font-size: var(--tv-small); }
+.gone .name { color: var(--text-3); }
+.bs-tv-score { height: 5vh; font-size: var(--tv-text); font-weight: 600; line-height: 5vh; font-variant-numeric: tabular-nums; }
+.bs-tv-score b { font-weight: 600; color: var(--good); }
+.bs-tv-score b:not(:empty) { display: inline-block; margin-left: 1.2vh; animation: bs-in 500ms var(--ease-out) 600ms backwards; }
+
+/* One of the cards from the game, with an eye on the answers beside it. */
+.bs-example { --w: 32vh; --look: 1; }
+.bs-example .bs-card { background: #f2c744; }
+
+@keyframes bs-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes bs-turn {
+  from { transform: perspective(120vh) rotateY(-90deg); }
+  to { transform: perspective(120vh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-tv-answer, .bs-tv .bs-tv-more, .caught .bs-card, .honest .bs-card, .away .bs-mark, .bs-tv-score b:not(:empty) { animation: none; }
+  .bs-card, .bs-eyes span, .bs-eyes i { transition: none; }
+}

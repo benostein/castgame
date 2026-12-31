@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Loose Threads: a thread through three buttons, with its end hanging loose. -->
-<rect width="120" height="120" fill="#A6D00C"/>
+<rect width="120" height="120" fill="#C895FF"/>
 <g transform="rotate(-8 60 60)">
-<g fill="#587004"><circle cx="35" cy="41" r="22"/><circle cx="85" cy="49" r="22"/><circle cx="52" cy="88" r="22"/></g>
+<g fill="#75529C"><circle cx="35" cy="41" r="22"/><circle cx="85" cy="49" r="22"/><circle cx="52" cy="88" r="22"/></g>
 <g fill="#F1EDE4"><circle cx="35" cy="37" r="22"/><circle cx="52" cy="84" r="22"/></g>
 <circle cx="85" cy="45" r="22" fill="#F2C744"/>
 <path d="M35 37L85 45L52 84C30 84 32 104 14 100" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>

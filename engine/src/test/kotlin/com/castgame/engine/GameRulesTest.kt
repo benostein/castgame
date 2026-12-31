@@ -52,6 +52,7 @@ class GameRulesTest {
         "headstart" to Bot { me, public, private -> headStart(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
         "quiz" to Bot { me, public, private -> quiz(me, public, private) },
+        "bitsus" to Bot { me, public, private -> bitSus(me, public, private) },
     )
 
     @Test
@@ -474,6 +475,31 @@ class GameRulesTest {
                     by.jsonPrimitive.content == me -> null
                     else -> move("vote") { put("at", at); put("by", by); put("yes", true) }
                 }
+            }
+            else -> null
+        }
+    }
+
+    /**
+     * The first guesser wants another question, and then it goes by the turn: picks once and stops, or picks until it's
+     * over, going round from either end.
+     */
+    private fun bitSus(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val n = public["n"] ?: return null
+        val guessing = public.text("guesser") == me
+        fun ids(key: String) = public.getValue(key).jsonArray.map { it.jsonPrimitive.content }
+        val turn = public.getValue("turn").jsonPrimitive.int
+        assertEquals("who has the answer", !guessing && me in ids("speakers") && public.text("phase") != "result", "real" in private)
+        return when (public.text("phase")) {
+            "think" -> when {
+                guessing -> if (n == JsonPrimitive(1)) move("swap") { put("n", n) } else null
+                n == JsonPrimitive(1) || me in ids("ready") -> null
+                else -> move("ready") { put("n", n) }
+            }
+            "ask" -> when {
+                !guessing -> null
+                turn % 3 == 0 && ids("caught").isNotEmpty() -> move("stop") { put("n", n) }
+                else -> move("pick") { put("n", n); put("player", (ids("speakers") - ids("caught").toSet()).let { if (turn % 3 == 1) it.first() else it.last() }) }
             }
             else -> null
         }

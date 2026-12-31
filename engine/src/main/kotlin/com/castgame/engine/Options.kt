@@ -28,10 +28,13 @@ open class GameOption<T : Any>(
     /** The choices there are with this many people. */
     internal open fun choicesFor(players: Int): List<Pair<JsonPrimitive, String>> = choices
 
+    /** What it is with this many people until the host says otherwise. */
+    internal open fun usual(players: Int): JsonPrimitive = defaultJson
+
     /** What it comes to with this many people. If what's been chosen takes more of them it's the default, or whatever's left if that does too. */
     internal fun settled(options: JsonObject, players: Int): JsonPrimitive {
         val open = choicesFor(players).map { it.first }
-        return listOf(json(of(options)), defaultJson).firstOrNull { it in open } ?: open.first()
+        return listOf(json(of(options)), usual(players)).firstOrNull { it in open } ?: open.first()
     }
 
     /** What it's set to in [options], or the default if that's missing or isn't a choice. */

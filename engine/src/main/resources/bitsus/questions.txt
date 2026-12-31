@@ -1,0 +1,267 @@
+# The questions for Bit Sus, written for it. None come from another game. Each line is the question, the real
+# answer, something more to say about it, and the Wikipedia article it was checked against.
+#
+# A good one has an answer that's true, short, a bit daft and not well known, and it's easy to make up another.
+# If it's only a story, say so. Fine for all the family. A question is 100 characters at most, an answer 40 and
+# what goes after it 120: that's what fits on the TV.
+
+# Things and where they came from
+What did people rub out pencil marks with before there were rubbers? | Bread | The first man to sell rubbers said he'd picked up a bit of rubber by mistake, reaching for his breadcrumbs. | Eraser
+What was bubble wrap first meant to be? | Wallpaper | As wallpaper, it flopped. | Bubble wrap
+What was Play-Doh first sold for? | Cleaning wallpaper | It took the coal soot off. Then a nursery teacher heard you could make things with it. | Play-Doh
+What was the first thing sold by scanning its barcode, in 1974? | A pack of chewing gum | It was at a supermarket in Ohio, at a minute past eight in the morning. | Universal Product Code
+What was the world's first webcam pointed at? | A coffee pot | It was at Cambridge University, so that nobody had a wasted walk to an empty one. | Trojan Room coffee pot
+What did Nintendo make when it started, in 1889? | Playing cards | They were made by hand. | Nintendo
+What did Samsung sell when it started, in 1938? | Dried fish | It did noodles as well. | Samsung
+What did Lamborghini make before sports cars? | Tractors | It still puts its name on them. | Ferruccio Lamborghini
+What did William Wrigley sell when he first gave away chewing gum for free? | Baking powder | Before that he sold soap, and gave away baking powder. People always liked the free thing more. | William Wrigley Jr.
+What was the man who worked out how to pack Pringles buried in? | A Pringles tube | It was only some of his ashes. He'd asked for it. | Fredric Baur
+What were the ashes of the man behind the modern Frisbee made into? | Frisbees | He'd asked for it, and they were sold to raise money for a museum. | Ed Headrick
+What was the treadmill first used for? | Punishing prisoners | They had to climb it for hours, like a staircase that never ends. | Penal treadmill
+Who first wore high heels? | Soldiers on horseback | It was in Persia, and the heel kept their feet in the stirrups. | High-heeled shoe
+What were the first ice skates made of? | Bones | They came from the legs of horses, oxen and deer, and you pushed yourself along with a pole. | Ice skate
+What was the first computer mouse made of? | Wood | It had two metal wheels underneath. | Douglas Engelbart
+What did the first vending machine sell? | Holy water | It was in Roman Egypt. The weight of your coin opened a tap. | Vending machine
+What was superglue's inventor trying to make during the war? | Gun sights | He'd been looking for a clear plastic. This stuff stuck to everything. | Cyanoacrylate
+What were Kleenex first sold for? | Taking off make-up | It was a few years before they were sold for noses. | Kleenex
+What was the job of the man who helped to invent candyfloss? | A dentist | So was the man who invented another machine for it, 24 years later. | Cotton candy
+Who came up with the ice lolly? | An 11-year-old boy | He left his drink outside on a cold night, with the stirring stick in it. | Ice pop
+How did the shopping trolley's inventor get people to use it? | He paid models to push them about | They went round and round his shop, looking as if they were doing the shopping. | Sylvan Goldman
+What did some London families hang out of the window in the 1930s, for the baby? | A cage | It was for fresh air, if you didn't have a garden. | Baby cage
+What was Lloyd's of London, the insurance market, when it started? | A coffee shop | It belonged to a man called Edward Lloyd. | Lloyd's of London
+What did the family behind Shell sell before oil? | Seashells | People in London collected them. | Shell plc
+What was Peugeot making before cars, and still does? | Pepper grinders | It made saws and corsets, too. | Peugeot
+What was the man who started Avon selling before he tried perfume? | Books | He sold them door to door. | Avon Products
+What was the first thing sold on eBay? | A broken laser pointer | The seller checked that the buyer knew. He said he collected them. | EBay
+What was Google called before it was Google? | BackRub | It was because of the links back to a page, which is how it worked out what was good. | History of Google
+What was Amazon first called? | Cadabra | It only lasted a few months. | Amazon (company)
+What was volleyball first called? | Mintonette | It was because it was a bit like badminton. | Volleyball
+What were Jelly Babies sold as in 1918? | Peace Babies | It was for the end of the First World War. Before that they'd been Unclaimed Babies. | Jelly Babies
+What was the Snickers bar named after? | A horse | It was the Mars family's favourite. | Snickers
+What was the Mercedes car named after? | A car salesman's daughter | He liked the name so much that he added it to his own. | Mercedes Jellinek
+What does the 40 in WD-40 stand for? | It was the 40th try | WD is for 'water displacement'. | WD-40
+Who is Bluetooth named after? | A Viking king | The logo is his initials in runes. | Bluetooth
+How much was the designer of Nike's swoosh first paid for it? | 35 dollars | She was given shares later on, and a gold ring with a swoosh on it. | Swoosh
+What was the first text message, in 1992? | Merry Christmas | It was sent on the 3rd of December. | SMS
+What did Alexander Graham Bell say when he answered the phone? | Ahoy | Saying hello was Thomas Edison's idea. | Hello
+What does Lego make more of in a year than anyone else in the world? | Tyres | It made over 318 million in 2011. | Tire
+What does Volkswagen make that has its own part number, but isn't for a car? | Sausages | Many years, it makes more of them than cars. There's a ketchup, too. | Volkswagen currywurst
+What were they arguing about when somebody thought of the Guinness Book of Records? | The fastest bird to shoot | They were both wrong. | Guinness World Records
+What did Britain hide maps in to send to prisoners of war? | Board games | It was Monopoly, with real money in among the toy money. | Monopoly (game)
+
+# Animals
+What shape is a wombat's poo? | A cube | They leave up to 100 of them in a night. | Wombat
+What does a horned lizard squirt at its enemies out of its eyes? | Blood | It can go five feet, and dogs and cats can't stand the taste. | Horned lizard
+What does a hippo's sweat work as? | Sun cream | It turns red, and it kills germs as well. | Hippopotamus
+What do butterflies taste with? | Their feet | It tells them whether they've landed on a good place to lay eggs. | Butterfly
+What does a pistol shrimp shoot at its prey? | Bubbles | It snaps its claw so fast that they can break a small glass jar. | Alpheidae
+What do you call a group of flamingos? | A flamboyance | You can call it a stand, too. | Flamingo
+What do you call a group of porcupines? | A prickle | A baby one is a porcupette. | List of animal names
+What do you call a group of wombats? | A wisdom | They mostly live alone, so it doesn't come up much. | Wombat
+What do farmers put up to keep elephants off their crops? | Beehives | Elephants are scared of bees. | Beehive fence
+What does the 'immortal jellyfish' do instead of dying? | Turns back into a baby | It can go right back to the start and grow up again. | Turritopsis dohrnii
+Which noisy tool can a lyrebird do an impression of? | A chainsaw | They do car alarms, camera shutters and crying babies as well. | Lyrebird
+What does a bombardier beetle squirt out of its bottom? | Boiling chemicals | It mixes them up inside, and they come out with a pop. | Bombardier beetle
+What can the Fitzroy River turtle breathe through? | Its bottom | It can stay under water for three weeks. | Fitzroy River turtle
+What happens to a reindeer's eyes in winter? | They turn blue | They're gold in summer. Blue is better for seeing in the dark. | Reindeer
+What did Nasa give spiders in 1995, to see what it did to their webs? | Caffeine | They made a mess of it. | Effect of psychoactive drugs on animals
+What did a chicken called Mike live without for 18 months? | His head | He was fed with an eye dropper, and went on tour. | Mike the Headless Chicken
+What can't cats taste? | Anything sweet | It's all in their genes, and lions and tigers can't either. | Cat
+What are a zebra's stripes thought to keep away? | Flies | They seem to make it harder to land. | Zebra
+What can a frigatebird do while it's flying? | Sleep | It mostly rests half its brain at a time. | Frigatebird
+How does a turkey vulture keep its legs cool? | It poos on them | Storks do it as well. | Turkey vulture
+What does a boxer crab hold in each claw? | A sea anemone | They sting, so it waves them at anything that comes too close. | Lybia (crab)
+What do people knit for penguins in Australia? | Jumpers | They stop them swallowing the oil after a spill. In 2019 they asked for 1,400 more. | Little penguin
+What did scientists in Britain think when they were first sent a platypus? | It was a joke | One of them got his scissors out to look for stitches. | Platypus
+What does a platypus do under ultraviolet light? | Glows | It goes a sort of blue-green. | Platypus
+Who won the most votes in São Paulo's council election in 1959? | A rhinoceros | She got 100,000 of them. People were fed up with the politicians. | Cacareco
+Who's in the Norwegian King's Guard, and was knighted in 2008? | A penguin | He's called Sir Nils Olav, and he lives at Edinburgh Zoo. | Nils Olav
+Who was Wojtek, who carried ammunition for the Polish army? | A bear | His favourite drink was beer. | Wojtek (bear)
+Who was demoted for bad behaviour at the Queen's birthday parade in 2006? | A goat | He was called William Windsor. He got his rank back three months later. | William Windsor (goat)
+What job did a baboon called Jack do in South Africa in the 1880s? | Working the railway signals | He was paid in money and beer, and they say he never made a mistake. | Jack (baboon)
+What was a German horse called Clever Hans famous for? | Doing sums | He was really watching people's faces to see when to stop tapping his hoof. | Clever Hans
+Who was made the stationmaster at Kishi, in Japan, in 2007? | A cat | She had a hat made to fit her, and was paid in cat food. | Tama (cat)
+Who helped to write a physics paper in 1975, under the name F. D. C. Willard? | A cat | The real author had written 'we' all through it, and didn't want to type it again. | F. D. C. Willard
+What did a dog called Pickles find under a hedge in London in 1966? | The World Cup | It had been stolen. He got a year's supply of dog food. | Pickles (dog)
+Who was put on trial for attacking a child in France in 1386? | A pig | It wasn't the only one. Rats have been taken to court as well, and they had a good lawyer. | Animal trial
+What took over a Japanese island that used to have a poison gas factory? | Rabbits | There are thousands of them now. | Ōkunoshima
+What fell out of the sky in Kentucky in 1876? | Meat | Two people tasted it. The local theory was that vultures had been sick. | Kentucky meat shower
+
+# People
+How did the astronomer Tycho Brahe's pet elk die? | It got drunk and fell downstairs | It had been at the beer during a nobleman's dinner. | Tycho Brahe
+What pet did the poet Byron keep at Cambridge, because dogs weren't allowed? | A bear | He said it should apply to be a fellow. | Lord Byron
+What was President Coolidge sent for Thanksgiving dinner, and kept as a pet? | A raccoon | She was called Rebecca. | Rebecca (raccoon)
+What was Salvador Dalí's Rolls-Royce full of when he turned up to give a talk in 1955? | Cauliflowers | He gave the talk as well. | Salvador Dalí
+What did Salvador Dalí design in 1969, that you'll still find in sweet shops? | The Chupa Chups logo | They're lollies, and the name comes from the Spanish for sucking. | Chupa Chups
+What did the poet Gérard de Nerval take for walks in Paris on a silk ribbon? | A lobster | It was called Thibault. | Gérard de Nerval
+What did the dancer Josephine Baker have on stage with her, that scared the orchestra? | A cheetah | She was called Chiquita, and wore a diamond collar. | Josephine Baker
+Which sport was Abraham Lincoln known for as a young man? | Wrestling | He made his name by beating the leader of a local gang. | Abraham Lincoln
+What did the Emperor Caligula tell his army to pick up on the beach? | Seashells | He called them the spoils of the sea. It may only be a mistake by whoever translated it. | Caligula
+What's said to have fallen out of the sky and killed the Greek playwright Aeschylus? | A tortoise | An eagle dropped it, thinking his head was a rock. | Aeschylus
+What's the philosopher Chrysippus said to have died laughing at? | A donkey eating his figs | He'd just told somebody to give it some wine to wash them down. | Chrysippus
+What was Francis Bacon stuffing with snow when he caught the cold that's said to have killed him? | A chicken | He wanted to see if it would keep. | Francis Bacon
+What killed King Alexander of Greece in 1920? | A monkey bite | It had got into a fight with his dog. | Alexander of Greece
+How did the composer Lully do himself in, in 1687? | He hit his foot keeping time | He was banging a long stick on the floor for the orchestra. | Jean-Baptiste Lully
+What did Hans Staininger trip over and break his neck, in 1567? | His own beard | It was four and a half feet long. He usually kept it rolled up in a pouch. | Hans Staininger
+Australia's prime minister Harold Holt went into the sea and vanished. What's named after him? | A swimming pool | They were already building it. | Harold Holt
+What did King Charles VI of France think he was made of? | Glass | They say he had iron rods put in his clothes, so that he wouldn't break. | Charles VI of France
+What's Emperor Ferdinand of Austria remembered for demanding? | Dumplings | 'I'm the Emperor, and I want dumplings!' It was the wrong time of year for the apricots. | Ferdinand I of Austria
+What do people leave on the grave of Frederick the Great of Prussia? | Potatoes | He got people to grow them. | Frederick the Great
+What did Peter the Great of Russia put a tax on? | Beards | You had to carry a token to show you'd paid. | Beard tax
+What did King Henry III keep at the Tower of London, as a present from Norway? | A polar bear | It cost him fourpence a day to feed. | Tower of London
+What did the Groom of the Stool do for Henry VIII? | Helped him on the toilet | It was a powerful job, as the king told him everything. | Groom of the Stool
+What did the philosopher Jeremy Bentham want done with his body? | He wanted it put on show | You can still go and see it, at a university in London. | Jeremy Bentham
+Which bit of Galileo is on show in a museum in Florence? | His middle finger | It's from his right hand. | Museo Galileo
+What of Thomas Edison's is kept in a test tube in a museum? | His last breath | It was sent to Henry Ford. | Thomas Edison
+What did the doctor take home after Albert Einstein died? | His brain | It was in jars in a cider box for over 20 years. | Albert Einstein's brain
+Which animal were George Washington's false teeth partly made of? | A hippo | They weren't made of wood, whatever people say. | George Washington's teeth
+Why was President Andrew Jackson's parrot taken out of his funeral, in the story? | It wouldn't stop swearing | It was called Poll. | United States presidential pets
+What was being sent to Winston Churchill in the war, and died on the way? | A platypus | One idea is that it was the shock of the depth charges. | Platypus
+Who did Charles Millar leave his money to when he died in Toronto in 1926? | Whoever had the most babies | Four women shared it, with nine each. | Great Stork Derby
+Why are Marie Curie's notebooks kept in boxes lined with lead? | They're still radioactive | So are her cookery books. | Marie Curie
+What did Andre Geim make float in the air with magnets? | A frog | He got a joke prize for it, and later a real Nobel Prize for something else. | Andre Geim
+What did Dr Barry Marshall drink in 1984, to prove what gives you ulcers? | Bacteria | He thought it would take years to make him ill. It took days. | Barry Marshall
+What was used to measure a bridge in Boston in 1958? | One of the students | It's 364.4 Smoots long, and Oliver Smoot was five foot seven. | Smoot
+What was Agatha Christie one of the first British people to do standing up? | Surf | It was at Waikiki, in Hawaii. | Agatha Christie
+What did the writer Roald Dahl help to invent? | A valve for the brain | It was after his baby son had been hit by a taxi. | Roald Dahl
+What did Hedy Lamarr, the film star, invent a way to steer? | Torpedoes | She did it with a composer. | Hedy Lamarr
+What was Harry Houdini the first to do in Australia? | Fly a plane | He took his own over with him by ship. | Harry Houdini
+What did Charles Darwin eat, before he saw that it was the bird he'd come to study? | A rhea | He got through puma, iguana and giant tortoise as well. | Charles Darwin
+What did an American buy thousands of in 1999, to get free flights for years? | Puddings | He got the Salvation Army to peel off the labels, and let them have the puddings. | David Phillips (entrepreneur)
+What did a con man called Victor Lustig sell to a scrap dealer? | The Eiffel Tower | He got away with it, as the man was too embarrassed to say. | Victor Lustig
+Who did Annie Taylor send over Niagara Falls in a barrel before she tried it herself? | A cat | It had a cut on the head, and so did she. It was her 63rd birthday. | Annie Edson Taylor
+Who did Ian Fleming get the name James Bond from? | A birdwatcher | He'd written a book called Birds of the West Indies. | James Bond (ornithologist)
+
+# History
+What did ancient Egyptians shave off when their cat died? | Their eyebrows | The whole family did it. | Cat
+What did Mary Smith shoot at people's windows to wake them up for work? | Dried peas | It was in the East End of London, and cost a few pence a week. | Knocker-up
+What did doctors once blow up people's bottoms to bring them round after drowning? | Tobacco smoke | The kits were kept along the Thames, as lifebelts are now. | Tobacco smoke enema
+What did Australian soldiers with machine guns go to war with in 1932? | Emus | The soldiers gave up. | Emu War
+What couldn't hundreds of people in Strasbourg stop doing in 1518? | Dancing | It went on for weeks, and nobody's sure why. | Dancing plague of 1518
+What flooded part of Boston in 1919? | Treacle | It came down the street at 35 miles an hour, after a tank burst. | Great Molasses Flood
+What flooded a street in London in 1814? | Beer | A vat burst at a brewery. There's a theatre there now. | London Beer Flood
+Liechtenstein sent 80 men to war in 1866. What did they come home with, in the story? | An extra man | Nobody's sure who he was. The army was closed down two years later. | History of Liechtenstein
+What did the men of Modena bring home from beating Bologna in 1325? | A bucket | They hung on to it in the cathedral tower. | War of the Bucket
+What was the only casualty of the war Britain and America nearly had in 1859? | A pig | They say it had been at somebody's potatoes. | Pig War (1859)
+What did the CIA hide a microphone in, to spy on Russians in the 1960s? | A cat | A man who worked there said it cost 20 million dollars, and got run over straight away. | Acoustic Kitty
+What was America going to drop on Japanese cities, with little fire bombs tied to them? | Bats | In a test, they burnt down an American airfield. | Bat bomb
+What did a psychologist train to steer bombs in the Second World War? | Pigeons | They pecked at a picture of the target. | Project Pigeon
+What did the American army use to fool the Germans in 1944? | Blow-up tanks | They had lorries playing tank noises, and a lot of the soldiers were artists. | Ghost Army
+What did Britain plan to build an aircraft carrier out of in the Second World War? | Ice | It had wood pulp in it, to make it stronger. | Project Habakkuk
+What did British spies fill with explosives in the war, to blow up German boilers? | Dead rats | The Germans found the first lot, so none ever went off. | Explosive rat
+How did a Dutch warship hide from the Japanese in 1942? | It dressed up as an island | The crew covered it in trees. | HNLMS Abraham Crijnssen (1936)
+What did people in Hartlepool hang, in the story, thinking it was a French spy? | A monkey | People from there are still called monkey hangers. | Monkey hanger
+What was taken from dead soldiers after Waterloo, and sold in Britain? | Their teeth | They were made into false ones. | Battle of Waterloo
+What did artists' paint makers grind up to make a brown paint? | Egyptian mummies | One painter was so upset to find out that he buried his tube in the garden. | Mummy brown
+What did women in ancient Egypt wee on to see if they were pregnant? | Wheat and barley | If it grew, they were. | Pregnancy test
+What did hospitals use for pregnancy tests from the 1930s? | Frogs | If you were, it laid eggs within 12 hours. | African clawed frog
+What did rich Georgians keep in the garden for guests to look at? | A hermit | If they couldn't get one, they left out his glasses and a book, as if he'd just gone. | Garden hermit
+What did Victorians send on Valentine's Day to people they didn't like? | Rude cards | For a time, whoever got one had to pay the postage. | Vinegar valentines
+What did a gong farmer do in Tudor times? | Emptied the toilets | They were only allowed to do it at night. | Gong farmer
+What did Britain put a tax on in 1795, to help pay for a war? | Hair powder | It cost a guinea a year to wear it. | Duty on Hair Powder Act 1795
+What did Pepsi get from the Soviet Union in 1989, in return for its drinks? | Submarines | There were 17, and three other warships. It sold them on. | PepsiCo
+What did North Korea order from Sweden in the 1970s and never pay for? | A thousand Volvos | The bill's still there. | Volvo 144
+Who went up in the first hot air balloon to carry anybody, in 1783? | A sheep, a duck and a cockerel | Somebody had suggested sending criminals. | Montgolfier brothers
+What was the first person ever photographed doing? | Having his shoes shined | Everybody else on the street moved too much to show up. | Boulevard du Temple
+
+# Round the world
+Which language can you pick on a cash machine in the Vatican? | Latin | It's no trouble to the locals. | Contemporary Latin
+What is it against the law to have just one of in Switzerland? | A guinea pig | They get lonely. | Guinea pig
+What does Switzerland have enough of for everybody in the country, and some to spare? | Places in a nuclear shelter | One of them was a motorway tunnel. | Fallout shelter
+What was banned in Iceland until 1989? | Beer | People celebrate the day it came back, every first of March. | Beer Day (Iceland)
+What did everyone in Sweden change at five in the morning on 3 September 1967? | Which side of the road they drove on | Nearly all their cars had the steering wheel on the wrong side for it before. | Dagen H
+What does the size of a speeding fine depend on in Finland? | How much you earn | One businesswoman got one for over 70,000 euros. | Day-fine
+What do people carry in a world championship in Finland? | Their wives | It goes back to when men stole them from the next village. | Sonkajärvi
+What does Finland hold a world championship in throwing? | Mobile phones | You can go for distance, or for style. | Mobile phone throwing
+What do people in Finland compete at riding over jumps? | Hobby horses | There's dressage, too. | Hobby horsing
+What do runners race against each year in Llanwrtyd Wells, in Wales? | Horses | It's over 20 miles. The first time a runner won was in 2004. | Man versus Horse Marathon
+What do people swim through at a world championship in Llanwrtyd Wells, in Wales? | A bog | You wear a snorkel, and proper strokes aren't allowed. | Bog snorkelling
+What do people pull at a world championship in Cumbria? | Faces | You put your head through a horse collar to do it. | Gurning
+What do people wrestle with at a world championship in Derbyshire? | Their toes | The thing they do it on is called a toedium. | Toe wrestling
+How far apart are the goals in Ashbourne's Shrove Tuesday football match? | Three miles | It goes on for two days, until ten at night. | Royal Shrovetide Football
+What do people race in along a dry river in Alice Springs, in Australia? | Boats | They pick them up and run. In 1993 it was called off, as there was water in the river. | Henley-on-Todd Regatta
+What was inside the basket people fought over in Argentina's national sport? | A live duck | These days it's a ball. | Pato
+What's the national sport of Afghanistan played with, instead of a ball? | A dead goat | Everybody's on horseback. | Buzkashi
+What do teams throw at each other every year in Ivrea, in Italy? | Oranges | Some throw from the street, and some from carts. | Carnival of Ivrea
+What do men dressed as the devil jump over in a Spanish village every year? | Babies | They're lying on mattresses in the street. It started in 1620. | Baby jumping
+Who has a festival held for them every November in Lopburi, in Thailand? | The monkeys | They live all over the old town, and people feed them. | Lopburi
+What do people in Oaxaca, in Mexico, carve for a competition every December? | Radishes | They wilt in a few hours, so there's a very long queue. | Night of the Radishes
+What usually happens to the giant straw goat they put up in Gävle, in Sweden? | Somebody burns it down | There's a fire station nearby, too. | Gävle goat
+Who hides in the corner of a Catalan nativity scene? | A man having a poo | It's good for the soil. You can get him as a politician or a footballer. | Caganer
+What do children in Catalonia hit with sticks at Christmas so that it poos out presents? | A log | They keep it warm under a blanket and feed it first. | Tió de Nadal
+Who eats people in Iceland who haven't been given new clothes for Christmas? | A giant cat | Socks will do. | Yule cat
+What do people in Ukraine think it's lucky to find on a Christmas tree? | A spider's web | In the story, a poor family's tree was covered in them, and the sun turned them to gold. | Legend of the Christmas Spider
+What do people in Greenland stuff with hundreds of little birds, and leave for three months? | A seal | It's for birthdays and weddings. | Kiviak
+What does the Italian cheese casu marzu have in it? | Live maggots | They can jump, so people hold a hand over their sandwich. | Casu martzu
+Which country was the Caesar salad invented in? | Mexico | It was a busy night, and the kitchen was running out of things. | Caesar salad
+Which country does Hawaiian pizza come from? | Canada | The man who made the first one was born in Greece. | Hawaiian pizza
+What shape have farmers in Japan grown watermelons, so that they fit in the fridge? | Cubes | They don't roll about when you cut them, either. | Square watermelon
+What is there a museum of in Zagreb, in Croatia? | Broken relationships | One thing in it is the axe somebody used on her ex's furniture. | Museum of Broken Relationships
+What are some tourists so let down by that they're ill? | Paris | It's been noticed most in visitors from Japan. | Paris syndrome
+Who gets the blame in Iceland when a digger breaks down on a new road? | Elves | It happened in 1971, in a town near Reykjavik. | Huldufólk
+What was stolen from an emergency store in Quebec in 2012? | Maple syrup | They got away with about a thousand tonnes. | Global Strategic Maple Syrup Reserve
+What does the American government have too much of, and keep in caves? | Cheese | They're in Missouri. | Government cheese
+What will a bank in Italy take if you want to borrow money? | Parmesan | It looks after the cheese until you've paid it back. | Credito Emiliano
+What is the money made of on the island of Yap? | Huge stones | The biggest weighs as much as an elephant. | Rai stones
+What do Egypt and Sudan both say isn't theirs? | A piece of desert | It's bigger than Surrey. | Bir Tawil
+What did Canada and Denmark leave for each other on an island they both said was theirs? | A bottle of drink | It was known as the Whisky War. | Hans Island
+Which town in America is the Scottish village of Dull paired with? | Boring | There's a place called Bland in Australia that's joined in. | Dull, Perth and Kinross
+What's the name of a village in Norway that freezes in winter? | Hell | People have their photo taken with the sign at the station. | Hell, Norway
+Where's the London Bridge that was sold in 1968? | In Arizona | It's by a lake in the desert. | London Bridge (Lake Havasu City)
+What has a town in Pennsylvania been doing since 1962? | Burning | There's a coal fire underneath it, with enough to go on for 250 years. | Centralia mine fire
+What kept washing up on a French beach for 35 years? | Garfield telephones | They'd come off a ship. | Garfield merchandise
+What fell off a ship in 1992, and has been turning up on beaches ever since? | Thousands of bath toys | There were 28,800, ducks and all. Scientists used them to study the currents. | Friendly Floatees
+What has been on in a fire station in California since 1901? | A light bulb | It's got its own webcam. | Centennial Light
+What has a university in Queensland been waiting for since the 1920s? | Tar to drip | It's happened nine times. Once, the man in charge had just gone to get a drink. | Pitch drop experiment
+What did they do to the American side of Niagara Falls in 1969? | Turned it off | They built a dam across the top, to look at the rocks. | Niagara Falls
+What was the spire of the Empire State Building meant for? | Parking airships | It was given up, as it wasn't safe. | Empire State Building
+What did Gustave Eiffel have at the top of his tower? | A flat | Thomas Edison went up to see him, and gave him a record player. | Eiffel Tower
+
+# Britain
+What is it against British law to handle 'in suspicious circumstances'? | Salmon | It's in the Salmon Act 1986, and it's about poachers. | Salmon Act 1986
+What made Big Ben's clock run slow in 1949? | Birds sitting on a hand | They were starlings, and it lost four and a half minutes. | Big Ben
+What do they use to put Big Ben's clock right? | Old pennies | They go on the pendulum. | Big Ben
+Who's held hostage at Buckingham Palace while the King opens Parliament? | An MP | They're looked after very well. | State Opening of Parliament
+Which fish belongs to the King if it's caught in Britain? | A sturgeon | He gets the whales as well. | Royal fish
+What does the City of London hand over every year as rent for a blacksmith's? | Horseshoes and nails | They're over 550 years old. They're counted out, and somebody says 'Good number'. | King's Remembrancer
+What do clowns in Britain have their faces painted on, to keep a record of them? | Eggs | It started in 1946. | Clown egg register
+
+# Films, music and sport
+What did Walt Disney get for Snow White, besides an Oscar? | Seven little Oscars | Shirley Temple handed them over. | Snow White and the Seven Dwarfs (1937 film)
+Who was paid more than a lot of the actors in The Wizard of Oz? | The dog | Toto was really called Terry, and got 125 dollars a week. | Terry (dog)
+What was the handle of Luke Skywalker's lightsaber made from? | A camera flash | It was found in a photography shop in London. | Lightsaber
+What did they think about dressing up as Yoda, before they settled on a puppet? | A monkey | They thought about a child, too. | Yoda
+What did the crew of Jaws call the shark? | Bruce | It was after Steven Spielberg's lawyer. | Jaws (film)
+What was the Beatles' song Yesterday called while they were writing it? | Scrambled Eggs | It went on: 'Oh my baby how I love your legs.' | Yesterday (song)
+Who can hear a note at the end of Sgt. Pepper that most people can't? | Dogs | John Lennon wanted to annoy them. | Sgt. Pepper's Lonely Hearts Club Band
+What does an orchestra in Vienna make all its instruments out of? | Vegetables | They make soup for the audience out of the leftovers. | Vegetable Orchestra
+Who secretly helped to pay for the cartoon of Animal Farm in 1954? | The CIA | They had the story changed as well. | Animal Farm (1954 film)
+What could you win an Olympic medal for until 1948? | Writing | You could for painting and music, too, as long as it was about sport. | Art competitions at the Summer Olympics
+Which playground game was in the Olympics until 1920? | Tug of war | In 1908 the City of London Police won it. | Tug of war at the Summer Olympics
+How did Fred Lorz get to the end of the 1904 Olympic marathon first? | He got a lift in a car | The car broke down, so he ran the last bit. | Fred Lorz
+What did two Japanese pole vaulters do with their silver and bronze medals in 1936? | Cut them in half | They had them stuck together again, so they had half of each. | Shuhei Nishida
+Why was the goalkeeper Sam Bartram left on the pitch by himself in 1937? | It was foggy and nobody told him | He thought his team must be doing well at the other end. | Sam Bartram
+What were golf balls once stuffed with? | Feathers | It took a top hat full of them for each one. | Golf ball
+What were the first table tennis bats? | Books | More books made the net. | Table tennis
+What was the first basketball net? | A peach basket | It still had its bottom in. | Basketball
+
+# Space
+What did John Young smuggle on board the Gemini 3 spacecraft? | A corned beef sandwich | He was told, in no uncertain terms, never to do it again. | Gemini 3
+What toys has Nasa put on a spacecraft going round Jupiter? | Lego figures | There are three. One is Galileo, with his telescope. | Juno (spacecraft)
+Whose ashes were on the first spacecraft to fly past Pluto? | The man who discovered it | He was called Clyde Tombaugh, and he found it in 1930. | New Horizons
+What does it rain on a planet called HD 189733 b? | Glass | The wind blows at over 5,000 miles an hour. | HD 189733 b
+What takes longer than a year on Venus? | A day | It turns the opposite way to us, too. | Venus
+What did the man who found the planet Uranus want to call it? | George | It was after the king. | Uranus
+Why did Russian cosmonauts take a gun into space? | In case of bears | They might have come down in Siberia. | TP-82
+What was on the first spacecraft to go round the Moon and come back? | Tortoises | The Russians didn't want to risk people. | Zond 5
+What were the first animals sent into space? | Fruit flies | They came back alive, in 1947. | Fruit flies in space
+
+# Words
+What's the dot over an i called? | A tittle | It may be where 'to a T' comes from. | Tittle
+What does a gongoozler enjoy watching? | Canals | You don't have to have a boat. | Gongoozler
+What does the word karaoke mean in Japanese? | Empty orchestra | It's half Japanese and half English. | Karaoke
+What did the word muscle mean in Latin? | Little mouse | It's what one looks like, moving about under your skin. | Muscle
+What are the Canary Islands named after? | Dogs | It may have been seals, which were called sea dogs. | Canary Islands
+What's a cappuccino named after? | Monks | It's the same colour as their robes. | Cappuccino
+What does the Japanese word tsundoku mean? | Buying books and not reading them | It's over a hundred years old. | Tsundoku
+What did the word vaccine come from? | A cow | The first one was made from cowpox. | Vaccine
