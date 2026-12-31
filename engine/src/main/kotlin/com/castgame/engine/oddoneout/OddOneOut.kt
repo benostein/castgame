@@ -43,9 +43,6 @@ class OddOneOut(
 
     override val options = listOf(ROUNDS)
 
-    /** Who's been shown how it goes, so that going again gets straight to it. Ids are never used twice. */
-    private val shown = mutableSetOf<PlayerId>()
-
     override fun create(
         players: List<PlayerId>,
         options: JsonObject,
@@ -58,13 +55,12 @@ class OddOneOut(
             order = players,
             rounds = ROUNDS.of(options),
             scores = players.associateWith { 0 },
-            notBefore = now + Clock.LATE_SKIP_MS,
         )
-        return OddOneOutSession(state, boards, seen, shown, rng).apply { if (shown.containsAll(players)) startRound(0, now) }
+        return OddOneOutSession(state, boards, seen, rng).apply { startRound(0, now) }
     }
 
     override fun restore(snapshot: String, rng: Random): GameSession =
-        OddOneOutSession(Json.decodeFromString(OddOneOutState.serializer(), snapshot), boards, seen, shown, rng)
+        OddOneOutSession(Json.decodeFromString(OddOneOutState.serializer(), snapshot), boards, seen, rng)
 
     companion object {
         val ROUNDS = GameOption("rounds", "Rounds", 5, 3 to "3", 5 to "5", 7 to "7")
@@ -83,7 +79,7 @@ class OddOneOut(
 }
 
 @Serializable
-enum class Phase { RULES, LOOK, CLUE, VOTE, UNMASK, GUESS, RESULT, OVER }
+enum class Phase { LOOK, CLUE, VOTE, UNMASK, GUESS, RESULT, OVER }
 
 @Serializable
 data class OddOneOutState(
@@ -93,7 +89,7 @@ data class OddOneOutState(
     val scores: Map<PlayerId, Int>,
     /** Which round it is. */
     val index: Int = 0,
-    val phase: Phase = Phase.RULES,
+    val phase: Phase = Phase.LOOK,
     val topic: String = "",
     val words: List<String> = emptyList(),
     /** The secret's place in [words]. */
@@ -133,7 +129,6 @@ class OddOneOutSession internal constructor(
     state: OddOneOutState,
     private val boards: List<Board>,
     private val seen: Seen,
-    private val shown: MutableSet<PlayerId>,
     private val rng: Random,
 ) : GameSession {
 
@@ -145,13 +140,18 @@ class OddOneOutSession internal constructor(
     override val winners: List<PlayerId>
         get() = if (isOver && hasScores) state.order.withTheMost(state.scores) else emptyList()
 
+    override val stillToGo: List<PlayerId>
+        get() = when (state.phase) {
+            Phase.LOOK -> state.order - state.ready
+            Phase.VOTE -> state.order - state.votes.keys
+            else -> emptyList()
+        }
+
     override val waitingOn: PlayerId?
         get() = when (state.phase) {
-            Phase.LOOK -> (state.order - state.ready).singleOrNull()
             Phase.CLUE -> state.speaker
-            Phase.VOTE -> (state.order - state.votes.keys).singleOrNull()
             Phase.GUESS -> state.bluffer
-            else -> null
+            else -> stillToGo.singleOrNull()
         }
 
     override fun nextDeadline(): Long? = state.clock.deadline
@@ -195,7 +195,7 @@ class OddOneOutSession internal constructor(
     private fun ready(player: PlayerId, action: JsonObject, now: Long): ActionResult {
         if (state.phase != Phase.LOOK || action.int("index") != state.index) return ActionResult.Rejected("Everyone's started")
         state = state.copy(ready = state.ready + player)
-        if (state.ready.size == state.order.size) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 
@@ -213,7 +213,7 @@ class OddOneOutSession internal constructor(
         if (who !in state.scores) return ActionResult.Rejected(GARBLED)
         if (who == player) return ActionResult.Rejected("You can't vote for yourself")
         state = state.copy(votes = state.votes + (player to who))
-        if (state.votes.size == state.order.size) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 
@@ -230,10 +230,6 @@ class OddOneOutSession internal constructor(
 
     private fun moveOn(now: Long) {
         when (state.phase) {
-            Phase.RULES -> {
-                shown += state.order
-                startRound(0, now)
-            }
             Phase.LOOK -> leaveUp(Phase.CLUE, now)
             Phase.CLUE -> {
                 state = state.copy(said = state.said + 1, notBefore = now + Clock.LATE_SKIP_MS)
@@ -304,7 +300,7 @@ class OddOneOutSession internal constructor(
         put("index", s.index)
         put("rounds", s.rounds)
         putClock(s.clock, s.lasts)
-        if (s.phase != Phase.RULES && !isOver) {
+        if (!isOver) {
             put("topic", s.topic)
             putStrings("words", s.words)
         }
@@ -323,6 +319,8 @@ class OddOneOutSession internal constructor(
         if (s.phase == Phase.RESULT) {
             put("secret", s.secret)
             s.guess?.let { put("guess", it) }
+            // Who starts the next round, or null if that was the last.
+            put("next", if (s.index + 1 < s.rounds) s.order[(s.index + 1) % s.order.size] else null)
         }
         putJsonArray("players") {
             for (id in s.order) add(buildJsonObject {

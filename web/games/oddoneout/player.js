@@ -6,10 +6,10 @@ import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, nameFor, nextRoundLabel, playerOf, scoreList,
-  standings, watchingLine, whatsNext,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nameFor, nextUp, playerOf, scoreList,
+  standings, watchingLine, whoNext,
 } from '../../shared/ui.js';
-import { loadStyle, outcome, roundLine, RULES, speakers } from './common.js';
+import { loadStyle, outcome, roundLine, speakers } from './common.js';
 
 /** A tap this soon after a button turns up was meant for whatever was there before. */
 const SETTLE_MS = 400;
@@ -31,7 +31,8 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const priv = () => state.private || {};
-  const everyone = () => pub().players.map(({ id }) => id);
+  /** Everyone else who hasn't looked, or voted. */
+  const left = () => (pub().ready ? pub().players.map(({ id }) => id).filter((id) => id !== state.you && !pub().ready.includes(id)) : []);
   const myGo = () => pub().phase === 'clue' && pub().speaker === state.you;
   const guessing = () => pub().phase === 'guess' && pub().bluffer === state.you;
 
@@ -57,8 +58,8 @@ export function mount(root, api) {
 
   function renderTop() {
     const p = pub();
-    // The result says it all.
-    bar.el.hidden = p.over || p.phase === 'rules';
+    bar.el.hidden = p.over || p.phase === 'result';
+    if (bar.el.hidden) return;
     bar.say(roundLine(p));
     bar.time(state, { timed: guessing() });
   }
@@ -86,11 +87,6 @@ export function mount(root, api) {
   }
 
   const BUILDERS = {
-    rules() {
-      main.append(h('ol.na-rules', RULES.map((rule, i) => h('li', h('span', String(i + 1)), rule))), h('div.na-foot', whatsNext(state, api, 'Start')));
-      return { update() {} };
-    },
-
     /** Your word, and time to think of something to say about it. */
     look() {
       // As many lines whichever it is, or that's what gives them away.
@@ -98,7 +94,7 @@ export function mount(root, api) {
         ? ["It's one of the twelve on the TV.", h('br'), 'Think of a word that fits a few.']
         : ['Think of one word to say about it.', h('br'), 'Too easy, and the bluffer gets it.']);
       const ready = h('button.primary', { onclick: () => api.send({ type: 'ready', index: pub().index }) }, "I'm ready");
-      const note = createWaitingNote(api, `look:${pub().index}`);
+      const note = createWaitingNote();
       const card = createCard(LOOK_MS, (up) => {
         if (up) looked = pub().index;
         what.classList.toggle('up', up);
@@ -111,7 +107,7 @@ export function mount(root, api) {
         card.classList.toggle('na-new', !seen);
         ready.hidden = !seen || done;
         note.el.hidden = !done;
-        note.update(state, done ? everyone().filter((id) => id !== state.you && !pub().ready.includes(id)) : []);
+        note.update(state, done ? left() : []);
       }
       return { update: draw };
     },
@@ -119,20 +115,20 @@ export function mount(root, api) {
     say() {
       const { said } = pub();
       const made = performance.now();
-      main.append(createCard(), h('p.na-big.na-centred', 'Say one word about it, out loud'), h('div.na-foot',
+      main.append(createCard(), h('p.big.na-centred', 'Say one word about it, out loud'), h('div.na-foot',
         h('button.primary', { onclick() { if (performance.now() - made > SETTLE_MS) api.send({ type: 'said', n: said }); } }, "I've said it")));
       return { update() {} };
     },
 
     listen() {
-      const who = h('p.na-big.na-centred', { role: 'status' });
+      const who = h('p.big.na-centred', { role: 'status' });
       main.append(createCard(), who);
       return { update() { who.textContent = `${nameFor(state, pub().speaker)}'s go`; } };
     },
 
     vote() {
       const p = pub();
-      const note = createWaitingNote(api, `vote:${p.index}`);
+      const note = createWaitingNote();
       const at = (id) => p.players.findIndex((player) => player.id === id);
       const buttons = speakers(p).filter((id) => id !== state.you).map((id) => [at(id), h(`button.na-suspect.seat-${playerOf(state, id).colour}`, {
         onclick: () => api.send({ type: 'vote', index: p.index, who: id }),
@@ -145,19 +141,20 @@ export function mount(root, api) {
             el.classList.toggle('on', i === vote);
             el.setAttribute('aria-pressed', String(i === vote));
           }
-          note.update(state, vote == null ? [] : everyone().filter((id) => id !== state.you && !pub().ready.includes(id)));
+          note.update(state, vote == null ? [] : left());
         },
       };
     },
 
     /** Not playing. They can try to work it out, like the bluffer. */
     watch() {
-      main.append(h('p.na-big', watchingLine(state)), scoreList(state, standings(pub())));
-      return { update() {} };
+      const note = createWaitingNote();
+      main.append(h('p.big', watchingLine(state)), scoreList(state, standings(pub())), h('div.na-foot', note.el));
+      return { update() { note.update(state, left()); } };
     },
 
     hush() {
-      main.append(h('p.na-big.na-middle', 'Look at the TV'));
+      main.append(h('p.big.na-middle', 'Look at the TV'));
       return { update() {} };
     },
 
@@ -177,11 +174,13 @@ export function mount(root, api) {
 
     result() {
       const p = pub();
-      const box = h('div.na-result');
-      main.append(box, h('div.na-foot', whatsNext(state, api, nextRoundLabel(state))));
+      const box = h('div.outcome');
+      main.append(box, nextUp(state, api, p.next
+        ? { what: whoNext(state, p.next, ' starts', 'You start'), about: `Round ${p.index + 2} of ${p.rounds}`, label: 'Next round' }
+        : { what: 'That was the last round', label: lastLabel(state) }));
       return {
         update() {
-          fill(box, h('p.na-big', outcome(p, nameFor(state, p.bluffer))), h('div.na-card', h('span', 'The word was'), h('b', p.words[p.secret])), scoreList(state, standings(pub())));
+          fill(box, h('h2', outcome(p, nameFor(state, p.bluffer))), h('div.na-card', h('span', 'The word was'), h('b', p.words[p.secret])), scoreList(state, standings(pub())));
         },
       };
     },

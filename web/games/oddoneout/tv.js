@@ -4,7 +4,7 @@
 import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createClockBar, createScoreRows, playerOf, podium, standings, wordSize } from '../../shared/ui.js';
-import { isCaught, loadStyle, outcome, RULES, roundLine, speakers, TRUTH_AT, unmasked, VERDICT_AT, VOTES_AT } from './common.js';
+import { isCaught, loadStyle, outcome, roundLine, speakers, TRUTH_AT, unmasked, VERDICT_AT, VOTES_AT } from './common.js';
 import tune from './tune.js';
 
 /** A word on the board has to be smaller if the longest part of it that can't be split over two lines is over this. */
@@ -44,7 +44,6 @@ export function mount(root) {
   let round = '';    // the board that's up
 
   loadStyle();
-  const rules = h('ol.na-tv-rules');
   const board = h('div.na-tv-board');
   const verdict = h('div.na-tv-verdict');
   const topic = h('span.topic');
@@ -56,7 +55,7 @@ export function mount(root) {
   const split = h('div.tv-split', h('div.tv-board', board, verdict),
     h('div.tv-side.na-tv-side', h('div.na-tv-aside', topic, count), what, clock.el, people, scores.el));
   const final = h('div.final', { hidden: true });
-  root.append(h('div.na.na-tv', rules, split, final));
+  root.append(h('div.na.na-tv', split, final));
 
   const name = (id) => playerOf(state, id).name;
   const coloured = (id) => h(`b.seat-${playerOf(state, id).colour}`, name(id));
@@ -132,14 +131,9 @@ export function mount(root) {
       const p = state.public;
       if (!p) return;
       clearInterval(ticker);
-      rules.hidden = p.phase !== 'rules';
-      split.hidden = p.over || p.phase === 'rules';
+      split.hidden = p.over;
       final.hidden = !p.over;
       if (p.over) return fill(final, podium(state, standings(p)));
-      if (p.phase === 'rules') {
-        if (!rules.firstChild) fill(rules, RULES.map((rule, i) => h('li', h('span', String(i + 1)), rule)));
-        return;
-      }
       renderBoard();
       board.hidden = p.phase === 'unmask';
       verdict.hidden = p.phase !== 'unmask';

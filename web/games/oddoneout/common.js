@@ -10,13 +10,6 @@ export const VOTES_AT = 500;
 export const VERDICT_AT = 3000;
 export const TRUTH_AT = 5500;
 
-/** How it goes, for anyone who hasn't played. The rest is said when it comes up. */
-export const RULES = [
-  'Your phone tells you the secret word, unless you\'re the bluffer.',
-  'Take turns to say one word about it.',
-  'Work out who\'s bluffing, and vote.',
-];
-
 export const loadStyle = () => addStyle(new URL('./oddoneout.css', import.meta.url));
 
 /** Everyone, in the order they have their go this round. */

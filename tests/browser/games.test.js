@@ -512,11 +512,6 @@ const tests = {
     const { phones, now, names, tv } = room;
     await room.pick('oddoneout', { rounds: 3 });
     await room.start();
-    await phones.Gus.getByText('Take turns to say one word').waitFor();
-    assert.equal(await phones.Gus.getByRole('button', { name: 'Start' }).count(), 0);
-    await room.sleep(2500);   // for all of it to come up
-    await room.shot('oddoneout-rules');
-    await phones.Host.getByRole('button', { name: 'Start' }).click();
     await room.until(() => now().public.phase === 'look', 'the first word');
     const button = (name, label) => phones[name].getByRole('button', { name: label });
     const people = Object.keys(phones);
@@ -2622,9 +2617,6 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     for (const [i, name] of people.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
     await room.pick('oddoneout');
     await room.start();
-    await room.phones.Host.getByRole('button', { name: 'Start' }).waitFor();
-    await room.sleep(1000);
-    await room.skip();
     await room.until(() => now().public.phase === 'look', 'the first word');
     const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a });
     const cut = () => tv.locator('.na-tv-board > div, .na-tv-line, .na-tv-what p, .na-tv-name, .na-tv-aside .topic').evaluateAll((els) => els.filter((el) => el.offsetParent && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 6)).map((el) => el.textContent));

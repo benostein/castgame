@@ -4,6 +4,7 @@ import com.castgame.engine.ActionResult
 import com.castgame.engine.Clock
 import com.castgame.engine.PlayerId
 import kotlin.random.Random
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -26,14 +27,8 @@ class OddOneOutTest {
     private val game = OddOneOut(listOf(board))
     private val five = listOf("ann", "bob", "cy", "di", "eve")
 
-    /** Just before 0, so that the host can go on from how it's played at 0. */
-    private fun create(players: List<String> = five, rounds: Int = 3, seed: Int = 7, of: OddOneOut = game) =
-        of.create(players, JsonObject(mapOf("rounds" to JsonPrimitive(rounds))), Random(seed), -Clock.LATE_SKIP_MS) as OddOneOutSession
-
-    private fun start(players: List<String> = five, rounds: Int = 3, seed: Int = 7, of: OddOneOut = game) = create(players, rounds, seed, of).apply {
-        if (state.phase == Phase.RULES) assertTrue(skip(0))
-        assertEquals(Phase.LOOK, state.phase)
-    }
+    private fun start(players: List<String> = five, rounds: Int = 3, seed: Int = 7, of: OddOneOut = game) =
+        of.create(players, JsonObject(mapOf("rounds" to JsonPrimitive(rounds))), Random(seed), 0) as OddOneOutSession
 
     private fun ActionResult.ok() = assertEquals(ActionResult.Ok, this)
     private fun ActionResult.no() = (this as? ActionResult.Rejected)?.reason ?: error("Expected it to be rejected")
@@ -105,7 +100,10 @@ class OddOneOutTest {
         val s = start()
         assertNull("there's no rush", s.nextDeadline())
         assertEquals("Too late for that one", s.said("ann").no())
+        assertEquals(five, s.stillToGo)
+        assertNull(s.waitingOn)
         for (who in five - "eve") s.ready(who).ok()
+        assertEquals(listOf("eve"), s.stillToGo)
         assertEquals("eve", s.waitingOn)
         assertEquals(five - "eve", s.pub()["ready"]!!.jsonArray.map { it.jsonPrimitive.content })
         s.ready("eve", index = 1).no()
@@ -294,12 +292,16 @@ class OddOneOutTest {
     }
 
     @Test
-    fun onlySomebodyNewIsShownHowItsPlayed() {
-        val fresh = OddOneOut(more)
-        assertEquals(Phase.RULES, create(of = fresh).state.phase)
-        start(of = fresh)
-        assertEquals(Phase.LOOK, create(of = fresh).state.phase)
-        assertEquals(Phase.RULES, create(five.take(4) + "zoe", of = fresh).state.phase)
+    fun aResultSaysWhoStartsTheNextRound() {
+        val s = voting(rounds = 2)
+        s.next(); s.next()
+        assertEquals(Phase.RESULT, s.state.phase)
+        val next = s.pub()["next"]!!.jsonPrimitive.content
+        s.skip(LATER * 2)
+        assertEquals(Phase.LOOK, s.state.phase)
+        assertEquals(next, s.state.speaker)
+        s.goRound(); s.next(); s.next()
+        assertEquals("that was the last", JsonNull, s.pub()["next"])
     }
 
     private companion object {
