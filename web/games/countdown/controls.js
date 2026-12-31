@@ -1,6 +1,7 @@
 // Buttons and messages that the letters and numbers screens share.
 
 import { h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 
 const SAME_TAP_MS = 700;
@@ -18,7 +19,10 @@ export function onTap(el, act) {
   const finish = () => {
     pressing = null;
     // The round can end with a finger still down, taking the button with it.
-    if (el.isConnected) act();
+    if (!el.isConnected) return;
+    // There may be no click to go by.
+    if (el.getAttribute('aria-disabled') !== 'true') feel('tap');
+    act();
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;

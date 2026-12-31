@@ -7,6 +7,7 @@
 // someone is half-way through whenever anyone else keeps theirs.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
   createScreens, createStatusBar, createWarning, finalScores, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, nextRoundLabel, playerOf, say,
@@ -301,7 +302,7 @@ export function mount(root, api) {
           if (away <= MOST_AWAY && away < Math.min(best?.away ?? Infinity, priv().away ?? Infinity)) {
             best = { away, steps, pick };
             send();
-            if (!away) navigator.vibrate?.([30, 40, 30]);
+            if (!away) feel('good');
           }
           render();
         },
@@ -383,7 +384,9 @@ export function mount(root, api) {
     began(name, was) {
       if (name === 'pick' || name === 'choose') api.nudge();
       // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      else if (was && name === pub().round) navigator.vibrate?.(60);
+      else if (was && name === pub().round) feel('start');
+      else if (was && name === 'out') feel('wrong');
+      else if (was && name === 'result' && pub().answers.some((a) => a.id === state.you && a.points)) feel('good');
     },
   });
 

@@ -34,6 +34,7 @@
 /* Turning it yourself. Anywhere on it will do, so a thumb needn't cover it. */
 .dial.placing { touch-action: none; }
 .dial.free { cursor: pointer; }
+.dial:not(.free) > [data-haptic-drag] { display: none; }
 .dial .grip { transition: fill 150ms ease-out; }
 .dial.held .grip { fill: #fff; }
 .dial.placing:focus-visible .face { stroke: var(--accent-soft); stroke-width: 4; }

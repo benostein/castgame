@@ -3,6 +3,7 @@
 // see the TV's card instead.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { createStatusBar, finalScores, lineUp, nameFor, playerOf, standings, watchingLine } from '../../shared/ui.js';
 import { cardsLeft, createCard, createDemo, loadStyle, takenBy } from './card.js';
 
@@ -110,13 +111,13 @@ export function mount(root, api) {
       if (side) bar.say(`${side.score} ${side.score === 1 ? 'card' : 'cards'}`, playerOf(state, side.players[0]).colour);
       else bar.say(cardsLeft(p));
       renderCard();
-      if (priv().out != null && !was.out) navigator.vibrate?.(80);
-      if (p.phase === 'taken' && was.phase === 'find' && p.taken?.id === state.you) navigator.vibrate?.([30, 40, 30]);
+      if (priv().out != null && !was.out) feel('wrong');
+      if (p.phase === 'taken' && was.phase === 'find' && p.taken?.id === state.you) feel('good');
       renderNote();
     } else {
       fill(over, finalScores(state, standings(p)));
     }
-    if (was.phase === 'ready' && p.phase === 'find') navigator.vibrate?.(60);
+    if (was.phase === 'ready' && p.phase === 'find') feel('start');
     was = { phase: p.phase, out: priv().out != null };
 
     renderTime();

@@ -3,6 +3,7 @@
 // words to pick from.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, nameFor, nextRoundLabel, playerOf, scoreList,
@@ -196,7 +197,10 @@ export function mount(root, api) {
     part: () => String(pub().index),
     each: renderTop,
     // Everyone at once, so it says nothing about who's got what.
-    began(name) { if (name === 'look' || name === 'vote') navigator.vibrate?.(60); },
+    began(name, was) {
+      if (was && (name === 'look' || name === 'vote')) feel('start');
+      else if (was && name === 'result' && pub().players.some(({ id, gain }) => id === state.you && gain > 0)) feel('good');
+    },
     tick() { if (guessing()) warn(state, `guess${pub().index}`); },
   });
 

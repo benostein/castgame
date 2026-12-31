@@ -53,6 +53,9 @@ export const isFinding = (p) => !isNaming(p) && p.kind !== 'year' && p.kind !== 
 /** Who answered in the end, and what each made. */
 const answers = (p) => p.picks || p.years || p.orders || p.pins;
 
+/** What this question made somebody: undefined if they had no answer. */
+export const madeBy = (p, id) => answers(p)?.find((entry) => entry.id === id)?.points;
+
 /** Whether there's a picture to uncover. */
 export const hasPicture = (p) => p.kind === 'flag' || p.kind === 'shape';
 

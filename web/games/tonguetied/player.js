@@ -9,6 +9,7 @@
 // Once a turn's over, whoever had the card can put right what was tapped by mistake.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
   ARMED_MS, createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, nameFor, namesFor, playerOf, replay, scoreList, standings, waitingForHost, watchingLine,
@@ -25,6 +26,7 @@ export function mount(root, api) {
   let hasDescribed = false; // the rules are only worth saying until they've done it once
   let hasBuzzed = false;
   let hasFixed = false;
+  let felt = null;          // { turn, n }: how many cards had been and gone
 
   loadStyle();
   const bar = createStatusBar();
@@ -59,7 +61,20 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
+    feelCard();
     screens.update(pub());
+  }
+
+  /** A card's gone because of somebody else's tap, or because you got it. */
+  function feelCard() {
+    const { turn, cards = [] } = pub();   // none once it's over
+    const was = felt;
+    felt = { turn, n: cards.length };
+    if (was?.turn !== turn || cards.length <= was.n) return;
+    const { how, by } = cards[cards.length - 1];
+    if (by === state.you) { if (how === 'got') feel('good'); }
+    else if (describing()) { if (how === 'buzzed' && !together()) feel('wrong'); }
+    else if (listening()) feel('tap');
   }
 
   function tick() {
@@ -345,9 +360,10 @@ export function mount(root, api) {
     mode, tick,
     part: () => pub().turn,
     each: renderTop,
-    began(name) {
+    began(name, was) {
       changed = performance.now();
       if (name === 'start') api.nudge();
+      else if (name !== 'over' && (was === 'describe' || was === 'listen')) feel('end');
     },
   });
 
