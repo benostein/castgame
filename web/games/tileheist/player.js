@@ -2,7 +2,8 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
-import { createStatusBar, finalScores, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
+import { feel, feelDrag } from '../../shared/feel.js';
+import { createStatusBar, createWarning, finalScores, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
 import { createTracer } from './trace.js';
 
@@ -15,9 +16,12 @@ export function mount(root, api) {
   let note = null;     // what your last word did or why it was refused, shown until you start another
   let noteTimer = 0;
   let played = false;  // once they've played a word they know how
+  let traced = 0;      // how many letters long the word being traced was last
+  let notch = null;    // for each letter it gets, once there's a grid
 
   loadStyle(() => fit());
   const bar = createStatusBar();
+  const warn = createWarning();
   const word = h('div.th-word');
   const buttons = h('div.th-buttons', { hidden: true },
     h('button', { onclick: () => tracer.clear() }, 'Clear'),
@@ -42,6 +46,8 @@ export function mount(root, api) {
     change(path, tapping) {
       board.trace(path, mySide());
       if (path.length) note = null;
+      if (path.length && path.length !== traced) notch?.();
+      traced = path.length;
       buttons.hidden = !tapping;
       feed.hidden = tapping;
       buttons.lastChild.disabled = path.length < MIN_WORD;
@@ -68,6 +74,7 @@ export function mount(root, api) {
   /** Takes the place of the traced word, as the usual pop-up would cover the grid on a small phone. */
   function showError(message) {
     if (state?.public?.phase !== 'play') return false;
+    feel('wrong');
     // Already on to the next word: that matters more than what was wrong with the last.
     if (word.querySelector('.th-length')) return true;
     const mine = { error: message };
@@ -104,6 +111,7 @@ export function mount(root, api) {
     if (side >= 0) bar.say(`${tiles} ${tiles === 1 ? 'tile' : 'tiles'}`, sideColour(state, side));
     countdown.textContent = p.paused ? 'Paused' : String(left ?? '');
     bar.time(state);
+    if (p.phase === 'play' && side >= 0) warn(state, p.phase);
   }
 
   function renderScores() {
@@ -132,7 +140,7 @@ export function mount(root, api) {
     if (count >= 0 && p.count > count && newest.id === state.you) {
       played = true;
       note = { word: newest.word, text: newest.taken ? describePlay(newest) : 'Harder to steal now' };
-      navigator.vibrate?.(newest.stolen ? [30, 40, 30] : 30);
+      feel(newest.stolen ? 'good' : 'ok');
       if (!word.querySelector('.th-length')) renderWord();
     }
     count = p.count;
@@ -146,7 +154,7 @@ export function mount(root, api) {
     if (before !== p.phase) {
       if (p.phase === 'play') {
         renderWord();
-        if (before === 'ready') navigator.vibrate?.(60);
+        if (before === 'ready') feel('start');
       }
       buttons.hidden = true;
       feed.hidden = false;
@@ -161,6 +169,7 @@ export function mount(root, api) {
     renderScores();
     if (p.phase === 'ready') renderReady();
     board.update(state);
+    notch ??= feelDrag(board.el);
     fit();
     clearInterval(ticker);
     if (p.deadline) ticker = setInterval(renderTop, 250);

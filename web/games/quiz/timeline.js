@@ -2,6 +2,7 @@
 // year itself. Neither knows anything about the question.
 
 import { h } from '../../shared/client.js';
+import { feelDrag } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import { createPin } from '../../shared/map/map.js';
 
@@ -41,6 +42,7 @@ export function createYearPicker(onPick) {
   const scale = h('div.scale');
   const bar = h('div.line', { role: 'slider', tabindex: '0', 'aria-label': 'Year' }, scale);
   const el = h('div.years', h('div.readout', buttons[0], readout, buttons[1]), bar);
+  const notch = feelDrag(bar);
   let line = { from: 0, to: 1 };
   let year = null;
   let open = false;
@@ -79,7 +81,10 @@ export function createYearPicker(onPick) {
 
   function follow(e) {
     const { left, width } = scale.getBoundingClientRect();
+    const mark = () => (year == null ? null : Math.floor(year / MARK));
+    const was = mark();
     move(line.from + ((e.clientX - left) / width) * (line.to - line.from));
+    if (mark() !== was) notch();
   }
   bar.addEventListener('pointerdown', (e) => {
     if (!open || finger != null) return;

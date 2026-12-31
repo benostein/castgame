@@ -55,7 +55,9 @@ Yellow gets lost on amber, so that's for an icon whose yellow is on top of anoth
 - Piece corners are 6, or 8 on something as long as a rack. Ink lines are 4 to 6 wide ✓ with round ends.
 - Two cream pieces shouldn't overlap, as there's nothing to tell them apart: put the yellow one between them.
 - Depth is one hard shadow: the same shape, 4 lower, however it's turned (`translate(0 4)` before its `rotate`), in the background's shadow colour ✓. The exception is a piece that touches another at a point, like a pen on paper: turn its shadow about 3 degrees around that point instead, so the two meet there and it doesn't look like it's hovering. No gradients, blur, transparency, outlines or shading ✓.
-- Draw letters as paths ✓. It's loaded as an `<img>`, which can't use our font.
+- Draw letters as paths ✓. It's loaded as an image, which can't use our font.
+- Where a line meets a shape, like the pole of a flag, end it inside the shape or its round end pokes out.
+- Show it with `picture` in `ui.js`, not an `<img>`, which has stepped edges on phones and TVs.
 
 ## Before you finish
 

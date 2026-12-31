@@ -46,6 +46,11 @@ button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(0.97
    blue Play still reads as a blue button. */
 button:disabled { color: var(--text-3); cursor: default; }
 button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+/* On an iPhone, what makes a button tick (feel.js). A game that positions its buttons some other way still can. */
+:where(.feels button) { position: relative; }
+.feel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; }
+.feel input { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
+button:disabled > .feel, button[aria-disabled="true"] > .feel { display: none; }
 button.primary { background: var(--accent); color: var(--on-accent); min-height: 56px; }
 button.primary:disabled { background: var(--button, var(--surface-2)); color: var(--text-3); }
 /* Looks disabled, but can still be tapped to hear why. */

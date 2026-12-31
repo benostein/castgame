@@ -3,6 +3,7 @@
 
 import { createVote, createWriting, howYouDid, revealed, standings } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, keepClear, scoreList, watchingLine, whatsNext,
 } from '../../shared/ui.js';
@@ -130,7 +131,10 @@ export function mount(root, api) {
     each: renderTop,
     tick() { if (busy() && !ready()) warn(state, partOf(pub())); },
     // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-    began(name, was) { if (was && busy()) navigator.vibrate?.(60); },
+    began(name, was) {
+      if (was && busy()) feel('start');
+      else if (was && name === 'result' && howYouDid(state, pub().answers).length) feel('good');
+    },
   });
 
   return {

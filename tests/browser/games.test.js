@@ -528,7 +528,7 @@ const tests = {
     // Enter goes on to the next, and one that doesn't begin with the letter says so.
     await type(a, 0, `${letter}ananas`);
     assert.equal(await boxes(a).nth(1).evaluate((el) => el === document.activeElement), true);
-    await type(a, 1, '9 nope');
+    await type(a, 1, 'xylophone');   // X never comes up
     await phones[a].locator('.hs-field.wrong').waitFor();
     assert.equal(await phones[a].locator('.hs-wrong:visible').count(), 1);
     await room.until(() => room.secret(a).sheet[0] === `${letter}ananas`, 'the first answer to get there');
@@ -757,6 +757,8 @@ const tests = {
     await tv.locator('.tv-score').first().waitFor();
     await phones[a].getByText('You found it').waitFor();
     assert.deepEqual(Object.fromEntries(now().public.players.map((p) => [names[p.id], p.score])), { [a]: 200, [b]: 0, [c]: 0 });
+    assert.ok((await room.felt('Host')).includes('30 40 30'), 'whoever got something feels it');
+    assert.ok(!(await room.felt('Gwen')).includes('30 40 30'));
     await room.shot('looselydefined-result', { tv, a: phones[a], b: phones[b] });
     await phones.Host.getByRole('button', { name: 'Next word' }).click();
     await room.until(() => now().public.index === 1, 'the next word');
@@ -1479,9 +1481,11 @@ const tests = {
     const { phones, now, tv } = room;
     await room.send('Host', { t: 'audio', music: false, sounds: true });
     await room.pick('quiz', { about: 'music', count: 5, time: 30 });
+    // The join screen's may have started, and been stopped, before that.
+    const before = await tv.locator('body').evaluate(() => window.heard.length);
     await room.start();
     await tv.getByText("What's this tune?").waitFor();
-    const heard = () => tv.locator('body').evaluate(() => window.heard);
+    const heard = () => tv.locator('body').evaluate((_, from) => window.heard.slice(from), before);
     await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
     const p = now().public;
     assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
@@ -1558,6 +1562,16 @@ const tests = {
     await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
     await room.until(() => guess() === right, 'the year that was locked in');
     await room.act('Gwen', { type: 'lock', n: 0, year: Math.min(right + 3, to) });
+    // Dragging along the line ticks past every ten years. Gus's would too, but only his hand could tell.
+    const line = await phones.Host.locator('.years .scale').boundingBox();
+    const ticks = async () => (await room.felt('Host')).filter((touch) => touch === '8').length;
+    const along = (part) => page.mouse.move(line.x + line.width * part, line.y + line.height * 0.6);
+    await along(0.21);
+    await page.mouse.down();
+    const before = await ticks();
+    for (const part of [0.26, 0.31, 0.36, 0.41]) { await room.sleep(80); await along(part); }
+    await page.mouse.up();
+    assert.equal(await ticks() - before, 4);
     await room.act('Host', { type: 'lock', n: 0, year: from });
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
     await room.sleep(1500);
@@ -1658,6 +1672,7 @@ const tests = {
     await phones.Gwen.getByText('Not that one').waitFor();
     assert.deepEqual(await phones.Gwen.locator('.dt-picture.wrong').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label'))), [first]);
     await room.shot('doubletake-wrong', { tv, host: phones.Host, guest: phones.Gwen });
+    assert.ok((await room.felt('Gwen')).includes('120'), 'she feels it');
     await picture('Gwen', match()).click();
     assert.equal(now().public.phase, 'find', 'the right one is no use after that');
 
@@ -1690,6 +1705,9 @@ const tests = {
     assert.equal(await phones.Gwen.locator('#toast.visible').count(), 0);
     assert.equal(await phones.Gwen.locator('.dt-card.out').count(), 0);
     await endGame(room, 'doubletake', /^(Host and Gus|Gus and Host) tie$/);
+    const WIN = '40 50 40 50 90';
+    assert.equal((await room.felt('Host')).filter((touch) => touch === WIN).length, 1, 'whoever won feels it');
+    assert.ok(!(await room.felt('Gwen')).includes(WIN));
   },
 
   async 'doubletake in teams'(room) {
@@ -1996,6 +2014,7 @@ async function crowdTheDial(room) {
   await room.start();
   await room.until(() => now().public?.phase === 'write', 'the writing');
   await write();
+  await room.until(() => now().public.giver, 'the first clue');
   const giver = room.names[now().public.giver];
   const { secret } = room.secret(giver);
   for (const name of Object.keys(phones)) {
@@ -2199,6 +2218,31 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
   test('hosting from the app', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 0, { tv: 'off', wifi: true, bottom: 24 });
     await hostInTheApp(room);
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Drawn by the graphics chip, slopes come out in steps, with about 20 shades along them instead of hundreds.
+  test('the icons and the logo have smooth edges', { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 1);
+    const smooth = async (page, selector, count) => {
+      await page.locator(selector).first().waitFor();
+      const drawn = await page.locator(selector).evaluateAll((all) => all.map((canvas) => {
+        const { width, height, data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+        const shown = parseFloat(getComputedStyle(canvas).width) * devicePixelRatio;
+        return { shades: new Set(new Uint32Array(data.buffer)).size, sharp: width === height && Math.abs(width - shown) <= 1 };
+      }));
+      assert.equal(drawn.length, count, selector);
+      for (const { shades, sharp } of drawn) assert.ok(sharp && shades > 100, `${selector}: ${shades} shades, ${sharp ? 'the right size' : 'stretched'}`);
+    };
+    const host = room.phones.Host;
+    await smooth(host, '.shelf canvas.game-icon', room.now().room.games.length);
+    await room.shot('icons', { host, tv: room.tv });
+    await smooth(host, '.brand canvas.logo', 1);
+    await smooth(room.tv, '#lobby canvas.logo', 1);
+    await room.pick('quiz');
+    await smooth(host, '.picked canvas.game-icon', 1);
+    await smooth(room.tv, '#lobby-next canvas', 1);
+    await room.shot('icons-setup', { host, tv: room.tv });
     assert.deepEqual(room.errors, []);
   });
 
@@ -2515,6 +2559,8 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
         throw e;
       }
       assert.deepEqual(room.errors, []);
+      // A game that builds or changes its buttons in some new way could lose it.
+      assert.deepEqual(await room.dead(), [], 'every button ticks on an iPhone');
     });
   }
 });
