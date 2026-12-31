@@ -209,6 +209,16 @@ class GameServerTest {
     }
 
     @Test
+    fun aPingIsAnsweredAndChangesNothing() = runBlocking {
+        val server = server()
+        val host = join(server, "Ann", host = true)
+        val before = server.tvState { "Ann" in it }
+        host.socket.send(Frame.Text("""{"t":"ping"}"""))
+        host.socket.next("pong")
+        assertEquals(before, server.tv.value)
+    }
+
+    @Test
     fun aDroppedPlayerShowsAsDisconnectedAndCanComeBack() = runBlocking {
         val server = server()
         val host = join(server, "Ben", host = true)

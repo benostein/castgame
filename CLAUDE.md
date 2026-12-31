@@ -304,7 +304,7 @@ Keep music under the sound effects, except where it's the point, like Crunch Tim
 
 Old Chromecasts and iPhones run old browsers. No container query units, no `:has`, and don't lean on `inset` or `aspect-ratio` on the TV. The Crosstiles board is sized from JS (`--u` in `board.js`).
 
-Safari on an iPhone can leave a WebSocket connecting for good, with no error, while pages still load. Only a reload clears it, so `client.js` gives up on one after five seconds and reloads the page once, if the host's phone still answers. Nothing on a page may count on a socket opening or failing.
+Safari on an iPhone can leave a WebSocket connecting for good, with no error, while pages still load. Only a reload clears it, so `client.js` gives up on one after five seconds and reloads the page once, if the host's phone still answers. Nothing on a page may count on a socket opening or failing. Nor on an open one working: after a moment off the Wi-Fi it can say it's open and go nowhere, so the page pings the host's phone and gets a new one if there's no answer. What was sent on the old one may be lost.
 
 ## Conventions
 

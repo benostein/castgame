@@ -1,6 +1,7 @@
 // Connection to the room server on the host's phone.
 //
-// Out: {t:"join", name, secret, host} first, then room messages ({t:"start"}, {t:"act", a}, ...).
+// Out: {t:"join", name, secret, host} first, then room messages ({t:"start"}, {t:"act", a}, ...),
+//      and {t:"ping"} now and then, which gets {t:"pong"}.
 // In:  {t:"joined", id, secret}, {t:"state", rev, now, you, room, public, private},
 //      {t:"error", message}, {t:"refused", reason},
 //      {t:"stopped", reason}.
@@ -9,6 +10,8 @@
 const RETRY_MS = [300, 700, 1500, 3000];
 const WAITING_RETRY_MS = 5000; // the app has closed, and may be a while
 const CONNECT_MS = 5000;       // to a phone on the same Wi-Fi it's usually instant
+const QUIET_MS = 4000;         // with nothing from the host for this long, it asks if they're still there
+const ANSWER_MS = 5000;        // and this is how long they get to answer
 
 /**
  * Joins the room in this page's URL (?r=<token>, plus &h=<key> on the host's own device) and
@@ -32,6 +35,7 @@ export function connect(handlers) {
   let name = '';
   let retryTimer = 0;
   let connectTimer = 0;
+  let checkTimer = 0;
   // Set when the page reloads itself to get connected, until it is.
   const reloadKey = `${storageKey}:reloaded`;
 
@@ -70,10 +74,33 @@ export function connect(handlers) {
     retryTimer = setTimeout(open, wait);
   }
 
+  /** Lets go of a socket that isn't getting anywhere, and starts another. Its own word that it's closed may never come. */
+  function giveUp(mine) {
+    socket = null;
+    mine.close();
+    lost();
+  }
+
+  /**
+   * A phone that drops off the Wi-Fi for a moment can come back with a socket that says it's open and goes nowhere:
+   * the clock still runs down, and every tap is lost without a word. So the host always has to answer.
+   */
+  function expectAnswer(mine) {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => { if (socket === mine) giveUp(mine); }, ANSWER_MS);
+  }
+
+  function check(mine) {
+    if (socket !== mine) return;
+    mine.send(JSON.stringify({ t: 'ping' }));
+    expectAnswer(mine);
+  }
+
   function open() {
     if (stopped) return;
     clearTimeout(retryTimer);
     clearTimeout(connectTimer);
+    clearTimeout(checkTimer);
     handlers.onStatus?.(attempts === 0 || waiting ? 'connecting' : 'offline');
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const mine = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
@@ -83,18 +110,20 @@ export function connect(handlers) {
     const current = () => socket === mine;
     connectTimer = setTimeout(() => {
       if (!current() || mine.readyState !== WebSocket.CONNECTING) return;
-      socket = null;
-      mine.close();
-      lost();
+      giveUp(mine);
       unstick();
     }, CONNECT_MS);
     mine.onopen = () => {
       if (!current()) return mine.close();
       clearTimeout(connectTimer);
       mine.send(JSON.stringify({ t: 'join', name, secret: saved().secret || null, host: params.get('h') }));
+      expectAnswer(mine);
     };
     mine.onmessage = (event) => {
       if (!current()) return;
+      // Whatever it is, they're there.
+      clearTimeout(checkTimer);
+      checkTimer = setTimeout(() => check(mine), QUIET_MS);
       const msg = JSON.parse(event.data);
       switch (msg.t) {
         case 'joined':
@@ -126,15 +155,20 @@ export function connect(handlers) {
       }
     };
     mine.onclose = () => {
-      if (stopped || !current()) return;
+      if (!current()) return;
+      clearTimeout(checkTimer);
+      if (stopped) return;
       clearTimeout(connectTimer);
       lost();
     };
   }
 
-  // Phones suspend sockets in the background; come straight back when the page is shown again.
+  // Phones suspend sockets in the background; come straight back when the page is shown again. One that says it's
+  // still open may not be.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && socket && socket.readyState !== WebSocket.OPEN && socket.readyState !== WebSocket.CONNECTING && !stopped) {
+    if (document.hidden || !socket || stopped) return;
+    if (socket.readyState === WebSocket.OPEN) return check(socket);
+    if (socket.readyState !== WebSocket.CONNECTING) {
       attempts = 0;
       open();
     }
