@@ -72,7 +72,7 @@ html, body { overflow: hidden; }
 .lobby-side #lobby-last:empty { display: none; }
 /* Tall enough for the icon from the start, so picking a game doesn't move anything. */
 #lobby-next { display: flex; align-items: center; margin-top: 3vh; font-size: var(--tv-text); font-weight: 500; height: 10vh; }
-#lobby-next img { width: 10vh; height: 10vh; margin-right: 2.4vh; border-radius: 2.4vh; }
+#lobby-next canvas { width: 10vh; height: 10vh; margin-right: 2.4vh; border-radius: 2.4vh; }
 
 #lobby-players { margin-top: 5vh; display: flex; flex-wrap: wrap; min-height: 8.6vh; }
 .chip {

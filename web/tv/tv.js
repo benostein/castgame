@@ -20,7 +20,7 @@
 import { fill, h, hostNow } from '../shared/client.js';
 import { fetchRules, rulesPage } from '../shared/example.js';
 import { createMusic, createSounds } from '../shared/speaker.js';
-import { getReady, lastGameLine, winsTag } from '../shared/ui.js';
+import { getReady, lastGameLine, picture, winsTag } from '../shared/ui.js';
 import lobbyTune from './tune.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
@@ -37,6 +37,11 @@ const DEBUG = params.has('debug') || typeof cast === 'undefined';
 const splash = document.getElementById('splash');
 const splashHint = splash.querySelector('.hint');
 const WELCOME = splashHint.textContent;
+// The page starts with the logo as an <img>, so it's there before any of this has loaded.
+for (const img of document.querySelectorAll('img.logo')) {
+  const swap = () => img.replaceWith(picture('canvas.logo', img));
+  if (img.complete && img.naturalWidth) swap(); else img.addEventListener('load', swap, { once: true });
+}
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
 const held = document.getElementById('held');
@@ -361,7 +366,7 @@ function renderRoom() {
     : room.players.length ? `${host ? host.name : 'The host'} is choosing a game` : '';
   // Only redrawn when it changes, so the icon doesn't blink each time someone joins.
   if (lobbyNext.textContent !== next) {
-    lobbyNext.replaceChildren(...(picked ? [h('img', { src: `../games/${picked.id}/icon.svg`, alt: '' })] : []), h('span', next));
+    lobbyNext.replaceChildren(...(picked ? [picture('canvas', `../games/${picked.id}/icon.svg`)] : []), h('span', next));
   }
   // Who's in and who's sitting out only means something once a game is picked.
   renderChips(room.players, room.phase === 'setup');
