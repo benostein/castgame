@@ -17,7 +17,7 @@ import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
 import { createWarning, finalScores, isPlaying, LOW_SECONDS, nameFor, playerOf, points, ranked, reducedMotion, replay, signed, slide, twoTap, watchingLine } from '../../shared/ui.js';
 import { createBoard, describeMove, loadStyle, tilesLeft } from './board.js';
-import { createZoom } from './zoom.js';
+import { createZoom } from '../../shared/zoom.js';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const ZOOM = 2;   // from a tap or the button; pinching goes further

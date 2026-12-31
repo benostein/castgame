@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. There's now one each of drawing, bluffing, describing, cards, dice and spotting, so the biggest gaps are trivia and hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Head Start 29, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
+Games we could add. There's now one each of drawing, bluffing, describing, cards, dice, spotting and quizzes, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
@@ -52,14 +52,13 @@ In the order worth building:
 
 ## Trivia and knowledge
 
+Quiz Night asks about geography, music and history so far, which covers putting things in order (25) and most of guessing a number (24), though only for years. Higher or lower (27) would do better as a kind of question in it than as a game of its own. Categories to add: film and TV, animals, food and drink, science and space, and words, then art, books, sport and odd facts. Each needs something to do that isn't only picking from four, and about 80 questions checked against a source.
+
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
-| 23 | Quiz Night | Multiple choice, faster is worth more | Kahoot | 2-8, teams | M, needs questions |
 | 24 | Closest Wins | Guess a number, then bet on whose guess is best | Wits & Wagers | 3-8 | M |
 | 25 | Before or After | Slot events into a growing timeline | Timeline | 2-8 | S |
-| 26 | Pin It | Tap where a place is on a blank map | GeoGuessr, roughly | 2-8 | M |
 | 27 | Higher or Lower | Which has more people, height or age? | - | 2-8 | S |
-| 28 | Flags | Name the flag as it's slowly uncovered | - | 2-8 | S |
 
 ## Words and describing
 
