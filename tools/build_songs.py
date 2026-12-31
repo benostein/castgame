@@ -15,8 +15,8 @@ least four of each), easy or hard, the channel with the tune, how many beats in 
 A beat's a quarter note, as the file counts them. Start at the part everybody knows. It has to last 3 to 21 seconds.
 
 It only takes the tune, one note at a time: where there's a chord, the top of it. They go in the engine's resources, in
-songs.txt, which isn't in git, as the repo is public and permission to use a song isn't permission to hand it out. The
-quiz does without if it isn't there, so make them again before building the app from a fresh copy.
+songs.txt, which is in git, so make them again and commit it after changing the list. The MIDI files aren't. The quiz
+does without if songs.txt isn't there.
 """
 import sys
 from collections import Counter
@@ -187,7 +187,7 @@ def build(folder):
     problems += [f"{sort}: there are only {count}, and it takes {TO_PICK_FROM}" for sort, count in sorts.items() if count < TO_PICK_FROM]
     if problems:
         sys.exit("Nothing written:\n  " + "\n  ".join(problems))
-    text = "# Made by tools/build_songs.py, which says how. Not for git: see there.\n"
+    text = "# Made by tools/build_songs.py, which says how.\n"
     for level, lines in levels.items():
         if lines:
             text += f"\n[{level}]\n" + "\n".join(lines) + "\n"
