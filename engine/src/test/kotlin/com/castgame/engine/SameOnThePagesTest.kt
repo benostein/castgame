@@ -1,5 +1,6 @@
 package com.castgame.engine
 
+import com.castgame.engine.bitsus.BitSus
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
@@ -134,6 +135,7 @@ class SameOnThePagesTest {
             "tonguetied" to lengths(TongueTied.TIME),
             "headstart" to lengths(HeadStart.TIME),
             "mistitled" to mistitled,
+            "bitsus" to listOf((BitSus.THINK_MS / 1000).toInt()),
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()

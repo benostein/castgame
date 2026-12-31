@@ -21,6 +21,7 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Leaf | `#50AF0B` | `#2D650B` |
 | Amber | `#F2A70C` | `#855901` |
 | Rose | `#FD617F` | `#963A4B` |
+| Mint | `#12D1B1` | `#228370` |
 
 Three things make a colour fit, and `GameIconsTest` checks each ✓:
 
@@ -28,11 +29,7 @@ Three things make a colour fit, and `GameIconsTest` checks each ✓:
 - **It's nobody else's.** At least 0.085 from every other background in OKLab, and 0.12 from the app's blue. Closer than that and two games look the same on a phone. Pick the colour for how it looks, not to keep the numbers even.
 - **Its shadow is the same colour, darker**, by 0.2 to 0.3 of lightness.
 
-These have already passed, so take one of them for the next game and move it up to the table above:
-
-| Spare | Colour | Shadow |
-|---|---|---|
-| Mint | `#12D1B1` | `#228370` |
+There are no spares left. The next game needs a new one, so add it to the table and see what `GameIconsTest` makes of it.
 
 The pieces use these and nothing else ✓:
 
