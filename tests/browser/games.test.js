@@ -693,6 +693,64 @@ const tests = {
     await endGame(room, 'mistitled', `${b} wins`);
   },
 
+  async looselydefined(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('looselydefined');
+    await room.start();
+    const [a, b, c] = Object.keys(phones);
+    const { word } = now().public;
+    const box = (name) => phones[name].getByLabel('Your meaning');
+    const write = async (name, text) => {
+      await box(name).fill(text);
+      await phones[name].getByRole('button', { name: 'Send', exact: true }).click();
+    };
+    await tv.getByText(word, { exact: true }).waitFor();
+
+    // Enter sends it, it can be changed, and nobody else sees it. None of these gives away any word there is.
+    await box(a).fill('A xylophone for a walrus.');
+    await box(a).press('Enter');
+    await phones[a].getByText('A xylophone for a walrus.').waitFor();
+    await phones[a].getByRole('button', { name: 'Change it' }).click();
+    await write(a, 'a xylophone for a very shy walrus');
+    await phones[a].getByText('a xylophone for a very shy walrus').waitFor();
+    await tv.locator('.tv-score.got').waitFor();
+    assert.equal(await tv.getByText('walrus').count(), 0, 'nobody sees it yet');
+    await room.shot('looselydefined-write', { tv, a: phones[a], b: phones[b] });
+    await write(b, 'the queue at a yoghurt museum');
+    await write(c, 'zip that only opens on thursdays');
+
+    // All set out alike, and nobody's offered their own.
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    const texts = now().public.answers.map(({ text }) => text);
+    assert.equal(texts.length, 4);
+    assert.ok(texts.includes('Xylophone for a very shy walrus') && texts.includes('Queue at a yoghurt museum'), texts.join());
+    assert.equal(await phones[a].locator('.bluff-pick').count(), 3);
+    assert.equal(await phones[a].getByRole('button', { name: 'Xylophone for a very shy walrus' }).count(), 0);
+    const made = ['Xylophone for a very shy walrus', 'Queue at a yoghurt museum', 'Zip that only opens on thursdays'];
+    const real = texts.find((text) => !made.includes(text));
+    const pick = (name, text) => phones[name].getByRole('button', { name: text, exact: true }).click();
+    await pick(b, made[0]);
+    await pick(c, made[0]);
+    await room.shot('looselydefined-vote', { tv, a: phones[a], b: phones[b] });
+    await pick(a, real);
+
+    // The TV goes through it first, and then writes the real one in.
+    await phones[a].getByText('Look at the TV').waitFor();
+    await tv.getByText('Made up by').waitFor();
+    await room.shot('looselydefined-fooled', { tv });
+    await tv.getByText('Found by').waitFor();
+    await room.shot('looselydefined-real', { tv });
+    await tv.locator('.ld-tv-meaning.told').waitFor();
+    assert.equal(await tv.locator('.ld-tv-meaning').textContent(), real);
+    await phones[a].getByText('You found it').waitFor();
+    assert.deepEqual(Object.fromEntries(now().public.players.map((p) => [names[p.id], p.score])), { [a]: 200, [b]: 0, [c]: 0 });
+    await room.shot('looselydefined-result', { tv, a: phones[a], b: phones[b] });
+    await phones.Host.getByRole('button', { name: 'Next word' }).click();
+    await room.until(() => now().public.index === 1, 'the next word');
+    assert.notEqual(now().public.word, word);
+    await endGame(room, 'looselydefined', `${a} wins`);
+  },
+
   async tileheist(room) {
     const { phones, now } = room;
     await room.pick('tileheist');
@@ -2348,6 +2406,49 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await room.shot('mistitled-full-real', { tv });
     await tv.locator('.mt-tv-liked').waitFor();
     await room.shot('mistitled-full-told', { tv });
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Nine of the longest there can be, for the longest words there are.
+  test('nine long meanings fit on the TV', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    const { now, tv } = room;
+    const everyone = Object.keys(room.phones);
+    for (const [i, name] of everyone.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    await room.pick('looselydefined');
+    await room.start();
+    const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a: { ...a, n: 0 } });
+    const words = readFileSync(new URL('looselydefined/words.txt', resources)).toString().split('\n')
+      .filter((line) => /^[^#[].*\|/.test(line)).map((line) => line.split('|')[0].trim());
+    assert.ok(words.length > 250);
+    await tv.locator('.ld-tv-word').waitFor();
+    const { wordSize } = await import('../../web/shared/ui.js');
+    const { WORD } = await import('../../web/games/looselydefined/tv.js');
+    const tooWide = await tv.locator('.ld-tv-word').evaluate((el, all) => {
+      const [text, size] = [el.textContent, el.style.fontSize];
+      const wide = all.filter(([word, fits]) => { el.textContent = word; el.style.fontSize = fits; return el.scrollWidth > el.clientWidth; });
+      el.textContent = text;
+      el.style.fontSize = size;
+      return wide.map(([word]) => word);
+    }, words.map((word) => [word, wordSize(word, WORD, 13)]));
+    assert.deepEqual(tooWide, []);
+
+    const long = 'Woman whose job is warming mittens for gamekeepers in damp, dreadful woods';
+    for (const [i, name] of everyone.entries()) await act(name, { type: 'meaning', text: `${i} ${long}`.slice(0, 70) });
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    assert.equal(now().public.answers.length, 9);
+    await room.shot('looselydefined-full-vote', { tv, phone: room.phones[everyone[0]] });
+    const cut = await tv.locator('.ld-tv-list > div').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    assert.deepEqual(cut, []);
+
+    // Everybody falls for the same one.
+    const [first, second] = [room.secret(everyone[0]).mine, room.secret(everyone[1]).mine];
+    for (const name of everyone) await act(name, { type: 'vote', i: name === everyone[0] ? second : first });
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await room.until(async () => await tv.locator('.bluff-names').first().locator('.name').count() === 7, 'the one that fooled seven');
+    await room.shot('looselydefined-full-fooled', { tv });
+    await tv.locator('.ld-tv-meaning.told').waitFor();
+    await room.shot('looselydefined-full-told', { tv });
     assert.deepEqual(room.errors, []);
   });
 

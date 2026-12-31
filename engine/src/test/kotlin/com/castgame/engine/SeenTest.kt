@@ -51,6 +51,7 @@ class SeenTest {
         val deals = mapOf(
             "sketchit" to 3 * 4,
             "mistitled" to 4,
+            "looselydefined" to 1,
             // A clue each, and a spare line to swap it for.
             "harmony" to 4 * 2 * 2,
             "countdown" to 1,

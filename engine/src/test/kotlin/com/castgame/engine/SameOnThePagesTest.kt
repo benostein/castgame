@@ -7,6 +7,7 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.headstart.Answers
 import com.castgame.engine.headstart.Categories
 import com.castgame.engine.headstart.HeadStart
+import com.castgame.engine.looselydefined.LooselyDefined
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
 import com.castgame.engine.mistitled.Mistitled
@@ -170,6 +171,7 @@ class SameOnThePagesTest {
         assertEquals(Ballot.EACH_MS, constant(shared, "EACH_MS"))
         assertEquals(Ballot.SETTLE_MS, constant(shared, "SETTLE_MS"))
         assertEquals(Mistitled.MAX_TITLE_LENGTH.toLong(), constant("games/mistitled/player.js", "MAX_TITLE"))
+        assertEquals(LooselyDefined.MAX_MEANING.toLong(), constant("games/looselydefined/common.js", "MAX_MEANING"))
     }
 
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */
@@ -184,6 +186,7 @@ class SameOnThePagesTest {
             "tonguetied" to lengths(TongueTied.TIME),
             "headstart" to lengths(HeadStart.TIME),
             "mistitled" to mistitled,
+            "looselydefined" to lengths(LooselyDefined.TIME) + (LooselyDefined.VOTE_MS / 1000).toInt(),
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
             val arranged = Regex("""^  \[(\d+), \['""", RegexOption.MULTILINE).findAll(tune).map { it.groupValues[1].toInt() }.toList()
