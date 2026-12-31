@@ -1408,9 +1408,11 @@ const tests = {
     const { phones, now, tv } = room;
     await room.send('Host', { t: 'audio', music: false, sounds: true });
     await room.pick('quiz', { about: 'music', count: 5, time: 30 });
+    // The join screen's may have started, and been stopped, before that.
+    const before = await tv.locator('body').evaluate(() => window.heard.length);
     await room.start();
     await tv.getByText("What's this tune?").waitFor();
-    const heard = () => tv.locator('body').evaluate(() => window.heard);
+    const heard = () => tv.locator('body').evaluate((_, from) => window.heard.slice(from), before);
     await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
     const p = now().public;
     assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
