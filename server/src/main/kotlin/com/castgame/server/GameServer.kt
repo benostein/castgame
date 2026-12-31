@@ -111,6 +111,7 @@ internal fun interface Trace {
  *
  * Wire format (JSON text frames on /ws?r=<room token>):
  *   in   {t:"join", name, secret?, host?}      first message; secret reclaims a seat, host is the host key
+ *        {t:"ping"}                            is anyone there? Gets {t:"pong"}, see client.js
  *        {t:"audio", music?, sounds?}         the host turning either on or off
  *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, {t:"pause", on}, {t:"explain", on}, ...
  *   out  {t:"joined", id, secret}
@@ -118,6 +119,7 @@ internal fun interface Trace {
  *        {t:"stopped", reason}                 the app has closed; keep trying, the room may come back
  *        {t:"state", rev, now, sounds, music, you, room, public, private}
  *        {t:"error", message}                  the last message was rejected
+ *        {t:"pong"}
  */
 class GameServer(
     private val games: List<GameDefinition>,
@@ -363,6 +365,11 @@ class GameServer(
                 val text = (frame as? Frame.Text)?.readText() ?: continue
                 val msg = parse(text) ?: continue
                 val id = playerId
+                // It's only about the connection, so it isn't the room's business, or worth a line in the dev page's log.
+                if (msg.string("t") == "ping") {
+                    pushText(PONG)
+                    continue
+                }
                 trace?.message(inbound = true, who = id, text = text)
                 if (id == null) {
                     if (msg.string("t") != "join") continue
@@ -612,6 +619,7 @@ class GameServer(
 
         /** Tells the TV there's no room any more. */
         const val IDLE = """{"t":"idle"}"""
+        private const val PONG = """{"t":"pong"}"""
         private const val ID_CHARS = "abcdefghijkmnpqrstuvwxyz23456789"
     }
 }

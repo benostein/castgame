@@ -33,8 +33,8 @@ data class Tune(
         fun load(): Map<String, List<Tune>> = Levels.parse(text()).mapValues { (_, lines) -> lines.map(::parse) }
 
         /**
-         * tunes.txt, then any songs we have permission for. Those aren't in git, so a copy of the code might not have
-         * them: tools/build_songs.py says why, and makes them.
+         * tunes.txt, then any songs we have permission for, which tools/build_songs.py makes. It does without those if
+         * they aren't there.
          */
         fun text(): String = listOf("/quiz/tunes.txt", "/quiz/songs.txt")
             .mapNotNull { Tune::class.java.getResourceAsStream(it)?.bufferedReader(Charsets.UTF_8)?.use { file -> file.readText() } }
