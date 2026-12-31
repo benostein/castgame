@@ -34,6 +34,7 @@ window.STORE = {
     threads: { bg: '#C895FF', text: '#17181C', sub: '#17181C', em: '#17181C' },
     doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
     quiz: { bg: '#12D1B1', text: '#17181C', sub: '#17181C', em: '#17181C' },
+    oddoneout: { bg: '#FF7FE0', text: '#17181C', sub: '#17181C', em: '#17181C' },
     bitsus: { bg: '#A4DA1F', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
 
@@ -70,15 +71,15 @@ window.STORE = {
     {
       id: '03-games',
       look: 'night',
-      title: 'Fifteen games\n*to choose from*',
+      title: 'Sixteen games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      // Rows of three, which is fifteen.
+      // Rows of three, with the last one in the middle.
       games: {
         name: 'Maya', pick: '.shelf',
-        css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(3, 1fr) !important; gap: 10px 14px !important; padding: 0 36px !important; }
-          .game-card .title { font-size: 13px !important; margin-top: 4px !important; }`,
+        css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(6, 1fr) !important; gap: 10px 14px !important; padding: 0 48px !important; }
+          .game-card { grid-column: span 2; } .game-card:nth-child(16) { grid-column: 3 / span 2; } .game-card .title { font-size: 13px !important; margin-top: 4px !important; }`,
       },
     },
     {
@@ -227,7 +228,7 @@ window.STORE = {
   tv: {
     crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
     tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
-    headstart: 'headstart', quiz: 'quiz', looselydefined: 'looselydefined', bitsus: 'bitsus', threads: 'threads',
+    headstart: 'headstart', quiz: 'quiz', oddoneout: 'oddoneout', bitsus: 'bitsus', looselydefined: 'looselydefined', threads: 'threads',
   },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.

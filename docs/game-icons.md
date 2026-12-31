@@ -23,6 +23,7 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Mint | `#12D1B1` | `#228370` |
 | Rose | `#FD617F` | `#963A4B` |
 | Aqua | `#52DAFF` | `#3D859A` |
+| Pink | `#FF7FE0` | `#8D427B` |
 | Lime | `#A4DA1F` | `#628122` |
 | Lilac | `#C895FF` | `#75529C` |
 
