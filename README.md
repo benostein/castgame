@@ -24,6 +24,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Head Start** - one letter, five categories and 90 seconds. Think of something for each that begins with the letter, and that nobody else will put, as shared answers score nothing. 2 to 8 players. The TV goes through everyone's answers, and if one looks like a stretch you can challenge it and the room votes.
 - **Nod Along** - there are twelve words on the TV, and everyone's phone says which is the secret one, except for the bluffer's. 3 to 8 players. Take turns to say one word about it, out loud, then argue about who's only nodding along and vote. A bluffer who's caught gets one guess at the word.
 - **Bit Sus** - there's an odd question on the TV, and everyone but the guesser gets the real answer. One of you says it out loud and the rest make something up. The guesser picks out the liars one at a time, and can stop whenever they like, but loses the lot for picking whoever was telling the truth. 4 to 8 players. Over 200 questions, all written for the game.
+- **Loose Threads** - everyone joins up letters to make words on the same square of buttons, in secret. 2 to 8 players, on your own or in two teams. When time runs out, any word that somebody else found too scores nothing. The TV threads everyone's best word, then one that nobody found.
 
 ## In this repo
 

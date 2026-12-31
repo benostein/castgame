@@ -27,13 +27,14 @@ Limit 4,000 characters.
 ```
 Put a game on your TV and play it on your phones. You host from CastGame and cast to your Chromecast or Google TV. Everyone else scans the code on the TV and joins in their browser, so nobody else needs the app.
 
-Fourteen games to choose from
+Fifteen games to choose from
 
 Crosstiles: build words on a shared board, with your tiles on your phone.
 Sketch It: one of you draws and everyone else guesses.
 Crunch Time: find the longest word, hit the target number and unscramble nine letters before the clock runs out.
 Head Start: think of answers that all begin with one letter, and that nobody else will put.
 Tile Heist: find words in a grid, and steal tiles with longer ones.
+Loose Threads: join letters into words that nobody else will find.
 Mistitled: draw something odd, then make up titles that could pass for the real one.
 Harmony: give a clue for a secret spot between two opposites, and see how close everyone gets.
 Nod Along: everyone knows the secret word but one of you. Say one word each, then vote for who's bluffing.
@@ -68,7 +69,7 @@ The host needs Android 9 or later and a Chromecast or Google TV. Everyone else n
 Limit 500 characters per language.
 
 ```
-First release. Fourteen games to play on your TV, with everyone's own phone as their controller.
+First release. Fifteen games to play on your TV, with everyone's own phone as their controller.
 ```
 
 ## App access

@@ -3,11 +3,9 @@
 
 import { fill, h } from '../../shared/client.js';
 import { feel, feelDrag } from '../../shared/feel.js';
+import { createTracer, MIN_WORD } from '../../shared/trace.js';
 import { createReady, createStatusBar, createWarning, finalScores, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
-import { createTracer } from './trace.js';
-
-const MIN_WORD = 3;
 
 export function mount(root, api) {
   let state = null;
