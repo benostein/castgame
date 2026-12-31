@@ -26,6 +26,7 @@ import com.castgame.engine.quiz.Tune
 import com.castgame.engine.rummy.Rummy
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
+import com.castgame.engine.threads.LooseThreads
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tonguetied.BundledCards
 import com.castgame.engine.tonguetied.TongueTied
@@ -60,6 +61,7 @@ object BundledGames {
             Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
             HeadStart(BundledCategories.load(), words, seen.of("headstart")),
             BitSus(BundledQuestions.load(), seen.of("bitsus")),
+            LooseThreads(words, definitions),
         )
     }
 }
