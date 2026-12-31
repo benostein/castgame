@@ -17,9 +17,20 @@
 .ld-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
 .ld-main > .ld-bottom { margin-top: auto; padding: 12px 0 0; }
 .ld-bottom button { min-height: 56px; }
-.ld-result { display: flex; flex-direction: column; gap: 10px; }
+/* It scrolls by itself, so the host's button under it is always there. */
+.ld-main > .ld-result { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.ld-result > * { flex: none; }
 .ld-result .ld-word { margin-bottom: 4px; }
 .ld-result .hint { padding: 0 4px; }
+
+/* With a keyboard up, so the button's over it too. */
+.ld-player.short .ld-main { padding: 0 12px 6px; }
+.short .ld-word { display: flex; align-items: baseline; margin-bottom: 6px; padding: 6px 16px 8px; }
+.short .ld-word h2 { min-width: 0; font-size: 26px; }
+.short .ld-word p { flex: none; margin: 0 0 0 10px; }
+.short .bluff-writing { gap: 6px; }
+.short .bluff-row { min-height: 20px; }
+.short .answer-box textarea { padding-top: 8px; padding-bottom: 8px; }
 
 /* ---------- TV ---------- */
 
@@ -31,18 +42,21 @@
 .ld-tv-meaning { margin-top: 5vh; }
 .ld-tv-meaning > i { display: block; height: 9vh; border-bottom: 0.5vh solid #cfc8b8; }
 .ld-tv-meaning > i:last-child { width: 55%; }
-.ld-tv-meaning.told { font-size: 7vh; font-weight: 500; line-height: 1.25; text-wrap: balance; animation: ld-in 300ms var(--ease-out); }
+.ld-tv-meaning.written { font-size: 7vh; font-weight: 500; line-height: 1.25; text-wrap: balance; animation: ld-in 300ms var(--ease-out); }
 
 .ld-tv-vote { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
 .ld-tv-top { display: flex; align-items: flex-start; justify-content: space-between; height: 17vh; }
 .ld-tv-top .tv-heading { min-width: 0; margin: 0 5vh 0 0; font-size: var(--tv-title); white-space: normal; }
 .ld-tv-top .clock-bar { flex: none; width: 48vh; margin: 0; }
-.ld-tv-list > div { padding: 0 2.4vh; border-radius: 1.4vh; background: var(--surface-2); font-size: 4.2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: ld-in 300ms var(--ease-out) backwards; }
+.ld-tv-list > div { display: flex; align-items: center; padding: 0 2.4vh; border-radius: 1.4vh; background: var(--surface-2); line-height: 1.15; animation: ld-in 300ms var(--ease-out) backwards; }
+.ld-tv-list span { min-width: 0; overflow-wrap: break-word; }
+/* Too many of them for two lines each */
+.ld-tv-list.many span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @keyframes ld-in {
   from { transform: translateY(1.5vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ld-tv-meaning.told, .ld-tv-list > div { animation: none; }
+  .ld-tv-meaning.written, .ld-tv-list > div { animation: none; }
 }

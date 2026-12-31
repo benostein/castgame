@@ -128,6 +128,8 @@ export function mount(root, api) {
       const writing = createWriting({
         label: 'Your title', placeholder: 'Make up a title', most: MAX_TITLE, note,
         saved: () => priv().title,
+        changing: () => priv().changing,
+        change: () => api.send({ type: 'change' }),
         hint: () => (titled ? '' : "Fool people into thinking it's the real one"),
         send(text) {
           if (api.send({ type: 'title', text }) === false) return false;

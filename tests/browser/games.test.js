@@ -708,16 +708,27 @@ const tests = {
 
     // Enter sends it, it can be changed, and nobody else sees it. None of these gives away any word there is.
     await box(a).fill('A xylophone for a walrus.');
+    // Light on dark, not whatever colour the browser has for a box.
+    const [text, back] = await box(a).evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor].map((c) => Number(c.match(/\d+/)[0])));
+    assert.ok(text - back > 150, `${text} on ${back} can't be read`);
     await box(a).press('Enter');
     await phones[a].getByText('A xylophone for a walrus.').waitFor();
+    await room.until(() => now().public.ready.length === 1, 'the first one in');
     await phones[a].getByRole('button', { name: 'Change it' }).click();
+    await room.until(() => now().public.ready.length === 0, 'everyone to know it is being changed');
+    // It says when there's not much room left.
+    await box(a).fill('x'.repeat(60));
+    await phones[a].getByText('Room for 10 more letters').waitFor();
     await write(a, 'a xylophone for a very shy walrus');
     await phones[a].getByText('a xylophone for a very shy walrus').waitFor();
     await tv.locator('.tv-score.got').waitFor();
     assert.equal(await tv.getByText('walrus').count(), 0, 'nobody sees it yet');
     await room.shot('looselydefined-write', { tv, a: phones[a], b: phones[b] });
     await write(b, 'the queue at a yoghurt museum');
-    await write(c, 'zip that only opens on thursdays');
+    // The host goes on without the last of them, and what's in their box still counts.
+    await box(c).fill('zip that only opens on thursdays');
+    await room.sleep(1000);
+    await room.send('Host', { t: 'skip' });
 
     // All set out alike, and nobody's offered their own.
     await room.until(() => now().public.phase === 'vote', 'the vote');
@@ -734,14 +745,16 @@ const tests = {
     await room.shot('looselydefined-vote', { tv, a: phones[a], b: phones[b] });
     await pick(a, real);
 
-    // The TV goes through it first, and then writes the real one in.
+    // The TV goes through it first, and writes the real one in as it says who found it. The scores come after.
     await phones[a].getByText('Look at the TV').waitFor();
     await tv.getByText('Made up by').waitFor();
     await room.shot('looselydefined-fooled', { tv });
     await tv.getByText('Found by').waitFor();
+    assert.equal(await tv.locator('.ld-tv-meaning.written').textContent(), real);
+    assert.equal(await tv.locator('.tv-split').getByText(real).count(), 1, 'said once');
     await room.shot('looselydefined-real', { tv });
-    await tv.locator('.ld-tv-meaning.told').waitFor();
-    assert.equal(await tv.locator('.ld-tv-meaning').textContent(), real);
+    assert.equal(await tv.locator('.tv-score').count(), 0, 'not yet');
+    await tv.locator('.tv-score').first().waitFor();
     await phones[a].getByText('You found it').waitFor();
     assert.deepEqual(Object.fromEntries(now().public.players.map((p) => [names[p.id], p.score])), { [a]: 200, [b]: 0, [c]: 0 });
     await room.shot('looselydefined-result', { tv, a: phones[a], b: phones[b] });
@@ -2371,6 +2384,38 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(room.errors, []);
   });
 
+  // The same for the box in this one, whichever way a phone makes room for its keyboard.
+  test("Loosely Defined's clock, box and button stay over a keyboard", { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 2);
+    const phone = room.phones.Gus;
+    await room.pick('looselydefined');
+    await room.start();
+    await phone.getByLabel('Your meaning').focus();
+    const size = async (height) => {
+      await (await phone.frameElement()).evaluate((el, h) => { el.style.cssText += `width: 320px !important; height: ${h}px !important;`; }, height);
+      await phone.waitForFunction((h) => innerWidth === 320 && innerHeight === h, height);
+      await phone.evaluate(() => new Promise(requestAnimationFrame));
+    };
+    const over = async (most, how) => {
+      const places = await phone.evaluate(() => ['.timer', '.ld-word', 'textarea', '.answer-box button'].map((at) => document.querySelector(at).getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
+      for (const [top, bottom] of places) assert.ok(top >= 0 && bottom <= most, `${how}: ${top} to ${bottom}`);
+    };
+    // Android's makes the page smaller.
+    await size(310);
+    await phone.locator('.ld-player.short').waitFor();
+    await over(310, 'a smaller page');
+    await room.shot('looselydefined-keyboard', { phone });
+    // An iPhone's covers it.
+    await size(568);
+    assert.equal(await phone.locator('.ld-player.short').count(), 0);
+    await phone.evaluate(() => {
+      Object.defineProperty(window.visualViewport, 'height', { value: innerHeight - 258, configurable: true });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await over(310, 'a covered page');
+    assert.deepEqual(room.errors, []);
+  });
+
   // Its busiest screens come later than the one above looks at.
   test('eight long titles fit beside a drawing', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 7);
@@ -2438,7 +2483,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await room.until(() => now().public.phase === 'vote', 'the vote');
     assert.equal(now().public.answers.length, 9);
     await room.shot('looselydefined-full-vote', { tv, phone: room.phones[everyone[0]] });
-    const cut = await tv.locator('.ld-tv-list > div').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    const cut = await tv.locator('.ld-tv-list span').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
     assert.deepEqual(cut, []);
 
     // Everybody falls for the same one.
@@ -2447,8 +2492,16 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
     await room.until(async () => await tv.locator('.bluff-names').first().locator('.name').count() === 7, 'the one that fooled seven');
     await room.shot('looselydefined-full-fooled', { tv });
-    await tv.locator('.ld-tv-meaning.told').waitFor();
-    await room.shot('looselydefined-full-told', { tv });
+    await tv.locator('.tv-score').first().waitFor();
+    // Everyone's scores don't fit on a small phone, and the host can still go on.
+    const phone = room.phones.Host;
+    const next = phone.getByRole('button', { name: 'Next word' });
+    await next.waitFor();
+    await (await phone.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
+    await phone.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+    const { y, height } = await next.evaluate((el) => { const { top, height } = el.getBoundingClientRect(); return { y: top, height }; });
+    assert.ok(y > 0 && y + height <= 568, `the button is at ${y}`);
+    await room.shot('looselydefined-full-told', { tv, phone });
     assert.deepEqual(room.errors, []);
   });
 

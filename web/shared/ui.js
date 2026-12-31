@@ -552,6 +552,36 @@ export function createAnswerBox({ label, placeholder, button, most, rows, attrs,
   return { el, input };
 }
 
+/** Less of the page than this gone from the bottom isn't a keyboard. */
+const KEYBOARD_LEAST = 120;
+/** With less height than this to fit in, a screen with a box to type in needs to be closer together. */
+const SHORT = 420;
+
+/**
+ * Keeps a game's page, `el`, to what a keyboard has left of it. On an iPhone it covers the page rather than shrinking
+ * it, and whatever's along the top would go off it. `field()` is what to keep in view, if anything. While there isn't
+ * much room `el` has the class `short`. Gives back a function to stop.
+ */
+export function keepClear(el, field) {
+  const view = window.visualViewport;
+  function fit() {
+    const open = view && window.innerHeight - view.height > KEYBOARD_LEAST;
+    el.style.maxHeight = open ? `${view.height - el.offsetTop}px` : '';
+    el.classList.toggle('short', (open ? view.height : window.innerHeight) < SHORT);
+    if (!open) return;
+    window.scrollTo(0, 0);
+    const at = field();
+    if (at) at.scrollIntoView({ block: 'nearest' });
+  }
+  view?.addEventListener('resize', fit);
+  fit();
+  return () => {
+    view?.removeEventListener('resize', fit);
+    el.style.maxHeight = '';
+    el.classList.remove('short');
+  };
+}
+
 /** The host's button for moving everyone on, when `skip` in the game's Kotlin takes it without a name. */
 export function moveOnButton(api, label) {
   const made = performance.now();

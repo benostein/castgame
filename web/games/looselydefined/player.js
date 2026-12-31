@@ -4,7 +4,7 @@
 import { createVote, createWriting, howYouDid, revealed, standings } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, scoreList, watchingLine, whatsNext,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, keepClear, scoreList, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { KINDS, loadStyle, MAX_MEANING, partOf, progress, question } from './common.js';
 
@@ -19,7 +19,8 @@ export function mount(root, api) {
   const bar = createStatusBar();
   const warn = createWarning();
   const main = h('div.ld-main');
-  root.append(h('div.ld.ld-player', bar.el, main));
+  const el = h('div.ld.ld-player', bar.el, main);
+  root.append(el);
 
   const pub = () => state.public;
   const priv = () => state.private || {};
@@ -49,13 +50,14 @@ export function mount(root, api) {
   const word = () => h('div.ld-word', h('h2', pub().word), h('p', KINDS[pub().kind]));
 
   const BUILDERS = {
-    /** The box is near the top, so a keyboard doesn't cover it. */
     write() {
       const { index, kind } = pub();
       const writing = createWriting({
         label: 'Your meaning', placeholder: BEGINNINGS[kind], most: MAX_MEANING, rows: 2,
         note: createWaitingNote(api, partOf(pub())),
         saved: () => priv().meaning,
+        changing: () => priv().changing,
+        change: () => api.send({ type: 'change', n: index }),
         hint: () => (written ? '' : 'Make up a meaning that people will believe'),
         send(text) {
           if (api.send({ type: 'meaning', text, n: index }) === false) return false;
@@ -63,7 +65,11 @@ export function mount(root, api) {
         },
       });
       main.append(word(), writing.el);
-      return { update: () => writing.update(state, left()), tick: () => writing.tick(state) };
+      return {
+        update: () => writing.update(state, left()),
+        tick: () => writing.tick(state),
+        destroy: keepClear(el, () => writing.el),
+      };
     },
 
     vote() {

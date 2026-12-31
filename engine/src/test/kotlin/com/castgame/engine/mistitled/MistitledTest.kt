@@ -244,9 +244,29 @@ class MistitledTest {
         assertTrue(s.skip(500))
         assertEquals("just started: that was meant for what came before", Phase.DRAW, s.state.phase)
         for (next in listOf(Phase.TITLE, Phase.VOTE, Phase.REVEAL, Phase.TITLE)) {
-            assertTrue(s.skip((s.state.clock.deadline ?: 0) - 1_000))
+            val now = (s.state.clock.deadline ?: 0) - 1_000
+            assertTrue(s.skip(now))
+            if (next == Phase.VOTE) {
+                assertEquals("titles that are half typed have a moment to arrive", Phase.TITLE, s.state.phase)
+                s.onDeadline(now + Mistitled.GRACE_MS)
+            }
             assertEquals(next, s.state.phase)
         }
+    }
+
+    @Test
+    fun nobodyGoesOnWithoutSomeoneWhosChangingTheirTitle() {
+        val s = start()
+        s.stroke("ann"); s.stroke("bob")
+        s.skip(5_000)
+        val (first, rest) = s.others.first() to s.others.drop(1)
+        s.title(first, "first go").ok()
+        s.handle(first, buildJsonObject { put("type", "change") }, 6_000).ok()
+        rest.forEach { s.title(it, "fake by $it").ok() }
+        assertEquals(first, s.waitingOn)
+        s.title(first, "second go").ok()
+        assertEquals(Phase.VOTE, s.state.phase)
+        assertEquals("Second go", s.state.ballot!!.entries[s.of(first)].text)
     }
 
     @Test

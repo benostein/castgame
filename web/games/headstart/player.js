@@ -6,16 +6,13 @@
 
 import { fill, h } from '../../shared/client.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, msLeft, nameFor, nextRoundLabel, playerOf, scoreList,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, keepClear, msLeft, nameFor, nextRoundLabel, playerOf, scoreList,
   standings, teamName, twoTap, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { challenged, fits, loadStyle, MAX_ANSWER, partOf, roundLine, RULES, voters } from './common.js';
 
 /** What's in a box is sent once nobody's typed in it for this long, in case the phone drops. */
 const IDLE_MS = 1000;
-
-/** Less of the page than this gone from the bottom isn't a keyboard. */
-const KEYBOARD_LEAST = 120;
 
 export function mount(root, api) {
   let state = null;
@@ -67,17 +64,6 @@ export function mount(root, api) {
     bar.time(state, { matters: !ready() });
   }
 
-  /** A keyboard covers the page rather than shrinking it, so keep to the part that's left, with the letter and the clock in it. */
-  function keepClear() {
-    const view = window.visualViewport;
-    const open = view && window.innerHeight - view.height > KEYBOARD_LEAST;
-    el.style.maxHeight = open ? `${view.height - el.offsetTop}px` : '';
-    if (!open) return;
-    window.scrollTo(0, 0);
-    const field = main.contains(document.activeElement) && document.activeElement.closest('.hs-field');
-    if (field) field.scrollIntoView({ block: 'nearest' });
-  }
-
   const BUILDERS = {
     /** The TV has an example as well. */
     rules() {
@@ -119,7 +105,8 @@ export function mount(root, api) {
         },
       });
       main.append(h('div.hs-fields', fields.map((field) => field.el)), h('div.hs-foot', note.el, done));
-      window.visualViewport?.addEventListener('resize', keepClear);
+      // Or the letter and the clock would go off the top.
+      const stopKeeping = keepClear(el, () => main.contains(document.activeElement) && document.activeElement.closest('.hs-field'));
 
       function save(i) {
         // Nothing gets in while it's paused. It goes once that's over.
@@ -154,10 +141,7 @@ export function mount(root, api) {
           const out = !pub().paused && msLeft(state) <= 0;
           fields.forEach((_, i) => { if (out || Date.now() - typed[i] > IDLE_MS) save(i); });
         },
-        destroy() {
-          window.visualViewport?.removeEventListener('resize', keepClear);
-          el.style.maxHeight = '';
-        },
+        destroy: stopKeeping,
       };
     },
 

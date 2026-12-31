@@ -113,6 +113,8 @@ data class LooselyDefinedState(
     val phase: Phase = Phase.WRITE,
     /** What each person has made up. */
     val meanings: Map<PlayerId, String> = emptyMap(),
+    /** Whoever's having another go at theirs, so they're waited for again. */
+    val changing: Set<PlayerId> = emptySet(),
     /** Whoever typed the real meaning when they were making one up. They've found it, so they don't vote. */
     val knew: Set<PlayerId> = emptySet(),
     val ballot: Ballot? = null,
@@ -139,7 +141,7 @@ class LooselyDefinedSession internal constructor(
     /** Everyone this part of the game is waiting for. */
     private val toGo: List<PlayerId>
         get() = when (state.phase) {
-            Phase.WRITE -> state.order - state.meanings.keys - state.knew
+            Phase.WRITE -> state.order - (state.meanings.keys - state.changing) - state.knew
             Phase.VOTE -> state.order - state.knew - state.ballot!!.votes.keys
             Phase.REVEAL, Phase.OVER -> emptyList()
         }
@@ -170,7 +172,10 @@ class LooselyDefinedSession internal constructor(
     /** Goes on without whoever's left, or from the result to the next word. */
     override fun skip(now: Long): Boolean {
         if (isOver) return false
-        if (!state.clock.justStarted(now, phaseMs)) moveOn(now)
+        if (state.clock.justStarted(now, phaseMs)) return true
+        val out = state.clock.runOut(now)
+        // Whatever's half typed still has time to arrive. A second skip doesn't wait for it.
+        if (state.phase == Phase.WRITE && out != state.clock) state = state.copy(clock = out) else moveOn(now)
         return true
     }
 
@@ -188,14 +193,18 @@ class LooselyDefinedSession internal constructor(
         if (isOver) return ActionResult.Rejected("The game is over")
         val type = action.string("type")
         val phase = when (type) {
-            "meaning" -> Phase.WRITE
+            "meaning", "change" -> Phase.WRITE
             "vote" -> Phase.VOTE
             else -> return ActionResult.Rejected(GARBLED)
         }
         // What's in the box goes at zero, and could turn up once the next word has.
         if (state.phase != phase || action.int("n") != state.index) return ActionResult.Rejected("Not now")
         if (player in state.knew) return ActionResult.Rejected("You've already got the real meaning")
-        val result = if (type == "meaning") write(player, action) else vote(player, action)
+        val result = when (type) {
+            "meaning" -> write(player, action)
+            "change" -> change(player)
+            else -> vote(player, action)
+        }
         if (result == ActionResult.Ok && toGo.isEmpty()) moveOn(now)
         return result
     }
@@ -203,10 +212,17 @@ class LooselyDefinedSession internal constructor(
     private fun write(player: PlayerId, action: JsonObject): ActionResult {
         val text = typed(action.string("text"), LooselyDefined.MAX_MEANING) ?: return ActionResult.Rejected("Type a meaning")
         state = if (state.word.givenAwayBy(text)) {
-            state.copy(knew = state.knew + player, meanings = state.meanings - player)
+            state.copy(knew = state.knew + player, meanings = state.meanings - player, changing = state.changing - player)
         } else {
-            state.copy(meanings = state.meanings + (player to text))
+            state.copy(meanings = state.meanings + (player to text), changing = state.changing - player)
         }
+        return ActionResult.Ok
+    }
+
+    /** What they had still counts if they don't get round to sending another. */
+    private fun change(player: PlayerId): ActionResult {
+        if (player !in state.meanings) return ActionResult.Rejected("There's nothing to change")
+        state = state.copy(changing = state.changing + player)
         return ActionResult.Ok
     }
 
@@ -236,6 +252,7 @@ class LooselyDefinedSession internal constructor(
             word = LooselyDefined.nextWord(words, seen, rng),
             phase = Phase.WRITE,
             meanings = emptyMap(),
+            changing = emptySet(),
             knew = emptySet(),
             ballot = null,
             gains = emptyMap(),
@@ -318,6 +335,7 @@ class LooselyDefinedSession internal constructor(
         when (s.phase) {
             Phase.WRITE -> {
                 s.meanings[player]?.let { put("meaning", it) }
+                put("changing", player in s.changing)
                 put("found", player in s.knew)
             }
             Phase.VOTE -> {

@@ -107,7 +107,7 @@ Rules, and what a tap will cost someone, are worth a line. Write them the way yo
 - **Scores:** `standings` reads them from any view with `players` or `sides`, and `standingsWhen` holds back what a reveal hasn't got to yet. `scoreList` shows them on a phone and `createScoreRows` beside a board on the TV. What somebody's just made is their `gain`, always green beside their name.
 - **The end:** `finalScores` on a phone and `podium` on the TV, for people, teams or everyone on one side, with or without a `target` in the view. Every game ends the same way: on a phone the result is at the top, never over the game, and one with a board to look back over (Crosstiles, Tile Heist) keeps it underneath. On the TV those two leave the board up with who won beside it, and the rest fill the screen.
 - **Screens and time:** a phone's screens (`createScreens`), clocks (`createStatusBar` on a phone, `createClockBar` on the TV, `createWarning` for the ten-second buzz), showing things one after another (`phaseAge`), and a reveal the TV goes through by itself while phones and scores wait (`timedReveal`), which stays where it was while it's paused.
-- **Things to tap:** answers to type (`createAnswerBox`), the host's button to move everyone on (`moveOnButton`), what's under a result (`whatsNext`, `nextRoundLabel`), who's still to go and the host's way on without them (`createWaitingNote`), buttons that take two taps (`twoTap`), and `button.tool`, a small one with a picture over a word.
+- **Things to tap:** answers to type (`createAnswerBox`), keeping a page to what a keyboard leaves of it (`keepClear`, which adds the class `short` while there's little room), the host's button to move everyone on (`moveOnButton`), what's under a result (`whatsNext`, `nextRoundLabel`), who's still to go and the host's way on without them (`createWaitingNote`), buttons that take two taps (`twoTap`), and `button.tool`, a small one with a picture over a word.
 - **The rest:** a word that has to fit on one line on the TV (`wordSize`), sliding things to a new order (`slide`), and lines for screen readers (`say`, with the class `unseen`).
 
 Something moves there when a second game needs the same thing. A game that needs something different on purpose keeps its own, like Tile Heist's scores on a phone during play, which leave room for the grid.
@@ -134,6 +134,8 @@ Drawing and bluffing, our own version: no other game's name, prompts, wording or
 
 The prompts are ours, in `engine/src/main/resources/mistitled/prompts.txt`: `prompt | spare | spare`, where a spare is a made-up title for when people haven't written enough. The prompt is the real title, so nothing about how it's set out may give it away: `Ballot.tidy` gives every title the same capitals and no full stop, and prompts can't have anything in them that needs a capital. Somebody who types the real title has found it, and sits out the vote. The ballot, the reveal and its timing are in `bluff/Ballot.kt` and `web/shared/bluff.js`, and know nothing about drawings, so any bluffing game can use them.
 
+Somebody who taps "Change it" is waited for again (`changing`), but what they had still counts if they don't send another. When the host goes on without people who are typing, the clock runs out (`runOut` in `Clock.kt`) rather than the part ending there and then, as phones send what's in the box at zero. Loosely Defined does the same with both.
+
 As in Crunch Time, `scores` include the drawing's points from the start of the reveal, and screens hold them back until the TV has been through the titles (`revealed` in `bluff.js`).
 
 ## Loosely Defined
@@ -141,6 +143,8 @@ As in Crunch Time, `scores` include the drawing's points from the start of the r
 A real word nobody knows, and everyone makes up a meaning. An old parlour game (Fictionary), our own version: none of Balderdash's name, cards, categories, wording or look. `WRITE` -> `VOTE` -> `REVEAL` for each word, sharing the ballot and the reveal with Mistitled. Nobody sits out.
 
 The words are in `engine/src/main/resources/looselydefined/words.txt`, under `[things]`, `[doing]` and `[describing]`: `word | meaning | giveaways | spare | spare`, with how they work at the top. The meanings are true but in our own words, so write new ones from scratch rather than from a dictionary. WordNet's are too dry, and it hasn't got half the good words. A giveaway is what says somebody knows the word, as no two people would put a whole meaning the same way: they've found it, and sit out the vote. `LooselyDefinedTest` checks that a meaning has its own giveaway in it and that its spares don't.
+
+The TV writes the real meaning on the page as its last step, with who found it beside it, and the scores come after.
 
 Meanings start without "a", "the" or "to", and `bare` takes them off what people write, or the real one would stand out. Actions carry which word they're for (`n`), as what's in the box is sent at zero and could turn up after the next word has.
 
@@ -258,7 +262,7 @@ A category's points go on when it's finished with, so unlike Crunch Time and Mis
 
 `Guesses.same` decides whether two people put the same thing. It's stricter than `Guesses.match`, as neither of them is the right answer: Brocoli is Broccoli, but Bread isn't Beard, which it can tell as both are in the word list. An answer that doesn't begin with the letter is left out without a word, as the phone has said so already (`fits` in `common.js` and `Answers.kt`; change both together, with examples in `tests/shared/starts.json`).
 
-A phone's keyboard covers the page instead of shrinking it, so while it's up the page keeps to what's left above it (`keepClear` in `player.js`), or the letter and the clock would go off the top.
+A phone's keyboard covers the page instead of shrinking it, so while it's up the page keeps to what's left above it (`keepClear` in `ui.js`), or the letter and the clock would go off the top.
 
 ## Sounds
 

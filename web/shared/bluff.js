@@ -38,17 +38,22 @@ export const foundBy = (p, answers) => [...answers[p.real].votes, ...p.knew];
 
 // ---------- Phone ----------
 
+/** Says how much more fits once there's this little. */
+const NEARLY_FULL = 15;
+
 /**
  * Making one up: a box to type it in, then what's been sent with a way to change it, and who's still to go.
  *   saved()     what the host's phone has from whoever's reading, if anything
+ *   changing()  whether that phone knows they're having another go
  *   send(text)  false if it couldn't be sent
+ *   change()    says they are, so nobody goes on without the new one
  *   hint()      what to say until there's something in
  *   note        from createWaitingNote
  * and `label`, `placeholder`, `most` and `rows` are for the box. createWriting({...}) -> { el, update(state, left), tick(state) }
  */
-export function createWriting({ saved, send, hint, note, ...box }) {
+export function createWriting({ saved, changing, send, change, hint, note, ...box }) {
   const kept = h('p.bluff-kept');
-  const again = h('button.quiet', { onclick: () => { editing = true; render(); input.focus(); } }, 'Change it');
+  const again = h('button.quiet', { onclick: () => { editing = true; render(); input.focus(); change(); } }, 'Change it');
   const { el: form, input } = createAnswerBox({
     button: 'Send',
     attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' },
@@ -60,17 +65,25 @@ export function createWriting({ saved, send, hint, note, ...box }) {
       if (text.toLowerCase() === saved()?.toLowerCase()) { editing = false; render(); }
     },
   });
-  let editing = false;
+  input.addEventListener('input', render);
+  let told = Boolean(changing());   // what the host's phone last said
+  let editing = told;
   let late = false;
   let had = saved();
   let latest = [null, []];
   if (had) input.value = had;
+  /** The box just stops at the end, so say it's coming. */
+  function room() {
+    const spare = box.most - input.value.length;
+    return spare > NEARLY_FULL ? null : spare ? `Room for ${spare} more letter${spare === 1 ? '' : 's'}` : "That's all that fits";
+  }
   function render() {
     const text = saved();
     if (text !== had) editing = false;
     had = text;
+    if (told !== Boolean(changing())) editing = told = !told;
     const settled = Boolean(text) && !editing;
-    kept.textContent = settled ? text : hint();
+    kept.textContent = settled ? text : room() ?? hint();
     kept.classList.toggle('hint', !settled);
     again.hidden = !settled;
     form.hidden = settled;
@@ -126,8 +139,11 @@ function names(state, ids) {
 /** An answer in big letters. `long` is how many of them it takes to need a smaller size. */
 export const said = (text, long = 24) => h(`div.bluff-said${text.length > long ? '.long' : ''}`, text);
 
-/** One answer being gone through: who made it up and who fell for it, or that it's the real one. */
-export function answerStep(state, answers, i, { realLabel, long }) {
+/**
+ * One answer being gone through: who made it up and who fell for it, or that it's the real one. A game
+ * that puts the real one up somewhere else leaves out `realLabel`, and this only says who found it.
+ */
+export function answerStep(state, answers, i, { realLabel, long } = {}) {
   const p = state.public;
   const { text, by, votes } = answers[i];
   if (i !== p.real) {
@@ -137,7 +153,6 @@ export function answerStep(state, answers, i, { realLabel, long }) {
       by.length ? [h('p', 'Made up by'), names(state, by)] : h('p', 'Nobody made this one up. We did.'));
   }
   const found = foundBy(p, answers);
-  return h('div.bluff-step.real',
-    h('p', realLabel), said(text, long),
-    found.length ? [h('p', 'Found by'), names(state, found)] : h('p', 'Nobody found it'));
+  const who = found.length ? [h('p', 'Found by'), names(state, found)] : h('p', 'Nobody found it');
+  return realLabel ? h('div.bluff-step.real', h('p', realLabel), said(text, long), who) : h('div.bluff-step', who);
 }

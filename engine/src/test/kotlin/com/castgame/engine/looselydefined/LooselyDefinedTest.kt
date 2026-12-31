@@ -164,7 +164,46 @@ class LooselyDefinedTest {
         assertTrue(s.skip(500))
         assertEquals(Phase.WRITE, s.state.phase)
         assertTrue(s.skip(5_000))
+        assertTrue(s.skip(5_000))
+        assertEquals("a second one doesn't wait", Phase.VOTE, s.state.phase)
+    }
+
+    @Test
+    fun goingOnWithoutPeopleLeavesTimeForWhatsHalfTyped() {
+        val s = start()
+        s.write("ann", "fake by ann").ok()
+        assertTrue(s.skip(9_000))
+        assertEquals("phones see it's run out", 9_000L, s.state.clock.deadline)
+        assertEquals(Phase.WRITE, s.state.phase)
+        s.write("bob", "half a").ok()
+        s.onDeadline(9_000 + LooselyDefined.GRACE_MS)
         assertEquals(Phase.VOTE, s.state.phase)
+        assertTrue(s.state.ballot!!.entries.any { it.text == "Half a" })
+    }
+
+    @Test
+    fun nobodyGoesOnWithoutSomeoneWhosChangingTheirs() {
+        val s = start()
+        fun change(who: String) = s.handle(who, buildJsonObject { put("type", "change"); put("n", 0) }, 5_000)
+        change("ann").no()
+        s.write("ann", "first go").ok()
+        change("ann").ok()
+        assertTrue(s.priv("ann")["changing"]!!.jsonPrimitive.boolean)
+        assertEquals("first go", s.priv("ann")["meaning"]!!.jsonPrimitive.content)
+        listOf("bob", "cy", "di").forEach { s.write(it, "fake by $it").ok() }
+        assertEquals("ann", s.waitingOn)
+        s.write("ann", "second go").ok()
+        assertEquals(Phase.VOTE, s.state.phase)
+        assertEquals("Second go", s.state.ballot!!.entries[s.of("ann")].text)
+    }
+
+    @Test
+    fun whatTheyHadStillCountsIfTheyDontChangeIt() {
+        val s = start()
+        s.write("ann", "first go").ok()
+        s.handle("ann", buildJsonObject { put("type", "change"); put("n", 0) }, 5_000).ok()
+        s.onDeadline(s.nextDeadline()!!)
+        assertEquals("First go", s.state.ballot!!.entries[s.of("ann")].text)
     }
 
     // ---------- The words themselves ----------

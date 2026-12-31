@@ -67,7 +67,7 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-button, input {
+button, input, textarea {
   font: inherit;
   color: inherit;
 }

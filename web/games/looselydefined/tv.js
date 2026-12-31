@@ -1,5 +1,6 @@
 // Loosely Defined on the TV. The word is on a page from a dictionary with its meaning missing. Everything people made
-// up goes up in a list for the vote, then the TV goes through who fell for what, and writes the real meaning in.
+// up goes up in a list for the vote, then the TV goes through who fell for what, and last of all writes the real
+// meaning in.
 
 import { answerStep, revealCues, revealed, standings, stepsShown } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
@@ -24,9 +25,15 @@ export const tickTo = (p) => (TIMED.includes(p.phase) ? p.deadline : null);
 
 export const music = (p) => (TIMED.includes(p.phase) && !p.paused ? { tune, on: true, time: p.time, until: p.deadline } : { tune, on: false });
 
-// In vh: what there is for the list, and the most one row of it needs.
+// In vh: what there is for the list, the most one row of it needs, and how much of that is the row rather than the gap.
 const LIST = 73;
-const ROW = 10;
+const ROW = 15;
+const FILLED = 0.86;
+// Big enough for two lines to fit in a row, as the longest need when it's this big. With too many rows for that it's
+// the size at which the longest fits on one.
+const TEXT_MOST = 5.6;
+const TEXT_LEAST = 4.2;
+const TWO_LINES = 2.3;
 // A bit less than the page has, as "mugwump" is all wide letters.
 export const WORD = 53;
 
@@ -53,25 +60,28 @@ export function mount(root) {
   const final = h('div.final', { hidden: true });
   root.append(h('div.ld.ld-tv', split, vote, final));
 
-  function renderPage(told) {
+  function renderPage(written) {
     const p = state.public;
     word.textContent = p.word;
     word.style.fontSize = wordSize(p.word, WORD, 13);
     kind.textContent = KINDS[p.kind];
     // Lines to be filled in, until it is.
-    if (told) meaning.textContent = p.answers[p.real].text;
+    if (written) meaning.textContent = p.answers[p.real].text;
     else fill(meaning, [1, 2, 3, 4, 5].map(() => h('i')));
-    meaning.classList.toggle('told', told);
+    meaning.classList.toggle('written', written);
   }
 
   function renderList() {
     const p = state.public;
     heading.textContent = question(p);
     const row = Math.min(ROW, LIST / p.answers.length);
+    const size = Math.min(TEXT_MOST, row * FILLED / TWO_LINES);
+    list.classList.toggle('many', size < TEXT_LEAST);
+    list.style.fontSize = `${Math.max(size, TEXT_LEAST)}vh`;
     fill(list, p.answers.map(({ text }) => {
-      const el = h('div', text);
-      el.style.height = el.style.lineHeight = `${row * 0.86}vh`;
-      el.style.marginBottom = `${row * 0.14}vh`;
+      const el = h('div', h('span', text));
+      el.style.height = `${row * FILLED}vh`;
+      el.style.marginBottom = `${row * (1 - FILLED)}vh`;
       return el;
     }));
   }
@@ -80,13 +90,15 @@ export function mount(root) {
     const p = state.public;
     const told = p.phase === 'reveal' && revealed(state);
     const shown = stepsShown(state);
+    // The last step is the real one.
+    const written = p.phase === 'reveal' && shown === p.steps.length;
     const key = `${partOf(p)}:${told ? 'told' : shown}`;
     if (key !== drawn) {
       drawn = key;
       if (p.phase === 'vote') renderList();
-      else renderPage(told);
+      else renderPage(written);
       if (p.phase === 'write' || told) fill(beside, scores.el);
-      else fill(beside, shown > 0 && answerStep(state, p.answers, p.steps[shown - 1], { realLabel: 'The real meaning', long: 16 }));
+      else fill(beside, shown > 0 && answerStep(state, p.answers, p.steps[shown - 1], { long: 16 }));
     }
     const timed = p.paused || (TIMED.includes(p.phase) && Boolean(p.deadline));
     (p.phase === 'vote' ? voteClock : clock).show(state, { timed, note: progress(p) });

@@ -124,6 +124,8 @@ data class MistitledState(
     /** Which of [hanging] is up. */
     val at: Int = 0,
     val titles: Map<PlayerId, String> = emptyMap(),
+    /** Whoever's having another go at theirs, so they're waited for again. */
+    val changing: Set<PlayerId> = emptySet(),
     /** Whoever typed the real title when they were making one up. They've found it, so they don't vote. */
     val knew: Set<PlayerId> = emptySet(),
     val ballot: Ballot? = null,
@@ -162,7 +164,7 @@ class MistitledSession internal constructor(
     private val toGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.DRAW -> state.order - state.done
-            Phase.TITLE -> others - state.titles.keys - state.knew
+            Phase.TITLE -> others - (state.titles.keys - state.changing) - state.knew
             Phase.VOTE -> (others - state.knew - state.ballot!!.votes.keys) +
                 listOfNotNull(artist.takeIf { state.favourite == null && canBeFavourite.isNotEmpty() })
             Phase.REVEAL, Phase.OVER -> emptyList()
@@ -195,7 +197,10 @@ class MistitledSession internal constructor(
     /** Goes on without whoever's left, or from the result to the next drawing. */
     override fun skip(now: Long): Boolean {
         if (isOver) return false
-        if (!state.clock.justStarted(now, phaseMs)) moveOn(now)
+        if (state.clock.justStarted(now, phaseMs)) return true
+        val out = state.clock.runOut(now)
+        // Whatever's half typed still has time to arrive. A second skip doesn't wait for it.
+        if (state.phase == Phase.TITLE && out != state.clock) state = state.copy(clock = out) else moveOn(now)
         return true
     }
 
@@ -214,7 +219,7 @@ class MistitledSession internal constructor(
         val type = action.string("type")
         val phase = when (type) {
             in Sketch.EDITS, "done" -> Phase.DRAW
-            "title" -> Phase.TITLE
+            "title", "change" -> Phase.TITLE
             "vote", "favourite" -> Phase.VOTE
             else -> return ActionResult.Rejected(GARBLED)
         }
@@ -222,6 +227,7 @@ class MistitledSession internal constructor(
         val result = when (type) {
             "done" -> finishDrawing(player, action)
             "title" -> title(player, action)
+            "change" -> change(player)
             "vote" -> vote(player, action)
             "favourite" -> favourite(player, action)
             else -> draw(player, action)
@@ -249,10 +255,17 @@ class MistitledSession internal constructor(
         if (player in state.knew) return ActionResult.Rejected("You've already found the real title")
         val text = typed(action.string("text"), Mistitled.MAX_TITLE_LENGTH) ?: return ActionResult.Rejected("Type a title")
         state = if (isReal(text)) {
-            state.copy(knew = state.knew + player, titles = state.titles - player)
+            state.copy(knew = state.knew + player, titles = state.titles - player, changing = state.changing - player)
         } else {
-            state.copy(titles = state.titles + (player to text))
+            state.copy(titles = state.titles + (player to text), changing = state.changing - player)
         }
+        return ActionResult.Ok
+    }
+
+    /** What they had still counts if they don't get round to sending another. */
+    private fun change(player: PlayerId): ActionResult {
+        if (player !in state.titles) return ActionResult.Rejected("There's nothing to change")
+        state = state.copy(changing = state.changing + player)
         return ActionResult.Ok
     }
 
@@ -320,6 +333,7 @@ class MistitledSession internal constructor(
             phase = Phase.TITLE,
             at = at,
             titles = emptyMap(),
+            changing = emptySet(),
             knew = emptySet(),
             ballot = null,
             favourite = null,
@@ -417,6 +431,7 @@ class MistitledSession internal constructor(
             Phase.TITLE -> {
                 if (player == artist) put("prompt", s.pages.getValue(player).prompt.text)
                 s.titles[player]?.let { put("title", it) }
+                put("changing", player in s.changing)
                 put("found", player in s.knew)
             }
             Phase.VOTE -> {

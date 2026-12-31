@@ -71,6 +71,8 @@ input[type="text"], textarea {
   user-select: text;
   -webkit-user-select: text;
 }
+/* The browser's own grey is too dark on this. */
+input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 /* The border is the focus mark, so the input doesn't also get an outline ring. */
 input[type="text"], textarea { outline: none; transition: border-color 150ms ease-out; }
 input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
@@ -376,7 +378,7 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 .answer-box button { min-height: 56px; }
 /* Something longer has the width to itself. */
 .answer-box.tall { flex-direction: column; }
-.answer-box textarea { height: auto; padding-top: 14px; padding-bottom: 14px; font-family: inherit; line-height: 1.35; resize: none; }
+.answer-box textarea { height: auto; padding-top: 14px; padding-bottom: 14px; line-height: 1.35; resize: none; }
 
 #banner {
   display: flex;
