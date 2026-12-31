@@ -60,7 +60,7 @@ button.quiet { background: none; color: var(--text-2); min-height: 44px; padding
 /* A two-tap button waiting for its second tap. */
 button.armed:not(.primary) { color: var(--danger); }
 
-input[type="text"] {
+input[type="text"], textarea {
   width: 100%;
   height: 56px;
   padding: 0 16px;
@@ -72,8 +72,8 @@ input[type="text"] {
   -webkit-user-select: text;
 }
 /* The border is the focus mark, so the input doesn't also get an outline ring. */
-input[type="text"] { outline: none; transition: border-color 150ms ease-out; }
-input[type="text"]:focus { border-color: var(--accent); }
+input[type="text"], textarea { outline: none; transition: border-color 150ms ease-out; }
+input[type="text"]:focus, textarea:focus { border-color: var(--accent); }
 
 /* Join and one-line messages. The form sits high so the keyboard doesn't cover the button. */
 .join, .message {
@@ -368,6 +368,9 @@ h2.who { display: flex; align-items: center; justify-content: space-between; }
 .answer-box { display: flex; gap: 8px; }
 .answer-box input { flex: 1; min-width: 0; }
 .answer-box button { min-height: 56px; }
+/* Something longer has the width to itself. */
+.answer-box.tall { flex-direction: column; }
+.answer-box textarea { height: auto; padding-top: 14px; padding-bottom: 14px; font-family: inherit; line-height: 1.35; resize: none; }
 
 #banner {
   display: flex;

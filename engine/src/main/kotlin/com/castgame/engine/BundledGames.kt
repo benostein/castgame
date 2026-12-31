@@ -9,6 +9,8 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.headstart.BundledCategories
 import com.castgame.engine.headstart.HeadStart
 import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.looselydefined.BundledLooseWords
+import com.castgame.engine.looselydefined.LooselyDefined
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.rummy.Rummy
@@ -44,6 +46,7 @@ object BundledGames {
             DoubleTake(),
             HighFive(),
             HeadStart(BundledCategories.load(), words, seen.of("headstart")),
+            LooselyDefined(BundledLooseWords.load(), seen.of("looselydefined")),
         )
     }
 }

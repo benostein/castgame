@@ -6,7 +6,7 @@
 
 import { h } from './client.js';
 import { icon } from './icons.js';
-import { addStyle, listNames, namesFor, playerOf, standingsWhen, timedReveal } from './ui.js';
+import { addStyle, createAnswerBox, listNames, msLeft, namesFor, playerOf, standingsWhen, timedReveal } from './ui.js';
 
 // The reveal on the TV: a beat, then the answers one at a time, then another beat before the points go up.
 // Ballot.kt leaves the same time for each, so change both together.
@@ -37,6 +37,58 @@ export function revealCues(p) {
 export const foundBy = (p, answers) => [...answers[p.real].votes, ...p.knew];
 
 // ---------- Phone ----------
+
+/**
+ * Making one up: a box to type it in, then what's been sent with a way to change it, and who's still to go.
+ *   saved()     what the host's phone has from whoever's reading, if anything
+ *   send(text)  false if it couldn't be sent
+ *   hint()      what to say until there's something in
+ *   note        from createWaitingNote
+ * and `label`, `placeholder`, `most` and `rows` are for the box. createWriting({...}) -> { el, update(state, left), tick(state) }
+ */
+export function createWriting({ saved, send, hint, note, ...box }) {
+  const kept = h('p.bluff-kept');
+  const again = h('button.quiet', { onclick: () => { editing = true; render(); input.focus(); } }, 'Change it');
+  const { el: form, input } = createAnswerBox({
+    button: 'Send',
+    attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' },
+    ...box,
+    act(text) {
+      if (send(text) === false) return;
+      input.blur();
+      // The same as before, so there won't be any news of it.
+      if (text.toLowerCase() === saved()?.toLowerCase()) { editing = false; render(); }
+    },
+  });
+  let editing = false;
+  let late = false;
+  let had = saved();
+  let latest = [null, []];
+  if (had) input.value = had;
+  function render() {
+    const text = saved();
+    if (text !== had) editing = false;
+    had = text;
+    const settled = Boolean(text) && !editing;
+    kept.textContent = settled ? text : hint();
+    kept.classList.toggle('hint', !settled);
+    again.hidden = !settled;
+    form.hidden = settled;
+    note.el.hidden = !settled;
+    note.update(latest[0], settled ? latest[1] : []);
+  }
+  return {
+    el: h('div.bluff-writing', h('div.bluff-row', kept, again), note.el, form),
+    update(state, left) { latest = [state, left]; render(); },
+    /** Out of time with something in the box: better that than nothing. */
+    tick(state) {
+      if (late || state.public.paused || msLeft(state) > 0) return;
+      late = true;
+      const text = input.value.trim();
+      if (text && text !== saved()) send(text);
+    },
+  };
+}
 
 /** The answers to pick from, leaving out any that `can(i)` says they can't have. createVote(...) -> { el, show(picked) } */
 export function createVote(answers, can, act) {

@@ -22,6 +22,9 @@ import com.castgame.engine.harmony.BundledLines
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.HarmonyState
 import com.castgame.engine.harmony.Line
+import com.castgame.engine.looselydefined.BundledLooseWords
+import com.castgame.engine.looselydefined.LooselyDefined
+import com.castgame.engine.looselydefined.LooselyDefinedState
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
@@ -113,6 +116,7 @@ private class StoreStates(private val store: File) {
         highFive()
         doubleTake()
         headStart()
+        looselyDefined()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -260,6 +264,28 @@ private class StoreStates(private val store: File) {
         }
         table.pass(5_000)
         table.save("headstart")
+    }
+
+    /** Everyone's idea of a pogonip, with the real one in there somewhere. */
+    private fun looselyDefined() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val order = listOf("Maya", "Gran", "Dad", "Leo", "Priya").map(table::id)
+        val words = BundledLooseWords.load()
+        val state = LooselyDefinedState(
+            order = order,
+            writeMs = 90_000,
+            rounds = 5,
+            scores = mapOf("Maya" to 250, "Dad" to 100, "Gran" to 300, "Leo" to 150, "Priya" to 200).mapKeys { table.id(it.key) },
+            word = words.single { it.text == "pogonip" },
+            index = 2,
+            clock = Clock.start(table.now, 90_000),
+        )
+        table.start(LooselyDefined(words), Json.encodeToString(LooselyDefinedState.serializer(), state))
+        table.pass(40_000)
+        val meanings = listOf("Maya" to "hop you do when you stand on a plug", "Gran" to "biscuit that has gone soft", "Dad" to "tool for getting stones out of hooves", "Leo" to "baby kangaroo's first jump", "Priya" to "sip taken from somebody else's drink")
+        for ((who, meaning) in meanings) table.act(who, buildJsonObject { put("type", "meaning"); put("text", meaning); put("n", 2) })
+        table.pass(8_000)
+        table.save("looselydefined")
     }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */

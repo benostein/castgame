@@ -5,12 +5,12 @@
 // Each screen is built once and then updated in place: rebuilding would wipe the pad or close the keyboard
 // whenever anyone else did anything.
 
-import { createVote, howYouDid } from '../../shared/bluff.js';
+import { createVote, createWriting, howYouDid } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, listNames, msLeft, nameFor, namesFor,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, listNames, namesFor,
   scoreList, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
@@ -125,46 +125,19 @@ export function mount(root, api) {
     title() {
       const view = hung();
       const note = waitingNote();
-      const kept = h('p.mt-kept');
-      let sent = false;
-      const send = (text) => api.send({ type: 'title', text });
-      const box = createAnswerBox({
-        label: 'Your title', placeholder: 'Make up a title', button: 'Send', most: MAX_TITLE,
-        attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' },
-        act(text) {
-          if (send(text) === false) return;
+      const writing = createWriting({
+        label: 'Your title', placeholder: 'Make up a title', most: MAX_TITLE, note,
+        saved: () => priv().title,
+        hint: () => (titled ? '' : "Fool people into thinking it's the real one"),
+        send(text) {
+          if (api.send({ type: 'title', text }) === false) return false;
           titled = true;
-          box.input.blur();
-          // The same as before, so there won't be any news of it.
-          if (text.toLowerCase() === priv().title?.toLowerCase()) { editing = false; render(); }
         },
       });
-      const again = h('button.quiet', { onclick: () => { editing = true; render(); box.input.focus(); } }, 'Change it');
-      let editing = false;
-      let had = priv().title;
-      if (had) box.input.value = had;
-      main.append(h('div.mt-foot.steady', h('div.mt-row', kept, again), note.el, box.el));
-      function render() {
-        const { title } = priv();
-        if (title !== had) editing = false;
-        had = title;
-        const settled = Boolean(title) && !editing;
-        kept.textContent = settled ? title : titled ? '' : "Fool people into thinking it's the real one";
-        kept.classList.toggle('mt-hint', !settled);
-        again.hidden = !settled;
-        box.el.hidden = settled;
-        note.el.hidden = !settled;
-        note.update(state, settled ? left() : []);
-      }
+      main.append(h('div.mt-foot.steady', writing.el));
       return {
-        update() { view.show(); render(); },
-        tick() {
-          // Out of time with something in the box: better that than nothing.
-          if (sent || pub().paused || msLeft(state) > 0) return;
-          sent = true;
-          const text = box.input.value.trim();
-          if (text && text !== priv().title) send(text);
-        },
+        update() { view.show(); writing.update(state, left()); },
+        tick: () => writing.tick(state),
         destroy: view.destroy,
       };
     },

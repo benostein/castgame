@@ -533,20 +533,19 @@ export function timedReveal({ lead, each, settle }) {
 
 /**
  * A box to type an answer in, with a button. `act(text)` gets what's in it, tidied, and never nothing.
+ * With `rows`, there's room for that many lines of it, though it's still only one.
  * createAnswerBox(...) -> { el, input }
  */
-export function createAnswerBox({ label, placeholder, button, most, attrs, act }) {
-  const input = h('input', {
-    type: 'text', maxlength: most, placeholder, 'aria-label': label,
+export function createAnswerBox({ label, placeholder, button, most, rows, attrs, act }) {
+  const submit = () => {
+    const text = input.value.trim();
+    if (text) act(text);
+  };
+  const input = h(rows ? 'textarea' : 'input', {
+    ...(rows ? { rows, onkeydown(e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } } } : { type: 'text' }), maxlength: most, placeholder, 'aria-label': label,
     autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send', ...attrs,
   });
-  const el = h('form.answer-box', {
-    onsubmit(e) {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (text) act(text);
-    },
-  }, input, h('button.primary', { type: 'submit' }, button));
+  const el = h(`form.answer-box${rows ? '.tall' : ''}`, { onsubmit(e) { e.preventDefault(); submit(); } }, input, h('button.primary', { type: 'submit' }, button));
   return { el, input };
 }
 

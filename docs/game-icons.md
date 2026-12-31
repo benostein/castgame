@@ -21,6 +21,7 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Leaf | `#50AF0B` | `#2D650B` |
 | Amber | `#F2A70C` | `#855901` |
 | Rose | `#FD617F` | `#963A4B` |
+| Mint | `#12D1B1` | `#228370` |
 
 Three things make a colour fit, and `GameIconsTest` checks each ✓:
 
@@ -32,7 +33,7 @@ These have already passed, so take one of them for the next game and move it up 
 
 | Spare | Colour | Shadow |
 |---|---|---|
-| Mint | `#12D1B1` | `#228370` |
+| Lilac | `#D79AFB` | `#7D5C92` |
 
 The pieces use these and nothing else ✓:
 

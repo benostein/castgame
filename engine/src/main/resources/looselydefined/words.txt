@@ -1,0 +1,384 @@
+# The words in Loosely Defined. They're real, but the meanings are in our own words, and so are the made-up ones.
+#
+#   word | what it means | giveaways | spare | spare
+#
+# A giveaway in what somebody types means they know the word. One of several words needs them all, in any order, and
+# four letters or more also count at the start of a longer word: "rumbl" is rumble and rumbling. A spare is a made-up
+# meaning, for when people haven't written enough, so it can't be true of the word or have a giveaway in it.
+#
+# Meanings are 70 characters at most, all in lower case, with nothing in them that needs a capital. They don't begin with
+# "a", "the" or "to", or end in a full stop, and they're fine for all the family.
+
+[things]
+aglet | hard little tip on the end of a shoelace | lace, shoelace | small eagle that has just left the nest | brooch worn by junior officers
+pogonip | freezing fog that hangs in mountain valleys | fog, mist | game played with a stick and three stones | hopping dance done at barn weddings
+zarf | holder that stops a hot cup burning your fingers | cup, mug | shout used to turn a team of sled dogs | headscarf worn by desert traders
+quidnunc | someone who always wants the latest gossip | gossip, news, nosy | old coin worth a quarter of a shilling | clerk who kept the keys to a courtroom
+taradiddle | small, harmless fib | fib, lie, nonsense | drum roll played before a circus act | overcooked oat biscuit
+ferrule | metal cap on the end of a walking stick | metal cap, metal band, metal ring, stick, umbrella | young ferret in its first winter | narrow boat for crossing marshes
+skirl | shrill sound bagpipes make | bagpipe, shrill | sharp bend in a mountain stream | apron worn for gutting fish
+borborygmus | rumbling noise your stomach makes | stomach, tummy, belly, rumbl, gurgl | marsh plant that smells of old cheese | troll in a northern folk tale
+gongoozler | someone who idly watches boats on a canal | canal, boat, barge | large brass dinner bell | goose kept to guard a farmyard
+bumbershoot | jokey word for an umbrella | umbrella, brolly | early type of firework | bamboo eaten as a vegetable
+snollygoster | shrewd person who can't be trusted | trust, dishonest, crook, shrewd, principle, politician | pastry filled with cold gravy | sudden snowstorm in spring
+mumpsimus | person who sticks to a mistake after being put right | mistake, wrong, error, stubborn | swollen gland in a horse's neck | silent play put on by monks
+nurdle | wavy blob of toothpaste on a toothbrush | toothpaste, pellet | gentle push given to a stubborn donkey | baby hedgehog
+petrichor | smell of rain on dry ground | rain, smell | stone used to sharpen a chisel | choir that only sings outdoors
+phosphene | spots of light you see when you rub your eyes | eye, light | chemical painted on the tips of matches | shiny thread in a stage costume
+philtrum | groove between your nose and your top lip | lip, nose | fine sieve used by perfume makers | wooden frame for drying herbs
+lunula | pale half moon at the base of a fingernail | nail, fingernail, moon | lullaby sung to a nervous cow | small window in a ship's cabin
+glabella | smooth bit of forehead between your eyebrows | forehead, eyebrow, brow | handbell rung to call bees home | pink flower that only opens at night
+purlicue | gap between your thumb and first finger | thumb, finger | knitting stitch used on cuffs | ribbon tied round a pig's tail at shows
+ullage | empty space at the top of a bottle or cask | bottle, cask, barrel, empty | rent paid in firewood | manure spread on a vineyard
+tmesis | splitting a word to put another one inside it | word, split | loss of feeling in one foot | itch caused by cheap wool
+haruspex | fortune teller who read the insides of animals | fortune, future, entrail, insides, guts, omen | pointed helmet worn by a flag bearer | trumpet made from a ram's horn
+kakistocracy | government by the worst people for the job | govern, rule, worst | society run by beekeepers | craze for collecting cactuses
+ultracrepidarian | someone who gives opinions on things they know nothing about | opinion, know, expert, advice | lizard with an extra set of ribs | person who cuts paper for a living
+fipple | plug in the mouthpiece of a recorder or whistle | whistle, recorder, mouthpiece, flute | drop of water on the end of a nose | crease in badly ironed trousers
+lamprophony | loud, clear way of speaking | voice, loud, speak, speech | room where lanterns were cleaned | orchestra that plays in the dark
+quockerwodger | wooden puppet worked by strings | puppet, string | duck that can't fly straight | mud left behind by a cart wheel
+hobbledehoy | awkward, clumsy teenage boy | clumsy, awkward, teenage, youth, boy | wooden leg with a wheel on it | rough track with too many puddles
+slubberdegullion | filthy, worthless person | dirty, filthy, slob, scruffy, worthless | soup made from the week's leftovers | drain under a butcher's shop
+fopdoodle | silly person nobody takes seriously | fool, silly, idiot, stupid, insignificant, unimportant | curly wig for a small dog | hat with too many feathers
+muckspout | person who talks and swears too much | swear, talk, curs | pipe that empties a cowshed | geyser of warm mud
+gallimaufry | jumble of odds and ends | jumble, mixture, mix, hotchpotch, hodgepodge, assortment, odds | cook on a whaling ship | feast held when a barn is finished
+galligaskins | loose, baggy trousers | trouser, breeches, legging, pants | leftover scraps from a tannery | raiders who came by river
+farthingale | hooped frame that held a skirt out | hoop, skirt, petticoat, dress | strong wind off an estuary | inn that charged by the hour
+gabion | wire cage full of rocks that holds up a bank | cage, basket, rock | pigeon with a feathery collar | boastful speech given at a feast
+merlon | solid bit between the gaps on a castle wall | castle, battlement, wall | small hawk kept by poor knights | fish caught only at low tide
+machicolation | hole in a castle floor for dropping things on attackers | castle, hole, attack, drop | mincing of meat with two knives | careful plotting by courtiers
+oubliette | dungeon you could only get into through the ceiling | dungeon, prison, cell | folding opera glasses | tiny omelette served cold
+garderobe | toilet in a castle | toilet, loo, lavatory, privy, wardrobe | guard who slept outside the king's door | long cloak for pruning roses
+caltrop | spiky metal thing thrown down to stop horses | spik, horse | late crop of cabbages | cage for carrying a falcon
+vambrace | armour for your forearm | armour, arm, forearm | vow made before a duel | strap that keeps a saddle on
+gorget | piece of armour that protects the throat | throat, neck, armour | steep little valley with a stream | greedy young cuckoo
+snath | handle of a scythe | scythe, handle | hiss made by an angry goose | thin layer of ice on a bucket
+dibber | pointed stick for making holes to plant seeds in | seed, plant, hole | cloth for wiping a baby's chin | person who calls first in a game
+besom | broom made from a bundle of twigs | broom, brush, twig, sweep | close friend of the bride | jam made from elderberries
+trug | shallow wooden garden basket | basket | slow walk through mud | mule that refuses to move
+spurtle | wooden stick for stirring porridge | porridge, stir, spoon | baby turtle's first swim | leak from a garden hose
+quern | small stone mill for grinding corn | grind, mill, corn, grain, flour | queen's younger sister | feeling that you've left the gas on
+bodkin | blunt needle for threading ribbon or elastic | needle, thread, dagger, pin | waistcoat for a baby | barrel that holds one gallon
+thole | peg that holds an oar in place | oar, row, peg, pin, boat | hollow where a badger sleeps | fee paid to cross a bridge
+fid | wooden spike for prising apart the strands of a rope | rope, splic, spike | child who tells tales | lowest note on a bassoon
+baggywrinkle | old rope wound round rigging to stop sails wearing out | rope, sail, rig, ship, chaf | stocking that won't stay up | loose skin on an elephant's knee
+gunkhole | small, sheltered place to anchor a boat | anchor, boat, cove, harbour, mooring | drain that's always blocked | back seat of a very old car
+holystone | what sailors knelt down and scrubbed the deck with | deck, scrub, ship | boulder where weddings were held | sweet with a prayer on the wrapper
+scuttlebutt | ship's water barrel, or the gossip heard round it | gossip, rumour, water, barrel | crab that walks backwards | hurried escape down a ladder
+dogwatch | short two-hour shift on a ship | shift, ship, sailor | kennel by a front gate | wind-up toy that barks
+burgoo | thick porridge once eaten by sailors | porridge, stew, oatmeal | curved knife for cutting reeds | alarm call of a baboon
+lobscouse | sailors' stew of meat, potatoes and biscuit | stew, meat | crab pot with a broken lid | boast made by a bad tennis player
+skilly | thin, watery gruel | gruel, soup, porridge, broth | pan for toasting chestnuts | path with too many steps
+flummery | wobbly old-fashioned pudding | pudding, dessert, jelly, flattery, nonsense, compliment | cupboard for a chimney sweep's brushes | swarm of moths round a lamp
+syllabub | frothy pudding made with cream and wine | cream, pudding, dessert, froth | list of words for a spelling test | baby who talks early
+kickshaw | fancy little dish of food | food, dish, delicacy, snack, trinket | hard shove in a rugby scrum | shed that falls over in the wind
+clapshot | potatoes and turnips mashed together | potato, turnip, swede, mash | cannonball made of wet clay | cheap seat at a theatre
+crowdie | soft cheese made from skimmed milk | cheese | fan who arrives before the band | black lamb with white feet
+rumbledethumps | cabbage and potatoes baked together | cabbage, potato | noise of a wardrobe falling downstairs | giant's boots in a nursery tale
+cranachan | raspberries, cream and toasted oats with whisky | raspberry, cream, oat, whisky, pudding, dessert | family that shares one surname | wool blanket for a newborn lamb
+bannock | flat, round oat or barley loaf | bread, loaf, oat, cake | rule against ball games | hill with a castle on it
+quaich | shallow drinking cup with two handles | cup, drink, bowl | noise made by a duck in the dark | damp patch on a moor
+haar | cold fog that rolls in from the sea | fog, mist | pirate's laugh | rough coat of a hill pony
+gloaming | time just after sunset | dusk, twilight, evening, sunset | smug look after winning | polish for a brass doorknob
+smirr | rain so fine you can hardly see it | rain, drizzle | butter spread too thinly | mark left on a window by a nose
+skelf | splinter stuck in your skin | splinter, wood | ledge that's too high to reach | fish that hides under stones
+oxter | old word for your armpit | armpit, arm | strong rope for towing cattle | eighth child in a family
+clishmaclaver | idle chatter | chat, gossip, talk | pile of dropped plates | weed that only grows on roofs
+stramash | noisy, disorderly row | row, uproar, fight, commotion, noisy, argument, brawl | strawberries squashed on toast | harness for a pair of oxen
+bawbee | old coin worth very little | coin, money, halfpenny | toy sheep on wheels | bubble blown by a baby
+wynd | narrow lane between houses | lane, alley, street, path | handle that turns a mangle | sigh let out by a sleeping dog
+snicket | narrow passage between walls or houses | passage, alley, lane, path | cheeky laugh behind a hand | gate left open on purpose
+tarn | small lake in the mountains | lake, pond | wool that has come unravelled | rust that forms on a kettle
+drumlin | smooth, egg-shaped hill left by a glacier | hill, glacier, mound | child's first set of cymbals | dull headache before a storm
+esker | snaking bank of gravel that a glacier left behind | ridge, glacier, gravel | man who sells eels door to door | fishing boat with no engine
+moulin | deep shaft that meltwater cuts through a glacier | glacier, ice, hole, shaft | pepper grinder at a posh restaurant | mask worn in a silent film
+nunatak | mountain peak poking up through an ice sheet | mountain, peak, ice | hut where penguins are counted | paddle with a blade at each end
+sastrugi | ridges the wind carves in snow | snow, ridge, wind | tiny pasta shaped like stars | slow part of a string quartet
+graupel | soft little pellets of snow | snow, hail, pellet | grumpy old gardener | cake made with grated apple
+virga | rain that dries up before it reaches the ground | rain, evaporat | woman who looks after a temple | muscle behind your knee
+derecho | long, straight line of violent storms | storm, wind, thunder | judge in a bullring | saddle for riding with both legs on one side
+haboob | huge wall of dust blown along by a storm | dust, sand, storm | embarrassing mistake at a wedding | baby camel's hump
+williwaw | sudden blast of cold wind off a mountain | wind, gust, squall, blast | cry of a lost seal pup | willow branch used as a whip
+fumarole | crack in the ground that lets out volcanic steam | volcan, steam, gas, vent | pipe smoker's favourite chair | bad mood before lunch
+tombolo | strip of sand joining an island to the shore | sand, island, beach | raffle where everyone wins | drum played with one hand
+spinney | small clump of trees | wood, tree, copse, thicket | song sung while making yarn | sail that catches a side wind
+holt | otter's den | otter, den | order shouted by a night watchman | hinge on a stable door
+drey | squirrel's nest | squirrel, nest | sound of a distant donkey | last bit of a candle
+leveret | young hare | hare, rabbit | tool for lifting a paving slab | small switch on a gramophone
+eyas | young hawk taken for training | hawk, falcon, bird | bandage for a sore eyelid | cry of a ship's lookout
+squab | baby pigeon | pigeon, dove, bird, cushion | quarrel over nothing | fat little fishing boat
+elver | young eel | eel | helper in a toy workshop | half a dozen oysters
+poult | young turkey | turkey, chicken, bird, pheasant, fowl | sulky look on a toddler | lump in a mattress
+puggle | baby echidna | echidna, platypus, dog | puddle with a frog in it | cap worn by a jockey
+parr | young salmon | salmon, fish, trout | skin on a boiled potato | tie in a school quiz
+redd | nest a salmon makes in gravel | salmon, fish, nest | paint for marking sheep | bundle of rushes for a roof
+dewlap | loose skin hanging under an animal's throat | skin, throat, neck, chin | puddle left on grass at dawn | extra circuit in a cycle race
+caruncle | fleshy lump on a turkey's head | turkey, lump, flesh, bird | grumpy uncle at a party | red jewel in a crown
+dewclaw | extra toe higher up on a dog's leg | dog, toe, paw | garden fork with three prongs | crack of light at sunrise
+withers | ridge between a horse's shoulders | horse, shoulder | leaves that fall before autumn | cold draughts under a door
+fetlock | joint just above a horse's hoof | horse, hoof, joint, leg, ankle | bolt on a garden gate | curl that falls over one eye
+martingale | strap that stops a horse throwing its head up | horse, strap, bet | small bird that nests in chimneys | storm that ruins a wedding
+surcingle | strap that goes right round a horse's middle | horse, strap, belt, girth | only child of a duke | song with just one verse
+crupper | strap that loops under a horse's tail | horse, tail, strap | supper of cold pancakes | man who mends church bells
+snaffle | simple bit for a horse's mouth | horse, bit, bridle, steal, pinch | sneeze that won't come out | spoon for eating trifle
+ostler | man who looked after horses at an inn | horse, stable, inn | bird of prey with white feet | keeper of the salt at a banquet
+fletcher | someone who makes arrows | arrow | man who drained the marshes | butcher who only sells offal
+cordwainer | someone who makes shoes | shoe, boot, leather, cobbler | man who bundled firewood | captain of a canal boat
+lorimer | maker of bits and spurs for horses | horse, spur, bridle, harness | teller of old legends | porter at a law court
+scrivener | someone paid to write things out for others | writ, copy, clerk, scribe | man who sharpens kitchen knives | nervous dinner guest
+gaberlunzie | wandering beggar | beggar, tramp, begging, wander | coat with too many buttons | mushroom that smells of fish
+mountebank | crook who sold fake medicine in the street | crook, fake, medicine, quack, con, cheat, trickster, charlatan | steep side of a railway line | bench for climbing on to a pony
+pettifogger | small-time lawyer who argues over trifles | lawyer, argue, quibbl, trifles, petty | lamp for driving in mist | child who pretends to be ill
+panjandrum | self-important official | important, official, boss, pompous | set of drums made from cooking pots | fold-up bed for an explorer
+poltroon | complete coward | coward | flat-bottomed boat for a band | room where parrots are kept
+lickspittle | person who sucks up to the boss | suck, grovel, crawl, flatter, toady, creep | lolly that's been dropped | puddle round a dog's bowl
+popinjay | vain person in fancy clothes | vain, parrot, conceited, dandy | toy gun that fires corks | fizzy drink made with ginger
+flibbertigibbet | silly person who never stops chatting | silly, chat, flighty, frivolous, gossip, talk | loose thread on a cardigan | stew of chicken insides
+gadzookery | using old-fashioned words to sound historical | old words, archaic, historical, old fashioned, old language | shop that mends clockwork toys | collection of useless kitchen gadgets
+rannygazoo | foolish trick or bit of nonsense | trick, prank, nonsense, foolish, silly | kazoo played through the nose | goat with three horns
+collywobbles | nervous tummy ache | tummy, stomach, nerv, belly, butterfly | sheepdog that won't sit still | jelly moulds shaped like castles
+veisalgia | medical name for a hangover | hangover, alcohol, drink | pain you get from tight shoes | valley full of seaweed
+horripilation | hairs standing on end | hair, goose, goosebump | scream in a silent film | craze for ugly wallpaper
+sternutation | posh word for sneezing | sneez | walking backwards round a ship | telling off in front of the whole school
+singultus | medical word for hiccups | hiccup, hiccough | chant for one voice | soldier on night duty at a fort
+pandiculation | stretching and yawning when you wake up | stretch, yawn | feeding of captive pandas | arranging of furniture by the stars
+epistaxis | doctor's word for a nosebleed | nosebleed, nose, bleed | charge for posting a letter | fear of getting into a cab
+obdormition | when your arm or leg goes to sleep | sleep, numb, pins | shared bedroom for monks | refusal to open a door
+lethologica | not being able to think of the right word | word, forget, remember, tongue | study of leather | tiredness after a long argument
+paraph | flourish under a signature | signature, flourish, sign | parrot that won't talk | half a page of writing
+tittle | dot on top of an i or a j | dot | giggle in the back row | last sip in a teacup
+octothorpe | hash sign on a keyboard | hash, hashtag, symbol, pound | garden chair with eight legs | village with eight ponds
+interrobang | question mark and exclamation mark in one | question, exclamation, punctuation | knock that interrupts a meeting | loud quiz show buzzer
+pilcrow | sign that marks a new paragraph | paragraph | scarecrow made of pillows | bird that follows the plough
+obelus | sign for dividing in maths | divi, maths | stone pillar in a desert | sore throat from shouting
+grawlix | row of symbols that stands for swearing in a comic | swear, symbol, comic, curs | beast with a lion's tail | gravy that has gone lumpy
+plewds | drops of sweat flying off a cartoon character | sweat, cartoon | tartan trousers | pieces of a broken plough
+colophon | publisher's little emblem in a book | publish, book, emblem, printer | organ with a cracked pipe | telephone in a hospital corridor
+incunabulum | book printed before 1501 | book, print | spell cast over a cradle | warm box for hatching eggs
+quire | two dozen sheets of paper | paper, sheet | group of four singers | robe worn by a judge's assistant
+deckle | rough edge on handmade paper | paper, edge | dock for rowing boats | freckle on the elbow
+foxing | brown spots on the pages of old books | book, brown, page, spot, paper | sneaking out of a chicken shed | fur trim on a winter coat
+bibliopole | someone who sells books | book | long stick for reaching high shelves | island with its own library
+orrery | clockwork model of the planets | planet, solar, model | orange orchard under glass | room where a choir gets changed
+gnomon | part of a sundial that casts the shadow | sundial, shadow | small person who guards a mine | wife of a garden ornament
+syzygy | when the sun, moon and earth line up | sun, moon, line, planet, align, eclipse | sleepy sound of a beehive | card game with no rules
+perigee | point where the moon is closest to earth | moon, close, orbit, satellite | pale green pear | wig worn by a judge
+analemma | figure of eight the sun traces over a year | sun, eight | problem with two wrong answers | llama kept for its wool
+zugzwang | having to make a move when any move makes things worse | move, chess | bell on the last train home | dumpling filled with sour cherries
+quincunx | five things set out like the dots on a dice | five, dice, dot | cough medicine made from quinces | wrestling hold using both knees
+vigorish | bookmaker's cut of a bet | bet, bookie, bookmaker, gambl | strength you get from drinking tea | sharp sauce for cold beef
+tontine | scheme where the last person alive gets all the money | money, last, alive, surviv | tin bath for two | dance for ten couples
+usufruct | right to use something that belongs to someone else | right, belong, property, owner | fruit that has gone soft | sweet wine made by monks
+deodand | object the crown took because it killed someone | kill, crown, death, forfeit | perfume made from cedar wood | nod given to a duchess
+estovers | right to collect wood from someone's land | wood, right, land | guests who won't leave | scraps from a picnic
+pannage | right to let your pigs feed in a wood | pig, acorn, wood | full set of frying pans | bread sold by weight
+turbary | right to dig peat | peat, turf, dig | cloth for wrapping a cheese | noisy fan in an attic
+heriot | best animal a lord could claim when his tenant died | tenant, lord, animal, beast, death, died | hat worn to a harvest supper | street fight over the price of herrings
+wergild | money a killer paid to the dead person's family | money, kill, compensat, paid, dead, murder | werewolf's golden collar | club for weavers
+smoot | unit of length based on one particular student | unit, length, measure, student | kiss on a cold cheek | ash in a chimney pot
+barleycorn | old unit a third of an inch long | inch, unit, measure, length | straw man burned after harvest | sore spot on a farmer's foot
+firkin | small beer barrel, a quarter the size of a full one | barrel, beer, cask | mild swear word used by sailors | gherkin that has grown too big
+puncheon | big cask for wine or rum | barrel, cask, wine, rum | fight over the last sandwich | club carried by a policeman
+piggin | small wooden pail with one long stave as a handle | pail, bucket, handle, wooden | greedy eating at a party | sow that lives indoors
+posset | hot drink of milk curdled with wine | milk, drink, wine, curdl | wild cat from the mountains | bunch of flowers for a judge
+hippocras | wine with spices in it | wine, spic, drink | horse doctor's bag | racetrack for chariots
+snickersnee | big fighting knife | knife, sword, fight | sneeze in the middle of a giggle | race between two sledges
+misericord | ledge on a church seat for leaning on | church, seat, ledge, choir, lean | sad song on one string | rope for ringing a funeral bell
+squinch | small arch across the corner of a square room | arch, corner, dome | face you pull at a lemon | mouse caught in a drawer
+corbel | stone bracket sticking out of a wall | bracket, stone, wall, support | crow that nests in a bell tower | basket for wet fish
+finial | ornament on the top of a roof, post or curtain pole | top, ornament, decorat, roof, curtain, post | last page of a will | tail of an eel
+newel | post at the bottom of a staircase | stair, post | newt in its first spring | ring that holds a set of keys
+muntin | strip of wood between window panes | window, pane, glass | mutton pie with no lid | small deer that barks
+quoin | stone at the corner of a building | corner, stone, brick, wedge | foreign money found in a sofa | queen in a pack of old cards
+ha-ha | ditch hidden at the edge of a posh garden | ditch, garden, hidden, wall, fence | joke that falls flat at a funeral | bird with a cackling call
+ziggurat | temple tower built in giant steps | pyramid, temple, tower, step | goat path up a cliff | rodent with a striped tail
+bothy | simple hut in the hills for walkers | hut, shelter, cottage, hill | argument between brothers | warm broth for calves
+byre | shed where cows are kept | cow, cattle, barn | bonfire lit on a beach | thorny hedge round a churchyard
+tippet | long scarf or cape worn over the shoulders | scarf, cape, shoulder | small change left by a mean customer | boat that capsizes easily
+jabot | lace frill down the front of a shirt | frill, lace, shirt, ruffle | quick punch with the left hand | wading bird with a long beak
+sabot | clog carved from a single piece of wood | clog, shoe, wood | boot thrown at a cat | soap made from olive oil
+gamp | big, badly folded umbrella | umbrella, brolly | limp caused by a wet shoe | grandad's favourite chair
+reticule | small drawstring handbag | bag, handbag, purse, pouch | quiet laugh at someone's hat | tiny net for catching minnows
+chatelaine | chain for keys, worn at the waist | keys, castle, chain, belt, waist | maid who gossips | frilly bed curtain
+etui | small case for needles | needle, case, sew | polite sneeze at the opera | paper used to wrap nougat
+bombazine | black cloth once worn for mourning | cloth, fabric, material, mourning, black | explosion in a flour mill | magazine about fireworks
+fustian | thick, hard-wearing cotton cloth | cloth, cotton, fabric, material, pompous | man who complains about draughts | smell of a locked cupboard
+selvedge | edge of cloth woven so it won't fray | cloth, edge, fabric, fray | promise you make to yourself | bushes planted round a salad bed
+fossa | cat-like hunter that eats lemurs | cat, lemur, animal, hunt, ditch, hollow | sauce made from dried figs | sofa that folds in half
+quoll | spotted marsupial with a taste for meat | marsupial, spotted, animal | feather dipped in gold ink | gap in a coral reef
+numbat | stripy marsupial that eats termites | termite, marsupial, animal, stripy | cold fingers from snowballing | cricketer who never scores
+potoroo | tiny kangaroo that digs for fungus | kangaroo, marsupial, animal, wallaby | large pan for a whole turkey | canoe made of old sacks
+saiga | antelope with a big droopy nose | antelope, deer, nose, goat | long story told at bedtime | robe worn by a tea merchant
+zorilla | stripy animal that smells as bad as a skunk | skunk, animal, smell, stripy, polecat | ape that lives in a zoo | sword fighter in a cape
+hoatzin | bird whose chicks have claws on their wings | bird, claw, chick | joke that fooled a newspaper | hot bath with salt in it
+potoo | bird that looks just like a broken branch | bird, branch | hollow gourd used as a flute | sweet potato fritter
+bittern | heron with a booming call | heron, bird, boom | taste left by cheap coffee | wound from a lapdog
+dotterel | small wading bird that's easily caught | bird, plover | spotty wallpaper | old lady's bonnet
+ruddock | old name for a robin | robin, bird, redbreast | wild cabbage that grows by rivers | ram with one horn
+yaffle | green woodpecker | woodpecker, bird | burnt edge of a waffle | argument with your mouth full
+emmet | old word for an ant | ant, insect, tourist | green stone in a cheap ring | hood worn by a beekeeper
+attercop | old word for a spider | spider | policeman on a penny-farthing | burnt top of a pie
+daddock | lump of rotten wood | wood, rot, rotten, rotting | jumper with holes in the elbows | donkey that has won a race
+frass | droppings left by caterpillars and other insects | insect, dropping, poo, caterpillar, bug | metal so cheap it turns green | fuzz on old bread
+spraint | otter droppings | otter, dropping, poo, dung | mist from a perfume bottle | wrist injured by knitting
+coprolite | fossilised poo | fossil, poo, dung, dropping | lamp on the front of a helicopter | mineral used to make blue glass
+samara | winged seed that spins down from a tree | seed, spin, tree, sycamore, maple | sandwich served at dawn | long cloak worn for riding
+pappus | fluffy bit that carries a dandelion seed | dandelion, seed, fluff | soft food for a baby bird | grandfather of twins
+drupe | fruit with a stone in the middle | fruit, stone, peach, plum | sad curve of a wet moustache | curtain that's too short
+bletting | letting fruit go soft before you eat it | fruit, soft, rot, ripen | noise sheep make at night | small wagers on a donkey race
+sackbut | early kind of trombone | trombone, instrument, trumpet, brass | barrel of wet sand | man who carried coal
+shawm | old wind instrument, like a loud oboe | instrument, oboe, wind, music | wrap for cold shoulders | bees that stay together in winter
+crumhorn | old instrument shaped like a walking stick | instrument, stick, music | brush for sweeping a tablecloth | bull with a wonky head
+ophicleide | big brass instrument that the tuba replaced | instrument, brass, tuba, horn | slide into a snake pit | eye drops made from violets
+psaltery | old instrument with strings you pluck | instrument, string, harp, pluck | salt cellar for a long table | cupboard for hymn books
+gavotte | lively old dance | dance | knot in a silk tie | clock with no hands
+rigadoon | lively, hopping dance for couples | dance, hop, jig | hat with a very wide brim | lorry stuck on a hill
+doodlesack | old word for bagpipes | bagpipe, pipes | race for the under fives | cushion covered in scribbles
+escutcheon | metal plate round a keyhole | keyhole, shield, plate, lock | escape from a flooded ship | cushion for a bishop's knees
+trivet | stand that keeps a hot pan off the table | stand, pan, pot, table | fact nobody needs to know | river with three mouths
+spile | small wooden peg that stops up a barrel | peg, barrel, spout, plug, tap, cask | grin on a crocodile | stack of split logs
+swarf | metal shavings left by a drill | metal, shaving, filings, drill | dwarf who guards a swamp | scarf with holes in it
+kerf | cut made by a saw | saw, cut | noise made by a surprised dog | pavement with a dip in it
+dottle | tobacco left in the bottom of a pipe | tobacco, pipe, ash | wobble of a tired toddler | spotted bow tie
+douter | tool for putting out candles | candle, flame, snuff | man who never believes the news | teapot with two spouts
+punkah | big cloth fan hung from a ceiling | fan, ceiling | teenager with green hair | boat race on a lake
+palanquin | covered chair carried on poles | chair, carried, carry, litter, poles | clown's shy friend | palace built on a riverbank
+growler | small iceberg that's hard to spot | iceberg, ice, cab, horse, carriage, beer | dog that hates postmen | tuba with a dent in it
+charabanc | early open-topped coach for day trips | coach, bus, trip | cherry sauce for duck | cigar smoked by bank clerks
+velocipede | early kind of bicycle | bicycle, bike, pedal, cycle | insect with very fast legs | shoe with springs in the heel
+omphaloskepsis | staring at your own belly button | belly, navel, button, tummy | doubt about whether elephants exist | fear of falling up stairs
+triskaidekaphobia | fear of the number thirteen | thirteen, number | fear of three-cornered hats | fear of losing at cards
+pogonotrophy | growing of a beard | beard, hair | prize for jumping on a pogo stick | shelf for sports cups
+mugwump | person who won't take sides in politics | side, politic, independent, neutral | bad cup of coffee | sulk that lasts all day
+psephology | study of elections | election, vote, voting | study of stairs and ladders | study of nasty smells
+vexillology | study of flags | flag | study of annoying people | study of vintage cars
+campanology | art of ringing bells | bell | science of putting up tents | study of mushrooms
+oology | study of birds' eggs | egg | study of mud | study of surprised faces
+tegestology | collecting of beer mats | beer, mat, coaster | study of roof tiles | fear of exams
+deltiology | collecting of postcards | postcard, card | study of river mouths | art of folding napkins
+arctophile | someone who loves teddy bears | teddy, bear | explorer who goes north for fun | person who never feels the cold
+funambulist | tightrope walker | tightrope, rope | sleepwalker who enjoys it | comedian who works in hospitals
+prestidigitation | sleight of hand | sleight, magic, trick, conjur, hand | counting very quickly on your fingers | ironing without an ironing board
+rhabdomancy | finding water with a forked stick | water, dows, stick, divin, rod | romance between two librarians | love of rhubarb
+tasseography | fortune telling with tea leaves | tea, fortune, future | drawing maps of footpaths | making curtains by hand
+alectryomancy | fortune telling by watching a cockerel peck | cockerel, chicken, fortune, future, hen | romance that began in a lift | healing with electric eels
+tyromancy | fortune telling with cheese | cheese, fortune, future | love of old tyres | magic done by beginners
+
+[doing]
+absquatulate | leave in a hurry | leave, run, flee, escape | sit down without a chair | flatten with a heavy book
+wamble | stagger about unsteadily | stagger, wobbl, unstead, rumbl, stomach | eat blackberries straight from the hedge | sing with a mouthful of water
+bloviate | talk for ages and say nothing | talk, speak, speech, waffl | swell up in hot weather | blow on soup to cool it
+defenestrate | throw someone out of a window | window, throw | take down a fence | dig a moat round a cottage
+fudgel | pretend to be working | work, pretend | make sweets in a hurry | hit a nail with the wrong tool
+quop | throb like a bruise | throb, pulsat, beat | hop on one foot | quack with your mouth shut
+kvetch | complain all the time | complain, moan, whin, whing, grumbl | catch something with one hand | knead dough with your knuckles
+nidificate | build a nest | nest | nod to show you've understood | tidy up before guests arrive
+cachinnate | laugh very loudly | laugh, cackl, giggl | store nuts for the winter | buy more than you need
+lucubrate | study late at night by lamplight | study, work, write, night, lamp | oil a squeaky hinge | make a wild guess
+osculate | give someone a kiss | kiss | swing from side to side | hide behind a hat
+expectorate | cough up and spit out | spit, cough, phlegm | look forward to dinner | send a parcel overseas
+masticate | chew your food | chew, eat | stick two things together | hoist the sails on a ship
+eructate | let out a burp | burp, belch | put up a tent in the rain | break out in spots
+jirble | spill a drink by pouring it carelessly | spill, pour, drip | jiggle a baby on your knee | squeak like a hamster
+pleach | weave branches together to make a hedge | branch, weav, hedge, twig | ask for more pudding | whiten a shirt in the sun
+winnow | blow the husks off grain | grain, chaff, husk, corn, wheat | come first by a tiny margin | whinny like a tired horse
+ret | soak flax to loosen the fibres | soak, flax, wet | send a ferret down a burrow | go back on a promise
+scumble | soften a painting with a thin, dry layer of colour | paint, colour, soften | fall over while searching for something | clean a pan with sand
+goffer | press frills into cloth with a hot iron | iron, frill, crimp, pleat, cloth | fetch tea for a film crew | dig like a mole
+careen | tip a ship on its side to clean the bottom | ship, boat, side, tip, sway | sing sadly at a funeral | trim a quill with a knife
+kedge | move a boat by hauling on its anchor | anchor, boat, ship | trim a bush into a shape | eat fish for breakfast
+flense | strip the blubber off a whale | blubber, whale, skin, strip, fat | clear your throat before a speech | stretch before a race
+spatchcock | split a chicken and flatten it for roasting | flatten, chicken, cook, roast, bird, split | mend a roof in a gale | stuff a cushion with feathers
+fossick | rummage about for something | rummage, search, gold, hunt, look | polish an old bone | fuss over a picnic
+stravaig | wander about with no plan | wander, roam, stroll, walk | go hungry before a feast | save string in a drawer
+guddle | catch fish with your bare hands | fish, hands, trout | cuddle a goat | get your knitting in a knot
+scrump | steal apples from an orchard | apple, steal, fruit | squash paper into a ball | push to the front of a queue
+mizzle | rain very lightly | rain, drizzle | get lost in a maze | chew the edge of a carpet
+ensorcell | put a spell on someone | spell, bewitch, enchant, magic | sew buttons on a saddle | hide under the stairs
+obnubilate | cover with clouds | cloud, darken, obscur | make someone feel awkward | rub out a pencil line
+deracinate | pull up by the roots | root, uproot | stop a horse from running | take the pips out of raisins
+decorticate | take the bark or peel off something | bark, peel, skin, husk, shell | take down the bunting | pour wine from a great height
+desquamate | shed skin in flakes | skin, flak, peel, scales | stop an argument | squash a cardboard box
+titivate | smarten something up with little touches | smart, tidy, spruce, dress, touches, improve | tease someone gently | tap on a window with one finger
+vellicate | twitch, or make something twitch | twitch, pluck, nip, pinch, tickl | bind a book in calfskin | sway like a belly dancer
+
+[describing]
+callipygian | having a beautiful bottom | bottom, bum, buttock, backside | shaped like a pigeon's egg | good at doing sums in your head
+jentacular | related to breakfast | breakfast | gentle but very strong | covered in tiny suckers
+nudiustertian | from the day before yesterday | yesterday, day before | wearing nothing but a hat | fit for a king's third son
+crepuscular | active at dusk and dawn | dusk, dawn, twilight, evening | crumbly round the edges | covered in creases
+matutinal | happening in the morning | morning, dawn | shared between two mothers | made of tangled wool
+hesternal | belonging to yesterday | yesterday | bossy in a motherly way | facing away from the sea
+antelucan | happening before sunrise | dawn, sunrise, daybreak | related to antelopes | against the lighting of candles
+sesquipedalian | fond of very long words | long, words | having one foot bigger than the other | travelling by pedal power
+sempiternal | going on for ever | ever, everlasting, eternal, forever, end, endless, never | half asleep at lunch | turning at regular intervals
+xanthic | yellowish | yellow | made out of old railway sleepers | strange in a way you can't explain
+glaucous | dull bluish green | green, blue, grey | staring in an unfriendly way | sticky like glue
+rufous | reddish brown | red, reddish, brown | rough like a cat's tongue | thatched with straw
+fulvous | dull orangey yellow | yellow, orange, tawny, brown | greedy at buffets | full of hot air
+nacreous | shiny like mother of pearl | pearl, shiny | wicked in small ways | sour enough to make you wince
+tenebrous | so gloomy you can hardly see | dark, gloom, shadow | stretched very thin | held up by ten strings
+lugubrious | mournful and gloomy | sad, mourn, gloom, miserable | slippery as an eel | heavy with luggage
+bosky | covered in trees | tree, wood, bush | bossy but boring | smelling of wet dog
+riparian | on the bank of a river | river, bank, stream | ripe enough to fall off the tree | torn along one edge
+lacustrine | found in or beside lakes | lake | decorated with lace | short of vitamins
+littoral | on the seashore | shore, seashore, coast, beach, sea | taking every word at face value | covered in rubbish
+hibernal | belonging to winter | winter, wintry, cold | sleepy after a big meal | from an island in the west
+vernal | belonging to spring | spring | painted with green varnish | true in every detail
+brumal | wintry and foggy | winter, wintry, fog, mist | bruised but not broken | swept with a broom
+boreal | belonging to the north | north | dull at parties | full of drill holes
+vulpine | like a fox | fox | hungry enough to eat anything | flapping like a cape
+corvine | like a crow | crow, raven | bent in two places | dark as red wine
+anserine | like a goose | goose, geese | quick to reply | smelling strongly of aniseed
+hircine | like a goat | goat | hired for one day only | covered in curly hair
+leporine | like a hare or rabbit | hare, rabbit | spotted all over | shy in large groups
+murine | like a mouse or rat | mouse, mice, rat | painted straight on to a wall | found at the bottom of the sea
+batrachian | like a frog or toad | frog, toad | full of bats | fond of batter
+struthious | like an ostrich | ostrich | proud of doing things properly | walking with a limp
+vespine | like a wasp | wasp | quiet in the evening | riding a scooter
+limacine | like a slug | slug, snail | tasting of lime | bendy in the middle
+testudinal | like a tortoise | tortoise, turtle | happening during an exam | stubborn but kind
+edentulous | having no teeth | teeth, tooth | packed for a picnic | eager to please
+hirsute | very hairy | hair | dressed in a borrowed jacket | loud and cheerful
+glabrous | smooth and hairless | smooth, hair, bald | shiny with lip balm | grabbing at everything
+rugose | full of wrinkles | wrinkl, crease | rosy from the cold | built like a rugby player
+squamous | covered in scales | scale, scaly | likely to start arguments | squashed flat
+tomentose | covered in short, soft hairs | hair, fluffy, woolly, fur, furry | annoying on purpose | tasting of tomatoes
+scabrous | rough, like sandpaper | rough | bursting with energy | fond of crab
+turbid | cloudy with mud | cloud, mud, muddy, murky | swollen after a sting | going far too fast
+limpid | completely clear | clear, transparent | floppy at one end | stuck fast to a rock
+sapid | having a strong flavour | flavour, taste, tasty | about to drip | slow to catch on
+edacious | greedy for food | greed, hungry, food, eat | brave enough to be silly | trained to a high standard
+esurient | very hungry | hungry, hunger, greed, starv | certain of being right | facing the rising sun
+oleaginous | oily or greasy | oil, oily, grease, greasy | happening on a holiday island | old but full of energy
+pulchritudinous | very beautiful | beaut, pretty, attractive, lovely, gorgeous | full of fruit pulp | sick after a boat trip
+splenetic | bad-tempered | temper, grumpy, angry, irritable | splendid but pointless | able to mend itself
+crabbit | grumpy and short with people | grumpy, temper, cross, irritable | walking sideways | caught in shallow water
+thrawn | stubborn just to be awkward | stubborn, twisted, crooked, awkward, obstinate | tossed a long way | peeled like a prawn
+peely-wally | pale and ill-looking | pale, ill, pasty, sick | coming off in strips | sunburnt on the nose
+wabbit | tired out and a bit unwell | tired, exhaust, worn, unwell | fond of carrots | wet behind the ears
+cattywampus | not lined up properly | crooked, askew, diagonal, line, wonky | full of stray kittens | too swampy to walk on
+widdershins | going anticlockwise | anticlockwise, clockwise, direction, backwards, wrong way | bruised below the knees | left out in the frost
+nesh | always feeling the cold | cold, chill, soft | caught in a net | picked this morning
+mardy | sulky and moody | sulk, moody, grumpy | covered in marmalade | ready to march
+clarty | sticky with mud | mud, muddy, dirty, stick | easy to see through | clever with money
+sonsy | plump and cheerful | plump, cheerful, buxom, chubby | bright but freezing | having only boys
+uxorious | very fond of your wife | wife | expensive and hard to clean | given away for nothing
+novercal | like a stepmother | stepmother, mother | never seen before | written in nine chapters
+inchoate | only just begun | begin, begun, start, unfinished, formed | too angry to speak | covered in chocolate
+fugacious | gone in a moment | fleeting, short, moment, brief, quick | full of smoke | good at fighting
+fissiparous | likely to split into pieces | split, break, divi, pieces | fizzy when shaken | fussy about fish
+otiose | no use to anyone | no use, purpose, useless, pointless, lazy, idle | made with oats | smelling of roses
+nugatory | worth nothing at all | worth, useless, nothing, value | full of little lumps | chewy like nougat
+supernal | coming from heaven | heaven, sky, celestial | eaten late in the evening | paid more than everyone else
+chthonic | belonging to the underworld | underworld, underground, earth, gods | too loud for indoors | fizzing like tonic water
+eldritch | weird and ghostly | weird, ghost, spooky, eerie, sinister, strange | handed down by the oldest child | itchy in warm weather
+orotund | rich and booming, like a big voice | voice, boom, sound, loud | shaped like an orange | running in a circle
+plangent | loud and sad, like a tolling bell | loud, sad, mournful, sound | full of plankton | arranged by an expert
+stentorian | extremely loud | loud, voice | copied through a stencil | strict about table manners
+susurrous | full of whispering sounds | whisper, rustl, murmur | suspicious of strangers | covered in sugar
+sibilant | making a hissing sound | hiss | having a lot of brothers | silly but harmless
+ambisinister | clumsy with both hands | clumsy, hands | evil in two ways | walking with two sticks
+sinistral | left-handed | left | plotting something nasty | sung by two people
+prehensile | able to grip things | grip, grasp, hold, grab, tail | written in pencil | quick to worry
+nidifugous | leaving the nest soon after hatching | nest, hatch | needed very badly | noisy at night

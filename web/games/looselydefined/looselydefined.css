@@ -1,0 +1,48 @@
+/* Loosely Defined: the phone, then the TV. The TV part sticks to margins rather than flex gap and positions with
+   top/left, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.ld-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ld-player p { margin: 0; }
+.ld-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 12px 12px; overflow-y: auto; }
+.ld-main > * { flex: none; }
+/* The same page as on the TV, so it's plain that it's the same word. */
+.ld-word { margin-bottom: 12px; padding: 14px 16px 16px; border-radius: var(--radius-m); background: var(--tile); color: var(--tile-ink); }
+.ld-word h2 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; color: inherit; overflow-wrap: anywhere; }
+.ld-word p { margin-top: 2px; font-size: 15px; font-style: italic; color: #5d594f; }
+.ld-question { margin: 8px 4px 12px; font-size: 20px; color: var(--text); overflow-wrap: anywhere; }
+.ld-big { padding: 0 4px; font-size: 22px; font-weight: 500; text-wrap: balance; }
+.ld-main > .ld-middle { margin: auto; text-align: center; }
+.ld-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
+.ld-main > .ld-bottom { margin-top: auto; padding: 12px 0 0; }
+.ld-bottom button { min-height: 56px; }
+.ld-result { display: flex; flex-direction: column; gap: 10px; }
+.ld-result .ld-word { margin-bottom: 4px; }
+.ld-result .hint { padding: 0 4px; }
+
+/* ---------- TV ---------- */
+
+.ld-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.ld-tv .tv-board { width: 72vh; }
+.ld-tv-page { position: absolute; top: 0; left: 0; width: 100%; height: 90vh; padding: 9vh 6vh 0; border-radius: 2.4vh; background: var(--tile); color: var(--tile-ink); }
+.ld-tv-word { font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; }
+.ld-tv-kind { margin-top: 1vh; font-size: 4.4vh; font-style: italic; color: #5d594f; }
+.ld-tv-meaning { margin-top: 5vh; }
+.ld-tv-meaning > i { display: block; height: 9vh; border-bottom: 0.5vh solid #cfc8b8; }
+.ld-tv-meaning > i:last-child { width: 55%; }
+.ld-tv-meaning.told { font-size: 7vh; font-weight: 500; line-height: 1.25; text-wrap: balance; animation: ld-in 300ms var(--ease-out); }
+
+.ld-tv-vote { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 5vh 5vw; }
+.ld-tv-top { display: flex; align-items: flex-start; justify-content: space-between; height: 17vh; }
+.ld-tv-top .tv-heading { min-width: 0; margin: 0 5vh 0 0; font-size: var(--tv-title); white-space: normal; }
+.ld-tv-top .clock-bar { flex: none; width: 48vh; margin: 0; }
+.ld-tv-list > div { padding: 0 2.4vh; border-radius: 1.4vh; background: var(--surface-2); font-size: 4.2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: ld-in 300ms var(--ease-out) backwards; }
+
+@keyframes ld-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-tv-meaning.told, .ld-tv-list > div { animation: none; }
+}

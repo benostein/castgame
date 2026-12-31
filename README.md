@@ -21,6 +21,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Double Take** - there's a card of pictures on the TV and another on everyone's phone, with exactly one picture on both. 2 to 8 players, on your own or in two teams. The first to spot it takes the card. No reading needed, so small children can play.
 - **High Five** - roll five dice up to three times, keep the ones you like and fill a box on your card. 2 to 8 players, on your own or in two teams that share a card each. The dice roll on the TV, and your phone shows what they'd score in each box. There's an optional turn timer.
 - **Head Start** - one letter, five categories and 90 seconds. Think of something for each that begins with the letter, and that nobody else will put, as shared answers score nothing. 2 to 8 players. The TV goes through everyone's answers, and if one looks like a stretch you can challenge it and the room votes.
+- **Loosely Defined** - a real word that hardly anyone knows goes up on the TV. Make up a meaning for it, then try to spot the real one among everyone else's. 3 to 8 players, over 3, 5 or 8 words. You score for finding it, and for everyone you fool. Over 300 words, with meanings written for the game.
 
 ## In this repo
 

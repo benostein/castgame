@@ -3,6 +3,12 @@
 
 /* ---------- Phone ---------- */
 
+.bluff-writing { display: flex; flex-direction: column; gap: 10px; }
+.bluff-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
+.bluff-row button { flex: none; }
+p.bluff-kept { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+p.bluff-kept.hint { font-size: 15px; font-weight: 400; color: var(--text-2); }
+
 .bluff-picks { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .bluff-pick { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }
 .bluff-pick .icon { margin-left: 10px; stroke-width: 3; opacity: 0; }
@@ -16,7 +22,7 @@
 .bluff-said { font-size: 7vh; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
 .bluff-said.long { font-size: 5.6vh; }
 /* The "div" is so these beat a game's own rule for its p, whichever stylesheet arrives last. */
-div.bluff-step p { font-size: var(--tv-text); color: var(--text-2); margin-top: 3.4vh; }
+div.bluff-step p { font-size: var(--tv-text); color: var(--text-2); margin: 3.4vh 0 0; }
 div.bluff-step p:first-child { margin: 0 0 1vh; }
 .bluff-step.real .bluff-said { color: var(--good); }
 .bluff-names { display: flex; flex-wrap: wrap; margin-top: 1vh; }
