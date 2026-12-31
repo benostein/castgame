@@ -91,6 +91,22 @@ function listenIn() {
 }
 
 /**
+ * Runs in every frame before its page does. `felt` is every touch a phone has had. Guest 2's is an iPhone, as far as
+ * feel.js can tell, so every game gets played with switches over its buttons and under what's dragged.
+ */
+function feelIt() {
+  window.felt = [];
+  if (window.frameElement?.title !== 'Guest 2') {
+    Navigator.prototype.vibrate = (pattern) => { window.felt.push([pattern].flat().join(' ')); return true; };
+    return;
+  }
+  delete Navigator.prototype.vibrate;
+  Object.defineProperty(navigator, 'platform', { value: 'MacIntel' });
+  Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+  Object.defineProperty(HTMLInputElement.prototype, 'switch', { get() { return this.hasAttribute('switch'); } });
+}
+
+/**
  * Runs in the TV's page. Says what somebody on the sofa couldn't read: text that's too small, cut through
  * the middle or too near the edge. It doesn't mind how a game looks otherwise. `data-printed` lets
  * what's part of a board be small, like the points on a tile.
@@ -147,6 +163,7 @@ export async function openRoom(t, guests = 2, app = null) {
   const page = await browser.newPage({ viewport: { width: 1700, height: 1250 } });
   page.setDefaultTimeout(10_000);
   await page.addInitScript(listenIn);
+  await page.addInitScript(feelIt);
   if (app) await page.addInitScript(standInForApp, app);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -201,6 +218,11 @@ export async function openRoom(t, guests = 2, app = null) {
     sleep: (ms) => page.waitForTimeout(ms),
     /** What the TV was last told: { room, public }. */
     now: () => latest.get('tv'),
+    /** Every touch this person's phone has had, as "30 40 30". Not Gus's, as his is an iPhone. */
+    felt: (name) => phones[name].evaluate(() => window.felt),
+    /** Buttons on Gus's phone that wouldn't tick. None once he's gone. */
+    dead: async () => (phones.Gus?.isDetached() !== false ? [] : phones.Gus.evaluate(() => [...document.querySelectorAll('button:not([type="submit"])')]
+      .filter((el) => el.querySelectorAll(':scope > .feel').length !== 1).map((el) => el.outerHTML))),
     /** What only this person was last told. */
     secret: (name) => latest.get(idOf(name)).private,
     /** Sends a message to the room as someone, then waits for word of what it changed, if anything. */

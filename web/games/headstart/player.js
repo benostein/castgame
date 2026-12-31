@@ -5,6 +5,7 @@
 // under someone's thumb.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, msLeft, nameFor, nextUp, playerOf, scoreList,
   standings, teamName, twoTap, watchingLine,
@@ -244,7 +245,8 @@ export function mount(root, api) {
     part: () => partOf(pub()),
     each: renderTop,
     // The TV has a sound for these, so phones only buzz.
-    began(name, was) { if (was && busy()) navigator.vibrate?.(60); },
+    // Whoever's been challenged has something to say about it, too.
+    began(name, was) { if (was && (busy() || (name === 'vote' && pub().challenge.by === state.you))) feel('start'); },
   });
 
   return {

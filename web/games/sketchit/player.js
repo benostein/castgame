@@ -6,6 +6,7 @@
 // Each screen is built once per drawing (`createScreens`): rebuilding would wipe the pad mid-stroke.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
@@ -49,7 +50,9 @@ export function mount(root, api) {
   }
 
   function tick() {
-    if (pub().phase === 'draw' && drawing()) warn(state, pub().turn);
+    const p = pub();
+    const guessing = ['guess', 'shout'].includes(mode()) && !p.correct.some((c) => c.id === state.you);
+    if (p.phase === 'draw' && (drawing() || guessing)) warn(state, p.turn);
   }
 
   function renderTop() {
@@ -121,6 +124,7 @@ export function mount(root, api) {
       });
       // After a reload mid-drawing, carry on from what the host has.
       pad.load(pub().strokes || []);
+      let found = pub().correct.length;
       const tools = createToolbar(pad);
       main.append(tools.el, info);
 
@@ -146,6 +150,9 @@ export function mount(root, api) {
         update() {
           const p = pub();
           pad.setPaused(p.paused, p.strokes || []);
+          // They're looking at the pad, not at who's got it.
+          if (p.correct.length > found) feel('ok');
+          found = p.correct.length;
           word.firstChild.textContent = priv().word || '';
           if (p.aloud) {
             if (!info.firstChild) info.append(awardButton());
@@ -259,7 +266,7 @@ export function mount(root, api) {
             got.textContent = `You got it! +${mine.points}`;
             bottom.firstChild.hidden = true;
             input.blur();
-            navigator.vibrate?.(40);
+            feel('good');
           }
         }
       },

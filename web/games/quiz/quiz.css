@@ -37,6 +37,7 @@
 .years .line { position: relative; height: 172px; padding: 0 20px; touch-action: none; cursor: pointer; border-radius: var(--radius-m); }
 .years .line:focus-visible { outline: 2px solid var(--accent-soft); }
 .years .line[aria-disabled="true"] { cursor: default; }
+.years .line[aria-disabled="true"] > [data-haptic-drag] { display: none; }
 .years .scale { position: relative; height: 100%; }
 .years .scale::before { content: ''; position: absolute; left: -12px; right: -12px; top: 104px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--surface-3); }
 .years .mark { position: absolute; top: 112px; width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: var(--surface-3); }

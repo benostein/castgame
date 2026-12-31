@@ -1,6 +1,7 @@
 // Small pieces the room screens and the games share, so the same thing looks the same everywhere.
 
 import { fill, formatTime, h, hostNow, secondsLeft } from './client.js';
+import { feel } from './feel.js';
 import { icon } from './icons.js';
 
 /** Adds a stylesheet, once. `onLoad` is for measuring again: sizes taken before it arrives are wrong. */
@@ -510,7 +511,7 @@ export function createWarning() {
     const { deadline } = state.public;
     if (!deadline || warned === key || secondsLeft(deadline, state.clockOffset) > LOW_SECONDS) return;
     warned = key;
-    navigator.vibrate?.(30);
+    feel('low');
   };
 }
 

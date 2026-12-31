@@ -118,6 +118,7 @@
 /* Once it's over the grid is only to look at, so a finger on it can scroll. */
 .th-result { padding: 0 16px; }
 .th-result:not([hidden]) ~ .th-frame .th-board { touch-action: auto; }
+.th-result:not([hidden]) ~ .th-frame [data-haptic-drag] { display: none; }
 
 .th-under { height: 60px; padding: 0 12px; display: flex; align-items: center; justify-content: center; }
 .th-buttons { width: 100%; display: flex; }

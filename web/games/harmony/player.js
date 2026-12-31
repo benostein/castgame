@@ -7,6 +7,7 @@
 // writing is one screen and all the guessing another, so the dial turns from one clue to the next.
 
 import { fill, h, hostNow } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import {
   createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nextUp, playerOf, signed,
   teamName, watchingLine, whoNext,
@@ -138,10 +139,9 @@ export function mount(root, api) {
         },
       });
       const line = h('p.hint');
-      let note = createWaitingNote();
-      let noted = null;  // which clue that's for
-      const made = h('div.hm-made');
-      const foot = h('div.hm-foot', line, note.el, made, lock);
+      const note = createWaitingNote();
+      const tally = h('div.hm-made');
+      const foot = h('div.hm-foot', line, note.el, tally, lock);
       main.append(clue, dial.el, foot);
       let buzzed = null;
       let next = null;   // under what a clue made
@@ -185,23 +185,17 @@ export function mount(root, api) {
         dial.offer(turning());
         dial.show(look());
         lock.hidden = !turning();
-        if (noted !== p.turn) {
-          // A new one, so a first tap on going on without them isn't carried over to the next clue.
-          noted = p.turn;
-          const fresh = createWaitingNote();
-          note.el.replaceWith(fresh.el);
-          note = fresh;
-        }
         line.hidden = revealing || turning();
         note.el.hidden = revealing || (turning() && !locked());
         if (!note.el.hidden) note.update(state, left(guessers(p)));
         const done = revealing && pointsOut(state);
         if (!done && next) {
           next.remove();
-          made.replaceChildren();
+          tally.replaceChildren();
           next = null;
         } else if (done && !next) {
-          fill(made, outcome());
+          fill(tally, outcome());
+          if (!arriving && made() > 0) feel('good');
           next = nextUp(state, api, p.next
             ? { what: whoNext(state, p.next.giver, "'s clue is next", 'Your clue is next'), about: `Clue ${p.next.turn + 1} of ${p.turns}`, label: 'Next clue' }
             : { what: 'That was the last clue', label: lastLabel(state) });
@@ -214,7 +208,7 @@ export function mount(root, api) {
         }
         // Everyone starts together, and the TV has a sound for that, so phones only buzz.
         const go = turning() ? p.turn : null;
-        if (go != null && go !== buzzed && !arriving) navigator.vibrate?.(60);
+        if (go != null && go !== buzzed && !arriving) feel('start');
         buzzed = go;
       }
       return {
@@ -232,6 +226,13 @@ export function mount(root, api) {
       return { update() { fill(main, finalScores(state, standings(state))); } };
     },
   };
+
+  /** What this clue made whoever's reading, or their team. */
+  function made() {
+    const p = pub();
+    if (p.sides ? p.sides.some((side) => side.players.includes(p.giver) && side.players.includes(state.you)) : p.giver === state.you) return p.points;
+    return p.pins?.find((pin) => pin.id === state.you)?.points || 0;
+  }
 
   /** What this clue came to for whoever's reading. */
   function outcome() {

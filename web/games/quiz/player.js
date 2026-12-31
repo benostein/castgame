@@ -5,12 +5,13 @@
 // The map's built once and stays for the whole game, as it takes a moment to draw. Everything else goes over it.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { createPinMap } from '../../shared/map/map.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nextUp, playerOf, scoreList, watchingLine,
 } from '../../shared/ui.js';
 import { createChoice } from './choice.js';
-import { answerIn, answerOut, distance, fullName, isAsking, isFinding, isNaming, loadStyle, pointsOut, question, standings, yearsOut } from './common.js';
+import { answerIn, answerOut, distance, fullName, isAsking, isFinding, isNaming, loadStyle, madeBy, pointsOut, question, standings, yearsOut } from './common.js';
 import { createSorter } from './sorting.js';
 import { createYearPicker } from './timeline.js';
 
@@ -43,7 +44,7 @@ export function mount(root, api) {
       const frame = h(`div.qz-map.seat-${playerOf(state, state.you).colour}`);
       const map = createPinMap(frame, {
         borders: pub().borders,
-        onPin(at) { api.send({ type: 'pin', n: pub().index, at }); update(); },
+        onPin(at) { feel('tap'); api.send({ type: 'pin', n: pub().index, at }); update(); },
       });
       const choice = createChoice((option) => { known.add(hint()); api.send({ type: 'pick', n: pub().index, option }); });
       const years = createYearPicker((year) => { api.send({ type: 'year', n: pub().index, year }); update(); });
@@ -86,7 +87,7 @@ export function mount(root, api) {
           map.setPin(pin || null);
           if (p.kind === 'year') years.start({ from: p.from, to: p.to }, year);
           if (p.kind === 'order') sorter.start(p.events, order);
-          if (isAsking(p) && isPlaying(state) && !arriving) navigator.vibrate?.(60);
+          if (isAsking(p) && isPlaying(state) && !arriving) feel('start');
         }
         map.lock(!finding || !busy());
         const telling = answerOut(state);
@@ -102,6 +103,8 @@ export function mount(root, api) {
           years.put(year ?? null);
           sorter.put(order || []);
           if (finding) map.show(answerIn(p));
+          // Right or wrong is on the names already. For the rest it's how near, so that waits for the points.
+          if (naming && !arriving && madeBy(p, state.you) != null) feel(madeBy(p, state.you) ? 'good' : 'wrong');
         }
         frame.classList.toggle('under', !finding);
         choice.el.hidden = !naming;
@@ -126,6 +129,7 @@ export function mount(root, api) {
         made.textContent = pointsOut(state) ? outcome() : '';
         fill(scores, scoreList(state, standings(state)));
         if (next || !pointsOut(state)) return;
+        if (!naming && !arriving && madeBy(p, state.you)) feel('good');
         next = nextUp(state, api, p.index + 1 < p.rounds
           ? { what: `Question ${p.index + 2} of ${p.rounds}`, label: 'Next question' }
           : { what: 'That was the last question', label: lastLabel(state) });

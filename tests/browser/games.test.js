@@ -536,7 +536,7 @@ const tests = {
     // Enter goes on to the next, and one that doesn't begin with the letter says so.
     await type(a, 0, `${letter}ananas`);
     assert.equal(await boxes(a).nth(1).evaluate((el) => el === document.activeElement), true);
-    await type(a, 1, '9 nope');
+    await type(a, 1, 'xylophone');   // X never comes up
     await phones[a].locator('.hs-field.wrong').waitFor();
     assert.equal(await phones[a].locator('.hs-wrong:visible').count(), 1);
     await room.until(() => room.secret(a).sheet[0] === `${letter}ananas`, 'the first answer to get there');
@@ -1507,6 +1507,16 @@ const tests = {
     await room.shot('quiz-year-locked', { guest: phones.Gus });
     await room.until(() => guess() === right, 'the year that was locked in');
     await room.act('Gwen', { type: 'lock', n: 0, year: Math.min(right + 3, to) });
+    // Dragging along the line ticks past every ten years. Gus's would too, but only his hand could tell.
+    const line = await phones.Host.locator('.years .scale').boundingBox();
+    const ticks = async () => (await room.felt('Host')).filter((touch) => touch === '8').length;
+    const along = (part) => page.mouse.move(line.x + line.width * part, line.y + line.height * 0.6);
+    await along(0.21);
+    await page.mouse.down();
+    const before = await ticks();
+    for (const part of [0.26, 0.31, 0.36, 0.41]) { await room.sleep(80); await along(part); }
+    await page.mouse.up();
+    assert.equal(await ticks() - before, 4);
     await room.act('Host', { type: 'lock', n: 0, year: from });
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
     await room.sleep(1500);
@@ -1610,6 +1620,7 @@ const tests = {
     await phones.Gwen.getByText('Not that one').waitFor();
     assert.deepEqual(await phones.Gwen.locator('.dt-picture.wrong').evaluateAll((all) => all.map((el) => el.getAttribute('aria-label'))), [first]);
     await room.shot('doubletake-wrong', { tv, host: phones.Host, guest: phones.Gwen });
+    assert.ok((await room.felt('Gwen')).includes('120'), 'she feels it');
     await picture('Gwen', match()).click();
     assert.equal(now().public.phase, 'find', 'the right one is no use after that');
 
@@ -1642,6 +1653,9 @@ const tests = {
     assert.equal(await phones.Gwen.locator('#toast.visible').count(), 0);
     assert.equal(await phones.Gwen.locator('.dt-card.out').count(), 0);
     await endGame(room, 'doubletake', /^(Host and Gus|Gus and Host) tie$/);
+    const WIN = '40 50 40 50 90';
+    assert.equal((await room.felt('Host')).filter((touch) => touch === WIN).length, 1, 'whoever won feels it');
+    assert.ok(!(await room.felt('Gwen')).includes(WIN));
   },
 
   async 'doubletake in teams'(room) {
@@ -2534,6 +2548,8 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
         throw e;
       }
       assert.deepEqual(room.errors, []);
+      // A game that builds or changes its buttons in some new way could lose it.
+      assert.deepEqual(await room.dead(), [], 'every button ticks on an iPhone');
     });
   }
 });

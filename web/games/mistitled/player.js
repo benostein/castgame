@@ -6,6 +6,7 @@
 // whenever anyone else did anything.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
@@ -275,7 +276,10 @@ export function mount(root, api) {
     part: () => partOf(pub()),
     each: renderTop,
     // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-    began(name, was) { if (was && busy()) navigator.vibrate?.(60); },
+    began(name, was) {
+      if (was && busy()) feel('start');
+      else if (was && name === 'result' && howYouDid().length) feel('good');
+    },
   });
 
   return {
