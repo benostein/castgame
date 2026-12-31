@@ -7,6 +7,7 @@ import com.castgame.engine.GameDefinition
 import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
+import com.castgame.engine.boolean
 import com.castgame.engine.int
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
@@ -142,11 +143,11 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
 
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
-    private val outstanding: List<PlayerId>
+    override val stillToGo: List<PlayerId>
         get() = if (asking) state.order - state.ready else emptyList()
 
     /** Only once it's down to one person. Until then it isn't any one person's doing. */
-    override val waitingOn: PlayerId? get() = outstanding.singleOrNull()
+    override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 
@@ -217,11 +218,16 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
         val locking = type == "lock" && state.phase != Phase.PICK
         if (!locking && type != state.phase.name.lowercase()) return ActionResult.Rejected(GARBLED)
         if (type == "pick") return pick(player, action, now)
+        // They can have it back until everyone's in.
+        if (locking && action.boolean("on") == false) {
+            state = state.copy(ready = state.ready - player)
+            return ActionResult.Ok
+        }
         if (player in state.ready) return ActionResult.Rejected("You've locked yours in")
         // Locking says what it is as well, so it counts even if the last move never got here.
         state = put(player, action, locking) ?: return ActionResult.Rejected(GARBLED)
         if (locking) state = state.copy(ready = state.ready + player)
-        if (outstanding.isEmpty()) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 
@@ -246,7 +252,7 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
         val option = action.int("option")?.takeIf { it in asked.options.indices } ?: return ActionResult.Rejected(GARBLED)
         val pick = Went(option, asked.worth(state.clock.left(now), state.askMs))
         state = state.copy(picks = state.picks + (player to pick), ready = state.ready + player)
-        if (outstanding.isEmpty()) moveOn(now)
+        if (stillToGo.isEmpty()) moveOn(now)
         return ActionResult.Ok
     }
 

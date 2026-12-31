@@ -3,6 +3,7 @@ package com.castgame.engine
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
@@ -63,6 +65,7 @@ sealed interface JoinResult {
  * Phases, as the clients see them:
  *   room   nothing picked; everyone is gathering
  *   setup  a game is picked; the host sets options and who's in
+ *   rules  how it goes, for anyone who hasn't played it here. The host moves everyone on
  *   game   a game is being played, or has just finished and everyone's looking at the result
  *
  * From the result the host either goes again (same game, options and people) or back to the
@@ -131,6 +134,19 @@ class Room(
     /** Games started in this room. Tells a client that a new game has begun, even if it's the same kind. */
     private var round = 0
 
+    /** Whether to say how a game goes before it starts, if there's anyone it's new to. The host's choice, for every game. */
+    var explain: Boolean = true
+        private set
+
+    /** Who has played each game in this room, so nobody's told how it goes twice. */
+    private var played: Map<String, Set<PlayerId>> = emptyMap()
+
+    /** When the rules went up, or null if they aren't. There's no game yet: nothing's dealt until they come down. */
+    private var rulesSince: Long? = null
+
+    /** Something's on the table, so the TV has more to show than who's here. It's a new one for each game, and for its rules. */
+    val onTable: Any? get() = session ?: rulesSince
+
     /** What the host last set for each game, so picking it again doesn't mean setting it up again. */
     private var remembered: Map<String, JsonObject> = emptyMap()
 
@@ -198,6 +214,7 @@ class Room(
     fun backToShelf(): Boolean {
         if (gameId == null) return false
         session = null
+        rulesSince = null
         held = false
         gameId = null
         options = JsonObject(emptyMap())
@@ -218,7 +235,7 @@ class Room(
             else -> null
         }
         // For setting a game up: there's no game on the table, not even a finished one.
-        fun hostBetweenGames() = hostOnly(blocked = inGame)
+        fun hostBetweenGames() = hostOnly(blocked = inGame || rulesSince != null)
         // For moving on, which can also be done from the result of the last game.
         fun hostUnlessPlaying() = hostOnly(blocked = hasUnfinishedGame)
         when (msg.string("t")) {
@@ -241,6 +258,7 @@ class Room(
                 hostUnlessPlaying()?.let { return it }
                 val picked = games[msg.string("game")] ?: return "No such game"
                 session = null
+                rulesSince = null
                 gameId = picked.id
                 options = picked.defaultOptions.updatedWith(remembered[picked.id] ?: picked.defaultOptions, picked.options)
                 // Everyone who's here is in by default; if that's too many, the latest to join watch.
@@ -292,12 +310,27 @@ class Room(
                 val picked = game ?: return "Pick a game first"
                 if (inGame) nextIn().forEach(::dealIn)
                 startRequirement()?.let { return it }
+                val since = rulesSince
+                if (since == null && explain && isNewToSomeone(picked)) {
+                    session = null
+                    rulesSince = now
+                    rev++
+                    return null
+                }
+                // Tapped twice, before anyone could have read them.
+                if (since != null && now - since < Clock.LATE_SKIP_MS) return null
+                rulesSince = null
+                played = played + (picked.id to played[picked.id].orEmpty() + playing.map { it.id })
                 val order = playing.map { it.id }.shuffled(rng)
                 val sides = sides?.map { side -> order.filter { it in side } } ?: order.map { listOf(it) }
                 session = picked.create(order, options, rng, now, sides)
                 round++
                 rev++
                 syncPause(now)
+            }
+            "explain" -> {
+                if (!player.isHost) return "Only the host can do that"
+                setExplain(msg.boolean("on") ?: return GARBLED)
             }
             // Only while a clock's running: with none, the game waits for people anyway.
             "pause" -> {
@@ -312,6 +345,10 @@ class Room(
             }
             "end" -> {
                 if (!player.isHost) return "Only the host can do that"
+                if (rulesSince != null) {
+                    backToShelf()
+                    return null
+                }
                 val current = session?.takeIf { !it.isOver } ?: return "There's no game on"
                 // With nothing to show for it, a result would only be in the way.
                 if (!current.hasScores) {
@@ -327,10 +364,15 @@ class Room(
                 if (!player.isHost) return "Only the host can do that"
                 val current = session ?: return "There's no game on"
                 if (held) return PAUSED
-                // Says who, in case they finish their turn just before the host taps. Without anyone, it's
-                // for the game to say whether there's something to move on from, like everyone reading a result.
+                // Says who, in case they finish just before the host taps. Without anyone, it's for the game
+                // to say whether there's something to move on from, like everyone reading a result.
                 val target = msg.string("id")
                 if (target != null && target != current.waitingOn) return "They've already gone"
+                val without = msg["without"]
+                if (without != null) {
+                    val ids = (without as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull } ?: return GARBLED
+                    if (current.stillToGo.none { it in ids }) return "They've already gone"
+                }
                 val wasOver = current.isOver
                 if (!current.skip(now)) return "There's nobody to skip"
                 if (current.isOver && !wasOver) recordResult()
@@ -397,15 +439,21 @@ class Room(
     private fun roomView(): JsonObject = buildJsonObject {
         put("phase", when {
             session != null -> "game"
+            rulesSince != null -> "rules"
             gameId != null -> "setup"
             else -> "room"
         })
         put("game", gameId?.let(::JsonPrimitive) ?: JsonNull)
         put("options", JsonObject(options + game?.options.orEmpty().associate { it.key to it.settled(options, playing.size) }))
-        if (session == null) game?.let { putSetup(it) }
+        if (session == null) game?.let {
+            putSetup(it)
+            // Only worth asking if there's somebody to explain it to.
+            if (rulesSince == null && isNewToSomeone(it)) put("explain", explain)
+        }
         put("round", round)
         // For the host's menu: who could be skipped, and whether ending now would leave a result.
         put("waitingOn", session?.waitingOn?.let(::JsonPrimitive) ?: JsonNull)
+        putJsonArray("stillToGo") { session?.stillToGo?.forEach { add(it) } }
         put("hasScores", session?.hasScores == true)
         put("paused", held)
         put("last", lastGame?.let { last ->
@@ -471,6 +519,14 @@ class Room(
         }
     }
 
+    fun setExplain(on: Boolean) {
+        if (explain == on) return
+        explain = on
+        rev++
+    }
+
+    private fun isNewToSomeone(game: GameDefinition): Boolean = playing.any { it.id !in played[game.id].orEmpty() }
+
     /** Watching this game, but in the next if the host goes again. */
     private fun nextIn(): List<PlayerId> =
         players.filter { it.connected && it.id in waiting }.take(spaces).map { it.id }
@@ -487,6 +543,8 @@ class Room(
         waiting = waiting - player.id
         wins = wins - player.id
         secondTeam = secondTeam - player.id
+        // Back to choosing who's in, if that leaves too few.
+        if (startRequirement() != null) rulesSince = null
         rev++
     }
 
@@ -519,6 +577,8 @@ class Room(
             secondTeam = secondTeam,
             lastCompany = lastCompany,
             held = held,
+            played = played,
+            rulesSince = rulesSince,
         ),
     )
 
@@ -543,6 +603,8 @@ class Room(
         val secondTeam: Set<PlayerId> = emptySet(),
         val lastCompany: Long = 0,
         val held: Boolean = false,
+        val played: Map<String, Set<PlayerId>> = emptyMap(),
+        val rulesSince: Long? = null,
     )
 
     companion object {
@@ -597,6 +659,8 @@ class Room(
                 secondTeam = s.secondTeam
                 lastCompany = s.lastCompany
                 held = s.held
+                played = s.played
+                rulesSince = s.rulesSince
                 // Ahead of anything a client saw before the restart.
                 rev = s.rev + 1
                 if (lost) backToShelf()

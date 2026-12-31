@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -249,6 +250,7 @@ class SketchItTest {
     fun everyoneDrawsOncePerLapThenItsOver() {
         val s = start(mapOf("laps" to 2))
         val drawers = mutableListOf<String>()
+        val next = mutableListOf<String?>()
         var now = 0L
         repeat(6) {
             drawers += s.drawerId()
@@ -257,10 +259,12 @@ class SketchItTest {
             s.onDeadline(now)
             assertEquals("reveal", s.pub()["phase"]!!.jsonPrimitive.content)
             assertNull("it's up until the host goes on", s.nextDeadline())
+            next += s.pub()["next"]!!.jsonPrimitive.contentOrNull
             now += 20_000
             assertTrue(s.skip(now))
         }
         assertEquals(players + players, drawers)
+        assertEquals("each result says who's next", drawers.drop(1) + null, next)
         assertTrue(s.isOver)
         assertNull(s.nextDeadline())
         assertEquals("The game is over", s.rejected("ann", "choose", mapOf("i" to 0)))
