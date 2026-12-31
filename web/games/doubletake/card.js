@@ -146,15 +146,3 @@ export function createCard(pictures, { onTap } = {}) {
     },
   };
 }
-
-// Two cards with a rocket on both.
-const DEMO = [[7, 24, 0, 40, 33, 20], [16, 52, 36, 7, 30, 11]];
-
-/** How it's played: a card on the TV, one on the phones, and the picture on both. */
-export function createDemo() {
-  const [tv, phone] = DEMO.map((pictures) => createCard(pictures));
-  for (const card of [tv, phone]) card.ring(7);
-  return h('div.dt-demo',
-    h('div', tv.el, h('p', 'On the TV')),
-    h('div', phone.el, h('p', "On everyone's phone")));
-}

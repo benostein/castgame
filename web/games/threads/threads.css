@@ -25,40 +25,31 @@
 
 .lt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .lt-player p { margin: 0; }
-.lt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
-.lt-main > .result { padding: 0 16px; }
-.lt-screen { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 12px 16px; }
+.lt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; overflow-y: auto; }
+.lt-main > .get-ready { padding: 12px 0; }
+.lt-screen { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 0; }
 .lt-centre { justify-content: center; text-align: center; }
-.lt-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
-.lt-ready { justify-content: space-between; padding: 24px 16px; text-align: center; }
-.lt-ready .lt-big + .lt-big { margin-top: 14px; color: var(--text-2); }
-.lt-with { font-size: 17px; color: var(--text-2); }
-.lt-with b { display: block; font-size: 28px; font-weight: 600; color: var(--seat, var(--text)); }
-.lt-with span { display: block; margin-top: 4px; }
-.lt-count { font-size: 88px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
-.lt-word { flex: none; height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.lt-word { flex: none; height: 52px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 .lt-spelt { font-size: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .lt-spelt.good { color: var(--good); }
 .lt-note { font-size: 15px; color: var(--text-2); }
 .lt-error { font-size: 16px; font-weight: 500; color: var(--danger); text-align: center; white-space: normal; }
 .lt-frame { flex: none; display: flex; justify-content: center; }
 .lt-player .lt-board { touch-action: none; user-select: none; -webkit-user-select: none; }
-.lt-under { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 12px 0; }
+.lt-under { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 0; }
 /* Newest first, so it's the old ones that have to be scrolled to. */
 .lt-words { flex: 1; min-height: 0; overflow-y: auto; text-align: center; }
 .lt-words span { display: inline-block; margin: 0 3px 6px; padding: 5px 11px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; }
 .lt-buttons { display: flex; gap: 8px; }
 .lt-buttons button { flex: 1; min-height: 52px; }
 
-.lt-found { list-style: none; margin: 0; padding: 4px 14px; border-radius: var(--radius-m); background: var(--surface); }
-.lt-found li { display: flex; align-items: baseline; justify-content: space-between; padding: 9px 0; }
-.lt-found li + li { box-shadow: inset 0 1px var(--line); }
-.lt-found b { font-size: 16px; font-weight: 500; }
-.lt-found span { min-width: 0; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--good); }
-.lt-found .shared b { color: var(--text-2); text-decoration: line-through; }
-.lt-found .shared span { font-size: 14px; font-weight: 400; color: var(--text-2); }
-.lt-foot { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 4px; background: var(--bg); display: flex; flex-direction: column; }
+/* Packed in, as there can be thirty of them and the scores are underneath. */
+.lt-found { list-style: none; margin: 0 -3px -6px; padding: 0; }
+.lt-found li { display: inline-flex; align-items: center; margin: 0 3px 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface); font-size: 16px; font-weight: 500; }
+.lt-found .shared { color: var(--text-2); font-weight: 400; }
+.lt-found .shared > span:first-child { text-decoration: line-through; }
+.lt-found i { flex: none; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--seat); }
 
 /* ---------- TV ---------- */
 
@@ -67,8 +58,6 @@
 .lt-tv p { margin: 0; }
 .lt-tv-count { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 26vh; font-weight: 600; font-variant-numeric: tabular-nums; }
 .lt-tv-count:empty { display: none; }
-.lt-tv-rules { margin-top: 3.4vh; font-size: 4.6vh; font-weight: 500; line-height: 1.2; }
-.lt-tv-rules p + p { margin-top: 1.6vh; color: var(--text-2); }
 .lt-tv-word { margin-top: 3vh; font-size: var(--tv-text); line-height: 1.2; animation: lt-in 400ms var(--ease-out); }
 .lt-tv-word > p:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 .lt-tv-word b { display: block; font-weight: 600; line-height: 1.15; color: var(--seat, var(--accent-soft)); }
@@ -77,12 +66,23 @@
 /* All of it: there's room for the longest under eight people's scores. */
 .lt-tv-meaning { font-size: var(--tv-small); color: var(--text-2); }
 
+/* The example of how it goes, on a square of three. */
+.lt-demo .lt-board { width: 48vh; height: 48vh; font-size: 16vh; }
+.lt-demo .lt-cell.on .lt-button { animation: lt-lit 160ms var(--ease-out) backwards; }
+.lt-demo .lt-thread path { stroke-dasharray: 5 6; animation: lt-sew 1100ms linear 3000ms backwards; }
+.lt-demo .eg-row { animation: lt-appear 300ms var(--ease-out) 4300ms backwards; }
+.lt-demo .eg-row + .eg-row { animation-delay: 5100ms; }
+.lt-demo .off > span { text-decoration: line-through; }
+.lt-demo-both .dot + .dot { margin-left: -0.4vh; }
+
+@keyframes lt-lit { from { background: var(--tile); box-shadow: inset 0 0 0 0.05em #d8d2c4; transform: none; } }
+@keyframes lt-sew { from { stroke-dashoffset: 5; } }
 @keyframes lt-appear { from { opacity: 0; } }
 @keyframes lt-in {
   from { transform: translateY(1.5vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lt-tv-word, .lt-tv-word b span, .lt-tv-worth, .lt-tv-meaning { animation: none; }
+  .lt-tv-word, .lt-tv-word b span, .lt-tv-worth, .lt-tv-meaning, .lt-demo .lt-cell.on .lt-button, .lt-demo .lt-thread path, .lt-demo .eg-row { animation: none; }
   .lt-button, .lt-cell.on .lt-button { transition: none; }
 }

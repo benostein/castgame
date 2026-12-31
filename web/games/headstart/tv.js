@@ -5,7 +5,9 @@
 import { fill, h, hostNow } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createClockBar, createScoreRows, phaseAge, playerOf, podium, standings } from '../../shared/ui.js';
-import { challenged, EACH_CATEGORY, FIRST_CATEGORY, loadStyle, MOVE_AT, roundLine, RULES, TURN_AT, voters } from './common.js';
+import { rulesPage } from '../../shared/example.js';
+import { challenged, EACH_CATEGORY, FIRST_CATEGORY, loadStyle, MOVE_AT, roundLine, TURN_AT, voters } from './common.js';
+import { example, rules } from './rules.js';
 import tune from './tune.js';
 
 /** More answers than this go in two columns. */
@@ -49,7 +51,8 @@ export function mount(root) {
   let drawn = '';   // what's up, so it's only built again when it changes
 
   loadStyle();
-  const rules = h('div.hs-tv-rules');
+  // An app from before the room showed these for every game still leaves it to this one.
+  const how = h('div');
   // From the letter turning over until everyone's written.
   const letter = h('div.hs-tv-slot');
   const writeClock = createClockBar();
@@ -67,24 +70,11 @@ export function mount(root) {
   const rows = createScoreRows();
   const result = h('div.hs-tv-result', h('div', roundHeading, rows.el));
   const final = h('div.final', { hidden: true });
-  root.append(h('div.hs.hs-tv', rules, write, check, result, final));
+  root.append(h('div.hs.hs-tv', how, write, check, result, final));
 
   const player = (id) => playerOf(state, id);
   const names = (ids, more) => h('div.hs-tv-names', ids.map((id) => h(`span.seat-${player(id).colour}${more?.(id) ? '.got' : ''}`, h('span.dot'), icon('check'), h('span.name', player(id).name))));
   const said = (text, cls) => h(`div.${cls}${text.length > LONG ? '.long' : ''}`, text);
-
-  /** What it is you do, and one that scores beside one that doesn't, looking the way they will later. */
-  function renderRules() {
-    const example = (text, verdict, seats, who) => h(`div.hs-tv-answer.${verdict}`,
-      h('div', said(text, 'hs-tv-text'), h('div.hs-tv-names', h('span', seats.map((seat) => h(`span.dot.seat-${seat}`)), h('span.name', who)))),
-      verdict === 'counts' && h('span.hs-tv-gain', '+1'));
-    return [
-      h('p', RULES[0]), h('p', RULES[1]),
-      h('div.hs-tv-example',
-        h('div.hs-tv-head', h('div.hs-tv-letter', 'B'), h('div.hs-tv-category', 'A fruit, for example')),
-        example('Banana', 'shared', [0, 1], 'Two people'), example('Blackberry', 'counts', [2], 'One person')),
-    ];
-  }
 
   /** The letter in the middle, then in its corner with the categories coming up beside it, then the clock starts. */
   function renderWrite() {
@@ -151,14 +141,13 @@ export function mount(root) {
       const p = state.public;
       if (!p) return;
       clearInterval(ticker);
-      rules.hidden = p.phase !== 'rules';
       write.hidden = p.phase !== 'deal' && p.phase !== 'write';
       check.hidden = p.phase !== 'check' && p.phase !== 'vote';
       result.hidden = p.phase !== 'result';
       final.hidden = !p.over;
       if (p.over) return fill(final, podium(state, standings(p)));
-      if (p.phase !== 'rules') rules.replaceChildren();
-      else if (!rules.firstChild) fill(rules, renderRules());
+      if (p.phase !== 'rules') how.replaceChildren();
+      else if (!how.firstChild) fill(how, rulesPage(rules(), example(p.players.map(({ id }) => player(id)))));
       if (p.phase === 'result') {
         roundHeading.textContent = roundLine(p);
         rows.update(state, standings(p).map(({ id, score, gain }) => ({ ids: [id], score, gain })));

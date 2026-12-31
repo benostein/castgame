@@ -1,13 +1,14 @@
 // Loose Threads on a phone: the buttons to trace words on, and the words you've found under them. When the time's
 // up it's which of yours nobody else had, once the TV has been through the best ones.
 
-import { fill, h, secondsLeft } from '../../shared/client.js';
+import { fill, h } from '../../shared/client.js';
+import { feel, feelDrag } from '../../shared/feel.js';
 import { createTracer, MIN_WORD } from '../../shared/trace.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, lineUp, msLeft, nextRoundLabel, scoreList, standings, standingsWhen,
-  teamName, watchingLine, whatsNext,
+  createReady, createScreens, createStatusBar, createWarning, finalScores, lastLabel, msLeft, nextUp, scoreList, standings, standingsWhen,
+  teamName, watchingLine,
 } from '../../shared/ui.js';
-import { createButtons, loadStyle, revealed, roundLine, RULES, sideColour, sideOf, wordCount, wordsOf, worth } from './common.js';
+import { createButtons, loadStyle, outcome, revealed, roundLine, sideColour, sideOf, wordCount, wordsOf } from './common.js';
 
 /** How long it says why a word was turned down. */
 const ERROR_MS = 2500;
@@ -45,14 +46,9 @@ export function mount(root, api) {
 
   const BUILDERS = {
     ready() {
-      const { title, against, colour } = lineUp(state);
-      const first = pub().index === 0;
-      const count = h('div.lt-count');
-      main.append(h('div.lt-screen.lt-ready',
-        h(`p.lt-with${colour == null ? '' : `.seat-${colour}`}`, h('b', first ? title : roundLine(pub())), first && against && h('span', against)),
-        first && h('div', RULES.map((rule) => h('p.lt-big', rule))),
-        count));
-      const tick = () => { count.textContent = pub().paused ? 'Paused' : pub().deadline ? String(secondsLeft(pub().deadline, state.clockOffset)) : ''; };
+      const ready = createReady();
+      main.append(ready.el);
+      const tick = () => ready.update(state);
       return { update: tick, tick };
     },
 
@@ -67,6 +63,9 @@ export function mount(root, api) {
       const clear = h('button', { onclick: () => tracer.clear() }, 'Clear');
       const add = h('button.primary', { onclick: () => tracer.submit() }, 'Add');
       const buttons = h('div.lt-buttons', { hidden: true }, clear, add);
+      // Before anything goes in it, as on an iPhone what can be felt is laid over the buttons.
+      board.update(pub());
+      const notch = feelDrag(board.el);
       let path = [];
       let note = null;      // what the last word did, until the next one's started
       let noteTimer = 0;
@@ -77,6 +76,7 @@ export function mount(root, api) {
       const tracer = createTracer(board, {
         canTrace: () => pub().phase === 'play' && !pub().paused && !sent,
         change(next, tapping) {
+          if (next.length && next.length !== path.length) notch();
           path = next;
           if (path.length) note = null;
           if (path.length) board.thread(path, colour); else board.letGo();
@@ -115,7 +115,7 @@ export function mount(root, api) {
 
       /** As big as it can be with room left for the words. */
       function fit() {
-        const px = Math.floor(Math.max(200, Math.min(main.clientWidth - 24, main.clientHeight - word.offsetHeight - WORDS_LEAST)));
+        const px = Math.floor(Math.max(200, Math.min(main.clientWidth - 32, main.clientHeight - word.offsetHeight - WORDS_LEAST)));
         board.el.style.width = board.el.style.height = `${px}px`;
         board.resize(px);
       }
@@ -124,16 +124,19 @@ export function mount(root, api) {
       return {
         fit,
         /** Takes the place of the traced word, as the usual pop-up would cover the buttons. */
-        error(message) { if (!path.length) show({ error: message }); },
+        error(message) {
+          feel('wrong');
+          // Already on to the next word: that matters more than what was wrong with the last.
+          if (!path.length) show({ error: message });
+        },
         update() {
-          board.update(pub());
           if (pub().paused) tracer.clear();
           if (mine().length > shown) {
             traced = true;
             // In a team it could be somebody else's.
             if (note?.sent && mine().includes(note.word)) {
               show({ word: note.word });
-              navigator.vibrate?.(30);
+              feel('ok');
             }
           }
           shown = mine().length;
@@ -159,25 +162,32 @@ export function mount(root, api) {
     watch() {
       const box = h('div.lt-screen');
       main.append(box);
-      return { update() { fill(box, h('p.lt-big', watchingLine(state)), scoreList(state, standings(pub()))); } };
+      return { update() { fill(box, h('p.big', watchingLine(state)), scoreList(state, standings(pub()))); } };
     },
 
     /** The TV's going through the best ones. */
     reveal() {
-      main.append(h('div.lt-screen.lt-centre', h('p.lt-big', 'Look at the TV')));
+      main.append(h('div.lt-screen.lt-centre', h('p.big', 'Look at the TV')));
       return { update() {} };
     },
 
     result() {
       const p = pub();
       const side = mySide();
-      const others = (sides) => sides.map((other) => teamName(state, p.sides[other].players)).join(', ');
       const words = side < 0 ? [] : wordsOf(p, side);
-      main.append(h('div.lt-screen',
-        scoreList(state, standingsWhen(true, p)),
-        words.length > 0 && h('ul.lt-found', words.map(({ word, others: too }) => h(`li${too.length ? '.shared' : ''}`,
-          h('b', word), h('span', too.length ? others(too) : `+${worth(word)}`)))),
-        h('div.lt-foot', whatsNext(state, api, nextRoundLabel(state)))));
+      // Whoever else had one is a dot in their colour, as the scores under it say whose that is.
+      const others = (sides) => [
+        ...sides.map((other) => h(`i.seat-${sideColour(state, other)}`)),
+        h('span.unseen', ` ${sides.map((other) => teamName(state, p.sides[other].players)).join(', ')} too`),
+      ];
+      main.append(
+        h('div.outcome',
+          h('h2', outcome(state)),
+          words.length > 0 && h('ul.lt-found', words.map(({ word, others: too }) => h(`li${too.length ? '.shared' : ''}`, h('span', word), ...(too.length ? others(too) : [])))),
+          scoreList(state, standingsWhen(true, p))),
+        nextUp(state, api, p.index + 1 < p.rounds
+          ? { what: 'New letters next', about: `Round ${p.index + 2} of ${p.rounds}`, label: 'Next round' }
+          : { what: 'That was the last round', label: lastLabel(state) }));
       return { update() {} };
     },
 
@@ -192,7 +202,10 @@ export function mount(root, api) {
     part: () => pub().index,
     each: renderTop,
     tick() { if (mode() === 'play') warn(state, pub().index); },
-    began(name, was) { if (was && name === 'play') navigator.vibrate?.(60); },
+    began(name, was) { 
+      if (was && name === 'play') feel('start');
+      else if (was && name === 'result' && pub().sides[mySide()]?.gain) feel('good');
+    },
   });
 
   return {

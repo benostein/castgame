@@ -22,6 +22,7 @@ import { COLOURS, INK, layout } from '../../web/games/doubletake/card.js';
 import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
 import * as threads from '../../web/games/threads/common.js';
+import { squares } from '../../web/shared/trace.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
 import { arrange, hits, mix, perform, pitch, RATE, renderPart } from '../../web/shared/music.js';
@@ -94,8 +95,7 @@ test('games start, end and are won with the same sounds', async () => {
   const list = { phase: 'write', index: 0, ready: [] };
   const looking = { phase: 'check', index: 0, at: 0, answers: [{ verdict: 'counts' }] };
   const voting = { ...looking, phase: 'vote', ready: ['b'] };
-  assert.deepEqual(await sounds('headstart', null, { phase: 'rules', index: 0 }), ['start']);
-  assert.deepEqual(await sounds('headstart', { phase: 'rules', index: 0 }, { phase: 'deal', index: 0 }), [], 'see cues');
+  assert.deepEqual(await sounds('headstart', null, { phase: 'deal', index: 0 }), ['start']);
   assert.deepEqual(await sounds('headstart', { phase: 'deal', index: 0 }, list), ['start']);
   assert.deepEqual(await sounds('headstart', list, { ...list, ready: ['a'] }), ['play']);
   assert.deepEqual(await sounds('headstart', list, looking), ['end']);
@@ -246,7 +246,7 @@ test('Loose Threads goes through the best words before any points', async () => 
     public: {
       phase: 'reveal', time: 15_000, deadline: Date.now() + 15_000 - age, index: 0, rounds: 3,
       sides: [{ players: ['a'], score: 5, gain: 1 }, { players: ['b'], score: 6, gain: 3 }],
-      best: [{ side: 0, word: 'CAT' }, { side: 1, word: 'COATS' }], missed: { word: 'SCOATS' },
+      best: [{ side: 0, id: 'a', word: 'CAT' }, { side: 1, id: 'b', word: 'COATS' }], missed: { word: 'SCOATS' },
       finds: [{ word: 'TOE', by: [0, 1] }, { word: 'CAT', by: [0] }, { word: 'OATS', by: [0] }, { word: 'COATS', by: [1] }], ...more,
     },
   });
@@ -259,6 +259,21 @@ test('Loose Threads goes through the best words before any points', async () => 
   assert.equal(threads.stepShown(at(0, { deadline: null })).word, 'SCOATS', 'it stays up until the host goes on');
   assert.deepEqual(threads.wordsOf(p, 0), [{ word: 'OATS', others: [] }, { word: 'CAT', others: [] }, { word: 'TOE', others: [1] }]);
   assert.deepEqual(['CAT', 'COATS'].map(threads.worth), [1, 3]);
+  const room = { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] };
+  const said = (you, more) => threads.outcome({ ...at(0, more), room, you });
+  assert.deepEqual(['a', 'b', 'c'].map((you) => said(you)), ['2 words nobody else found', '1 word nobody else found', 'Bob found COATS']);
+  const none = { best: [], finds: [{ word: 'TOE', by: [0, 1] }] };
+  assert.deepEqual([said('a', none), said('a', { best: [], finds: [] }), said('c', none)], ['Somebody else found all of yours', 'No words this time', 'Nobody scored']);
+});
+
+test("the words in the example of how Loose Threads goes can be made from its letters", async () => {
+  const { EXAMPLE: { size, letters, word, path, shared } } = await import(new URL('threads/rules.js', folder));
+  const { touching } = squares(null, () => size);
+  assert.equal(path.map((i) => letters[i]).join(''), word);
+  assert.ok(path.slice(1).every((i, n) => touching(path[n], i)));
+  const joins = (left, from, used) => !left || [...letters].some((letter, i) =>
+    letter === left[0] && !used.includes(i) && (from == null || touching(from, i)) && joins(left.slice(1), i, [...used, i]));
+  assert.ok(joins(shared, null, []));
 });
 
 test('Mistitled goes through who was fooled, then the real title, before any points', async () => {

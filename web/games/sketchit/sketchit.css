@@ -4,7 +4,6 @@
 /* ---------- Shared ---------- */
 
 .si-label { font-size: 13px; color: var(--text-2); margin: 0; }
-.si-hint { font-size: 15px; color: var(--text-2); margin: 0; }
 
 .si-blanks { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
 .si-slot {
@@ -56,13 +55,13 @@
 
 .si-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.si-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; }
+.si-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
 
-/* A bit narrower than the drawing over it was. Eight people don't fit on a short phone. */
-.si-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-left: 4px; padding-right: 4px; }
+/* Eight people don't fit on a short phone. */
+.si-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 
 /* Choosing a word */
-.si-choose, .si-waiting { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; overflow-y: auto; }
+.si-choose, .si-waiting { display: flex; flex-direction: column; gap: 12px; padding: 12px 0; overflow-y: auto; }
 .si-choose h2 { font-size: 24px; font-weight: 500; color: var(--text); margin: 8px 0 0; }
 .si-words { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .si-word {
@@ -77,15 +76,15 @@
   text-align: left;
 }
 .si-word small { font-size: 13px; font-weight: 400; color: var(--text-2); margin-left: 12px; }
-.si-big { font-size: 22px; font-weight: 500; margin: 8px 0 0; }
+.si-waiting .big { margin-top: 8px; }
 
 /* The drawer */
-.si-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
+.si-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 2px 0 10px; }
 .si-the-word { font-size: 26px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The words line up with the clock above. The rest is room for a thumb. */
-button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; padding-right: 4px; text-align: right; }
+button.si-give-up { flex: none; min-width: 84px; margin: -10px 0 -10px auto; padding-right: 0; text-align: right; }
 .si-pad-frame { flex: 1; min-height: 0; }
-.si-drawer-info { flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 40px; justify-content: center; font-size: 14px; color: var(--text-2); padding: 0 4px; }
+.si-drawer-info { flex: none; display: flex; flex-direction: column; gap: 2px; min-height: 40px; justify-content: center; font-size: 14px; color: var(--text-2); }
 .si-last-guess { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .si-drawer-info .si-award { width: 100%; min-height: 52px; }
 
@@ -93,7 +92,7 @@ button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; 
 .si-word-area { flex: none; padding: 4px 0 10px; font-size: 26px; }
 .si-word-area .si-count { font-size: 13px; margin-top: 4px; }
 .si-view-frame { flex: 1; min-height: 0; }
-.si-feed { flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 32px; padding: 8px 4px 0; font-size: 15px; }
+.si-feed { flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 32px; padding: 8px 0 0; font-size: 15px; }
 .si-feed .si-chips { gap: 6px; margin-bottom: 6px; justify-content: flex-start; }
 .si-feed .si-chip { padding: 4px 10px 4px 8px; font-size: 13px; }
 .si-feed .si-chip .dot { width: 8px; height: 8px; margin-right: 6px; }
@@ -102,13 +101,9 @@ button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; 
 .si-shout { margin: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 500; color: var(--accent-soft); }
 
 /* The reveal */
-.si-reveal { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 8px; }
-.si-reveal .si-answer { font-size: 32px; margin: 4px 0 12px; }
-.si-reveal .si-view-frame.small { flex: 1; width: 100%; max-height: 46vh; }
-.si-results { flex: none; width: 100%; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.si-results .scores { text-align: left; }
-.si-next { flex: none; width: 100%; padding-top: 12px; }
-.si-next button { width: 100%; }
+.si-player .si-answer { overflow-wrap: anywhere; }
+.si-view-frame.small { flex: 1 0 150px; max-height: 46vh; }
+.si-results { display: flex; flex-direction: column; gap: 10px; }
 
 /* ---------- TV ---------- */
 

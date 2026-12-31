@@ -3,6 +3,7 @@
 
 import { fill, h, hostNow } from '../../shared/client.js';
 import { createDice } from '../../shared/dice.js';
+import { feel } from '../../shared/feel.js';
 import { knocks, PICK_UP_MS } from '../../shared/throw.js';
 import { createStatusBar, createWarning, finalScores, playerOf, reducedMotion, replay, say, standings, watchingLine } from '../../shared/ui.js';
 import { createCard, heldUntil, isHighFive, loadStyle, ROLLS, thrown, turnsUntil } from './common.js';
@@ -31,7 +32,6 @@ export function mount(root, api) {
       kept = kept.includes(i) ? kept.filter((k) => k !== i) : [...kept, i];
       // What they'd pick is about to change, so they're not scoring this.
       picked = null;
-      navigator.vibrate?.(10);
       api.send({ type: 'keep', keep: kept });
       render();
     },
@@ -39,7 +39,7 @@ export function mount(root, api) {
       if (!state?.public || pub().over || !myTurn()) return;
       if (isHighFive(pub().dice)) {
         dice.cheer();
-        navigator.vibrate?.([40, 50, 40, 50, 90]);
+        feel('win');
       }
       render();
     },
@@ -167,7 +167,7 @@ export function mount(root, api) {
 
   /** A tap for each time the first of them hits the table. */
   function feelTheThrow(count) {
-    if (!navigator.vibrate || reducedMotion()) return;
+    if (reducedMotion()) return;
     const pattern = [0];
     let at = -PICK_UP_MS;
     for (const knock of knocks(count).filter(({ die, hard }) => die === 0 && hard > 0.2)) {
@@ -175,7 +175,7 @@ export function mount(root, api) {
       pattern.push(Math.round(knock.at - at), buzz);
       at = knock.at + buzz;
     }
-    navigator.vibrate(pattern);
+    feel(pattern);
   }
 
   function update(next) {

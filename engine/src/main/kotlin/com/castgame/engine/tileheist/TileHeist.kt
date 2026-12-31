@@ -72,7 +72,7 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
         val TIME = GameOption("time", "Time", 180, 120 to "2 min", 180 to "3 min", 300 to "5 min")
 
         /** Time to look up and read the rules before the letters appear. */
-        internal const val READY_MS = 8_000L
+        internal const val READY_MS = 3_000L
 
         internal const val NOBODY = -1
         internal const val FEED_SIZE = 6

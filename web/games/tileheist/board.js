@@ -108,26 +108,3 @@ export function createBoard() {
 
   return { el, update, trace, resize, ...squares(el, () => size) };
 }
-
-/**
- * The rules, acted out: a word claims its tiles, then a longer one steals someone else's.
- * `mine` and `rival` are colour indexes. Plays once and stops on the result.
- */
-export function createDemo(mine, rival) {
-  const row = (word, held, start) => {
-    const tiles = [...word].map((letter, i) => {
-      const tile = h(`div.th-demo-tile.seat-${mine}${i < held ? '.was-held' : ''}`,
-        h('span.th-letter', letter),
-        i < held && h('span.th-strength.old', String(held)),
-        h('span.th-strength.new', String(word.length)));
-      for (const el of [tile, ...tile.querySelectorAll('.th-strength')]) el.style.animationDelay = `${start + i * 160}ms`;
-      return tile;
-    });
-    const finger = h('div.th-demo-finger');
-    finger.style.animationDelay = `${start - 200}ms`;
-    return h(`div.th-demo-row.seat-${rival}.letters-${word.length}`, { 'data-printed': '' }, tiles, finger);
-  };
-  return h('div.th-demo',
-    row('STAR', 0, 600), h('p', 'Drag to claim tiles'),
-    row('START', 4, 2400), h('p', 'Longer words steal them'));
-}

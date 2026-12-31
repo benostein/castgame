@@ -9,8 +9,9 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, finalScores, isPlaying, MAKE_WAY, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine, whatsNext } from '../../shared/ui.js';
+import { createStatusBar, createWarning, finalScores, isPlaying, lastLabel, MAKE_WAY, nextUp, playerOf, scoreList, slide, standings, watchingLine, whoNext } from '../../shared/ui.js';
 import { cardBack, cardFace, cardName, fits as fitsOn, loadStyle, roundResult, sorted } from './cards.js';
 import { addTo, meldOf, swapInto } from './melds.js';
 
@@ -34,7 +35,7 @@ export function mount(root, api) {
   let round = -1;
   let moveSeen = -1;
   let taken = null;        // the card they've just got, to show which it is
-  let drag = null;         // { card, cards, over } while one's in the air. `over` is 'hand', 'pile', 'table' or which meld
+  let drag = null;         // { card, cards, over, lit } while one's in the air. `over` is 'hand', 'pile', 'table' or which meld, and `lit` is that if it can go there
   let leaving = null;      // one that's been dropped somewhere it can go, until the host's phone says so
   let tableRound = null;   // whose melds are on the table
   const faces = new Map(); // card -> its button in the hand, kept so they can move and deal in
@@ -66,9 +67,11 @@ export function mount(root, api) {
   const canPlay = () => myTurn() && pub().drawn;
 
   function update(next) {
+    const playing = state?.public?.phase === 'play';
     state = next;
     const p = pub();
     if (!p) return;
+    if (playing && p.phase !== 'play' && p.out === state.you) feel('good');
     if (p.move !== moveSeen) {
       const mounted = moveSeen !== -1;
       moveSeen = p.move;
@@ -113,7 +116,7 @@ export function mount(root, api) {
 
   /** If they dropped a card to do this, it doesn't go back to their hand while it's on its way. */
   function send(action) {
-    if (drag) leaving = drag.card;
+    if (drag) { leaving = drag.card; feel('tap'); }
     api.send(action);
   }
 
@@ -187,8 +190,8 @@ export function mount(root, api) {
       return card && pub().phase === 'play' ? { card } : null;
     },
     start({ card }) {
-      drag = { card, cards: picked.has(card) ? [...picked] : [card], over: null };
-      navigator.vibrate?.(8);
+      drag = { card, cards: picked.has(card) ? [...picked] : [card], over: null, lit: null };
+      feel('tap');
       render();
     },
     ghost({ card }) {
@@ -247,6 +250,7 @@ export function mount(root, api) {
     if (from < 0 || from === to) return;
     hand.splice(from, 1);
     hand.splice(to, 0, drag.card);
+    feel('tick');
     slide([...faces].filter(([card]) => card !== drag.card).map(([, el]) => el), renderHand, MAKE_WAY);
   }
 
@@ -262,6 +266,10 @@ export function mount(root, api) {
     table.classList.toggle('over', drag?.over === 'table' && !whyNotLay(cards));
     pack.classList.toggle('over', drag?.over === 'table' && !whyNotLay(cards));
     pile.classList.toggle('over', drag?.over === 'pile' && !whyNotDiscard(cards));
+    if (!drag) return;
+    const lit = play.querySelector('.over') ? drag.over : null;
+    if (lit !== null && lit !== drag.lit) feel('tick');
+    drag.lit = lit;
   }
 
   /** Melds stay put while cards are added to them, so tabbing along doesn't start again from the top. */
@@ -388,9 +396,15 @@ export function mount(root, api) {
   /** What happens after the game is up to the room, in the strip under this. */
   function renderResult() {
     const p = pub();
+    result.classList.toggle('has-next', !p.over);
     if (p.over) return fill(result, finalScores(state, standings(p)));
-    if (next?.index !== p.index) next = { index: p.index, el: whatsNext(state, api, nextRoundLabel(state)) };
-    fill(result, h('p.big', roundResult(state)), scoreList(state, standings(p)), next.el);
+    if (next?.index !== p.index) {
+      next = { index: p.index, box: h('div.outcome'), el: nextUp(state, api, p.next
+        ? { what: whoNext(state, p.next, ' starts', 'You start'), about: `Round ${p.index + 2} of ${p.rounds}`, label: 'Next round' }
+        : { what: 'That was the last round', label: lastLabel(state) }) };
+      fill(result, next.box, next.el);
+    }
+    fill(next.box, h('h2', roundResult(state)), scoreList(state, standings(p).map((entry) => ({ ...entry, gain: entry.id === p.out ? p.gain : 0 }))));
   }
 
   function render() {

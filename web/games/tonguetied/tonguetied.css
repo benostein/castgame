@@ -18,25 +18,23 @@
 .tt-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .tt-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding-top: 12px; overflow-y: auto; }
 .tt-page h2 { margin: 8px 0 0; font-size: 24px; color: var(--text); }
-/* Between turns, how the last one went, and the drawer with what's next. It goes to the edges, past the padding. */
+/* Between turns, how the last one went, and the drawer with what's next */
 .tt-tally { margin: 4px 0 14px; font-size: 16px; color: var(--text-2); }
 .tt-tally::first-letter { text-transform: uppercase; }
 .tt-page section { padding-bottom: 12px; }
-.tt-main > .tt-next { flex: none; margin: 0 -16px calc(-16px - var(--safe-bottom)); padding: 20px 16px calc(16px + var(--safe-bottom)); }
 .tt-up { display: flex; align-items: baseline; margin-bottom: 8px; }
 .tt-up b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tt-up [class*="seat-"] { color: var(--seat); }
 .tt-up small { flex: none; margin-left: 12px; font-size: 14px; color: var(--text-2); }
-.tt-next .tt-hint + .tt-hint { margin-top: 8px; }
-.tt-next .tt-big { margin-top: 16px; }
+.tt-main > .next .hint + .hint { margin-top: 8px; }
+.tt-main > .next .tt-big { margin-top: 16px; }
 /* On a small phone, more of the cards. */
 @media (max-height: 620px) {
   .tt-page { padding-top: 4px; }
-  .tt-main > .tt-next { padding-top: 14px; }
-  .tt-next .tt-big { margin-top: 12px; }
+  .tt-main > .next:not(.slim) { padding-top: 14px; }
+  .tt-main > .next .tt-big { margin-top: 12px; }
 }
 .tt-page .scores { margin-top: 8px; }
-.tt-hint { margin: 0; font-size: 16px; line-height: 1.35; color: var(--text-2); }
+.tt-main .hint { margin: 0; font-size: 16px; line-height: 1.35; }
 .tt-label { flex: none; margin: 0; font-size: 17px; font-weight: 500; text-align: center; color: var(--text); }
 /* What became of the last card. */
 .tt-news { flex: none; height: 22px; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--text-2); }
@@ -89,7 +87,7 @@ button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 .tt-recap.fix { padding: 0; background: none; }
 .tt-recap.fix li + li { margin-top: 8px; }
 .tt-recap button { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 14px; font-weight: 400; text-align: left; }
-.tt-tally + .tt-hint { margin-bottom: 10px; }
+.tt-main .tt-tally + .hint { margin-bottom: 10px; }
 
 /* What really happened to a card, with what it says now picked out. */
 .tt-choice { display: flex; align-items: center; min-width: 0; min-height: 56px; text-align: left; }
@@ -132,3 +130,14 @@ button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .tt-card.next .tt-text, .tt-tv-card > div { animation: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.tt-example .tt-tv-card { width: 62vh; }
+.tt-example .tt-tv-word { font-size: 9vh; }
+.tt-example-off { display: flex; flex-wrap: wrap; margin-top: 2.6vh; padding-top: 2.6vh; border-top: 0.4vh solid rgba(23, 24, 28, 0.14); font-size: 5.4vh; font-weight: 500; line-height: 1.45; }
+.tt-example-off span { width: 50%; }
+.tt-example p { display: flex; align-items: center; font-size: 5.4vh; font-weight: 500; line-height: 1.2; color: var(--text); }
+.tt-example p + p { margin-top: 4vh; }
+.tt-example .icon { flex: none; width: 7vh; height: 7vh; margin-right: 2.4vh; stroke-width: 3; color: var(--good); }
+.tt-example .slip .icon { color: var(--danger); }
+.tt-example u { text-decoration-color: var(--danger); text-decoration-thickness: 0.6vh; text-underline-offset: 1vh; }

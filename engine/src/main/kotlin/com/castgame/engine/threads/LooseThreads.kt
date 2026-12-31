@@ -81,9 +81,7 @@ class LooseThreads(private val words: Lexicon, private val definitions: Definiti
         /** Buttons each way. */
         val SIZE = GameOption("size", "Letters", 4, 4 to "4 x 4", 5 to "5 x 5")
 
-        /** Time to look up and read how it goes. After the first round it's only to get ready. */
-        internal const val READY_MS = 10_000L
-        internal const val AGAIN_MS = 4_000L
+        internal const val READY_MS = 3_000L
 
         /** A word still counts for this long after zero: phones send whatever's being traced then. */
         internal const val GRACE_MS = 1_000L
@@ -193,7 +191,7 @@ class ThreadsSession internal constructor(
             found = state.sides.map { emptyList() },
             missed = null,
         )
-        startClock(LooseThreads.AGAIN_MS, now)
+        startClock(LooseThreads.READY_MS, now)
     }
 
     private fun reveal(now: Long) {

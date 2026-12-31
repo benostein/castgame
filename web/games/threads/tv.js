@@ -4,7 +4,7 @@
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, podium, standings, standingsWhen, wordSize } from '../../shared/ui.js';
 import {
-  createButtons, loadStyle, revealed, revealTimes, roundLine, RULES, sideColour, stepShown, wordCount, worth,
+  createButtons, loadStyle, revealed, revealTimes, roundLine, sideColour, stepShown, wordCount, worth,
 } from './common.js';
 import tune from './tune.js';
 
@@ -97,9 +97,7 @@ export function mount(root) {
         // Built again only for the next reveal.
         drawn = null;
         board.thread([]);
-        const rules = p.phase === 'ready' && p.index === 0;
-        if (!rules) fill(said);
-        else if (!said.firstChild) fill(said, h('div.lt-tv-rules', RULES.map((rule) => h('p', rule))));
+        fill(said);
       } else if (!drawn) {
         fill(said);
       }

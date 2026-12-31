@@ -18,8 +18,9 @@
 // you can feed it by hand from the console: castgame.handle({t: "state", ...}).
 
 import { fill, h, hostNow } from '../shared/client.js';
+import { fetchRules, rulesPage } from '../shared/example.js';
 import { createMusic, createSounds } from '../shared/speaker.js';
-import { getReady, lastGameLine, winsTag } from '../shared/ui.js';
+import { getReady, lastGameLine, picture, winsTag } from '../shared/ui.js';
 import lobbyTune from './tune.js';
 
 const NS = 'urn:x-cast:com.castgame.tv';
@@ -36,6 +37,11 @@ const DEBUG = params.has('debug') || typeof cast === 'undefined';
 const splash = document.getElementById('splash');
 const splashHint = splash.querySelector('.hint');
 const WELCOME = splashHint.textContent;
+// The page starts with the logo as an <img>, so it's there before any of this has loaded.
+for (const img of document.querySelectorAll('img.logo')) {
+  const swap = () => img.replaceWith(picture('canvas.logo', img));
+  if (img.complete && img.naturalWidth) swap(); else img.addEventListener('load', swap, { once: true });
+}
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
 const held = document.getElementById('held');
@@ -54,6 +60,7 @@ let state = null;
 let lastRev = -1;
 let game = null;      // { key, view, module } for the mounted game module
 let loading = null;
+let explained = null; // what the rules on screen are for, as rulesKey
 let fetched = null;   // the last game picked, once its files have been asked for
 let invited = null;   // who was already here when the code went up beside the game. Null while it's down
 let heard = null;     // the state the last sounds were about
@@ -124,6 +131,8 @@ function handle(msg) {
   music.enable((msg.music ?? msg.sounds) !== false);
   if (state.room.phase === 'game') {
     renderGame();
+  } else if (state.room.phase === 'rules') {
+    renderRules();
   } else {
     // Someone new, unless this page has only just opened and everyone is.
     if (heard && someoneNew()) sounds.play('join');
@@ -175,12 +184,14 @@ function brace() {
   return new Promise((done) => setTimeout(done, BRACE_MS));
 }
 
+const beforeGame = () => ['setup', 'rules'].includes(state?.room.phase);
+
 /** Gets everything the picked game needs, while the host's still setting it up. */
 async function fetchAhead({ game: id }) {
   if (fetched !== id) {
     fetched = id;
     await brace();
-    if (state?.room.phase !== 'setup' || state.room.game !== id) return;
+    if (!beforeGame() || state.room.game !== id) return;
     getReady(id, 'tv');
   }
   makeAhead(state.room);
@@ -189,7 +200,7 @@ async function fetchAhead({ game: id }) {
 /** An old Chromecast takes ten seconds or more to make a tune, so it starts as soon as it's known which one. */
 async function makeAhead({ game: id, options }) {
   const tune = await import(`../games/${id}/tune.js`).catch(() => null);
-  if (tune && state?.room.phase === 'setup' && state.room.game === id) music.prepare({ tune: tune.default, time: options?.time * 1000 });
+  if (tune && beforeGame() && state.room.game === id) music.prepare({ tune: tune.default, time: options?.time * 1000 });
 }
 
 /** What the game wants playing. Returns the sounds it makes a second time over: it starts and ends with the clock. */
@@ -266,6 +277,7 @@ function gameSounds() {
 }
 
 function unmountGame() {
+  explained = null;
   game?.view?.unmount?.();
   game = null;
   played.clear();
@@ -354,11 +366,37 @@ function renderRoom() {
     : room.players.length ? `${host ? host.name : 'The host'} is choosing a game` : '';
   // Only redrawn when it changes, so the icon doesn't blink each time someone joins.
   if (lobbyNext.textContent !== next) {
-    lobbyNext.replaceChildren(...(picked ? [h('img', { src: `../games/${picked.id}/icon.svg`, alt: '' })] : []), h('span', next));
+    lobbyNext.replaceChildren(...(picked ? [picture('canvas', `../games/${picked.id}/icon.svg`)] : []), h('span', next));
   }
   // Who's in and who's sitting out only means something once a game is picked.
   renderChips(room.players, room.phase === 'setup');
   show('lobby');
+}
+
+/** What the rules depend on, so they aren't drawn again whenever somebody's phone drops. */
+const rulesKey = ({ room }) => JSON.stringify([room.game, room.options, room.teams, room.players.filter((p) => p.playing).map((p) => [p.name, p.colour])]);
+
+/** How the game goes, for anyone it's new to. It's quiet, as people are reading, and stays until the host says. */
+async function renderRules() {
+  const key = rulesKey(state);
+  const arriving = heard?.room.phase !== 'rules';
+  if (heard && arriving) sounds.play('play');
+  if (heard && invited && someoneNew()) sounds.play('join');
+  heard = state;
+  if (arriving) hush();
+  // Whoever opened the TV page just now hasn't had the setup screen to fetch things on.
+  fetchAhead(state.room);
+  if (explained === key) return show('game');
+  unmountGame();
+  loading = null;
+  explained = key;
+  const { room } = state;
+  const about = await fetchRules(room.game);
+  await brace();
+  if (explained !== key || state?.room.phase !== 'rules') return;
+  if (!about) return showProblem(TV_IS_OLD);
+  stage.replaceChildren(rulesPage(about.rules(room), about.example(room.players.filter((p) => p.playing))));
+  show('game');
 }
 
 /** The game on now. Changes when the same game is played again, so each one starts clean. */

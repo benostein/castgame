@@ -6,6 +6,7 @@ import kotlin.random.Random
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -235,6 +236,7 @@ class RummyTest {
         s.ok("ann", "add", "meld" to 0, "cards" to "7H1")
         s.ok("ann", "discard", "card" to "4S1")
         assertNull("it's up until the host goes on", s.nextDeadline())
+        assertEquals("bob", s.publicView().jsonObject["next"]!!.jsonPrimitive.contentOrNull)
         s.skip(now + 60_000)
         assertEquals(1, s.state.index)
         assertEquals("bob", s.waitingOn)
@@ -254,6 +256,7 @@ class RummyTest {
         s.ok("ann", "add", "meld" to 0, "cards" to "4S2")
         s.ok("ann", "discard", "card" to "4S1")
         assertFalse(s.isOver)
+        assertNull(s.publicView().jsonObject["next"]!!.jsonPrimitive.contentOrNull)
         assertTrue(s.skip(now))
         assertTrue(s.isOver)
         assertEquals(listOf("ann"), s.winners)

@@ -3,8 +3,8 @@
 import { h } from '../../shared/client.js';
 import { addStyle } from '../../shared/ui.js';
 
-const PREMIUM_LABEL = { d: '2L', t: '3L', D: '2W', T: '3W', '*': '' };
-const PREMIUM_CLASS = { d: 'dl', t: 'tl', D: 'dw', T: 'tw', '*': 'start' };
+export const PREMIUM_LABEL = { d: '2L', t: '3L', D: '2W', T: '3W', '*': '' };
+export const PREMIUM_CLASS = { d: 'dl', t: 'tl', D: 'dw', T: 'tw', '*': 'start' };
 
 /**
  * createBoard(onCell) -> { el, update(pub, extras), find(node), cell(r, c) }

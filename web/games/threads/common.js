@@ -2,7 +2,7 @@
 
 import { h } from '../../shared/client.js';
 import { squares } from '../../shared/trace.js';
-import { addStyle, reducedMotion, teamColour, timedReveal } from '../../shared/ui.js';
+import { addStyle, playerOf, reducedMotion, teamColour, timedReveal } from '../../shared/ui.js';
 
 // How the TV goes through a round, in ms. The same as in LooseThreads.kt, which leaves time for it.
 export const LEAD_MS = 1500;
@@ -14,9 +14,6 @@ const SEW_EACH_MS = 170;
 const SEW_MOST_MS = 1300;
 
 const NS = 'http://www.w3.org/2000/svg';
-
-/** How it goes, for the few seconds before the letters. */
-export const RULES = ['Join up letters that touch to make words.', "A word only scores if nobody else finds it."];
 
 export const loadStyle = (onLoad) => addStyle(new URL('./threads.css', import.meta.url), onLoad);
 
@@ -48,6 +45,23 @@ export const revealTimes = (p) => reveal.times(p, steps(p).length);
 export function wordsOf(p, side) {
   return p.finds.filter(({ by }) => by.includes(side)).map(({ word, by }) => ({ word, others: by.filter((other) => other !== side) }))
     .sort((a, b) => Boolean(a.others.length) - Boolean(b.others.length) || b.word.length - a.word.length || (a.word < b.word ? -1 : 1));
+}
+
+/**
+ * What a round came to, for whoever's reading: how much of theirs held. Somebody who isn't playing gets the best word
+ * anyone had to themselves.
+ */
+export function outcome(state) {
+  const p = state.public;
+  const side = sideOf(p, state.you);
+  if (side < 0) {
+    const best = p.best[p.best.length - 1];
+    return best ? `${playerOf(state, best.id).name} found ${best.word}` : 'Nobody scored';
+  }
+  const words = wordsOf(p, side);
+  const kept = words.filter(({ others }) => !others.length).length;
+  if (kept) return `${wordCount(kept)} nobody else found`;
+  return words.length ? 'Somebody else found all of yours' : 'No words this time';
 }
 
 /**

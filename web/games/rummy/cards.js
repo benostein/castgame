@@ -77,9 +77,9 @@ export function sorted(cards, by) {
   return [...cards].sort((a, b) => first(a) - first(b) || second(a) - second(b) || (a < b ? -1 : 1));
 }
 
-/** How a round ended: "Ann goes out and gets 34". */
+/** How a round ended: "Ann goes out". What they got for it is by their name. */
 export function roundResult(state) {
-  const { out, gain } = state.public;
+  const { out } = state.public;
   if (!out) return 'The pack ran out, so nobody scores';
-  return out === state.you ? `You go out and get ${gain}` : `${nameFor(state, out)} goes out and gets ${gain}`;
+  return out === state.you ? 'You go out' : `${nameFor(state, out)} goes out`;
 }

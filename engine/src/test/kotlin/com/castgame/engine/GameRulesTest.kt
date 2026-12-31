@@ -122,6 +122,13 @@ class GameRulesTest {
             assertEquals(about, emptyList<String>(), session.winners)
         }
         session.waitingOn?.let { assertTrue(about, it in players) }
+        // Either it's somebody's turn or everyone's at it at once, and whoever's left can be gone on without.
+        assertTrue(about, players.containsAll(session.stillToGo))
+        assertTrue("$about: ${session.waitingOn} isn't the only one left", session.stillToGo.isEmpty() || session.waitingOn in listOf(null, session.stillToGo.singleOrNull()))
+        if (session.stillToGo.isNotEmpty()) copy().let { left ->
+            assertTrue(about, left.skip(now + Clock.LATE_SKIP_MS))
+            assertTrue("$about: still waiting", left.publicView() != public)
+        }
 
         // What's private stays off the TV, and everything fits in one Cast message.
         for (id in players + "stranger") {
@@ -138,6 +145,7 @@ class GameRulesTest {
         for (id in players) assertEquals(about, session.privateView(id), restored.privateView(id))
         assertEquals(about, session.nextDeadline(), restored.nextDeadline())
         assertEquals(about, session.waitingOn, restored.waitingOn)
+        assertEquals(about, session.stillToGo, restored.stillToGo)
         assertEquals(about, session.hasScores, restored.hasScores)
         assertEquals(about, session.winners, restored.winners)
 
@@ -164,6 +172,7 @@ class GameRulesTest {
         assertTrue(about, stopped.isOver)
         assertNull(about, stopped.nextDeadline())
         assertNull(about, stopped.waitingOn)
+        assertEquals(about, emptyList<String>(), stopped.stillToGo)
         if ("target" !in public) assertEquals(about, stopped.hasScores && !together, stopped.winners.isNotEmpty())
         assertFalse("$about: skipped a finished game", stopped.skip(now))
 
@@ -203,7 +212,7 @@ class GameRulesTest {
     }
 
     private fun started(game: GameDefinition, count: Int, way: JsonPrimitive?): Room {
-        val room = Room("token", "hostkey", games, Random(count))
+        val room = Room("token", "hostkey", games, Random(count)).apply { setExplain(false) }
         val host = List(count) { i ->
             val joined = room.join("M".repeat(Room.MAX_NAME_LENGTH - 1) + i, null, if (i == 0) "hostkey" else null) as JoinResult.Joined
             room.setConnected(joined.player.id, true, 0)

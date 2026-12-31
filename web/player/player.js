@@ -8,10 +8,12 @@
 // along the bottom saying what happens next. Only what the host can do in them differs.
 
 import { connect, fill, h, hostNow } from '../shared/client.js';
+import { feel, feelButtons } from '../shared/feel.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
-import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
+import { fetchRules } from '../shared/example.js';
+import { choices, getReady, lastGameLine, optionRow, picture, reducedMotion, teamLine, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -23,12 +25,14 @@ let game = null;       // { key, view, resultAt } for the mounted game module
 let gameLoading = null;  // key of the game being loaded
 let toastTimer = 0;
 let afterwards = 0;      // the timer for a result the TV hasn't got to yet
+let unfinished = null;   // the game that's been seen going on, so only the end of one is felt, not a page opened after it
 let screen = '';         // the screen showing now, so only a change of screen animates
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let blocked = false;     // it's been told this browser can't connect, which "Reconnecting" would contradict
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
 const sounds = createSounds();
+feelButtons();
 
 const client = connect({
   onState(next) {
@@ -111,7 +115,7 @@ function join(name) {
 }
 
 function showMessage(text) {
-  show('message', h('div.message', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('p', text)));
+  show('message', h('div.message', logo(), h('p', text)));
 }
 
 /** Asks for a name, to join with or to change to. onSubmit gets it trimmed, and maybe empty. */
@@ -123,7 +127,7 @@ function showNameForm(name, { value = '', submit, onSubmit, onCancel }) {
   input.value = value;
   show(name,
     h('form.join', { onsubmit: (e) => { e.preventDefault(); onSubmit(input.value.trim()); } },
-      h('img.logo', { src: '../shared/logo.svg', alt: '' }),
+      logo(),
       h('h1', 'CastGame'),
       h('p.hint', 'What should we call you?'),
       input,
@@ -232,17 +236,20 @@ function playerList(extra, row) {
   }), host.inApp && h('li.add', h('button', { onclick: host.invite }, icon('plus'), 'Invite players')));
 }
 
-// Kept between redraws: the room redraws on every update, and a new <img> each time can blink.
-// With a size, so its place is kept until it arrives.
-const icons = new Map(); // game id -> its <img>
+// Kept between redraws, as the room redraws on every update.
+const icons = new Map(); // game id -> its picture
 function gameIcon(id) {
-  if (!icons.has(id)) icons.set(id, h('img.game-icon', { src: `../games/${id}/icon.svg`, alt: '', width: 120, height: 120 }));
+  if (!icons.has(id)) icons.set(id, picture('canvas.game-icon', `../games/${id}/icon.svg`));
   return icons.get(id);
 }
 
 const canCast = () => host.inApp && host.status().tv !== 'none';
 
-const brand = () => h('header.brand', h('img.logo', { src: '../shared/logo.svg', alt: '' }), h('span', 'CastGame'), castButton());
+function logo() {
+  return picture('canvas.logo', '../shared/logo.svg');
+}
+
+const brand = () => h('header.brand', logo(), h('span', 'CastGame'), castButton());
 
 /** In the corner of every screen the host sees, as in any app that casts. During a game it's in the menu. */
 function castButton() {
@@ -296,7 +303,7 @@ let stepLeft = 0;       // when it went, as a tap meant for it mustn't pick the 
 const here = () => state.room.players.filter((p) => p.connected).length;
 
 /** A game up close: what it looks like, and what's missing before it can be played. */
-let looking = null;     // { id, shows, picture }: the game, what the sheet says about it, and its <img>, kept as gameIcon's are
+let looking = null;     // { id, shows, picture }: the game, what the sheet says about it, and its <img>, kept as a new one each time can blink
 
 function lookAt(id) {
   const { name } = state.room.games.find((g) => g.id === id);
@@ -371,7 +378,10 @@ function renderSetup() {
   // The game says what can be chosen, so there's nothing about any one game here.
   const options = h('div.options',
     room.setup.map(({ key, label, choices }) => optionRow(label, choices, room.options[key], self.host,
-      (value) => client.send({ t: 'options', options: { [key]: value } }))));
+      (value) => client.send({ t: 'options', options: { [key]: value } }))),
+    // Only while there's someone it's new to, and only the host needs to know. It's for every game, and stays as it's left.
+    self.host && room.explain != null && optionRow('Explain the rules', [[false, 'Off'], [true, 'On']], room.explain, true,
+      (on) => client.send({ t: 'explain', on })));
 
   // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
   // needs to know who's sitting out. In teams there's a switch for which one, inside the row.
@@ -459,6 +469,29 @@ function unmountGame() {
   game = null;
 }
 
+/**
+ * How the picked game goes, for anyone it's new to. It isn't a game yet, so there's no hurry. It has the bar over a
+ * game, as that's where the host's menu is.
+ */
+async function renderRules() {
+  const { room } = state;
+  const key = `${room.game}:${JSON.stringify([room.teams, room.players.map((p) => [p.id, p.name, p.playing])])}`;
+  if (app.dataset.rules === key && app.querySelector('.rules')) return renderAroundGame();
+  app.dataset.rules = key;
+  unmountGame();
+  const about = await fetchRules(room.game);
+  if (state.room.phase !== 'rules' || app.dataset.rules !== key) return;
+  if (!about) return showMessage("Couldn't load the game. Try reloading the page.");
+  const inTeams = room.teams && me().playing;
+  show('game', h('div.chrome'), h('div.rules',
+    inTeams && teamLine({ ...state, public: { sides: room.teams.map((players) => ({ players })) } }),
+    ...about.rules(room).map((line) => h('p.big', line)),
+    me().host
+      ? h('button.primary', { onclick: () => client.send({ t: 'start' }) }, 'Start')
+      : waitingForHost(state)));
+  renderAroundGame();
+}
+
 /** The game on now. Changes when the same game is played again, so each one starts clean. */
 const gameKey = () => `${state.room.game}:${state.room.round}`;
 
@@ -489,9 +522,9 @@ function renderGame() {
       /** Something to choose, sliding up over the game. Tapping outside it is changing your mind. */
       sheet: (label, ...content) => openSheet(() => fillSheet(label, ...content)),
       closeSheet() { if (menuShows === null) closeSheet(); },
-      /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound. */
+      /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound (feel.js). */
       nudge() {
-        navigator.vibrate?.(60);
+        feel('start');
         sounds.play('nudge');
       },
     });
@@ -509,7 +542,7 @@ function renderGame() {
 function renderAroundGame() {
   const chrome = app.querySelector('.chrome');
   const after = app.querySelector('.after');
-  if (!chrome || !after) return;
+  if (!chrome) return;
   const over = Boolean(state.public?.over);
   const isHost = me().host;
   if (!chrome.firstChild) {
@@ -521,25 +554,37 @@ function renderAroundGame() {
   // Only when they'd be different: a game can update many times a second, and a button that's
   // replaced under a finger never hears the tap.
   const { tv, code } = host.status();
-  const shows = `${tv}/${code}/${over}`;
+  // Their phone has dropped and the game's stuck on them. Skipping anyone else is in the menu, as they're only thinking.
+  const stuck = isHost && !over ? heldUpBy() : [];
+  const gone = stuck.length && stuck.every((p) => !p.connected) ? stuck : null;
+  const away = gone && (gone.length === 1 ? `${gone[0].name} is away` : `${gone.length} people are away`);
+  const shows = `${tv}/${code}/${over}/${gone ? `${idsOf(gone)}:${away}` : ''}`;
   if (corner.dataset.shows !== shows) {
     corner.dataset.shows = shows;
     // During a game casting is in the menu, which goes once it's over.
-    fill(corner, inviteButton(over), over && castButton());
+    fill(corner, gone && twoTap(`gone:${idsOf(gone)}`, {
+      label: [h('span', away), h('b', 'Skip')], armed: [h('span', away), h('b', 'Tap again')],
+      spec: 'button.gone', act: () => client.send(goOnWithout(gone)),
+    }), inviteButton(over), over && castButton());
   }
   more.hidden = !isHost || over;
+  if (!after) {
+    if (menuShows !== null) renderMenu();
+    return;
+  }
   renderPaused(Boolean(state.room.paused), isHost);
-  // Their phone has dropped and the game's stuck on them: skipping them is in the menu, so it says to look.
-  const stuck = heldUpBy();
-  const gone = !more.hidden && stuck && !stuck.connected;
-  more.classList.toggle('look', Boolean(gone));
-  more.setAttribute('aria-label', gone ? `Game menu. ${stuck.name} is away` : 'Game menu');
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
   // Some games let the TV finish first, so what's next doesn't say it's over before the result does.
   clearTimeout(afterwards);
   const wait = over && game ? (game.resultAt?.(state.public) ?? 0) - hostNow(state) : 0;
   if (wait > 0) afterwards = setTimeout(renderAroundGame, wait);
-  renderAfter(after, over && wait <= 0, isHost);
+  const done = over && wait <= 0;
+  if (!done) unfinished = gameKey();
+  else if (unfinished === gameKey()) {
+    unfinished = null;
+    if (state.room.last?.winners.includes(state.you)) feel('win');
+  }
+  renderAfter(after, done, isHost);
 }
 
 /**
@@ -569,8 +614,26 @@ function renderAfter(after, over, isHost) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-/** Who the game is waiting for, which can be the host. Nobody while it's paused. */
-const heldUpBy = () => !state.room.paused && state.room.players.find((p) => p.id === state.room.waitingOn);
+/** Everyone the game is waiting for, which can be the host too: whoever's turn it is, or who's left when they're all at it. */
+function heldUpBy() {
+  const { paused, waitingOn, stillToGo = [], players } = state.room;
+  return paused ? [] : players.filter((p) => p.id === waitingOn || stillToGo.includes(p.id));
+}
+
+const idsOf = (people) => people.map((p) => p.id).join();
+
+/** True if they're all doing something at once, rather than it being someone's turn. */
+const allAtOnce = () => state.room.stillToGo?.length > 0;
+
+const goOnWithout = (people) => ({ t: 'skip', ...(allAtOnce() ? { without: people.map((p) => p.id) } : { id: people[0].id }) });
+
+/** What the host's menu calls going on without them. */
+function goOnLabel(people) {
+  const you = people.some((p) => p.id === state.you);
+  if (!allAtOnce()) return you ? 'Skip your turn' : `Skip ${people[0].name}`;
+  if (you) return 'Go on without waiting';
+  return `Go on without ${people.length === 1 ? people[0].name : `${people.length} people`}`;
+}
 
 // One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
@@ -654,7 +717,7 @@ function renderMenu() {
   const { tv } = host.status();
   // With no clock running, the game's waiting for people anyway.
   const canPause = !room.paused && Boolean(state.public?.deadline);
-  const key = `${canPause}/${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}/${tv}`;
+  const key = `${canPause}/${idsOf(stuck)}:${stuck.length ? goOnLabel(stuck) : ''}/${room.hasScores}/${tv}`;
   // These slide over where they are, and keep the focus.
   for (const el of sheet.querySelectorAll('.switch')) el.setAttribute('aria-checked', String(state[el.dataset.plays] !== false));
   if (key === menuShows) return;
@@ -669,14 +732,16 @@ function renderMenu() {
   fillSheet(picked().name,
     !host.inApp && h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     canPause && h('button', { onclick: act({ t: 'pause', on: true }) }, 'Pause'),
-    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
+    // Opening the menu was the first tap.
+    stuck.length > 0 && h('button', { onclick: act(goOnWithout(stuck)) }, goOnLabel(stuck)),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     ...(!canCast() ? []
       : tv === 'on' ? [
         h('button', { onclick: instead(host.sound) }, 'Sound'),
         h('button', { onclick: instead(host.stopCasting) }, 'Stop casting'),
       ] : [h('button', { onclick: instead(host.cast) }, tv === 'off' ? 'Cast to a TV' : 'Connecting to the TV')]),
-    h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'));
+    // There's no going back from this one, so it takes two.
+    twoTap('end', { label: room.hasScores ? 'End and show scores' : 'End game', spec: 'button.danger', act: act({ t: 'end' }) }));
 }
 
 sheet.addEventListener('click', (e) => { if (e.target === sheet) putAway(); });
@@ -688,6 +753,10 @@ function render() {
   if (phase === 'game') {
     renaming = false; // the game won't wait
     return renderGame();
+  }
+  if (phase === 'rules') {
+    renaming = false;
+    return renderRules();
   }
   // A look at a game stays up as people come and go, and says when there are enough.
   if (looking && phase === 'room') renderLook(); else closeSheet();

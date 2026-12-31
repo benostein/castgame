@@ -126,6 +126,9 @@ data class RummyState(
 ) {
     val turnMs: Long get() = timerSeconds * 1000L
 
+    /** Who starts round [index], as a place in [order]. */
+    fun firstIn(index: Int) = index % order.size
+
     fun turnClock(now: Long) = if (turnMs > 0) Clock.start(now, turnMs) else Clock()
 
     /** Ready to play round [index], with everyone's cards dealt and one turned up to start the pile. */
@@ -141,7 +144,7 @@ data class RummyState(
             pile = rest.takeLast(1),
             hands = hands,
             melds = emptyList(),
-            turn = index % order.size,
+            turn = firstIn(index),
             moves = moves + 1,
             taken = null,
             takenFromPile = false,
@@ -395,6 +398,8 @@ class RummySession internal constructor(state: RummyState, private val rng: Rand
         if (s.phase == Phase.REVEAL) {
             put("out", s.out?.let(::JsonPrimitive) ?: JsonNull)
             put("gain", s.gain)
+            // Null if that was the last round.
+            put("next", if (s.index + 1 < s.rounds) s.order[s.firstIn(s.index + 1)] else null)
         }
         put("over", isOver)
         if (isOver) putStrings("winners", winners)

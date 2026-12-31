@@ -29,7 +29,7 @@ class TeamsTest {
         Harmony(listOf(Line("Up", "Down"), Line("Hot", "Cold"))),
         TongueTied(Cards(listOf(Card("cat", listOf("pet"))), listOf(Card("echo", listOf("sound"))))),
     )
-    private val room = Room("token", "hostkey", games, Random(3))
+    private val room = Room("token", "hostkey", games, Random(3)).apply { setExplain(false) }
     private val host = seat("Host")
 
     private fun seat(name: String): String {

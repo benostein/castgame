@@ -7,10 +7,11 @@
 // someone is half-way through whenever anyone else keeps theirs.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
-  createScreens, createStatusBar, createWarning, finalScores, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, nextRoundLabel, playerOf, say,
-  scoreList, watchingLine, whatsNext,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, listNames, msLeft, nextUp, playerOf, say,
+  scoreList, watchingLine, whoNext,
 } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, setEnabled } from './controls.js';
@@ -36,7 +37,6 @@ export function mount(root, api) {
   const pub = () => state.public;
   const priv = () => state.private || {};
   const inGame = () => isPlaying(state);
-  const isHost = () => hosting(state);
 
   function mode() {
     const p = pub();
@@ -67,8 +67,9 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over;
-    bar.say(`${ROUND_NAMES[p.round]} \u00b7 ${p.index + 1} of ${p.rounds}`);
+    bar.el.hidden = p.over || mode() === 'result';
+    if (mode() === 'pick') bar.say('Your turn to pick', playerOf(state, state.you).colour);
+    else bar.say(`${ROUND_NAMES[p.round]} \u00b7 ${p.index + 1} of ${p.rounds}`);
     bar.time(state, { timed: p.phase !== 'reveal' && p.phase !== 'deal', matters: p.phase === 'think' });
   }
 
@@ -89,7 +90,7 @@ export function mount(root, api) {
 
   /** What a screen is about, in the middle of whatever room the controls leave. */
   const hero = (...content) => h('div.cd-hero', ...content);
-  const watching = () => !inGame() && h('p.cd-hint', watchingLine(state));
+  const watching = () => !inGame() && h('p.hint', watchingLine(state));
   const dealt = () => h('div.cd-dealt', [...pub().letters.padEnd(9)].map((ch) => tile(ch.trim())));
 
   /** The letters round and the conundrum: the same letters to tap, with something different to do with the word. */
@@ -107,15 +108,16 @@ export function mount(root, api) {
     return letters;
   }
 
-  /** For the host, when someone's taking ages over their word or has wandered off. */
-  const hurry = () => h('div.cd-next', moveOnButton(api, 'Show the answers'));
+  const waitingNote = () => createWaitingNote();
+  /** Whoever's still deciding which word to play. */
+  const deciding = () => pub().players.map(({ id }) => id).filter((id) => id !== state.you && !pub().kept.includes(id));
 
   const BUILDERS = {
     /** Your turn to choose the letters or numbers. */
     pick() {
       if (pub().round === 'numbers') {
         main.append(h('div.cd-screen.cd-pick',
-          hero(h('p.cd-big', 'How many big numbers?'), h('p.cd-hint', 'From 25, 50, 75 and 100. The rest are 1 to 10.')),
+          hero(h('p.cd-big', 'How many big numbers?'), h('p.hint', 'From 25, 50, 75 and 100. The rest are 1 to 10.')),
           h('div.cd-large', [0, 1, 2, 3, 4].map((n) => h('button', { onclick: () => api.send({ type: 'large', n }) }, String(n))))));
         return { update() {} };
       }
@@ -150,13 +152,13 @@ export function mount(root, api) {
 
     /** The TV is turning over the numbers. The clock starts when it's done. */
     deal() {
-      main.append(h('div.cd-screen', hero(h('p.cd-big', 'Get ready'), watching() || h('p.cd-hint', `Get within ${MOST_AWAY} of the target to score`)), scoreboard()));
+      main.append(h('div.cd-screen', hero(h('p.cd-big', 'Get ready'), watching() || h('p.hint', `Get within ${MOST_AWAY} of the target to score`)), scoreboard()));
       return { update() {} };
     },
 
     ready() {
       main.append(h('div.cd-screen',
-        hero(h('p.cd-big', 'Find the nine-letter word'), h('p.cd-hint', 'You only get one guess'), watching()),
+        hero(h('p.cd-big', 'Find the nine-letter word'), h('p.hint', 'You only get one guess'), watching()),
         scoreboard()));
       return { update() {} };
     },
@@ -265,10 +267,9 @@ export function mount(root, api) {
     /** The same, for anyone who's decided or had nothing to decide. */
     chosen() {
       const { word } = priv();
-      main.append(h('div.cd-screen', hero(
-        h('p.cd-big', word ? `You're playing ${word}` : "Time's up"),
-        h('p.cd-hint', 'Waiting for everyone to choose')), isHost() && hurry()));
-      return { update() {} };
+      const note = waitingNote();
+      main.append(h('div.cd-screen', hero(h('p.cd-big', word ? `You're playing ${word}` : "Time's up")), note.el));
+      return { update() { note.update(state, deciding()); } };
     },
 
     conundrum() {
@@ -282,7 +283,7 @@ export function mount(root, api) {
 
     /** They guessed the conundrum wrong. The others may still be going. */
     out() {
-      main.append(h('div.cd-screen', hero(h('p.cd-big', "That's not it"), h('p.cd-hint', "You're out for this round"), dealt())));
+      main.append(h('div.cd-screen', hero(h('p.cd-big', "That's not it"), h('p.hint', "You're out for this round"), dealt())));
       return { update() {} };
     },
 
@@ -301,7 +302,7 @@ export function mount(root, api) {
           if (away <= MOST_AWAY && away < Math.min(best?.away ?? Infinity, priv().away ?? Infinity)) {
             best = { away, steps, pick };
             send();
-            if (!away) navigator.vibrate?.([30, 40, 30]);
+            if (!away) feel('good');
           }
           render();
         },
@@ -338,36 +339,33 @@ export function mount(root, api) {
     /** Not playing: just what's in play. */
     watch() {
       const p = pub();
-      const foot = hurry();
+      const note = waitingNote();
       main.append(h('div.cd-screen',
         hero(
           p.round === 'numbers'
             ? [h('div.cd-target', String(p.target)), h('div.cd-dealt.few', p.numbers.map((n) => tile(n)))]
             : dealt(),
           watching()),
-        scoreboard(), foot));
-      return { update() { foot.hidden = !isHost() || pub().phase !== 'choose'; } };
+        scoreboard(), note.el));
+      return { update() { note.update(state, pub().phase === 'choose' ? deciding() : []); } };
     },
 
     /** The TV is going through the answers. */
     hush() {
-      main.append(h('div.cd-screen', hero(h('p.cd-big', "Time's up"), h('p.cd-hint', 'See how everyone did on the TV.'))));
+      main.append(h('div.cd-screen', hero(h('p.cd-big', 'Look at the TV'))));
       return { update() {} };
     },
 
     result() {
-      const box = h('div.cd-screen.cd-result');
-      const next = whatsNext(state, api, nextRoundLabel(state));
-      main.append(box);
-      return {
-        update() {
-          const p = pub();
-          fill(box,
-            hero(h('p.cd-big', roundResult(state))),
-            scoreboard(p.answers),
-            h('div.cd-next', next));
-        },
-      };
+      const box = h('div.outcome');
+      const { next, index, rounds } = pub();
+      const count = `${index + 2} of ${rounds}`;
+      main.append(box, nextUp(state, api,
+        !next ? { what: 'That was the last round', label: lastLabel(state) }
+          // Nobody picks that one.
+          : !next.picker ? { what: 'The scramble is next', about: `Round ${count}`, label: 'Next round' }
+          : { what: whoNext(state, next.picker, ' picks next', 'You pick next'), about: `${ROUND_NAMES[next.round]} \u00b7 ${count}`, label: 'Next round' }));
+      return { update() { fill(box, h('h2', roundResult(state)), scoreboard(pub().answers)); } };
     },
 
     /** What happens next is up to the room, in the strip under this. */
@@ -383,7 +381,9 @@ export function mount(root, api) {
     began(name, was) {
       if (name === 'pick' || name === 'choose') api.nudge();
       // Everyone starts together, and the TV has a sound for that, so phones only buzz.
-      else if (was && name === pub().round) navigator.vibrate?.(60);
+      else if (was && name === pub().round) feel('start');
+      else if (was && name === 'out') feel('wrong');
+      else if (was && name === 'result' && pub().answers.some((a) => a.id === state.you && a.points)) feel('good');
     },
   });
 

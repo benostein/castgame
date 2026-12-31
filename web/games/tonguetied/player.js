@@ -9,9 +9,10 @@
 // Once a turn's over, whoever had the card can put right what was tapped by mistake.
 
 import { fill, h } from '../../shared/client.js';
+import { feel } from '../../shared/feel.js';
 import { icon } from '../../shared/icons.js';
 import {
-  ARMED_MS, createScreens, createStatusBar, createWarning, finalScores, isHost, joinNames, nameFor, namesFor, playerOf, replay, scoreList, standings, waitingForHost, watchingLine,
+  ARMED_MS, createScreens, createStatusBar, createWarning, finalScores, joinNames, lastLabel, nameFor, namesFor, nextUp, playerOf, replay, scoreList, standings, watchingLine,
 } from '../../shared/ui.js';
 import { loadStyle, mark, tally, whatHappened } from './common.js';
 
@@ -25,6 +26,7 @@ export function mount(root, api) {
   let hasDescribed = false; // the rules are only worth saying until they've done it once
   let hasBuzzed = false;
   let hasFixed = false;
+  let felt = null;          // { turn, n }: how many cards had been and gone
 
   loadStyle();
   const bar = createStatusBar();
@@ -59,7 +61,20 @@ export function mount(root, api) {
   function update(next) {
     state = next;
     if (!state.public) return;
+    feelCard();
     screens.update(pub());
+  }
+
+  /** A card's gone because of somebody else's tap, or because you got it. */
+  function feelCard() {
+    const { turn, cards = [] } = pub();   // none once it's over
+    const was = felt;
+    felt = { turn, n: cards.length };
+    if (was?.turn !== turn || cards.length <= was.n) return;
+    const { how, by } = cards[cards.length - 1];
+    if (by === state.you) { if (how === 'got') feel('good'); }
+    else if (describing()) { if (how === 'buzzed' && !together()) feel('wrong'); }
+    else if (listening()) feel('tap');
   }
 
   function tick() {
@@ -68,13 +83,12 @@ export function mount(root, api) {
 
   function renderTop() {
     const p = pub();
-    // The result says it all, and between turns the drawer says who's next: up here it would be over the last turn.
-    bar.el.hidden = p.over || (p.phase === 'ready' && hasLast());
+    // The result says it all, and after a turn the drawer says what's next: up here it would be over that turn.
+    bar.el.hidden = p.over || p.phase === 'recap' || (p.phase === 'ready' && hasLast());
     if (bar.el.hidden) return;
     const who = player(p.describer);
     if (p.phase === 'ready' && describing()) bar.say('Your turn to describe', who.colour);
     else if (p.phase === 'describe') bar.say(describing() ? "You're describing" : `${who.name} is describing`, who.colour);
-    else if (p.phase === 'recap') bar.say('That was the last turn');
     else bar.say(`Turn ${p.turn + 1} of ${p.turns}`);
     bar.time(state, { timed: p.phase === 'describe' });
   }
@@ -168,7 +182,7 @@ export function mount(root, api) {
     return h('section',
       h('h2', `How ${last.describer === state.you ? 'you' : player(last.describer).name} did`),
       h('p.tt-tally', tally(last.cards)),
-      canFix && !hasFixed && h('p.tt-hint', 'Something wrong? Tap a card to change it.'),
+      canFix && !hasFixed && h('p.hint', 'Something wrong? Tap a card to change it.'),
       h(`ul.tt-recap${canFix ? '.fix' : ''}`, last.cards.map((card, n) => h('li',
         canFix ? h('button', { 'aria-haspopup': 'dialog', onclick: tap(() => openFix(last, n)) }, row(card)) : row(card)))));
   }
@@ -222,7 +236,7 @@ export function mount(root, api) {
     }
     const how = page(lastTurn);
     const words = h('div');
-    main.append(h('div.step.new.tt-next', words, button));
+    main.append(h('div.step.new.next', words, button));
     return {
       update() {
         how.update();
@@ -242,9 +256,9 @@ export function mount(root, api) {
         const guessing = !sides && guessers.length > 2 ? `Everyone but ${people(listeners)} is guessing`
           : `${people(guessers)} ${guessers.length > 1 ? 'are' : 'is'} guessing`;
         return [
-          hasLast() ? h('p.tt-hint', guessing) : h('h2', guessing),
-          !hasDescribed && h('p.tt-hint', 'Describe the word on each card. If you say it, or any of the four under it, you lose a point.'),
-          !hasDescribed && h('p.tt-hint', together() ? "Nobody else can see your card, so own up if you do." : `${people(listeners)} will be listening for slips.`),
+          hasLast() ? h('p.hint', guessing) : h('h2', guessing),
+          !hasDescribed && h('p.hint', 'Describe the word on each card. If you say it, or any of the four under it, you lose a point.'),
+          !hasDescribed && h('p.hint', together() ? "Nobody else can see your card, so own up if you do." : `${people(listeners)} will be listening for slips.`),
         ];
       },
       button: h('button.primary.tt-big', { onclick: tap(() => api.send({ type: 'start' })) }, 'Start'),
@@ -256,7 +270,7 @@ export function mount(root, api) {
         const { name, colour } = player(describer);
         return [h('b', h(`span.seat-${colour}`, name), ' is up next'), h('small', `Turn ${turn + 1} of ${turns}`)];
       },
-      lines: () => [!hasLast() && h('h2', `${player(pub().describer).name} is up next`), h('p.tt-hint', myPart())],
+      lines: () => [!hasLast() && h('h2', `${player(pub().describer).name} is up next`), h('p.hint', myPart())],
       instead: () => scoreList(state, standings(pub())),
     }),
 
@@ -327,15 +341,15 @@ export function mount(root, api) {
       ...(pub().guessers.includes(state.you) ? [
         h('h2', 'Shout out your guesses!'),
         // They might be looking for something to press. Not once they've seen it happen.
-        !pub().cards.some((c) => c.how === 'got') && h('p.tt-hint', `${player(pub().describer).name} taps when you get one right`),
-      ] : [h('p.tt-hint', watchingLine(state))]),
+        !pub().cards.some((c) => c.how === 'got') && h('p.hint', `${player(pub().describer).name} taps when you get one right`),
+      ] : [h('p.hint', watchingLine(state))]),
       scoreList(state, standings(pub())),
     ]),
 
     /** After the last turn, until the host's seen enough. */
     recap() {
       const screen = page(lastTurn);
-      main.append(isHost(state) ? h('button.primary.tt-big', { onclick: tap(() => api.room({ t: 'skip' })) }, 'Show final scores') : waitingForHost(state));
+      main.append(nextUp(state, api, { what: 'That was the last turn', label: lastLabel(state) }));
       return { ...screen, destroy: api.closeSheet };
     },
 
@@ -345,9 +359,10 @@ export function mount(root, api) {
     mode, tick,
     part: () => pub().turn,
     each: renderTop,
-    began(name) {
+    began(name, was) {
       changed = performance.now();
       if (name === 'start') api.nudge();
+      else if (name !== 'over' && (was === 'describe' || was === 'listen')) feel('end');
     },
   });
 
