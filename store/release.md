@@ -25,6 +25,8 @@ This is the upload key. Google holds the one the app is really signed with (Play
 
 ## Build
 
+**Check the quiz's songs first.** Any in `engine/src/main/resources/quiz/songs.txt` go in the bundle, and git ignores that file, so nothing else will remind you. Only build with ones we have permission for. Without the file the quiz has its 60 old tunes, so if in doubt move it out of the folder.
+
 Raise `versionCode` in `app/build.gradle.kts` for every upload, and `versionName` when people should notice.
 
 ```
