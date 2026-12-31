@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. There's now one each of drawing, describing, cards, dice, spotting and quizzes, and two of bluffing, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Say No More 30, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57. Bit Sus wasn't on the list.
+Games we could add. There's now one each of drawing, describing, cards, dice, spotting and quizzes, and two of bluffing, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Say No More 30, Tongue Tied 31, Loose Threads 38, Rummy 43, High Five 48 and Double Take 57. Bit Sus wasn't on the list.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
@@ -70,7 +70,6 @@ Quiz Night asks about geography, music and history so far, which covers putting 
 | 35 | Fill the Gaps | Guess letters in a hidden phrase, bank points or risk them | Wheel of Fortune | 2-8 | S |
 | 36 | Four Groups | Sort 16 words into four hidden groups | Only Connect's wall | 2-8, teams | M, needs puzzles |
 | 37 | Tile Rush | Everyone builds their own crossword at once | Bananagrams | 2-8 | M |
-| 38 | Word Hunt | Find words in a grid, and shared ones cancel. Close to Tile Heist | Boggle | 2-8 | S |
 
 ## Cards
 

@@ -4,6 +4,7 @@ import com.castgame.engine.ActionResult
 import com.castgame.engine.Clock
 import com.castgame.engine.GARBLED
 import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Grid
 import com.castgame.engine.words.Lexicon
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonNull
@@ -196,7 +197,7 @@ class TileHeistTest {
     fun surveyFindsEveryWordOnce() {
         val survey = Grid.survey(letters, 3, words)
         // All but TOE: the T and the O don't touch. COAT, COATS, OAT: O and A do.
-        assertEquals(8, survey.words)
+        assertEquals(8, survey.words.size)
         assertEquals(6, survey.covered)
     }
 
@@ -210,7 +211,7 @@ class TileHeistTest {
             assertFalse('Q' in letters)
             val survey = Grid.survey(letters, size, real)
             assertEquals("$letters has a tile in no word", size * size, survey.covered)
-            assertTrue("$letters: ${survey.words} words, ${survey.long} long", survey.words >= 80 && survey.long >= 8)
+            assertTrue("$letters: ${survey.words.size} words, ${survey.long} long", survey.words.size >= 80 && survey.long >= 8)
         }
     }
 }

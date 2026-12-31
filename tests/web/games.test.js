@@ -21,6 +21,8 @@ import { whoWon } from '../../web/shared/ui.js';
 import { COLOURS, INK, layout } from '../../web/games/doubletake/card.js';
 import { PICTURES } from '../../web/games/doubletake/pictures.js';
 import { letterCount } from '../../web/games/sketchit/common.js';
+import * as threads from '../../web/games/threads/common.js';
+import { squares } from '../../web/shared/trace.js';
 import { sidesTitle } from '../../web/games/tileheist/board.js';
 import { apart } from '../../web/games/saynomore/common.js';
 import { gains, tally, whatHappened } from '../../web/games/tonguetied/common.js';
@@ -136,6 +138,12 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('saynomore', asked, { ...asked, over: true, target: 9 }), ['end'], 'out of clues');
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
+  const hunt = { phase: 'play', index: 0, sides: [{ count: 1 }, { count: 0 }] };
+  assert.deepEqual(await sounds('threads', null, { ...hunt, phase: 'ready' }), [], 'the ticks count down to the letters');
+  assert.deepEqual(await sounds('threads', { ...hunt, phase: 'ready' }, hunt), ['start']);
+  assert.deepEqual(await sounds('threads', hunt, { ...hunt, sides: [{ count: 1 }, { count: 1 }] }), ['play']);
+  assert.deepEqual(await sounds('threads', hunt, { ...hunt, phase: 'reveal' }), ['end']);
+  assert.deepEqual(await sounds('threads', { ...hunt, phase: 'reveal' }, { over: true }), ['win']);
   const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
   assert.deepEqual(await sounds('rummy', null, cards), ['start']);
   assert.deepEqual(await sounds('rummy', { ...cards, lastMove: null }, cards), [], 'one off the pack');
@@ -260,6 +268,43 @@ test("Head Start's letter and categories are heard as they come up", async () =>
   assert.ok(heard.every(([, at], i) => at > (heard[i - 1]?.[1] ?? 1000) && at < p.deadline));
   assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
   assert.deepEqual(cues({ ...p, phase: 'write' }), []);
+});
+
+test('Loose Threads goes through the best words before any points', async () => {
+  const { cues } = await import(new URL('threads/tv.js', folder));
+  const at = (age, more) => ({
+    you: 'a', clockOffset: 0,
+    public: {
+      phase: 'reveal', time: 15_000, deadline: Date.now() + 15_000 - age, index: 0, rounds: 3,
+      sides: [{ players: ['a'], score: 5, gain: 1 }, { players: ['b'], score: 6, gain: 3 }],
+      best: [{ side: 0, id: 'a', word: 'CAT' }, { side: 1, id: 'b', word: 'COATS' }], missed: { word: 'SCOATS' },
+      finds: [{ word: 'TOE', by: [0, 1] }, { word: 'CAT', by: [0] }, { word: 'OATS', by: [0] }, { word: 'COATS', by: [1] }], ...more,
+    },
+  });
+  const p = at(0).public;
+  const heard = (q) => cues(q).map(([name, when]) => [name, when - (q.deadline - q.time)]);
+  assert.deepEqual(heard(p), [['play', 1500], ['play', 4100], ['play', 6700], ['good', 10_100]]);
+  assert.deepEqual(cues({ ...p, deadline: null }), [], 'paused');
+  assert.deepEqual([0, 1600, 4200, 6800].map((age) => threads.stepShown(at(age))?.word), [undefined, 'CAT', 'COATS', 'SCOATS']);
+  assert.deepEqual([9900, 10_200].map((age) => threads.revealed(at(age))), [false, true]);
+  assert.equal(threads.stepShown(at(0, { deadline: null })).word, 'SCOATS', 'it stays up until the host goes on');
+  assert.deepEqual(threads.wordsOf(p, 0), [{ word: 'OATS', others: [] }, { word: 'CAT', others: [] }, { word: 'TOE', others: [1] }]);
+  assert.deepEqual(['CAT', 'COATS'].map(threads.worth), [1, 3]);
+  const room = { players: [{ id: 'a', name: 'Ann' }, { id: 'b', name: 'Bob' }] };
+  const said = (you, more) => threads.outcome({ ...at(0, more), room, you });
+  assert.deepEqual(['a', 'b', 'c'].map((you) => said(you)), ['2 words nobody else found', '1 word nobody else found', 'Bob found COATS']);
+  const none = { best: [], finds: [{ word: 'TOE', by: [0, 1] }] };
+  assert.deepEqual([said('a', none), said('a', { best: [], finds: [] }), said('c', none)], ['Somebody else found all of yours', 'No words this time', 'Nobody scored']);
+});
+
+test("the words in the example of how Loose Threads goes can be made from its letters", async () => {
+  const { EXAMPLE: { size, letters, word, path, shared } } = await import(new URL('threads/rules.js', folder));
+  const { touching } = squares(null, () => size);
+  assert.equal(path.map((i) => letters[i]).join(''), word);
+  assert.ok(path.slice(1).every((i, n) => touching(path[n], i)));
+  const joins = (left, from, used) => !left || [...letters].some((letter, i) =>
+    letter === left[0] && !used.includes(i) && (from == null || touching(from, i)) && joins(left.slice(1), i, [...used, i]));
+  assert.ok(joins(shared, null, []));
 });
 
 test('Mistitled goes through who was fooled, then the real title, before any points', async () => {
@@ -453,7 +498,7 @@ test('music plays while people are playing, and stops with the clock if there is
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
     ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['headstart', 'write'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
-    ['bitsus', 'think'],
+    ['bitsus', 'think'], ['threads', 'play'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
@@ -476,7 +521,7 @@ test('music plays while people are playing, and stops with the clock if there is
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
   for (const [id, lengths] of [
     ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
-    ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]], ['bitsus', [45]],
+    ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]], ['bitsus', [45]], ['threads', [60, 120, 180]],
   ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {

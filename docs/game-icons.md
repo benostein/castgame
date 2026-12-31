@@ -24,6 +24,7 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Rose | `#FD617F` | `#963A4B` |
 | Lime | `#A4DA1F` | `#628122` |
 | Purple | `#8B0CCD` | `#34074F` |
+| Lilac | `#C895FF` | `#75529C` |
 
 Three things make a colour fit, and `GameIconsTest` checks each ✓:
 
