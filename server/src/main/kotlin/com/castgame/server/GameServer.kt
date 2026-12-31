@@ -113,7 +113,7 @@ internal fun interface Trace {
  * Wire format (JSON text frames on /ws?r=<room token>):
  *   in   {t:"join", name, secret?, host?}      first message; secret reclaims a seat, host is the host key
  *        {t:"audio", music?, sounds?}         the host turning either on or off
- *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, ...
+ *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, {t:"pause", on}, ...
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
  *        {t:"stopped", reason}                 the app has closed; keep trying, the room may come back

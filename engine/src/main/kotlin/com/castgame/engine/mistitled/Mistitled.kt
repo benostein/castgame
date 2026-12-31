@@ -93,8 +93,8 @@ class Mistitled(private val prompts: List<Prompt>, private val seen: Seen = Seen
         internal const val REVEAL_EACH_MS = 4_000L
         internal const val SETTLE_MS = 1_000L
 
-        /** The next drawing goes up by itself this long after the points do. The host can go sooner. */
-        internal const val REST_MS = 15_000L
+        /** So nothing the TV has lined up for the very end is called off. After it, the points stay up until the host goes on. */
+        internal const val AFTER_MS = 1_000L
 
         /** Fits on one line beside the drawing on the TV. player.js has the same. */
         internal const val MAX_TITLE_LENGTH = 40
@@ -190,7 +190,7 @@ class MistitledSession internal constructor(
             Phase.DRAW -> state.drawMs
             Phase.TITLE -> Mistitled.TITLE_MS
             Phase.VOTE -> Mistitled.VOTE_MS
-            Phase.REVEAL -> Mistitled.LEAD_MS + Mistitled.REVEAL_EACH_MS * steps(state.ballot!!).size + Mistitled.SETTLE_MS + Mistitled.REST_MS
+            Phase.REVEAL -> Mistitled.LEAD_MS + Mistitled.REVEAL_EACH_MS * steps(state.ballot!!).size + Mistitled.SETTLE_MS + Mistitled.AFTER_MS
             Phase.OVER -> 0L
         }
 
@@ -198,17 +198,13 @@ class MistitledSession internal constructor(
         state.clock.deadline?.let { if (state.phase == Phase.REVEAL) it else it + Mistitled.GRACE_MS }
 
     override fun onDeadline(now: Long) {
-        if (now >= (nextDeadline() ?: return)) moveOn(now)
+        if (now < (nextDeadline() ?: return)) return
+        if (state.phase == Phase.REVEAL) state = state.copy(clock = Clock()) else moveOn(now)
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        val clock = if (paused && state.phase == Phase.REVEAL && state.clock.deadline != null) {
-            // The TV shows everything at once while it's paused, so carry on from there with time to read it.
-            Clock(remaining = Mistitled.REST_MS)
-        } else {
-            state.clock.setPaused(paused, now, phaseMs)
-        }
-        state = state.copy(clock = clock)
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        // Nobody needs time to get back into a reveal, and more of it would show some of it again.
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact || state.phase == Phase.REVEAL))
     }
 
     /** Goes on without whoever's left, or from the result to the next drawing. */

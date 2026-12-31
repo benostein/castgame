@@ -1,0 +1,130 @@
+/* Head Start: the phone, then the TV. The TV part sticks to margins rather than flex gap and positions with
+   top/left, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.hs-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hs-player p { margin: 0; }
+.hs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 12px 12px; overflow-y: auto; }
+.hs-main > h2 { flex: none; margin: 8px 4px 12px; font-size: 20px; color: var(--text); text-wrap: balance; }
+.hs-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
+.hs-letter { flex: none; width: 32px; height: 34px; margin-right: 12px; border-radius: var(--radius-s); background: var(--tile); color: var(--tile-ink); font-size: 22px; font-weight: 600; line-height: 34px; text-align: center; }
+
+/* A box each, with what it's for inside it, so that all five fit over a keyboard on most phones */
+.hs-fields { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.hs-field { position: relative; display: block; }
+.hs-field > span { position: absolute; left: 15px; top: 8px; max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); pointer-events: none; }
+.hs-field input[type="text"] { display: block; height: 54px; padding: 21px 14px 2px; font-size: 17px; font-weight: 500; }
+.hs-field input:disabled { opacity: 1; color: var(--text); -webkit-text-fill-color: var(--text); }
+.hs-field > .hs-wrong { display: none; left: auto; right: 15px; top: auto; bottom: 8px; color: var(--danger); }
+.hs-field.wrong > .hs-wrong { display: block; }
+.hs-field.wrong input[type="text"] { padding-right: 92px; border-color: var(--danger); }
+
+.hs-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+.hs-foot button { min-height: 56px; }
+.hs-foot .waiting-note button { min-height: 44px; }
+
+.hs-answers { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.hs-answer { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 4px 8px 14px; border-radius: var(--radius-m); background: var(--surface); }
+.hs-answer > div { min-width: 0; }
+.hs-answer button { flex: none; }
+.hs-said { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.hs-by { margin-top: 2px; font-size: 13px; color: var(--seat); }
+.hs-answer.shared .hs-said, .hs-answer.out .hs-said { color: var(--text-3); }
+.hs-answer.shared .hs-by { color: var(--text-2); }
+.hs-answer.out .hs-said { text-decoration: line-through; }
+
+.hs-screen { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 4px 0; }
+.hs-centre { justify-content: center; text-align: center; }
+.hs-up { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.hs-screen .hs-by { margin-top: 4px; font-size: 16px; }
+.hs-screen .hs-foot { margin-top: auto; }
+.hs-votes { display: flex; gap: 8px; }
+.hs-votes button { flex: 1; }
+.hs-votes .on { background: var(--accent); color: var(--on-accent); }
+.hs-main > .result { padding-left: 4px; padding-right: 4px; }
+
+/* ---------- TV ---------- */
+
+.hs-tv, .hs-tv-rules, .hs-tv-write, .hs-tv-check, .hs-tv-result { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.hs-tv p { margin: 0; }
+.hs-tv-letter { flex: none; border-radius: 2.6vh; background: var(--tile); color: var(--tile-ink); font-weight: 600; text-align: center; }
+
+.hs-tv-rules { padding: 7vh 5vw; }
+.hs-tv-rules p { font-size: 7vh; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; animation: hs-in 500ms var(--ease-out) backwards; }
+.hs-tv-rules p + p { margin-top: 1.6vh; color: var(--text-2); animation-delay: 1200ms; }
+.hs-tv-example { margin-top: 5vh; animation: hs-in 500ms var(--ease-out) 2400ms backwards; }
+.hs-tv-example .hs-tv-head { margin-bottom: 2.4vh; }
+.hs-tv-example .hs-tv-category { font-size: 6vh; }
+.hs-tv-example .hs-tv-answer { animation-delay: 3200ms; }
+.hs-tv-example .hs-tv-answer + .hs-tv-answer { animation-delay: 4200ms; }
+
+.hs-tv-write { display: flex; padding: 5vh 5vw; }
+.hs-tv-left { flex: none; width: 60vh; }
+.hs-tv-top { display: flex; align-items: center; height: 30vh; margin-bottom: 5vh; }
+/* It's drawn at its biggest and shrunk to go in the corner, as making it bigger would blur it. */
+.hs-tv-slot { flex: none; width: 27vh; height: 29vh; }
+.hs-tv-glide { width: 54vh; height: 58vh; transform: translate(calc(45vw - 27vh), 15.5vh); transform-origin: 0 0; }
+.hs-tv-glide .hs-tv-letter { width: 100%; height: 100%; border-radius: 5vh; font-size: 44vh; line-height: 58vh; transform: perspective(200vh) rotateY(-90deg); }
+.turned .hs-tv-glide .hs-tv-letter { transform: perspective(200vh); transition: transform 700ms var(--ease-out); }
+.moved .hs-tv-glide { transform: scale(0.5); transition: transform 800ms cubic-bezier(0.65, 0, 0.35, 1); }
+/* These have their places from the start, so nothing jumps. */
+.hs-tv-write .clock-bar, .hs-tv-write .tv-scores { opacity: 0; }
+.hs-tv-write.moved .clock-bar, .hs-tv-write.moved .tv-scores { opacity: 1; transition: opacity 400ms ease-out 600ms; }
+.hs-tv-top .clock-bar { flex: 1; margin: 0 0 0 4vh; }
+.hs-tv-top .line { flex-direction: column-reverse; }
+.hs-tv-top .time { margin-top: 1vh; font-size: 11vh; }
+.hs-tv-categories { flex: 1; min-width: 0; margin-left: 6vh; display: flex; flex-direction: column; justify-content: space-between; }
+.hs-tv-categories > div { height: 16.8vh; padding: 0 4vh; border-radius: 2.4vh; background: var(--surface); display: flex; align-items: center; font-size: 6vh; font-weight: 500; line-height: 1.12; letter-spacing: -0.01em; opacity: 0; }
+.hs-tv-categories > .up { opacity: 1; animation: hs-in 400ms var(--ease-out) backwards; }
+
+.hs-tv-check { padding: 5vh 5vw; }
+.hs-tv-head { display: flex; align-items: center; height: 14vh; }
+.hs-tv-head .hs-tv-letter { width: 12vh; height: 13vh; margin-right: 3.4vh; font-size: 9.6vh; line-height: 13vh; }
+.hs-tv-category { min-width: 0; font-size: 7.2vh; font-weight: 500; line-height: 1.05; letter-spacing: -0.02em; }
+.hs-tv-check .clock-bar { margin: 2vh 0 0; }
+
+.hs-tv-answers { display: flex; flex-wrap: wrap; justify-content: space-between; padding-top: 2.4vh; }
+.hs-tv-answer { display: flex; align-items: center; width: 100%; min-height: 15.6vh; margin-bottom: 1.2vh; padding: 1.2vh 3vh; border-radius: 2.4vh; background: var(--surface); animation: hs-in 400ms var(--ease-out) backwards; }
+.two > .hs-tv-answer { width: 49.4%; }
+.hs-tv-answer > div { flex: 1; min-width: 0; }
+/* A long one can go over two lines, and there's still room for eight. */
+.hs-tv-text { font-size: 6vh; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.hs-tv-text.long { font-size: 5vh; }
+.two .hs-tv-text.long { font-size: 4vh; }
+.hs-tv-gain { flex: none; margin-left: 2vh; font-size: 5.6vh; font-weight: 600; color: var(--good); }
+.shared .hs-tv-text, .out .hs-tv-text { color: var(--text-2); }
+.out .hs-tv-text { text-decoration: line-through; }
+
+.hs-tv-names { display: flex; flex-wrap: wrap; margin-top: 0.6vh; }
+.hs-tv-names > span { display: flex; align-items: center; min-width: 0; max-width: 100%; margin-right: 2.6vh; font-size: var(--tv-text); color: var(--text-2); }
+.hs-tv-names .dot { flex: none; width: 1.8vh; height: 1.8vh; margin-right: 1.1vh; border-radius: 50%; background: var(--seat); }
+.hs-tv-names .icon { display: none; width: 3.2vh; height: 3.2vh; margin-right: 0.8vh; color: var(--good); stroke-width: 3.5; }
+.hs-tv-names .got .icon { display: block; }
+.hs-tv-names .got .dot { display: none; }
+.hs-tv-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* These can go over two lines. */
+.shared .hs-tv-names > span { font-size: var(--tv-small); }
+
+.hs-tv-vote { padding-top: 6vh; display: flex; flex-direction: column; align-items: center; text-align: center; animation: hs-in 400ms var(--ease-out) backwards; }
+.hs-tv-up { font-size: 13vh; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.hs-tv-up.long { font-size: 8.6vh; }
+.hs-tv-vote .hs-tv-names { justify-content: center; margin-top: 1.6vh; }
+.hs-tv-vote p { margin: 4.6vh 0 1.6vh; font-size: var(--tv-heading); }
+.hs-tv-vote b { font-weight: 600; color: var(--seat); }
+.hs-tv-vote .hs-tv-names > span { margin: 0 1.6vh 0.8vh; }
+
+.hs-tv-result { display: flex; align-items: center; justify-content: center; }
+.hs-tv-result > div { width: 90vh; }
+
+/* The same things with something changed, which shouldn't look like new ones. */
+.still > * , .still .hs-tv-answer { animation: none; }
+
+@keyframes hs-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-tv-rules p, .hs-tv-example, .hs-tv-categories > .up, .hs-tv-answer, .hs-tv-vote { animation: none; }
+  .turned .hs-tv-glide .hs-tv-letter, .moved .hs-tv-glide { transition: none; }
+}

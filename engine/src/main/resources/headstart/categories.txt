@@ -1,0 +1,175 @@
+# What people think of things for in Head Start, written for it. Every round has two things, two names and a silly one.
+#
+# Something anyone at the table could think of an answer to, whatever the letter, and more than one answer to:
+# only what nobody else put scores. If a letter's hopeless, put it after a |, like this: A musical instrument | I N
+# The letters are A B C D E F G H I L M N O P R S T W. 36 characters at most, and fine for all the family.
+
+[things]
+An animal
+A sport or a game
+A job
+A hobby
+A pudding or a cake
+A musical instrument | I N
+A part of the body | D I O
+A fruit or a vegetable | I W
+Something in a shed
+Something in a kitchen drawer
+Something in a bathroom
+Something in a handbag
+Something in a school
+Something in a hospital
+Something in an office
+Something in a fridge
+Something in a garden
+Something in a toolbox
+Something in a loft
+Something in a car
+Something in the sea
+Something in the sky | I
+Something on a beach
+Something under the sofa
+Something at a wedding
+Something at a birthday party
+Something at a funfair
+Something at a barbecue
+Something you plug in
+Something you can wear
+Something you can fold
+Something you drink | N
+Something you'd put in a sandwich | I
+Something you'd put on toast | I W
+Something you'd pack for a holiday
+Something you'd take camping
+Something you'd see from a train
+Something you'd win at a fair
+Something you'd throw away
+Something you'd keep in a safe
+Something with wheels
+Something with buttons
+Something with a handle
+Something that floats
+Something that breaks easily
+Something that needs charging
+Something that smells good
+Something that smells awful
+Something that comes in pairs
+Something that makes a loud noise
+Something made of wood
+Something made of metal
+Something children collect
+Something bigger than a house
+Something smaller than a pea
+Something round
+Something green
+Something red
+Something sticky
+Something cold
+Something hot
+Something soft
+Something sharp | E O
+Something heavy
+Something sweet
+
+[names]
+A country
+A city
+A capital city | E
+A county or a state
+An island
+A river, a lake or a sea
+A language | O
+A famous building
+A made-up place
+Somewhere in London
+Somewhere hot
+Somewhere cold
+Somewhere to go on a school trip
+Somewhere to go on a first date
+Somewhere you have to be quiet
+Somewhere you'd wait a long time
+A man's name
+A woman's name
+A name for a pet
+A name you'd find in an old book
+Someone you went to school with
+Someone from history
+Someone from the Bible | F O W
+A king or a queen | F I O
+A singer or a band
+An actor
+A comedian
+An artist
+An inventor or a scientist
+A politician
+A chef or a TV presenter
+Someone who's good at sport
+Someone everybody's heard of
+A film
+A film for children
+A TV programme
+A children's TV programme
+A book
+A song
+A song to sing in the car
+A song to dance to
+A musical
+A video game
+A board game or a card game
+An app or a website
+A character in a book
+A character in a film
+A character in a cartoon
+A villain
+A superhero | E L N O
+An animal in a story
+A football team
+A make of car | E G I O W
+A brand of clothes
+A brand of food or drink
+A shop
+A chocolate bar or a sweet
+Somewhere to eat, by name
+A street you know
+Something from a Christmas song
+Something from a fairy tale
+
+[silly]
+A reason to be late
+A reason to leave a party early
+An excuse for not doing homework
+A terrible present
+A terrible name for a boat
+A terrible name for a baby
+A terrible flavour of crisps
+A terrible flavour of ice cream
+A terrible thing to hear on a plane
+A name for a tiny dog
+A name for a robot
+A name for a wrestler
+A name for a secret agent
+A rubbish superpower
+Someone you'd want in a lifeboat
+Someone you'd hate to camp with
+Something you'd regret sitting on
+Something you'd hide from your mum
+Something you'd never lend anyone
+Something you'd save from a fire
+Something you'd only buy on holiday
+Something not to say at a wedding
+Something not to put in a toaster
+Something to shout at the TV
+Something to do in a power cut
+Something in a giant's pocket
+Something a dog would say
+Something a ghost would be afraid of
+Something a pirate would lose
+Something a wizard would moan about
+Something an alien would take home
+Something that's better upside down
+Something your grandparents love
+The worst thing to step on
+The worst thing to find in a salad
+The worst job in a castle
+A word for Monday mornings
+A word for the person on your left

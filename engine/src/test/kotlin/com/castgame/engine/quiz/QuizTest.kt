@@ -59,6 +59,15 @@ class QuizTest {
     private fun QuizSession.pick(who: PlayerId, option: Int, now: Long, n: Int = state.index) =
         handle(who, buildJsonObject { put("type", "pick"); put("n", n); put("option", option) }, now)
 
+    /** The answer's still up once the TV has been through it, until the host taps. */
+    private fun QuizSession.goOn() {
+        val shown = nextDeadline()!!
+        onDeadline(shown)
+        assertEquals(Phase.REVEAL, state.phase)
+        assertEquals("nothing moves it on by itself", null, nextDeadline())
+        assertTrue(skip(shown))
+    }
+
     private fun QuizSession.public() = publicView().jsonObject
     private fun QuizSession.pins() = public().getValue("pins").jsonArray.map { it.jsonObject }.associateBy { it.getValue("id").jsonPrimitive.content }
     private fun JsonObject.int(key: String) = getValue(key).jsonPrimitive.int
@@ -75,7 +84,7 @@ class QuizTest {
         assertEquals(mapOf("a" to 12, "b" to 6, "c" to 3), s.state.scores)
         assertEquals(listOf(true, false, false), listOf("a", "b", "c").map { s.pins().getValue(it).yes("closest") })
         assertEquals(113, s.pins().getValue("a").int("km"))
-        s.onDeadline(s.nextDeadline()!!)
+        s.goOn()
         assertEquals(1, s.state.index)
         assertTrue(s.state.pins.isEmpty())
     }
@@ -146,7 +155,7 @@ class QuizTest {
         assertEquals(ActionResult.Rejected("You've locked yours in"), s.act("pin", "a", 0.0, 0.0))
         s.onDeadline(30_000)
         assertEquals(ActionResult.Rejected("Time's up"), s.act("pin", "b", 0.0, 0.0, n = 0))
-        s.onDeadline(s.nextDeadline()!!)
+        s.goOn()
         assertEquals(ActionResult.Rejected("Time's up"), s.act("pin", "b", 0.0, 0.0, n = 0))
         assertEquals(ActionResult.Ok, s.act("pin", "b", 0.0, 0.0, n = 1))
         assertEquals("the scores from before", mapOf("a" to 2, "b" to 0, "c" to 0), s.state.scores)
@@ -178,7 +187,7 @@ class QuizTest {
         assertEquals(2, s.public().int("answer"))
         assertEquals(listOf(10, 0, 7), s.public().getValue("picks").jsonArray.map { it.jsonObject.int("points") })
         assertEquals(15_000 + Question.NAMED_MS, s.nextDeadline())
-        s.onDeadline(s.nextDeadline()!!)
+        s.goOn()
         assertEquals("on to the map", Phase.PIN, s.state.phase)
         assertTrue(s.state.picks.isEmpty() && s.state.ready.isEmpty())
     }
@@ -197,7 +206,7 @@ class QuizTest {
         assertEquals(2, s.privateView("a").jsonObject.int("option"))
         assertTrue(s.privateView("b").jsonObject.isEmpty())
         s.onDeadline(30_000)
-        s.onDeadline(s.nextDeadline()!!)
+        s.goOn()
         check()
         assertFalse("flag" in s.public())
         assertEquals("Peru", world.names.toList()[s.public().int("shape")])
@@ -264,7 +273,7 @@ class QuizTest {
         for (option in listOf(-1, 4)) assertTrue(s.pick("a", option, 1) is ActionResult.Rejected)
         s.onDeadline(30_000)
         assertEquals(ActionResult.Rejected("Time's up"), s.pick("a", 2, 30_001))
-        s.onDeadline(s.nextDeadline()!!)
+        s.goOn()
         assertTrue(s.pick("a", 2, 40_000) is ActionResult.Rejected)
     }
 

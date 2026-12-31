@@ -70,9 +70,6 @@ class Rummy : GameDefinition {
         /** How many times the pile is turned over to make a new pack. After that nobody's going to go out. */
         internal const val TURN_OVERS = 2
 
-        /** How long everyone has to look at what people were left with. The host can move on sooner. */
-        internal const val REVEAL_MS = 30_000L
-
         internal fun handSize(players: Int) = if (players == 2) 10 else 7
     }
 }
@@ -182,7 +179,8 @@ class RummySession internal constructor(state: RummyState, private val rng: Rand
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.PLAY -> state.turnMs
-            Phase.REVEAL -> Rummy.REVEAL_MS
+            // Everyone's looking at what people were left with, for as long as the host likes.
+            Phase.REVEAL -> 0L
             Phase.OVER -> 0L
         }
 
@@ -193,19 +191,20 @@ class RummySession internal constructor(state: RummyState, private val rng: Rand
         if (now < deadline) return
         when (state.phase) {
             Phase.PLAY -> missedTurn("timeout", now)
-            Phase.REVEAL -> nextRound(now)
+            // One saved by an app that timed it.
+            Phase.REVEAL -> state = state.copy(clock = Clock())
             Phase.OVER -> Unit
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
     /** Passes over someone who's gone quiet, or goes on from what everyone was left with. */
     override fun skip(now: Long): Boolean {
         when (state.phase) {
-            // A tap to go on to a round can arrive just after it started by itself. It mustn't skip whoever's first.
+            // A second tap to go on to a round mustn't skip whoever's first.
             Phase.PLAY -> if (now - state.startedAt >= Clock.LATE_SKIP_MS) missedTurn("skipped", now)
             Phase.REVEAL -> nextRound(now)
             Phase.OVER -> return false
@@ -359,7 +358,7 @@ class RummySession internal constructor(state: RummyState, private val rng: Rand
             takenFromPile = false,
             out = out,
             gain = gain,
-            clock = Clock.start(now, Rummy.REVEAL_MS),
+            clock = Clock(),
         )
     }
 

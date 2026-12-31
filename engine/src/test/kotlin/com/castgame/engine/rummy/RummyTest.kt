@@ -12,7 +12,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -235,15 +234,16 @@ class RummyTest {
         s.ok("ann", "draw", "from" to "pack")
         s.ok("ann", "add", "meld" to 0, "cards" to "7H1")
         s.ok("ann", "discard", "card" to "4S1")
-        s.onDeadline(now + Rummy.REVEAL_MS)
+        assertNull("it's up until the host goes on", s.nextDeadline())
+        s.skip(now + 60_000)
         assertEquals(1, s.state.index)
         assertEquals("bob", s.waitingOn)
         assertEquals(emptyList<String>(), s.table())
         assertEquals(20, s.state.scores["ann"])
-        // The host tapped as it went on by itself. That was for the last round.
-        s.skip(now + Rummy.REVEAL_MS + 200)
+        // The host tapped twice. The second was for the last round too.
+        s.skip(now + 60_200)
         assertEquals("bob", s.waitingOn)
-        s.skip(now + Rummy.REVEAL_MS + Clock.LATE_SKIP_MS)
+        s.skip(now + 60_000 + Clock.LATE_SKIP_MS)
         assertEquals("ann", s.waitingOn)
     }
 
@@ -322,6 +322,6 @@ class RummyTest {
         s.ok("ann", "lay", "cards" to "5H1 6H1 7H1")
         assertTrue("""["AS1","KS1"]""" in s.publicView().toString())
         assertEquals(JsonObject(emptyMap()), s.privateView("bob"))
-        assertNotEquals(null, s.nextDeadline())
+        assertNull("it's up until the host goes on", s.nextDeadline())
     }
 }

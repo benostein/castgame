@@ -10,7 +10,7 @@ import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import {
   createScreens, createStatusBar, createWarning, finalScores, isHost as hosting, isPlaying, listNames, moveOnButton, msLeft, nextRoundLabel, playerOf, say,
-  scoreList, watchingLine,
+  scoreList, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { describeAway, loadStyle, revealed, roundResult, ROUND_NAMES, standings, tile } from './common.js';
 import { actionButton, iconButton, setEnabled } from './controls.js';
@@ -357,18 +357,15 @@ export function mount(root, api) {
 
     result() {
       const box = h('div.cd-screen.cd-result');
-      const next = moveOnButton(api);
+      const next = whatsNext(state, api, nextRoundLabel(state));
       main.append(box);
-      const tick = () => { next.textContent = nextRoundLabel(state); };
       return {
-        tick,
         update() {
           const p = pub();
-          tick();
           fill(box,
             hero(h('p.cd-big', roundResult(state))),
             scoreboard(p.answers),
-            isHost() && h('div.cd-next', next));
+            h('div.cd-next', next));
         },
       };
     },

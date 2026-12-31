@@ -6,8 +6,8 @@ import { loadMapStyle } from '../../shared/map/map.js';
 import { GOING_MS, ZOOM_MS } from '../../shared/map/wall.js';
 
 // The reveal on the TV: a beat, then everyone's pins land one by one, then the place itself, which it moves in on
-// and lights up, then the points. Phones keep to it as well. Question.kt leaves REVEAL_MS for it all, with a few
-// seconds for the points.
+// and lights up, then the points. Phones keep to it as well. Question.kt has how long
+// it all takes (REVEAL_MS), and then it stays up until the host goes on.
 export const PINS_MS = 600;
 export const PIN_MS = 220;
 export const SPOT_MS = 2900;

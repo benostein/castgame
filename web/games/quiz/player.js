@@ -5,7 +5,7 @@
 
 import { fill, h } from '../../shared/client.js';
 import { createPinMap } from '../../shared/map/map.js';
-import { createScreens, createStatusBar, createWarning, finalScores, isPlaying, playerOf, refill, signed, watchingLine } from '../../shared/ui.js';
+import { createScreens, createStatusBar, createWarning, finalScores, isPlaying, nextRoundLabel, playerOf, signed, watchingLine, whatsNext } from '../../shared/ui.js';
 import { createChoice } from './choice.js';
 import { answerIn, answerOut, distance, fullName, isAsking, isFinding, isNaming, loadStyle, pointsOut, question, standings, yearsOut } from './common.js';
 import { createSorter } from './sorting.js';
@@ -24,7 +24,7 @@ export function mount(root, api) {
 
   const pub = () => state.public;
   const locked = () => pub().ready?.includes(state.you);
-  const busy = () => isAsking(pub()) && isPlaying(state) && !locked();
+  const busy = () => isAsking(pub()) && isPlaying(state) && !locked() && !pub().paused;
 
   function hint() {
     if (pub().kind === 'year') return 'Tap the line to guess a year';
@@ -58,6 +58,7 @@ export function mount(root, api) {
       main.append(place, h('div.qz-room', frame, choice.el, years.el, sorter.el), h('div.qz-foot', lock, note, result));
       let index = null;
       let shown = false;
+      let next = null;   // beside what they made
 
       function update() {
         const p = pub();
@@ -97,7 +98,9 @@ export function mount(root, api) {
         const started = down || (p.kind === 'order' && sorter.order().length > 0);
         note.hidden = !isAsking(p) || (isPlaying(state) && Boolean(naming ? known.has(hint()) || locked() : started));
         note.textContent = isPlaying(state) ? hint() : watchingLine(state);
-        refill(result, p.phase === 'reveal' && pointsOut(state) ? outcome() : []);
+        if (p.phase !== 'reveal' || !pointsOut(state)) return result.replaceChildren();
+        if (next?.index !== p.index) next = { index: p.index, el: whatsNext(state, api, nextRoundLabel(state).replace('round', 'question')) };
+        if (!result.contains(next.el)) fill(result, h('div.qz-made', outcome()), next.el);
       }
       return {
         update,

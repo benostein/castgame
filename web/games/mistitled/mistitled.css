@@ -23,15 +23,13 @@
 .mt-tools { position: relative; flex: none; }
 .mt-tools + .mt-foot button { min-height: 56px; }
 .mt-tools.off > .sk-tools { visibility: hidden; }
-.mt-tools > .mt-waiting { position: absolute; left: 0; right: 0; bottom: 0; }
+.mt-tools > .waiting-note { position: absolute; left: 0; right: 0; bottom: 0; }
 .mt-own { padding: 0 4px; }
 .mt-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
 .mt-row button { flex: none; }
 .mt-kept:not(.mt-hint) { font-size: 18px; font-weight: 500; }
-.mt-waiting { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
-.mt-waiting button { flex: none; margin-right: -12px; }
 .mt-centre { text-align: center; }
-.mt-centre .mt-waiting { justify-content: center; }
+.mt-centre .waiting-note { justify-content: center; }
 
 .mt-titles { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .mt-title { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }

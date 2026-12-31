@@ -9,7 +9,7 @@
 import { fill, h, hostNow } from '../../shared/client.js';
 import {
   createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isHost, isPlaying, listNames, nameFor, playerOf, refill, signed,
-  teamName, twoTap, watchingLine,
+  teamName, twoTap, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { dialColour, dialView, guessers, loadStyle, pointsOut, sayClue, standings, tint, together, ZONES } from './common.js';
 import { createDial } from './dial.js';
@@ -134,6 +134,7 @@ export function mount(root, api) {
       const foot = h('div.hm-foot', lock, note, result);
       main.append(clue, dial.el, foot);
       let buzzed = null;
+      let next = null;   // beside what a clue made
 
       /** Whoever else has hold of it. */
       function other() {
@@ -149,7 +150,7 @@ export function mount(root, api) {
         const alone = guessers(pub()).length === 1;
         const left = guessers(pub()).filter((id) => !pub().ready.includes(id));
         // Your own stays put once it's locked. A shared one can always be turned, and then nobody's agreed to it.
-        dial.setFree(shared ? !busy : !ready);
+        dial.setFree(!pub().paused && (shared ? !busy : !ready));
         lock.disabled = dial.at() == null || ready || Boolean(busy);
         lock.textContent = busy ? `${busy} is turning it`
           : dial.at() == null ? 'Turn the dial'
@@ -176,7 +177,11 @@ export function mount(root, api) {
         note.hidden = revealing || turning();
         result.hidden = !revealing;
         if (turning()) drawLock();
-        else if (revealing) refill(result, pointsOut(state) ? outcome() : []);
+        else if (revealing && !pointsOut(state)) result.replaceChildren();
+        else if (revealing) {
+          if (next?.turn !== p.turn) next = { turn: p.turn, el: whatsNext(state, api, !p.last ? 'Next clue' : together(p) ? 'See how you did' : 'See who won') };
+          if (!result.contains(next.el)) fill(result, h('div.hm-made', outcome()), next.el);
+        }
         else {
           note.textContent = p.giver === state.you ? "Keep a straight face. They'll be watching you."
             : inGame() ? `Only ${teamName(state, guessers(p))} can guess this one` : watchingLine(state);

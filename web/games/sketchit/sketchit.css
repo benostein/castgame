@@ -107,6 +107,8 @@ button.si-give-up { flex: none; min-width: 84px; margin: -10px -4px -10px auto; 
 .si-reveal .si-view-frame.small { flex: 1; width: 100%; max-height: 46vh; }
 .si-results { flex: none; width: 100%; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .si-results .scores { text-align: left; }
+.si-next { flex: none; width: 100%; padding-top: 12px; }
+.si-next button { width: 100%; }
 
 /* ---------- TV ---------- */
 

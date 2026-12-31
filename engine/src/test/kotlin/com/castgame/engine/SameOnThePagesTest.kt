@@ -3,6 +3,9 @@ package com.castgame.engine
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
+import com.castgame.engine.headstart.Answers
+import com.castgame.engine.headstart.Categories
+import com.castgame.engine.headstart.HeadStart
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
 import com.castgame.engine.mistitled.Mistitled
@@ -24,6 +27,7 @@ import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tonguetied.TongueTied
 import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
@@ -70,6 +74,22 @@ class SameOnThePagesTest {
     }
 
     @Test
+    fun whatALetterStarts() {
+        for (example in shared("starts.json")) {
+            val (text, letter, fits) = listOf("text", "letter", "fits").map { example.jsonObject.getValue(it).jsonPrimitive }
+            assertEquals("$example", fits.boolean, Answers.fits(text.content, letter.content.single()))
+        }
+        assertEquals(HeadStart.MAX_ANSWER.toLong(), constant("games/headstart/common.js", "MAX_ANSWER"))
+    }
+
+    @Test
+    fun headStartsOpening() {
+        val (first, each) = listOf("FIRST_CATEGORY", "EACH_CATEGORY").map { constant("games/headstart/common.js", it) }
+        val last = first + each * (Categories.PER_ROUND - 1)
+        assertTrue("The clock starts before anyone's read the last category", last + 1_000 <= HeadStart.DEAL_MS)
+    }
+
+    @Test
     fun strokes() {
         for (example in shared("strokes.json")) assertNotNull("$example", Sketch.parseStroke(example.jsonObject["stroke"]))
         val sketch = "shared/sketch/sketch.js"
@@ -99,7 +119,7 @@ class SameOnThePagesTest {
         val zones = Harmony.ZONES.joinToString { (reach, points) -> "[$reach, $points]" }
         assertTrue("The zones aren't $zones", "const ZONES = [$zones];" in File(root, "web/games/harmony/common.js").readText())
         val points = constant("games/harmony/common.js", "POINTS_MS")
-        assertTrue("No time to read the points", points + 4_000 <= Harmony.REVEAL_MS)
+        assertTrue("It stops before the points are out", points < Harmony.REVEAL_MS)
     }
 
     @Test
@@ -161,6 +181,7 @@ class SameOnThePagesTest {
             "countdown" to lengths(Countdown.TIME),
             "sketchit" to lengths(SketchIt.TIME),
             "tonguetied" to lengths(TongueTied.TIME),
+            "headstart" to lengths(HeadStart.TIME),
             "mistitled" to mistitled,
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()

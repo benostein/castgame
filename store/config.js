@@ -29,6 +29,7 @@ window.STORE = {
     tonguetied: { bg: '#CB4985', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
     rummy: { bg: '#50AF0B', shadow: '#2D650B', text: '#17181C', sub: '#17181C', em: '#17181C' },
     highfive: { bg: '#B254B9', text: '#FFFFFF', sub: '#FFFFFF', em: '#FFE88A' },
+    headstart: { bg: '#FD617F', text: '#17181C', sub: '#17181C', em: '#17181C' },
     doubletake: { bg: '#F2A70C', text: '#17181C', sub: '#17181C', em: '#17181C' },
     quiz: { bg: '#12D1B1', text: '#17181C', sub: '#17181C', em: '#17181C' },
   },
@@ -66,15 +67,15 @@ window.STORE = {
     {
       id: '03-games',
       look: 'night',
-      title: 'Eleven games\n*to choose from*',
+      title: 'Twelve games\n*to choose from*',
       sub: 'Switch between them and keep count of who\'s won.',
       scene: 'games',
       state: 'lobby',
-      // Rows of three, with the last two in the middle, so eleven of them fit and none is left on its own.
+      // Rows of three.
       games: {
         name: 'Maya', pick: '.shelf',
         css: `.count { display: none !important; } .shelf { grid-template-columns: repeat(6, 1fr) !important; gap: 14px 14px !important; }
-          .game-card { grid-column: span 2; } .game-card:nth-child(10) { grid-column: 2 / span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
+          .game-card { grid-column: span 2; } .game-card .title { font-size: 15px !important; margin-top: 6px !important; }`,
       },
     },
     {
@@ -87,7 +88,7 @@ window.STORE = {
       phone: { name: 'Maya', css: '.chrome, .th-under { display: none !important; } .th-scores { margin-top: 18px !important; }', act: [{ trace: [15, 10, 17, 23, 22, 16, 21, 14] }] }, // TREASURE
     },
     {
-      id: '05-countdown',
+      id: '05-crunch-time',
       look: 'countdown',
       title: 'Make the\n*longest word*',
       sub: 'You get nine letters and 45 seconds to find it.',
@@ -215,7 +216,7 @@ window.STORE = {
     },
     // Slides side by side, one for each game that has one, in the order the README lists them. Transparent around them, to suit
     // light and dark mode.
-    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-countdown', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
+    strip: { id: 'readme-screenshots', slides: ['07-crosstiles', '06-sketch-it', '04-tile-heist', '05-crunch-time', 'rummy', 'double-take'], shrink: 0.6, gap: 24, scale: 1.25 },
   },
 
   // The picture of each game on the TV that the app shows before anyone's playing, rendered to
@@ -224,6 +225,7 @@ window.STORE = {
     crosstiles: 'crosstiles', sketchit: 'sketchit-balloon', tileheist: 'tileheist', countdown: 'countdown', harmony: 'harmony',
     tonguetied: 'tonguetied', mistitled: 'mistitled', rummy: 'rummy', highfive: 'highfive', doubletake: 'doubletake',
     quiz: 'quiz',
+    headstart: 'headstart',
   },
 
   // Output sizes. `scale` multiplies the CSS canvas: 540 x 960 at 2 gives Play's 1080 x 1920.

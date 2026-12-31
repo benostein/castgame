@@ -5,6 +5,9 @@ import { connect } from '../../web/shared/client.js';
 
 let sockets;
 let stored;
+let noted;       // sessionStorage, which a reload keeps
+let reloads;
+let answers;     // whether the host's phone answers when asked for the page
 
 class FakeSocket {
   static OPEN = 1;
@@ -19,16 +22,23 @@ class FakeSocket {
 }
 
 function start() {
-  const heard = { states: [], status: [], errors: [], refused: [], stopped: [] };
+  const { client, heard } = begin();
+  sockets[0].open();
+  return { client, heard };
+}
+
+/** Starts joining, with the socket still connecting. */
+function begin() {
+  const heard = { states: [], status: [], errors: [], refused: [], stopped: [], blocked: 0 };
   const client = connect({
     onState: (s) => heard.states.push(s.rev),
     onStatus: (s) => heard.status.push(s),
     onError: (m) => heard.errors.push(m),
     onRefused: (m) => heard.refused.push(m),
     onStopped: (m) => heard.stopped.push(m),
+    onBlocked: () => heard.blocked++,
   });
   client.start('Ann');
-  sockets[0].open();
   return { client, heard };
 }
 
@@ -38,7 +48,12 @@ beforeEach(() => {
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout'] });
   globalThis.WebSocket = FakeSocket;
-  globalThis.location = { search: '?r=room', protocol: 'http:', host: 'phone:8765' };
+  noted = new Map();
+  reloads = 0;
+  answers = true;
+  globalThis.location = { search: '?r=room', protocol: 'http:', host: 'phone:8765', href: 'http://phone:8765/player/?r=room', reload: () => reloads++ };
+  globalThis.fetch = async () => { if (!answers) throw new TypeError('Load failed'); return { ok: true }; };
+  globalThis.sessionStorage = { getItem: (k) => noted.get(k) ?? null, setItem: (k, v) => noted.set(k, v), removeItem: (k) => noted.delete(k) };
   globalThis.document = { addEventListener() {}, hidden: false };
   globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
 });
@@ -89,4 +104,50 @@ test('says so when a move cannot be sent', () => {
   sockets[0].readyState = 3;
   assert.equal(client.send({ t: 'act' }), false);
   assert.equal(heard.errors.length, 1);
+});
+
+/** Long enough for a socket to be given up on, and for the host's phone to answer or not. */
+async function getStuck() {
+  mock.timers.tick(5000);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+test('reloads once when a socket never connects, then says so and keeps trying', async () => {
+  begin();
+  await getStuck();
+  assert.equal(reloads, 1);
+
+  // The page starts again, and what the old one was waiting to do goes with it.
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['setTimeout'] });
+  sockets = [];
+  const { client, heard } = begin();
+  assert.equal(client.wasJoining(), true);
+  await getStuck();
+  assert.equal(reloads, 1);
+  assert.equal(heard.blocked, 1);
+
+  mock.timers.tick(300);
+  sockets[1].open();
+  sockets[1].receive({ t: 'joined', id: 'a', secret: 's' });
+  assert.equal(heard.status.at(-1), 'online');
+  assert.equal(client.wasJoining(), false);
+});
+
+test("doesn't reload when the host is out of reach, as the page would be lost", async () => {
+  answers = false;
+  const { heard } = begin();
+  await getStuck();
+  assert.equal(reloads, 0);
+  assert.equal(heard.blocked, 0);
+  assert.equal(heard.status.at(-1), 'offline');
+  mock.timers.tick(300);
+  assert.equal(sockets.length, 2);
+});
+
+test('leaves a socket alone once it has connected', async () => {
+  start();
+  await getStuck();
+  assert.equal(sockets.length, 1);
+  assert.equal(reloads, 0);
 });

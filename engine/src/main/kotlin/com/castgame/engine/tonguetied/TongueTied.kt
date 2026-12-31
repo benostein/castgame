@@ -85,9 +85,6 @@ class TongueTied(private val cards: Cards, private val seen: Seen = Seen()) : Ga
 
         internal const val PASSES = 3
 
-        /** After the last turn. The others stay up until the next person starts theirs. */
-        internal const val RECAP_MS = 20_000L
-
         /** Someone shouts it on the buzzer, and the describer still has to tap. */
         internal const val GRACE_MS = 1_000L
     }
@@ -107,13 +104,18 @@ data class Played(
     val outcome: Outcome,
     /** Who guessed it, if it's not in teams, or who buzzed. */
     val by: PlayerId? = null,
-    /** What the describer said that they shouldn't have. */
+    /** What the describer said that they shouldn't have. Null if the slip was only put in afterwards. */
     val said: String? = null,
 )
 
 /** A turn that's been had. */
 @Serializable
-data class Turn(val describer: PlayerId, val played: List<Played>)
+data class Turn(
+    val describer: PlayerId,
+    val played: List<Played>,
+    /** Kept, as who's listening goes by whose turn it is, and that's moved on. */
+    val listeners: List<PlayerId> = emptyList(),
+)
 
 @Serializable
 data class TongueState(
@@ -172,9 +174,8 @@ class TongueTiedSession internal constructor(
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.DESCRIBE -> state.seconds * 1000L
-            Phase.RECAP -> TongueTied.RECAP_MS
-            // They start when their side is listening.
-            Phase.READY, Phase.OVER -> 0L
+            // They start when their side is listening, and the host ends it when everyone's seen the last turn.
+            Phase.READY, Phase.RECAP, Phase.OVER -> 0L
         }
 
     override fun nextDeadline(): Long? =
@@ -185,13 +186,14 @@ class TongueTiedSession internal constructor(
         if (now < deadline) return
         when (state.phase) {
             Phase.DESCRIBE -> endTurn(now)
-            Phase.RECAP -> finish(now)
+            // One saved by an app that timed it.
+            Phase.RECAP -> state = state.copy(clock = Clock())
             Phase.READY, Phase.OVER -> Unit
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
     /** The describer has gone quiet: whatever they got through still counts. Or everyone's seen enough of the last turn. */
@@ -218,13 +220,13 @@ class TongueTiedSession internal constructor(
         when (type) {
             "start", "got", "pass" -> if (player != describer) return ActionResult.Rejected("It's not your turn to describe")
             "buzz" -> if (player !in listeners.ifEmpty { listOf(describer) }) return ActionResult.Rejected("You're not listening for slips this time")
-            "unbuzz" -> Unit
+            "fix" -> Unit
             else -> return ActionResult.Rejected(GARBLED)
         }
         if (type == "start") return start(now)
         // Which card it's about, so a tap that comes just after someone else's doesn't land on the next one.
         val n = action.int("n") ?: return ActionResult.Rejected(GARBLED)
-        if (type == "unbuzz") return unbuzz(player, n)
+        if (type == "fix") return fix(player, n, action)
         val card = state.card ?: return ActionResult.Rejected("Not now")
         if (n != state.played.size) return ActionResult.Rejected("That card's gone")
         return when (type) {
@@ -248,15 +250,16 @@ class TongueTiedSession internal constructor(
     }
 
     private fun got(card: Card, action: JsonObject, now: Long): ActionResult {
-        // In teams the points are the team's, so it doesn't matter who.
-        val guesser = if (state.teams.isNotEmpty()) null else {
-            action.string("player")?.takeIf { it in guessers } ?: return ActionResult.Rejected(GARBLED)
-        }
-        score(describer, 1)
-        guesser?.let { score(it, 1) }
-        next(Played(card, Outcome.GOT, guesser), now)
+        val got = gotBy(card, action, guessers) ?: return ActionResult.Rejected(GARBLED)
+        score(describer, got)
+        next(got, now)
         return ActionResult.Ok
     }
+
+    /** In teams the points are the team's, so it doesn't matter who. Otherwise it has to be one of [guessers], or it's null. */
+    private fun gotBy(card: Card, action: JsonObject, guessers: List<PlayerId>): Played? =
+        if (state.teams.isNotEmpty()) Played(card, Outcome.GOT)
+        else action.string("player")?.takeIf { it in guessers }?.let { Played(card, Outcome.GOT, it) }
 
     private fun pass(card: Card, now: Long): ActionResult {
         if (state.passes == 0) return ActionResult.Rejected("No passes left")
@@ -268,20 +271,42 @@ class TongueTiedSession internal constructor(
 
     private fun buzz(player: PlayerId, card: Card, action: JsonObject, now: Long): ActionResult {
         val said = action.int("i")?.let(card.all::getOrNull) ?: return ActionResult.Rejected(GARBLED)
-        score(describer, -1)
-        next(Played(card, Outcome.BUZZED, player, said), now)
+        val slip = Played(card, Outcome.BUZZED, player, said)
+        score(describer, slip)
+        next(slip, now)
         return ActionResult.Ok
     }
 
-    /** They tapped by mistake, or have been talked out of it. Only once the clock's stopped, so nobody argues against it. */
-    private fun unbuzz(player: PlayerId, n: Int): ActionResult {
+    /**
+     * Somebody tapped the wrong thing, or didn't get to it in time. Only once the clock's stopped, so nobody
+     * argues against it, and only by the people who had the card. The word is there with the number, as the
+     * same number could be in a turn that's ended since.
+     */
+    private fun fix(player: PlayerId, n: Int, action: JsonObject): ActionResult {
         val last = state.last ?: return ActionResult.Rejected("Not now")
-        val slip = last.played.getOrNull(n)?.takeIf { it.outcome == Outcome.BUZZED } ?: return ActionResult.Rejected(GARBLED)
-        if (slip.by != player) return ActionResult.Rejected("Only whoever caught it can take it back")
-        score(last.describer, 1)
-        val played = last.played.mapIndexed { i, it -> if (i == n) Played(it.card, Outcome.PASSED) else it }
-        state = state.copy(last = last.copy(played = played))
+        if (player != last.describer && player !in last.listeners) return ActionResult.Rejected("Only whoever had the card can change it")
+        val was = last.played.getOrNull(n) ?: return ActionResult.Rejected(GARBLED)
+        if (action.string("word") != was.card.word) return ActionResult.Rejected("That card's gone")
+        val put = when (action.string("how")) {
+            "got" -> gotBy(was.card, action, state.order - last.describer - last.listeners.toSet())
+            // Nobody's asked what was said, so if that's known already, keep it.
+            "buzzed" -> if (was.outcome == Outcome.BUZZED) was else Played(was.card, Outcome.BUZZED)
+            "unsolved" -> if (was.outcome == Outcome.PASSED) was else Played(was.card, Outcome.UNSOLVED)
+            else -> null
+        } ?: return ActionResult.Rejected(GARBLED)
+        score(last.describer, was, -1)
+        score(last.describer, put)
+        state = state.copy(last = last.copy(played = last.played.mapIndexed { i, it -> if (i == n) put else it }))
         return ActionResult.Ok
+    }
+
+    /** What a card is worth to its describer and to whoever got it. [times] is -1 to take that back off. */
+    private fun score(describer: PlayerId, played: Played, times: Int = 1) {
+        when (played.outcome) {
+            Outcome.GOT -> listOfNotNull(describer, played.by).forEach { score(it, times) }
+            Outcome.BUZZED -> score(describer, -times)
+            Outcome.PASSED, Outcome.UNSOLVED -> Unit
+        }
     }
 
     private fun score(player: PlayerId, points: Int) {
@@ -312,14 +337,14 @@ class TongueTiedSession internal constructor(
         state = state.copy(card = seen.next(apart, rng) { it.word })
     }
 
-    /** Straight on to the next person, who starts when everyone's ready. After the last there's nobody to wait for, so it's timed. */
+    /** Straight on to the next person, who starts when everyone's ready. After the last, the host shows the scores. */
     private fun endTurn(now: Long) {
         val left = state.card?.let { listOf(Played(it, Outcome.UNSOLVED)) }.orEmpty()
-        val done = state.copy(card = null, played = emptyList(), last = Turn(describer, state.played + left))
+        val done = state.copy(card = null, played = emptyList(), last = Turn(describer, state.played + left, listeners))
         state = if (state.turn + 1 < rota.turns) {
             done.copy(phase = Phase.READY, turn = state.turn + 1, clock = Clock())
         } else {
-            done.copy(phase = Phase.RECAP, clock = Clock.start(now, TongueTied.RECAP_MS))
+            done.copy(phase = Phase.RECAP, clock = Clock())
         }
     }
 
@@ -339,6 +364,7 @@ class TongueTiedSession internal constructor(
             s.last?.let { last ->
                 putJsonObject("last") {
                     put("describer", last.describer)
+                    putStrings("listeners", last.listeners)
                     put("cards", last.played.toJson())
                 }
             }

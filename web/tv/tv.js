@@ -38,6 +38,7 @@ const splashHint = splash.querySelector('.hint');
 const WELCOME = splashHint.textContent;
 const lobby = document.getElementById('lobby');
 const stage = document.getElementById('game');
+const held = document.getElementById('held');
 const qr = document.getElementById('qr');
 const qrCard = lobby.querySelector('.qr-card');
 const invite = document.getElementById('invite');
@@ -90,6 +91,7 @@ function show(screen) {
   splash.classList.toggle('hidden', screen !== 'splash');
   lobby.classList.toggle('hidden', screen !== 'lobby');
   stage.classList.toggle('hidden', screen !== 'game');
+  held.classList.toggle('hidden', screen !== 'game' || !state.room.paused);
   renderInvite(screen === 'game' && state.showCode && state.joinUrl);
 }
 
@@ -229,7 +231,12 @@ function gameSounds() {
     // Going again straight from the result is a new game, not the next move in the old one.
     const same = heard.room.phase === 'game' && heard.room.round === state.room.round;
     const was = same ? heard.public : null;
-    for (const [name, after] of module.sounds?.(was, now) || []) {
+    const news = module.sounds?.(was, now) || [];
+    // The clock's going again, unless it was only something to watch.
+    if (same && Boolean(heard.room.paused) !== Boolean(state.room.paused) && !now.over) {
+      news.push([!state.room.paused && module.tickTo?.(now) ? 'start' : 'play']);
+    }
+    for (const [name, after] of news) {
       if (covered.includes(name)) continue;
       sounds.play(name, after);
       // It means stop, so it has to be heard.

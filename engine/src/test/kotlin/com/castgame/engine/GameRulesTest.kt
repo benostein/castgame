@@ -48,6 +48,7 @@ class GameRulesTest {
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
+        "headstart" to Bot { me, public, private -> headStart(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
         "quiz" to Bot { me, public, private -> quiz(me, public, private) },
     )
@@ -81,8 +82,17 @@ class GameRulesTest {
                     true
                 }
                 if (!moved) {
-                    now = requireNotNull(room.nextDeadline()) { "${game.name} is stuck: nobody can move and no clock is running" }
-                    assertTrue(room.tick(now))
+                    val due = room.nextDeadline()
+                    if (due != null) {
+                        now = due
+                        assertTrue(room.tick(now))
+                    } else {
+                        // Everyone's looking at a result, for as long as the host likes.
+                        now += 60_000
+                        val about = "${game.name}: nobody can move, no clock is running and the host can't go on"
+                        assertNull(about, room.session!!.waitingOn)
+                        assertNull(about, room.handle(room.players.first { it.isHost }.id, buildJsonObject { put("t", "skip") }, now))
+                    }
                 }
             }
             check(game, room, sent, now)
@@ -139,6 +149,13 @@ class GameRulesTest {
         paused.setPaused(false, now + DAY)
         assertEquals(about, session.nextDeadline() != null, paused.nextDeadline() != null)
         paused.nextDeadline()?.let { assertTrue(about, it > now + DAY) }
+
+        // When the host does it, it carries on from exactly where it was.
+        val held = copy()
+        held.setPaused(true, now, exact = true)
+        held.setPaused(true, now + 1_000, exact = true)
+        held.setPaused(false, now + DAY)
+        assertEquals(about, session.nextDeadline()?.plus(DAY), held.nextDeadline())
 
         // The host can stop it anywhere.
         val stopped = copy()
@@ -329,7 +346,7 @@ class GameRulesTest {
         val listening = if (listeners.isEmpty()) describing else me in listeners
         val done = public["cards"]?.jsonArray?.map { it.jsonObject }.orEmpty()
         val slip = (public["last"] as? JsonObject)?.getValue("cards")?.jsonArray?.get(1)?.jsonObject
-        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("unbuzz") { put("n", 1) }
+        if (slip?.text("how") == "buzzed" && slip.text("by") == me) return move("fix") { put("n", 1); put("word", slip.getValue("word")); put("how", "unsolved") }
         return when (public.text("phase")) {
             "ready" -> if (describing) move("start") else null
             "describe" -> {
@@ -403,6 +420,39 @@ class GameRulesTest {
         return when {
             phase !in private && seat < 2 -> drop(phase)
             seat == 0 || index % 4 == 3 -> drop("lock")
+            else -> null
+        }
+    }
+
+    /** One of its own, then one that everybody has. Then somebody challenges the first, and nobody else minds it. */
+    private fun headStart(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val ids = public.getValue("players").jsonArray.map { it.jsonObject.text("id") }
+        val at = public["at"] ?: JsonPrimitive(0)
+        return when (public.text("phase")) {
+            "write" -> {
+                val sheet = private.getValue("sheet").jsonArray.map { it.jsonPrimitive.content }
+                val letter = public.text("letter")
+                when {
+                    public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me } -> null
+                    sheet[0].isEmpty() -> move("answer") { put("i", 0); put("text", letter + "${'a' + ids.indexOf(me)}".repeat(5)) }
+                    sheet[1].isEmpty() -> move("answer") { put("i", 1); put("text", "${letter}zz") }
+                    else -> move("done") { put("on", true) }
+                }
+            }
+            "check" -> {
+                val open = public.getValue("answers").jsonArray.map { it.jsonObject }
+                val first = open[0].getValue("by").jsonArray[0]
+                if (at != JsonPrimitive(0) || open.any { it.getValue("challenged").jsonPrimitive.boolean } || first.jsonPrimitive.content == me) null
+                else move("challenge") { put("at", at); put("by", first) }
+            }
+            "vote" -> {
+                val by = public.view("challenge").getValue("by")
+                when {
+                    "vote" in private -> null
+                    by.jsonPrimitive.content == me -> null
+                    else -> move("vote") { put("at", at); put("by", by); put("yes", true) }
+                }
+            }
             else -> null
         }
     }

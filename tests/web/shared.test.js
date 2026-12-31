@@ -158,7 +158,7 @@ test('who is reading, and what comes after a round', () => {
   const state = (you, more) => ({ you, clockOffset: 0, room: { players: [{ id: 'a', host: true }, { id: 'b' }, { id: 'c' }] }, public: { players: [{ id: 'a' }, { id: 'b' }], index: 0, rounds: 2, ...more } });
   assert.deepEqual(['a', 'b', 'c'].map((id) => [isPlaying(state(id)), isHost(state(id))]), [[true, true], [true, false], [false, false]]);
   assert.equal(nextRoundLabel(state('a')), 'Next round');
-  assert.equal(nextRoundLabel(state('a', { index: 1, deadline: Date.now() + 8900 })), 'See who won (9)');
+  assert.equal(nextRoundLabel(state('a', { index: 1 })), 'See who won');
 });
 
 test('screens are built once, and again for a new turn or when time moves things on', (t) => {

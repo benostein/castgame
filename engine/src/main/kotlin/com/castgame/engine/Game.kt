@@ -69,17 +69,18 @@ interface GameSession {
 
     /**
      * Stops or restarts any running timer. The room pauses a game while none of its players
-     * are connected, so a game left alone (or restored later) doesn't play itself out.
+     * are connected, so a game left alone (or restored later) doesn't play itself out. It also does
+     * when the host asks, and then it's [exact]: the clock carries on from just where it was.
      */
-    fun setPaused(paused: Boolean, now: Long)
+    fun setPaused(paused: Boolean, now: Long, exact: Boolean = false)
 
     /** Whoever the game can't go on without right now, or null if it isn't waiting on any one person. */
     val waitingOn: PlayerId?
 
     /**
      * The host wants to move on without [waitingOn], because their phone has dropped or they're
-     * taking for ever. A game can also let the host move everyone on when [waitingOn] is null, say
-     * from the answers to the next round. False if there's nothing to move on from.
+     * taking for ever. It's also how the host moves everyone on when [waitingOn] is null, say from the
+     * answers to the next round, which never happens by itself. False if there's nothing to move on from.
      */
     fun skip(now: Long): Boolean
 

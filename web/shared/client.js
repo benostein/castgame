@@ -8,6 +8,7 @@
 
 const RETRY_MS = [300, 700, 1500, 3000];
 const WAITING_RETRY_MS = 5000; // the app has closed, and may be a while
+const CONNECT_MS = 5000;       // to a phone on the same Wi-Fi it's usually instant
 
 /**
  * Joins the room in this page's URL (?r=<token>, plus &h=<key> on the host's own device) and
@@ -15,7 +16,8 @@ const WAITING_RETRY_MS = 5000; // the app has closed, and may be a while
  * dropped connection gets the same seat back.
  *
  * handlers: onState(state), onStatus('connecting' | 'online' | 'offline'), onError(message),
- *           onRefused(reason) for good, onStopped(reason) until the host comes back
+ *           onRefused(reason) for good, onStopped(reason) until the host comes back,
+ *           onBlocked() when pages load but the connection won't open, even after a reload. It keeps trying
  */
 export function connect(handlers) {
   const params = new URLSearchParams(location.search);
@@ -29,14 +31,49 @@ export function connect(handlers) {
   let lastRev = -1;
   let name = '';
   let retryTimer = 0;
+  let connectTimer = 0;
+  // Set when the page reloads itself to get connected, until it is.
+  const reloadKey = `${storageKey}:reloaded`;
 
   const saved = () => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || {}; } catch { return {}; }
   };
 
+  const reloaded = () => {
+    try { return Boolean(sessionStorage.getItem(reloadKey)); } catch { return false; }
+  };
+
+  /**
+   * Safari on an iPhone can leave a socket connecting for good, without an error, and every one after it
+   * (bugs.webkit.org/show_bug.cgi?id=308073). Only loading the page again clears it. A host who's out of
+   * reach looks the same from here, and then a reload would lose the page, so it checks the host still answers.
+   */
+  async function unstick() {
+    try {
+      if (!(await fetch(location.href, { cache: 'no-store' })).ok) return;
+    } catch { return; }
+    if (stopped || socket?.readyState === WebSocket.OPEN) return;
+    if (reloaded()) return handlers.onBlocked?.();
+    // Without a note of it, it could go round for ever.
+    try { sessionStorage.setItem(reloadKey, '1'); } catch { return handlers.onBlocked?.(); }
+    location.reload();
+  }
+
+  function lost() {
+    if (waiting) {
+      retryTimer = setTimeout(open, WAITING_RETRY_MS);
+      return;
+    }
+    const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)];
+    attempts++;
+    handlers.onStatus?.('offline');
+    retryTimer = setTimeout(open, wait);
+  }
+
   function open() {
     if (stopped) return;
     clearTimeout(retryTimer);
+    clearTimeout(connectTimer);
     handlers.onStatus?.(attempts === 0 || waiting ? 'connecting' : 'offline');
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const mine = new WebSocket(`${scheme}://${location.host}/ws?r=${encodeURIComponent(token || '')}`);
@@ -44,8 +81,16 @@ export function connect(handlers) {
     // Only the newest socket counts. An old one that's slow to die mustn't start a second
     // reconnect loop or draw stale state.
     const current = () => socket === mine;
+    connectTimer = setTimeout(() => {
+      if (!current() || mine.readyState !== WebSocket.CONNECTING) return;
+      socket = null;
+      mine.close();
+      lost();
+      unstick();
+    }, CONNECT_MS);
     mine.onopen = () => {
       if (!current()) return mine.close();
+      clearTimeout(connectTimer);
       mine.send(JSON.stringify({ t: 'join', name, secret: saved().secret || null, host: params.get('h') }));
     };
     mine.onmessage = (event) => {
@@ -57,6 +102,7 @@ export function connect(handlers) {
           waiting = false;
           lastRev = -1;
           try { localStorage.setItem(storageKey, JSON.stringify({ secret: msg.secret })); } catch { /* private mode */ }
+          try { sessionStorage.removeItem(reloadKey); } catch { /* private mode */ }
           handlers.onStatus?.('online');
           break;
         case 'state':
@@ -81,14 +127,8 @@ export function connect(handlers) {
     };
     mine.onclose = () => {
       if (stopped || !current()) return;
-      if (waiting) {
-        retryTimer = setTimeout(open, WAITING_RETRY_MS);
-        return;
-      }
-      const wait = RETRY_MS[Math.min(attempts, RETRY_MS.length - 1)];
-      attempts++;
-      handlers.onStatus?.('offline');
-      retryTimer = setTimeout(open, wait);
+      clearTimeout(connectTimer);
+      lost();
     };
   }
 
@@ -104,6 +144,8 @@ export function connect(handlers) {
     /** True if this browser already has a seat in this room. */
     hasSeat: () => Boolean(saved().secret),
     hasRoom: () => Boolean(token),
+    /** True if the page reloaded itself part-way through joining, so nobody should have to tap Join again. */
+    wasJoining: reloaded,
     /** Starts connecting. playerName is only used the first time a seat is taken. */
     start(playerName) {
       name = playerName || '';

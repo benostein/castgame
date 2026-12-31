@@ -91,9 +91,6 @@ class SketchIt(private val words: SketchWords, private val seen: Seen = Seen()) 
 
         internal const val CHOOSE_MS = 30_000L
 
-        /** To read the word, see who got it and look at the drawing once more. */
-        internal const val REVEAL_MS = 9_000L
-
         /** How far through the drawing time each extra letter is shown. */
         internal val HINT_AT = listOf(0.5, 0.75)
 
@@ -181,7 +178,8 @@ class SketchItSession internal constructor(
         get() = when (state.phase) {
             Phase.CHOOSE -> SketchIt.CHOOSE_MS
             Phase.DRAW -> state.drawSeconds * 1000L
-            Phase.REVEAL -> SketchIt.REVEAL_MS
+            // Everyone's looking at the drawing, for as long as the host likes.
+            Phase.REVEAL -> 0L
             Phase.OVER -> 0L
         }
 
@@ -208,20 +206,26 @@ class SketchItSession internal constructor(
         if (now < deadline) return
         when (state.phase) {
             Phase.CHOOSE -> startDrawing(state.offered.first(), now)
-            Phase.DRAW -> reveal(now)
-            Phase.REVEAL -> startTurn(state.turn + 1, now)
+            Phase.DRAW -> reveal()
+            // One saved by an app that timed it.
+            Phase.REVEAL -> state = state.copy(clock = Clock())
             Phase.OVER -> Unit
         }
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact))
     }
 
-    /** The drawer has gone quiet: show what there is and move on. */
+    /** The drawer has gone quiet: show what there is. Or everyone's seen the last one, so on to the next. */
     override fun skip(now: Long): Boolean {
-        if (waitingOn == null) return false
-        reveal(now, skipped = true)
+        when (state.phase) {
+            // A second tap to go on mustn't skip whoever's next.
+            Phase.CHOOSE -> if (!state.clock.justStarted(now, phaseMs)) reveal(skipped = true)
+            Phase.DRAW -> reveal(skipped = true)
+            Phase.REVEAL -> startTurn(state.turn + 1, now)
+            Phase.OVER -> return false
+        }
         return true
     }
 
@@ -251,10 +255,10 @@ class SketchItSession internal constructor(
         }
         return when (type) {
             in Sketch.EDITS -> state.drawing.edit(action) { state = state.copy(drawing = it) }
-            "award" -> award(action, now)
+            "award" -> award(action)
             // Nobody's getting it, and there's no need to sit out the clock. Anyone who did keeps their points.
             "giveUp" -> {
-                reveal(now)
+                reveal()
                 ActionResult.Ok
             }
             else -> guess(player, action, now)
@@ -280,7 +284,7 @@ class SketchItSession internal constructor(
                 val points = SketchIt.GUESS_MIN + ((SketchIt.GUESS_MAX - SketchIt.GUESS_MIN) / 5.0 * share).roundToInt() * 5
                 score(player, points, SketchIt.DRAWER_PER_GUESS)
                 // Everyone has it, or a team does: no point waiting for the clock.
-                if (state.teams.isNotEmpty() || state.correct.size == guessers.size) reveal(now)
+                if (state.teams.isNotEmpty() || state.correct.size == guessers.size) reveal()
                 ActionResult.Ok
             }
             // Told only to the guesser, and kept off the TV, where it would give the word away.
@@ -292,11 +296,11 @@ class SketchItSession internal constructor(
         }
     }
 
-    private fun award(action: JsonObject, now: Long): ActionResult {
+    private fun award(action: JsonObject): ActionResult {
         if (!state.aloud) return ActionResult.Rejected("Guesses are typed in this game")
         val winner = action.string("player")?.takeIf { it in guessers } ?: return ActionResult.Rejected(GARBLED)
         score(winner, SketchIt.GUESS_MAX, SketchIt.ALOUD_DRAWER)
-        reveal(now)
+        reveal()
         return ActionResult.Ok
     }
 
@@ -339,8 +343,8 @@ class SketchItSession internal constructor(
         )
     }
 
-    private fun reveal(now: Long, skipped: Boolean = false) {
-        state = state.copy(phase = Phase.REVEAL, skipped = skipped, clock = Clock.start(now, SketchIt.REVEAL_MS))
+    private fun reveal(skipped: Boolean = false) {
+        state = state.copy(phase = Phase.REVEAL, skipped = skipped, clock = Clock())
     }
 
     /** Three words for the drawer to choose from: easy ones, harder ones, or one of each. */

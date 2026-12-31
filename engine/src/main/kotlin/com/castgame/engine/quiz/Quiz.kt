@@ -164,11 +164,14 @@ class QuizSession internal constructor(state: QuizState, private val world: Worl
 
     override fun onDeadline(now: Long) {
         val deadline = state.clock.deadline ?: return
-        if (now >= deadline) moveOn(now)
+        if (now < deadline) return
+        // The answer stays up until the host goes on.
+        if (state.phase == Phase.REVEAL) state = state.copy(clock = Clock()) else moveOn(now)
     }
 
-    override fun setPaused(paused: Boolean, now: Long) {
-        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs))
+    override fun setPaused(paused: Boolean, now: Long, exact: Boolean) {
+        // Nobody needs time to get back into a reveal, and more of it would show some of it again.
+        state = state.copy(clock = state.clock.setPaused(paused, now, phaseMs, exact || state.phase == Phase.REVEAL))
     }
 
     override fun skip(now: Long): Boolean {

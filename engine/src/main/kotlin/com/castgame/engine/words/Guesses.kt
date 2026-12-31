@@ -1,5 +1,7 @@
 package com.castgame.engine.words
 
+import java.text.Normalizer
+
 /** How a typed guess compares with the answer. */
 enum class Match {
     /** Right, allowing for case, "a"/"the", spaces, plurals and a slip of the thumb. */
@@ -15,10 +17,12 @@ enum class Match {
 
 internal object Guesses {
     private val ARTICLES = setOf("a", "an", "the")
+    private val ACCENTS = Regex("\\p{Mn}+")
 
-    /** Lower case words, letters only, without a leading "a", "an" or "the". */
+    /** Lower case words, letters only and without accents, and without a leading "a", "an" or "the". */
     fun words(text: String): List<String> {
-        val words = text.lowercase().map { if (it in 'a'..'z') it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
+        val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "")
+        val words = plain.lowercase().map { if (it in 'a'..'z') it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }
         return if (words.size > 1 && words.first() in ARTICLES) words.drop(1) else words
     }
 
@@ -38,9 +42,23 @@ internal object Guesses {
         return Match.WRONG
     }
 
-    /** True if [longer] is [shorter] made plural in one of the usual ways. */
+    /**
+     * Whether two people have put the same thing. Stricter than [match], as neither of them is the right one:
+     * "bread" and "beard" are a letter apart, but both of them are words. So a slip is only a slip if [known] has one
+     * and not the other, or has neither and they're long, like two goes at spelling somebody's name.
+     */
+    fun same(a: String, b: String, known: WordList): Boolean {
+        val x = words(a).joinToString("")
+        val y = words(b).joinToString("")
+        if (x == y || plural(x, y) || plural(y, x)) return true
+        if (minOf(x.length, y.length) < 5 || distance(x, y) > 1) return false
+        val words = listOf(x, y).count { it.uppercase() in known }
+        return words == 1 || (words == 0 && minOf(x.length, y.length) >= 8)
+    }
+
+    /** True if [longer] is [shorter] made plural in one of the usual ways. "Princess" isn't more than one of "princes". */
     private fun plural(longer: String, shorter: String): Boolean =
-        longer == shorter + "s" || longer == shorter + "es" ||
+        (longer == shorter + "s" && !shorter.endsWith("s")) || longer == shorter + "es" ||
             (shorter.endsWith("y") && longer == shorter.dropLast(1) + "ies")
 
     /** True if [needle]'s words appear in a row in [hay], each allowing for a plural. */

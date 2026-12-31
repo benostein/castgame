@@ -9,7 +9,7 @@ import { fill, h } from '../../shared/client.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, signed, standings, teamName,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, signed, standings, teamName, whatsNext,
   twoTap, watchingLine,
 } from '../../shared/ui.js';
 import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
@@ -145,6 +145,7 @@ export function mount(root, api) {
       return {
         update() {
           const p = pub();
+          pad.setPaused(p.paused, p.strokes || []);
           word.firstChild.textContent = priv().word || '';
           if (p.aloud) {
             if (!info.firstChild) info.append(awardButton());
@@ -176,7 +177,8 @@ export function mount(root, api) {
       const answer = h('div.si-answer');
       const frame = h('div.si-view-frame.small');
       const results = h('div.si-results');
-      box.append(label, answer, frame, results);
+      const next = whatsNext(state, api, pub().turn + 1 < pub().turns ? 'Next drawing' : 'See who won');
+      box.append(label, answer, frame, results, h('div.si-next', next));
       main.append(box);
       const view = createSketchView(frame);
       return {
