@@ -5,13 +5,11 @@
 
 .hs-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .hs-player p { margin: 0; }
-.hs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 12px 12px; overflow-y: auto; }
-.hs-main > h2 { flex: none; margin: 8px 4px 12px; font-size: 20px; color: var(--text); text-wrap: balance; }
-.hs-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
+.hs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
 .hs-letter { flex: none; width: 32px; height: 34px; margin-right: 12px; border-radius: var(--radius-s); background: var(--tile); color: var(--tile-ink); font-size: 22px; font-weight: 600; line-height: 34px; text-align: center; }
 
 /* A box each, with what it's for inside it, so that all five fit over a keyboard on most phones */
-.hs-fields { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.hs-fields { flex: none; padding-top: 4px; display: flex; flex-direction: column; gap: 6px; }
 .hs-field { position: relative; display: block; }
 .hs-field > span { position: absolute; left: 15px; top: 8px; max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); pointer-events: none; }
 .hs-field input[type="text"] { display: block; height: 54px; padding: 21px 14px 2px; font-size: 17px; font-weight: 500; }
@@ -34,7 +32,7 @@
 .hs-answer.shared .hs-by { color: var(--text-2); }
 .hs-answer.out .hs-said { text-decoration: line-through; }
 
-.hs-screen { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 4px 0; }
+.hs-screen { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 0 0; }
 .hs-centre { justify-content: center; text-align: center; }
 .hs-up { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .hs-screen .hs-by { margin-top: 4px; font-size: 16px; }
@@ -42,7 +40,6 @@
 .hs-votes { display: flex; gap: 8px; }
 .hs-votes button { flex: 1; }
 .hs-votes .on { background: var(--accent); color: var(--on-accent); }
-.hs-main > .result { padding-left: 4px; padding-right: 4px; }
 
 /* ---------- TV ---------- */
 

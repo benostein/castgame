@@ -520,19 +520,20 @@ function renderAroundGame() {
   // Only when they'd be different: a game can update many times a second, and a button that's
   // replaced under a finger never hears the tap.
   const { tv, code } = host.status();
-  const shows = `${tv}/${code}/${over}`;
+  // Their phone has dropped and the game's stuck on them. Skipping anyone else is in the menu, as they're only thinking.
+  const stuck = isHost && !over ? heldUpBy() : null;
+  const gone = stuck && !stuck.connected ? stuck : null;
+  const shows = `${tv}/${code}/${over}/${gone ? `${gone.id}:${gone.name}` : ''}`;
   if (corner.dataset.shows !== shows) {
     corner.dataset.shows = shows;
     // During a game casting is in the menu, which goes once it's over.
-    fill(corner, inviteButton(over), over && castButton());
+    fill(corner, gone && twoTap(`gone:${gone.id}`, {
+      label: [h('span', `${gone.name} is away`), h('b', 'Skip')], armed: [h('span', `${gone.name} is away`), h('b', 'Tap again')],
+      spec: 'button.gone', act: () => client.send({ t: 'skip', id: gone.id }),
+    }), inviteButton(over), over && castButton());
   }
   more.hidden = !isHost || over;
   renderPaused(Boolean(state.room.paused), isHost);
-  // Their phone has dropped and the game's stuck on them: skipping them is in the menu, so it says to look.
-  const stuck = heldUpBy();
-  const gone = !more.hidden && stuck && !stuck.connected;
-  more.classList.toggle('look', Boolean(gone));
-  more.setAttribute('aria-label', gone ? `Game menu. ${stuck.name} is away` : 'Game menu');
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
   // Some games let the TV finish first, so what's next doesn't say it's over before the result does.
   clearTimeout(afterwards);
@@ -668,14 +669,15 @@ function renderMenu() {
   fillSheet(picked().name,
     !host.inApp && h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     canPause && h('button', { onclick: act({ t: 'pause', on: true }) }, 'Pause'),
-    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}'s turn`),
+    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}`),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     ...(!canCast() ? []
       : tv === 'on' ? [
         h('button', { onclick: instead(host.sound) }, 'Sound'),
         h('button', { onclick: instead(host.stopCasting) }, 'Stop casting'),
       ] : [h('button', { onclick: instead(host.cast) }, tv === 'off' ? 'Cast to a TV' : 'Connecting to the TV')]),
-    h('button.danger', { onclick: act({ t: 'end' }) }, room.hasScores ? 'End and show scores' : 'End game'));
+    // There's no going back from this one, so it takes two.
+    twoTap('end', { label: room.hasScores ? 'End and show scores' : 'End game', spec: 'button.danger', act: act({ t: 'end' }) }));
 }
 
 sheet.addEventListener('click', (e) => { if (e.target === sheet) putAway(); });

@@ -406,6 +406,8 @@ class MistitledSession internal constructor(
                 put("favourite", s.favourite)
                 putStrings("knew", s.knew)
                 putJsonArray("steps") { steps(ballot).forEach { add(it) } }
+                // Whose is up after this one. Null if it was the last of the lap.
+                put("next", s.hanging.getOrNull(s.at + 1))
             }
         }
         putJsonArray("players") {

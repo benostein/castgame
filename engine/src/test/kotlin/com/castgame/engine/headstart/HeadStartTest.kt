@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -268,7 +269,7 @@ class HeadStartTest {
     fun answersAndScoresStayUpUntilTheHostGoesOn() {
         val s = checking()
         assertNull(s.nextDeadline())
-        assertFalse(s.pub()["more"]!!.jsonPrimitive.boolean)
+        assertNull("nobody had anything for the rest", s.pub()["next"]!!.jsonPrimitive.contentOrNull)
         s.challenge("bob", "ann").ok()
         val votes = s.nextDeadline()!!
         s.onDeadline(votes)

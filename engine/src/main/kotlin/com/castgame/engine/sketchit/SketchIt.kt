@@ -393,6 +393,8 @@ class SketchItSession internal constructor(
             put("drawerPoints", s.drawerPoints)
             put("skipped", s.skipped)
         }
+        // For what's under a result. Null if that was the last.
+        if (s.phase == Phase.REVEAL) put("next", if (s.turn + 1 < rota.turns) rota.person(s.turn + 1) else null)
         putJsonArray("players") {
             for (id in s.order) add(buildJsonObject { put("id", id); put("score", s.scores.getValue(id)) })
         }

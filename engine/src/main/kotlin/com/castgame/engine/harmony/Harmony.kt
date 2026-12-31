@@ -27,6 +27,7 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * Harmony: a dial goes from one opposite to another, with a hidden spot somewhere on it. One person knows
@@ -354,7 +355,12 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
 
     private fun place(action: JsonObject): Int? = action.int("at")?.takeIf { it in 0..Harmony.LENGTH }
 
+    /** Agreeing to where the dial is or, with `on` false, having another think. */
     private fun lock(player: PlayerId, action: JsonObject, now: Long): ActionResult {
+        if (action.boolean("on") == false) {
+            state = state.copy(ready = state.ready - player)
+            return ActionResult.Ok
+        }
         val at = (if (shared) state.dial else state.pins[player]) ?: return ActionResult.Rejected("Turn the dial first")
         // It may have moved just as they said yes to it.
         if (shared && action.int("at") != at) return ActionResult.Rejected("It's just moved. Have another look.")
@@ -421,8 +427,8 @@ class HarmonySession internal constructor(state: HarmonyState) : GameSession {
             s.holder?.let { put("holder", it); put("heldUntil", s.heldUntil) }
         }
         if (s.phase == Phase.REVEAL) {
-            // A clue nobody wrote is left out, so this can be the last before `turns` says so.
-            put("last", clueFrom(s.turn + 1) == null)
+            // Left out if that was the last. A clue nobody wrote is passed over, so that can be before `turns` says so.
+            clueFrom(s.turn + 1)?.let { putJsonObject("next") { put("turn", it); put("giver", rota.person(it)) } }
             put("spot", card.spot)
             put("points", s.points)
             if (!shared) putJsonArray("pins") {

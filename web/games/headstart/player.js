@@ -6,7 +6,7 @@
 
 import { fill, h } from '../../shared/client.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, msLeft, nameFor, nextRoundLabel, playerOf, scoreList,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, msLeft, nameFor, nextUp, playerOf, scoreList,
   standings, teamName, twoTap, watchingLine, whatsNext,
 } from '../../shared/ui.js';
 import { challenged, fits, loadStyle, MAX_ANSWER, partOf, roundLine, RULES, voters } from './common.js';
@@ -59,9 +59,8 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over || p.phase === 'deal' || p.phase === 'rules';
-    if (p.over) return;
-    letter.hidden = p.phase === 'result';
+    bar.el.hidden = p.over || ['rules', 'deal', 'result'].includes(p.phase);
+    if (bar.el.hidden) return;
     letter.textContent = p.letter;
     bar.say(roundLine(p));
     bar.time(state, { matters: !ready() });
@@ -81,13 +80,13 @@ export function mount(root, api) {
   const BUILDERS = {
     /** The TV has an example as well. */
     rules() {
-      main.append(h('div.hs-screen.hs-rules', RULES.map((rule) => h('p.hs-big', rule)), h('div.hs-foot', whatsNext(state, api, 'Start'))));
+      main.append(h('div.hs-screen.hs-rules', RULES.map((rule) => h('p.big', rule)), h('div.hs-foot', whatsNext(state, api, 'Start'))));
       return { update() {} };
     },
 
     /** The TV's turning the letter over, and then putting up the categories. */
     deal() {
-      main.append(h('div.hs-screen.hs-centre', h('p.hs-big', 'Look at the TV')));
+      main.append(h('div.hs-screen.hs-centre', h('p.big', 'Look at the TV')));
       return { update() {} };
     },
 
@@ -147,7 +146,7 @@ export function mount(root, api) {
           note.el.hidden = !on;
           note.update(state, on ? left(pub().players.map(({ id }) => id)) : []);
           done.className = on ? '' : 'primary';
-          done.textContent = on ? 'Change something' : 'Done';
+          done.textContent = on ? 'Change it' : 'Done';
         },
         tick() {
           // Out of time with something in a box: better that than nothing.
@@ -163,17 +162,15 @@ export function mount(root, api) {
 
     /** Not playing, and there's nothing up yet. */
     watch() {
-      const box = h('div.hs-screen');
-      main.append(box);
-      return { update() { fill(box, h('p.hs-big', watchingLine(state)), scoreList(state, standings(pub()))); } };
+      const note = createWaitingNote(api, partOf(pub()));
+      main.append(h('div.hs-screen', h('p.big', watchingLine(state)), scoreList(state, standings(pub())), h('div.hs-foot', note.el)));
+      return { update() { note.update(state, left(pub().players.map(({ id }) => id))); } };
     },
 
-    /** What everyone had for one category. */
+    /** What everyone had for one category. Whoever's watching stays on it while the others vote. */
     check() {
-      const { category, at } = pub();
+      const { category, at, phase, next, index, rounds } = pub();
       const list = h('div.hs-answers');
-      const { more } = pub();
-      const go = whatsNext(state, api, more ? 'Next category' : pub().index + 1 < pub().rounds ? 'See the scores' : 'See who won');
       // Made once each, so a tap that's waiting for its second isn't lost.
       const buttons = new Map();
       const button = (by) => {
@@ -184,11 +181,14 @@ export function mount(root, api) {
         }
         return buttons.get(by);
       };
-      main.append(h('h2', category), list, h('div.hs-foot', go));
+      const note = phase === 'vote' && createWaitingNote(api, partOf(pub()));
+      main.append(h('div.outcome', h('h2', category), list), note ? note.el : nextUp(state, api,
+        next ? { what: `Next: ${next}`, label: 'Next category' }
+          : { what: 'That was the last category', label: index + 1 < rounds ? 'See the scores' : lastLabel(state) }));
       let drawn = '';
       return {
         update() {
-          go.hidden = pub().phase !== 'check';
+          if (note) note.update(state, left(voters(pub())));
           const now = JSON.stringify([pub().answers, pub().phase]);
           if (now === drawn) return;
           drawn = now;
@@ -214,7 +214,7 @@ export function mount(root, api) {
       main.append(h('div.hs-screen',
         h('p.hint', p.category),
         h('div', h('p.hs-up', challenged(p).text), !mine && h(`p.hs-by.seat-${playerOf(state, by).colour}`, nameFor(state, by))),
-        h('p.hs-big', mine ? `${nameFor(state, from)} doesn't think it counts` : 'Does it count?'),
+        h('p.big', mine ? `${nameFor(state, from)} doesn't think it counts` : 'Does it count?'),
         h('div.hs-foot', note.el, h('div.hs-votes', buttons))));
       return {
         update() {
@@ -232,10 +232,10 @@ export function mount(root, api) {
 
     /** Between rounds. */
     result() {
-      const box = h('div.hs-screen');
-      const foot = h('div.hs-foot', whatsNext(state, api, nextRoundLabel(state)));
-      main.append(box);
-      return { update() { fill(box, scoreList(state, standings(pub())), foot); } };
+      const box = h('div.outcome');
+      const { index, rounds } = pub();
+      main.append(box, nextUp(state, api, { what: `Round ${index + 2} of ${rounds}`, label: 'Next round' }));
+      return { update() { fill(box, h('h2', roundLine(pub())), scoreList(state, standings(pub()))); } };
     },
 
     /** What happens next is up to the room, in the strip under this. */

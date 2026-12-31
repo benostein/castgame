@@ -374,7 +374,8 @@ class HeadStartSession internal constructor(
             // Only the one that's up: there could be something good still to come.
             put("at", s.at)
             put("category", s.categories[s.at])
-            put("more", (s.at + 1 until s.categories.size).any { answersFor(it).isNotEmpty() })
+            // Null if that was the last with anything in it. The TV's had them all up already, so it gives nothing away.
+            put("next", (s.at + 1 until s.categories.size).firstOrNull { answersFor(it).isNotEmpty() }?.let(s.categories::get))
             putJsonArray("answers") {
                 for (answer in s.answers) add(buildJsonObject {
                     put("text", answer.text)

@@ -10,7 +10,7 @@
 import { fill, h } from '../../shared/client.js';
 import { createDrag } from '../../shared/drag.js';
 import { icon } from '../../shared/icons.js';
-import { createStatusBar, createWarning, finalScores, isPlaying, MAKE_WAY, nextRoundLabel, playerOf, scoreList, slide, standings, watchingLine, whatsNext } from '../../shared/ui.js';
+import { createStatusBar, createWarning, finalScores, isPlaying, lastLabel, MAKE_WAY, nextUp, playerOf, scoreList, slide, standings, watchingLine, whoNext } from '../../shared/ui.js';
 import { cardBack, cardFace, cardName, fits as fitsOn, loadStyle, roundResult, sorted } from './cards.js';
 import { addTo, meldOf, swapInto } from './melds.js';
 
@@ -388,9 +388,15 @@ export function mount(root, api) {
   /** What happens after the game is up to the room, in the strip under this. */
   function renderResult() {
     const p = pub();
+    result.classList.toggle('has-next', !p.over);
     if (p.over) return fill(result, finalScores(state, standings(p)));
-    if (next?.index !== p.index) next = { index: p.index, el: whatsNext(state, api, nextRoundLabel(state)) };
-    fill(result, h('p.big', roundResult(state)), scoreList(state, standings(p)), next.el);
+    if (next?.index !== p.index) {
+      next = { index: p.index, box: h('div.outcome'), el: nextUp(state, api, p.next
+        ? { what: whoNext(state, p.next, ' starts', 'You start'), about: `Round ${p.index + 2} of ${p.rounds}`, label: 'Next round' }
+        : { what: 'That was the last round', label: lastLabel(state) }) };
+      fill(result, next.box, next.el);
+    }
+    fill(next.box, h('h2', roundResult(state)), scoreList(state, standings(p).map((entry) => ({ ...entry, gain: entry.id === p.out ? p.gain : 0 }))));
   }
 
   function render() {

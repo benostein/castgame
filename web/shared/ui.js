@@ -408,12 +408,17 @@ export function createScreens(el, builders, { mode, part, each, began, tick }) {
       began?.(name, was);
     }
     screen.update();
+    settle();
+  }
+  function settle() {
+    // A drawer along the bottom goes past the edges, which something that scrolls would cut off.
+    el.classList.toggle('has-next', [...el.children].some((child) => child.classList.contains('next')));
     each();
   }
   function pass() {
     if (isNew()) return draw();
     screen.tick?.();
-    each();
+    settle();
     tick?.();
   }
   return {
@@ -558,17 +563,33 @@ export function moveOnButton(api, label) {
 }
 const SETTLE_MS = 400;
 
-/**
- * Under a result, which stays up until the host goes on: their button, or who everyone else is waiting for. Make it
- * once for each result, as a button that's replaced under a finger never hears the tap.
- */
+/** The host's button to begin, or who everyone else is waiting for. */
 export const whatsNext = (state, api, label) => (isHost(state) ? moveOnButton(api, label) : waitingForHost(state));
 
-export const waitingForHost = (state) =>
-  h('p.hint.whats-next', `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`);
+const waitingFor = (state) => `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`;
 
-/** For a game of `rounds`, with `index` for which one this is. */
-export const nextRoundLabel = ({ public: p }) => (p.index + 1 < p.rounds ? 'Next round' : 'See who won');
+export const waitingForHost = (state) => h('p.hint.whats-next', waitingFor(state));
+
+/**
+ * The drawer under a result, which stays up until the host goes on. The page is what's happened, and this is what
+ * happens next: `what`, with `about` in smaller letters, and the host's button (`label`), or who everyone else is
+ * waiting for. Put it after a `.outcome`, straight in the game's main part. Make it once for each result, as a
+ * button that's replaced under a finger never hears the tap.
+ */
+export function nextUp(state, api, { what, about = '', label }) {
+  const host = isHost(state);
+  const small = host ? about : [about, waitingFor(state)].filter(Boolean).join(' \u00b7 ');
+  return h('div.step.slim.new.next', h('div', h('b', what), small && h('small', small)), host && moveOnButton(api, label));
+}
+
+/** Somebody and what they do next, for nextUp: "Ann draws next", or `you` for whoever's reading. */
+export function whoNext(state, id, them, you) {
+  const { name, colour } = playerOf(state, id);
+  return id === state.you ? you : [h(`span.seat-${colour}`, name), them];
+}
+
+/** The last one's button. With everyone on one side there's nobody to have won. */
+export const lastLabel = ({ public: p }) => (p.sides?.length === 1 ? 'See how you did' : 'See who won');
 
 export const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
@@ -605,18 +626,19 @@ export function twoTap(key, { label, armed = 'Tap again', name, spec = 'button.q
 }
 
 /**
- * Who everyone's waiting for, to show somebody who's done their part. The host gets a way to go on without
- * them, which takes two taps as it cuts off whatever they were doing. `key` is for the part of the game it's in.
- * `left` is who's still to go, without whoever's reading, and `before` is anything to say first.
+ * Who everyone's waiting for, when they're all doing something at once. It's for somebody who's done their part or
+ * hasn't got one, and that goes for a host who's sitting out. The host gets a way to go on without them, which takes
+ * two taps as it cuts off whatever they were doing. `key` is for the part of the game it's in. `left` is who's still
+ * to go, without whoever's reading, and `instead` is something to say that's worth more than who that is.
  */
 export function createWaitingNote(api, key) {
   const text = h('p.hint', { role: 'status' });
   const go = twoTap(`goOn:${key}`, { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
   return {
     el: h('div.waiting-note', text, go),
-    update(state, left, before = '') {
+    update(state, left, instead = '') {
       const who = left.length === 1 ? nameFor(state, left[0]) : `${left.length} people`;
-      text.textContent = [before, left.length ? `Waiting for ${who}` : ''].filter(Boolean).join(' ');
+      text.textContent = instead || (left.length ? `Waiting for ${who}` : '');
       go.hidden = !(isHost(state) && left.length);
     },
   };

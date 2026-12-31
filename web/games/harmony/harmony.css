@@ -4,7 +4,7 @@
 /* ---------- Phone ---------- */
 
 .hm-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.hm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; }
+.hm-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; }
 .hm-main > h2, .hm-waiting h2 { flex: none; margin: 4px 0; font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -0.01em; color: var(--text); }
 .hm-main .hint { flex: none; }
 .hm-main > .result { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
@@ -16,17 +16,18 @@
 /* Two lines' worth, so the dial doesn't move from one clue to the next. */
 .hm-main .hm-clue { min-height: 72px; margin: 4px 0 14px; font-size: 30px; font-weight: 600; overflow-wrap: break-word; }
 .hm-main > .hint { margin-top: 12px; }
-/* The button, a line about whose go it is or the points, all in the same room. */
-.hm-foot { flex: none; min-height: 68px; margin-top: 12px; display: flex; flex-direction: column; justify-content: center; }
-.hm-foot .hint { margin: 0; text-align: center; }
-.hm-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.hm-made { min-width: 0; display: flex; align-items: baseline; gap: 10px; font-size: 18px; color: var(--text-2); }
-.hm-result button { flex: none; }
-.hm-result .whats-next { flex: none; min-height: 0; max-width: 45%; text-align: right; }
-.hm-result b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-in 420ms var(--ease-out); }
-.hm-result b.none { color: var(--text-2); }
+/* Who's left over the button, or a line about whose go it is. The drawer takes the button's place, a bit taller as it
+   goes on to the bottom of the page, so the dial stays the same size and in the same place all through a clue. */
+.hm-foot { flex: none; min-height: 108px; margin-top: 8px; display: flex; flex-direction: column; justify-content: flex-end; }
+.hm-foot .hint { margin: 0; }
+.hm-foot > .hint { margin: auto 0; }
+.has-next .hm-foot { min-height: 48px; justify-content: center; }
+.hm-made { display: flex; align-items: baseline; gap: 10px; font-size: 18px; color: var(--text-2); }
+.hm-made:empty { display: none; }
+.hm-made b { font-size: 34px; font-weight: 600; color: var(--good); animation: dial-in 420ms var(--ease-out); }
+.hm-made b.none { color: var(--text-2); }
 
-.hm-waiting { display: flex; flex-direction: column; gap: 14px; padding-top: 8px; overflow-y: auto; }
+.hm-waiting { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding-top: 8px; overflow-y: auto; }
 
 /* ---------- TV ---------- */
 
