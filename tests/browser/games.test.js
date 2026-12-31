@@ -721,6 +721,117 @@ const tests = {
     await endGame(room, 'headstart', `${c} wins`);
   },
 
+  async bitsus(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('bitsus');
+    await phones.Host.getByRole('button', { name: '2 each', pressed: true }).waitFor();
+    // Somebody to watch, for what they shouldn't be told.
+    const [watcher] = Object.keys(phones).slice(-1);
+    await room.send('Host', { t: 'seat', id: room.idOf(watcher), playing: false });
+    await room.start();
+    const button = (name, label) => phones[name].getByRole('button', { name: label, exact: true });
+    const cast = () => {
+      const speakers = now().public.speakers.map((id) => names[id]);
+      return { guesser: names[now().public.guesser], honest: speakers.find((name) => !room.secret(name).lie), liars: speakers.filter((name) => room.secret(name).lie) };
+    };
+
+    // The guesser knows this one.
+    let { guesser, honest, liars } = cast();
+    const { question } = now().public;
+    await tv.getByText(question).waitFor();
+    await phones[guesser].getByText(question).waitFor();
+    await button(guesser, 'I know this one').click();
+    await button(guesser, 'Tap again for another').click();
+    await room.until(() => now().public.n === 2, 'another question');
+    assert.notEqual(now().public.question, question);
+    ({ guesser, honest, liars } = cast());
+    assert.equal(liars.length, 2);
+
+    // Nobody but the people with something to say is told the answer.
+    const { real } = room.secret(honest);
+    await phones[honest].getByText('Say the real answer').waitFor();
+    for (const name of liars) await phones[name].getByText('Make something up').waitFor();
+    for (const page of [tv, phones[guesser], phones[watcher]]) assert.ok(!(await page.locator('body').textContent()).includes(real), 'the answer is out');
+    // The honest one's phone looks like everyone else's from where the guesser's sitting.
+    const shape = (name) => phones[name].locator('.bs-screen').evaluate((el) => [...el.querySelectorAll('*:not(.feel):not(.feel *)')].map((it) => [it.className, getComputedStyle(it).color, Math.round(it.getBoundingClientRect().top)].join()));
+    assert.deepEqual(await shape(honest), await shape(liars[0]));
+    await button(liars[0], "I'm ready").click();
+    await room.until(() => now().public.ready.length === 1, 'the first to be ready');
+    await room.shot('bitsus-think', { tv, guesser: phones[guesser], honest: phones[honest], ready: phones[liars[0]], liar: phones[liars[1]], watcher: phones[watcher] });
+    assert.equal(await tv.locator('.bs-tv-row > .asleep').count(), 3, "the TV doesn't say who's ready");
+    assert.equal(now().room.stillToGo.length, 3, "and nor does the host's menu");
+    const top = async () => Math.round((await tv.locator('.bs-tv-question').boundingBox()).y);
+    const before = await top();
+    for (const name of [liars[1], honest]) await button(name, "I'm ready").click();
+
+    // They give their answers, and one's caught.
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    await tv.getByText(/^Say your answers, starting with/).waitFor();
+    assert.equal(await top(), before, 'the question stays where it is');
+    await button(guesser, "Don't pick anyone").waitFor();
+    await room.shot('bitsus-ask', { tv, guesser: phones[guesser], honest: phones[honest], liar: phones[liars[0]], watcher: phones[watcher] });
+    const pick = async (name) => {
+      await button(guesser, name).click();
+      assert.equal(now().public.phase, 'ask', 'the first tap only asks');
+      await button(guesser, `${name}? Tap again`).click();
+      await room.until(() => now().public.phase === 'turn', 'the pause');
+    };
+    const listTop = async () => Math.round((await phones[guesser].locator('.bs-people').boundingBox()).y);
+    const list = await listTop();
+    await pick(liars[0]);
+    await tv.getByText(`Is ${liars[0]} lying?`).waitFor();
+    await room.shot('bitsus-turn', { tv, guesser: phones[guesser], picked: phones[liars[0]] });
+    await tv.getByText(`Who else is lying, ${guesser}?`).waitFor();
+    await phones[liars[0]].getByText(`${guesser} caught you`).waitFor();
+    assert.equal(await listTop(), list, 'the names stay where they are');
+    // Gus's phone is an iPhone, so there's nothing to feel on it.
+    const feels = async (name, touch) => name === 'Gus' || (await room.felt(name)).includes(touch);
+    assert.ok(await feels(liars[0], '120'), 'whoever is caught feels it');
+    assert.ok(await feels(guesser, '30 40 30'), 'and so does whoever caught them');
+    assert.ok(liars[1] === 'Gus' || !(await room.felt(liars[1])).includes('120'));
+    await room.shot('bitsus-caught', { tv, guesser: phones[guesser], caught: phones[liars[0]], liar: phones[liars[1]] });
+
+    // They stop while they're ahead.
+    await button(guesser, 'Stop there and keep 1').click();
+    await button(guesser, 'Tap again').click();
+    await room.until(() => now().public.phase === 'result', 'the result');
+    await tv.getByText(real, { exact: true }).waitFor();
+    assert.deepEqual(now().public.players.filter((p) => p.gain).map((p) => [names[p.id], p.gain]).sort(), [[guesser, 1], [liars[1], 1]].sort());
+    await room.sleep(1000);   // for the answer, after the cards
+    await room.shot('bitsus-stopped', { tv, guesser: phones[guesser], honest: phones[honest], watcher: phones[watcher] });
+
+    // The next guesser falls for the honest one.
+    await room.sleep(1000);   // a tap any sooner was meant for the last screen
+    await button('Host', 'Next question').click();
+    await room.until(() => now().public.turn === 1, 'the next question');
+    ({ guesser, honest, liars } = cast());
+    for (const name of [honest, ...liars]) await button(name, "I'm ready").click();
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    await pick(honest);
+    await room.until(() => now().public.phase === 'result', 'the result');
+    await tv.getByText('Fooled').waitFor();
+    assert.equal(now().public.players.find((p) => names[p.id] === honest).gain, 2);
+    await room.sleep(1000);
+    await room.shot('bitsus-fooled', { tv, guesser: phones[guesser], honest: phones[honest] });
+
+    // The next catches everyone.
+    await room.sleep(1000);
+    await button('Host', 'Next question').click();
+    await room.until(() => now().public.turn === 2, 'the next question');
+    ({ guesser, honest, liars } = cast());
+    for (const name of [honest, ...liars]) await button(name, "I'm ready").click();
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    await pick(liars[0]);
+    await tv.getByText(`Who else is lying, ${guesser}?`).waitFor();
+    await pick(liars[1]);
+    await room.until(() => now().public.phase === 'result', 'the result');
+    assert.equal(now().public.players.find((p) => names[p.id] === guesser).gain, 3);
+    await tv.getByText('Got them all').waitFor();
+    await room.sleep(1000);
+    await room.shot('bitsus-all', { tv, guesser: phones[guesser] });
+    await endGame(room, 'bitsus', /wins?$|tie$/);
+  },
+
   async mistitled(room) {
     const { phones, now, names, tv } = room;
     await room.pick('mistitled');
@@ -2560,6 +2671,17 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await phones.Gus.locator('.next').waitFor({ timeout: 20_000 });
     await room.shot('small-quiz-result', small);
     await fits('Quiz Night');
+    await room.send('Host', { t: 'end' });
+    if (now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+
+    await room.pick('bitsus');
+    await room.start();
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'ready', n: now().public.n });
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    await room.act(names[now().public.guesser], { type: 'stop', n: now().public.n });
+    await phones.Gus.locator('.next').waitFor({ timeout: 20_000 });
+    await room.shot('small-bitsus-result', small);
+    await fits('Bit Sus');
     assert.deepEqual(room.errors, []);
   });
 
@@ -2686,6 +2808,58 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(room.errors, []);
   });
 
+  // The same, for the longest questions and answers there are.
+  test('a full room fits under the longest Bit Sus question and answer', { timeout: 120_000 }, async (t) => {
+    const lines = readFileSync(new URL('bitsus/questions.txt', resources), 'utf8').split('\n').filter((line) => line.includes(' | ') && !line.startsWith('#')).map((line) => line.split(' | '));
+    const longest = (i) => lines.map((parts) => parts[i]).sort((a, b) => b.length - a.length).slice(0, 4);
+    const room = await openRoom(t, 7);
+    const { now, tv } = room;
+    const everyone = Object.keys(room.phones);
+    for (const [i, name] of everyone.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    await room.pick('bitsus');
+    await room.start();
+    const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a: { n: now().public.n, ...a } });
+    await room.until(() => now().public.phase === 'think', 'the question');
+    /** Puts each of these in turn, and makes sure nothing reaches the cards. Those are left as they'd be. */
+    const fits = async (where, texts, others = {}) => {
+      for (const text of texts) {
+        const gap = await tv.locator(where).evaluate((el, [text, others, long]) => {
+          for (const [sel, value] of Object.entries(others)) document.querySelector(sel).textContent = value;
+          el.textContent = text;
+          el.classList.toggle('long', text.length > long);
+          const block = el.closest('.bs-tv-ask, .bs-tv-told').getBoundingClientRect();
+          const card = Math.min(...[...document.querySelectorAll('.bs-card')].map((card) => card.getBoundingClientRect().top));
+          return card - block.bottom;
+        }, [text, others, where === '.bs-tv-question' ? 50 : 26]);
+        assert.ok(gap > 0, `"${text}" is ${gap}px clear of the cards`);
+      }
+    };
+    await fits('.bs-tv-question', [...longest(0), ...lines.map(([q]) => q).filter((q) => q.length <= 50).sort((a, b) => b.length - a.length).slice(0, 4)]);
+    await room.shot('bitsus-full-think', { tv });
+    for (const name of everyone) await act(name, { type: 'ready' });
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    const guesser = everyone.find((name) => room.idOf(name) === now().public.guesser);
+    // The way to stop is in view without scrolling, however many names there are.
+    const stop = room.phones[guesser].getByRole('button', { name: "Don't pick anyone" });
+    await stop.waitFor();
+    assert.ok(await stop.evaluate((el) => el.getBoundingClientRect().bottom <= window.innerHeight), 'the button is off the screen');
+    await act(guesser, { type: 'pick', player: now().public.speakers[0] });
+    await room.until(() => now().public.phase === 'turn', 'the pause');
+    await room.sleep(600);
+    await fits('.bs-tv-question', longest(0));
+    await room.shot('bitsus-full-turn', { tv });
+    await room.until(() => now().public.phase !== 'turn', 'it to come out');
+    if (now().public.phase === 'ask') {
+      await room.shot('bitsus-full-guess', { tv, guesser: room.phones[guesser] });
+      await act(guesser, { type: 'stop' });
+    }
+    await room.until(() => now().public.phase === 'result', 'the result');
+    await room.sleep(1600);
+    await fits('.bs-tv-answer', longest(1), { '.bs-tv-asked': longest(0)[0], '.bs-tv-more': longest(2)[0] });
+    await room.shot('bitsus-full-result', { tv, phone: room.phones[guesser] });
+    assert.deepEqual(room.errors, []);
+  });
+
   // Its busiest screens come later than the one above looks at.
   test('eight long titles fit beside a drawing', { timeout: 120_000 }, async (t) => {
     const room = await openRoom(t, 7);
@@ -2726,7 +2900,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
 
   for (const [name, play] of Object.entries(tests)) {
     test(name, { timeout: 120_000 }, async (t) => {
-      const room = await openRoom(t, name.includes('in teams') ? 3 : name.includes('for two') ? 1 : 2);
+      const room = await openRoom(t, name.includes('in teams') ? 3 : name.includes('for two') ? 1 : name === 'bitsus' ? 4 : 2);
       try {
         await play(room);
       } catch (e) {

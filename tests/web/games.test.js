@@ -129,6 +129,19 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('oddoneout', { phase: 'guess' }, { phase: 'result', guess: 3, secret: 3 }), ['good']);
   assert.deepEqual(await sounds('oddoneout', { phase: 'guess' }, { phase: 'result', secret: 3 }), ['wrong']);
   assert.deepEqual(await sounds('oddoneout', { phase: 'result' }, { over: true }), ['win']);
+  const think = { phase: 'think', n: 1, ready: [] };
+  const asking = { phase: 'ask', n: 1, caught: [] };
+  const picked = { ...asking, phase: 'turn' };
+  assert.deepEqual(await sounds('bitsus', null, think), ['start']);
+  assert.deepEqual(await sounds('bitsus', think, { ...think, ready: ['a'] }), [], 'it could be a clue');
+  assert.deepEqual(await sounds('bitsus', { ...think, ready: ['a'] }, { ...think, n: 2 }), ['start'], 'another question');
+  assert.deepEqual(await sounds('bitsus', think, asking), ['end']);
+  assert.deepEqual(await sounds('bitsus', asking, picked), ['play']);
+  assert.deepEqual(await sounds('bitsus', picked, { ...asking, caught: ['a'] }), ['good']);
+  assert.deepEqual(await sounds('bitsus', picked, { ...asking, phase: 'result', fooled: false }), ['good'], 'all of them');
+  assert.deepEqual(await sounds('bitsus', picked, { ...asking, phase: 'result', fooled: true }), ['wrong']);
+  assert.deepEqual(await sounds('bitsus', asking, { ...asking, phase: 'result', fooled: false }), ['end'], 'they stopped');
+  assert.deepEqual(await sounds('bitsus', asking, { over: true }), ['win']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play', count: 1 }, { phase: 'play', count: 2, feed: [{ stolen: 0 }, { stolen: 2 }] }), ['good']);
   assert.deepEqual(await sounds('tileheist', { phase: 'play' }, { over: true }), ['end', 'win']);
   const cards = { index: 0, phase: 'play', move: 3, melds: [['a']], lastMove: { type: 'pack' } };
@@ -447,7 +460,8 @@ const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
-    ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['headstart', 'write'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'], ['oddoneout', 'look'], ['oddoneout', 'clue'],
+    ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['headstart', 'write'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
+    ['oddoneout', 'look'], ['oddoneout', 'clue'], ['bitsus', 'think'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);
@@ -471,7 +485,7 @@ test('music plays while people are playing, and stops with the clock if there is
 test('tunes that end with the clock fill it exactly, at close to their own speed', async () => {
   for (const [id, lengths] of [
     ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
-    ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]],
+    ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]], ['bitsus', [45]],
   ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {

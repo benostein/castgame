@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. There's now one each of drawing, bluffing, describing, cards, dice, spotting, quizzes and hidden roles. A missing number is one we've built: Nod Along was 2, Harmony 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57.
+Games we could add. There's now one each of drawing, describing, cards, dice, spotting, quizzes and hidden roles, and two of bluffing. A missing number is one we've built: Nod Along was 2, Harmony 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Rummy 43, High Five 48 and Double Take 57. Bit Sus wasn't on the list.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
