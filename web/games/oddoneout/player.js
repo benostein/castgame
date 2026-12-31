@@ -1,6 +1,6 @@
 // Nod Along on a phone. A card with the secret word on it, or saying you're the bluffer, to turn over when nobody's
-// looking, and which turns itself back. Then a button for when you've had your go, everyone to vote for, and for a bluffer who's been caught, the
-// words to pick from.
+// looking, and which turns itself back. Then a button for when you've had your go, everyone to vote for, and for a
+// bluffer who's been caught, the words to pick from.
 
 import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
