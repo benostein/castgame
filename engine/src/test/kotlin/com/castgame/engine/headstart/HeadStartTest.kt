@@ -30,11 +30,10 @@ class HeadStartTest {
 
     /** Just before 0, so that the host can go on from how it's played at 0. */
     private fun create(players: List<String> = four, rounds: Int = 2) =
-        game.create(players, JsonObject(game.defaultOptions + ("rounds" to JsonPrimitive(rounds))), Random(7), -Clock.LATE_SKIP_MS) as HeadStartSession
+        game.create(players, JsonObject(game.defaultOptions + ("rounds" to JsonPrimitive(rounds))), Random(7), 0) as HeadStartSession
 
     /** With the letter turning over, from 0. */
     private fun start(players: List<String> = four, rounds: Int = 2) = create(players, rounds).apply {
-        assertTrue(skip(0))
         assertEquals(Phase.DEAL, state.phase)
     }
 
@@ -69,28 +68,6 @@ class HeadStartTest {
         for (who in players) put(who, 0, apart.getValue(who)).ok()
         for (who in players) done(who).ok()
         assertEquals(Phase.CHECK, state.phase)
-    }
-
-    @Test
-    fun howItsPlayedStaysUpUntilTheHostGoesOn() {
-        val s = create()
-        assertEquals("rules", s.pub()["phase"]!!.jsonPrimitive.content)
-        assertNull("nobody gets to start early", s.pub()["letter"])
-        assertNull(s.nextDeadline())
-        assertTrue(s.skip(-1))
-        assertEquals("a second tap on the button before it", Phase.RULES, s.state.phase)
-        s.skip(LATER)
-        assertEquals(Phase.DEAL, s.state.phase)
-    }
-
-    @Test
-    fun onlySomebodyNewIsShownHowItsPlayed() {
-        assertEquals(Phase.RULES, create().state.phase)
-        assertEquals("the host stopped before they'd read it", Phase.RULES, create().state.phase)
-        start()
-        assertEquals(Phase.DEAL, create().state.phase)
-        assertEquals(Phase.DEAL, create(four - "di").state.phase)
-        assertEquals(Phase.RULES, create(four + "eve").state.phase)
     }
 
     @Test

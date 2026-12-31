@@ -20,7 +20,6 @@
 
 .hs-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
 .hs-foot button { min-height: 56px; }
-.hs-foot .waiting-note button { min-height: 44px; }
 
 .hs-answers { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .hs-answer { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 4px 8px 14px; border-radius: var(--radius-m); background: var(--surface); }
@@ -43,18 +42,14 @@
 
 /* ---------- TV ---------- */
 
-.hs-tv, .hs-tv-rules, .hs-tv-write, .hs-tv-check, .hs-tv-result { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.hs-tv, .hs-tv-write, .hs-tv-check, .hs-tv-result { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .hs-tv p { margin: 0; }
 .hs-tv-letter { flex: none; border-radius: 2.6vh; background: var(--tile); color: var(--tile-ink); font-weight: 600; text-align: center; }
 
-.hs-tv-rules { padding: 7vh 5vw; }
-.hs-tv-rules p { font-size: 7vh; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; animation: hs-in 500ms var(--ease-out) backwards; }
-.hs-tv-rules p + p { margin-top: 1.6vh; color: var(--text-2); animation-delay: 1200ms; }
-.hs-tv-example { margin-top: 5vh; animation: hs-in 500ms var(--ease-out) 2400ms backwards; }
-.hs-tv-example .hs-tv-head { margin-bottom: 2.4vh; }
-.hs-tv-example .hs-tv-category { font-size: 6vh; }
-.hs-tv-example .hs-tv-answer { animation-delay: 3200ms; }
-.hs-tv-example .hs-tv-answer + .hs-tv-answer { animation-delay: 4200ms; }
+.tv-example .hs-tv-head { margin-bottom: 2.4vh; }
+.tv-example .hs-tv-category { font-size: 6vh; }
+.tv-example .hs-tv-answer { animation-delay: 3200ms; }
+.tv-example .hs-tv-answer + .hs-tv-answer { animation-delay: 4200ms; }
 
 .hs-tv-write { display: flex; padding: 5vh 5vw; }
 .hs-tv-left { flex: none; width: 60vh; }
@@ -122,6 +117,6 @@
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs-tv-rules p, .hs-tv-example, .hs-tv-categories > .up, .hs-tv-answer, .hs-tv-vote { animation: none; }
+  .hs-tv-categories > .up, .hs-tv-answer, .hs-tv-vote { animation: none; }
   .turned .hs-tv-glide .hs-tv-letter, .moved .hs-tv-glide { transition: none; }
 }

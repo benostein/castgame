@@ -123,6 +123,9 @@ class GameHost private constructor(context: Context) {
         prefs.edit().putBoolean(PREF_MUSIC, audio.music).putBoolean(PREF_SOUNDS, audio.sounds).apply()
     }
 
+    /** Whether games say how they go. The host decides on the setup screen, and it's remembered on this phone. */
+    private fun keepExplain(explain: Boolean) = prefs.edit().putBoolean(PREF_EXPLAIN, explain).apply()
+
     private val store = object : RoomStore {
         override fun load(): String? = saved.takeIf { it.exists() }?.readText()
         override fun save(snapshot: String) = replace(saved, snapshot)
@@ -199,6 +202,7 @@ class GameHost private constructor(context: Context) {
                         web = { path -> runCatching { app.assets.open("web/$path") }.getOrNull() },
                         store = store,
                         seen = seen,
+                        explain = prefs.getBoolean(PREF_EXPLAIN, true),
                     )
                     started.setAudio(_audio.value)
                     started.start()
@@ -208,6 +212,7 @@ class GameHost private constructor(context: Context) {
                     serverJob = scope.launch {
                         // The host can change it from the menu over the game too.
                         launch { started.audio.collect(::keepAudio) }
+                        launch { started.explain.collect(::keepExplain) }
                         launch { started.tv.collect { _tv.value = it } }
                         launch { started.company.collect { _company.value = it } }
                         launch { started.others.collect { _others.value = it } }
@@ -300,6 +305,7 @@ class GameHost private constructor(context: Context) {
     companion object {
         private const val TAG = "GameHost"
         private const val PREF_SOUNDS = "sounds"
+        private const val PREF_EXPLAIN = "explain"
         private const val PREF_MUSIC = "music"
 
         /** How long after people were last here it's still worth asking about them. */

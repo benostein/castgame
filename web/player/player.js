@@ -11,7 +11,8 @@ import { connect, fill, h, hostNow } from '../shared/client.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
-import { choices, getReady, lastGameLine, optionRow, reducedMotion, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
+import { fetchRules } from '../shared/example.js';
+import { choices, getReady, lastGameLine, optionRow, reducedMotion, teamLine, twoTap, waitingForHost, winsTag } from '../shared/ui.js';
 
 const app = document.getElementById('app');
 const banner = document.getElementById('banner');
@@ -371,7 +372,10 @@ function renderSetup() {
   // The game says what can be chosen, so there's nothing about any one game here.
   const options = h('div.options',
     room.setup.map(({ key, label, choices }) => optionRow(label, choices, room.options[key], self.host,
-      (value) => client.send({ t: 'options', options: { [key]: value } }))));
+      (value) => client.send({ t: 'options', options: { [key]: value } }))),
+    // Only while there's someone it's new to, and only the host needs to know. It's for every game, and stays as it's left.
+    self.host && room.explain != null && optionRow('Explain the rules', [[false, 'Off'], [true, 'On']], room.explain, true,
+      (on) => client.send({ t: 'explain', on })));
 
   // The host taps anywhere on a row to deal someone in or sit them out. Everyone else only
   // needs to know who's sitting out. In teams there's a switch for which one, inside the row.
@@ -459,6 +463,29 @@ function unmountGame() {
   game = null;
 }
 
+/**
+ * How the picked game goes, for anyone it's new to. It isn't a game yet, so there's no hurry. It has the bar over a
+ * game, as that's where the host's menu is.
+ */
+async function renderRules() {
+  const { room } = state;
+  const key = `${room.game}:${JSON.stringify([room.teams, room.players.map((p) => [p.id, p.name, p.playing])])}`;
+  if (app.dataset.rules === key && app.querySelector('.rules')) return renderAroundGame();
+  app.dataset.rules = key;
+  unmountGame();
+  const about = await fetchRules(room.game);
+  if (state.room.phase !== 'rules' || app.dataset.rules !== key) return;
+  if (!about) return showMessage("Couldn't load the game. Try reloading the page.");
+  const inTeams = room.teams && me().playing;
+  show('game', h('div.chrome'), h('div.rules',
+    inTeams && teamLine({ ...state, public: { sides: room.teams.map((players) => ({ players })) } }),
+    ...about.rules(room).map((line) => h('p.big', line)),
+    me().host
+      ? h('button.primary', { onclick: () => client.send({ t: 'start' }) }, 'Start')
+      : waitingForHost(state)));
+  renderAroundGame();
+}
+
 /** The game on now. Changes when the same game is played again, so each one starts clean. */
 const gameKey = () => `${state.room.game}:${state.room.round}`;
 
@@ -509,7 +536,7 @@ function renderGame() {
 function renderAroundGame() {
   const chrome = app.querySelector('.chrome');
   const after = app.querySelector('.after');
-  if (!chrome || !after) return;
+  if (!chrome) return;
   const over = Boolean(state.public?.over);
   const isHost = me().host;
   if (!chrome.firstChild) {
@@ -522,18 +549,23 @@ function renderAroundGame() {
   // replaced under a finger never hears the tap.
   const { tv, code } = host.status();
   // Their phone has dropped and the game's stuck on them. Skipping anyone else is in the menu, as they're only thinking.
-  const stuck = isHost && !over ? heldUpBy() : null;
-  const gone = stuck && !stuck.connected ? stuck : null;
-  const shows = `${tv}/${code}/${over}/${gone ? `${gone.id}:${gone.name}` : ''}`;
+  const stuck = isHost && !over ? heldUpBy() : [];
+  const gone = stuck.length && stuck.every((p) => !p.connected) ? stuck : null;
+  const away = gone && (gone.length === 1 ? `${gone[0].name} is away` : `${gone.length} people are away`);
+  const shows = `${tv}/${code}/${over}/${gone ? `${idsOf(gone)}:${away}` : ''}`;
   if (corner.dataset.shows !== shows) {
     corner.dataset.shows = shows;
     // During a game casting is in the menu, which goes once it's over.
-    fill(corner, gone && twoTap(`gone:${gone.id}`, {
-      label: [h('span', `${gone.name} is away`), h('b', 'Skip')], armed: [h('span', `${gone.name} is away`), h('b', 'Tap again')],
-      spec: 'button.gone', act: () => client.send({ t: 'skip', id: gone.id }),
+    fill(corner, gone && twoTap(`gone:${idsOf(gone)}`, {
+      label: [h('span', away), h('b', 'Skip')], armed: [h('span', away), h('b', 'Tap again')],
+      spec: 'button.gone', act: () => client.send(goOnWithout(gone)),
     }), inviteButton(over), over && castButton());
   }
   more.hidden = !isHost || over;
+  if (!after) {
+    if (menuShows !== null) renderMenu();
+    return;
+  }
   renderPaused(Boolean(state.room.paused), isHost);
   if (over) closeSheet(); else if (menuShows !== null) renderMenu();
   // Some games let the TV finish first, so what's next doesn't say it's over before the result does.
@@ -570,8 +602,26 @@ function renderAfter(after, over, isHost) {
     : [h('p.hint', `${hostPlayer()?.name || 'The host'} is choosing what's next`)]));
 }
 
-/** Who the game is waiting for, which can be the host. Nobody while it's paused. */
-const heldUpBy = () => !state.room.paused && state.room.players.find((p) => p.id === state.room.waitingOn);
+/** Everyone the game is waiting for, which can be the host too: whoever's turn it is, or who's left when they're all at it. */
+function heldUpBy() {
+  const { paused, waitingOn, stillToGo = [], players } = state.room;
+  return paused ? [] : players.filter((p) => p.id === waitingOn || stillToGo.includes(p.id));
+}
+
+const idsOf = (people) => people.map((p) => p.id).join();
+
+/** True if they're all doing something at once, rather than it being someone's turn. */
+const allAtOnce = () => state.room.stillToGo?.length > 0;
+
+const goOnWithout = (people) => ({ t: 'skip', ...(allAtOnce() ? { without: people.map((p) => p.id) } : { id: people[0].id }) });
+
+/** What the host's menu calls going on without them. */
+function goOnLabel(people) {
+  const you = people.some((p) => p.id === state.you);
+  if (!allAtOnce()) return you ? 'Skip your turn' : `Skip ${people[0].name}`;
+  if (you) return 'Go on without waiting';
+  return `Go on without ${people.length === 1 ? people[0].name : `${people.length} people`}`;
+}
 
 // One sheet slides up over the page: the host's menu, a game up close, or something a game is asking.
 let menuShows = null;    // what the host's menu says, so an update doesn't rebuild it under a finger. Null if it isn't up
@@ -655,7 +705,7 @@ function renderMenu() {
   const { tv } = host.status();
   // With no clock running, the game's waiting for people anyway.
   const canPause = !room.paused && Boolean(state.public?.deadline);
-  const key = `${canPause}/${stuck ? `${stuck.id}:${stuck.name}` : ''}/${room.hasScores}/${tv}`;
+  const key = `${canPause}/${idsOf(stuck)}:${stuck.length ? goOnLabel(stuck) : ''}/${room.hasScores}/${tv}`;
   // These slide over where they are, and keep the focus.
   for (const el of sheet.querySelectorAll('.switch')) el.setAttribute('aria-checked', String(state[el.dataset.plays] !== false));
   if (key === menuShows) return;
@@ -670,7 +720,8 @@ function renderMenu() {
   fillSheet(picked().name,
     !host.inApp && h('div.switches', toggle('music', 'Music'), toggle('sounds', 'Sound effects')),
     canPause && h('button', { onclick: act({ t: 'pause', on: true }) }, 'Pause'),
-    stuck && h('button', { onclick: act({ t: 'skip', id: stuck.id }) }, stuck.id === state.you ? 'Skip your turn' : `Skip ${stuck.name}`),
+    // Opening the menu was the first tap.
+    stuck.length > 0 && h('button', { onclick: act(goOnWithout(stuck)) }, goOnLabel(stuck)),
     host.inApp && h('button', { onclick: instead(host.invite) }, 'Invite players'),
     ...(!canCast() ? []
       : tv === 'on' ? [
@@ -690,6 +741,10 @@ function render() {
   if (phase === 'game') {
     renaming = false; // the game won't wait
     return renderGame();
+  }
+  if (phase === 'rules') {
+    renaming = false;
+    return renderRules();
   }
   // A look at a game stays up as people come and go, and says when there are enough.
   if (looking && phase === 'room') renderLook(); else closeSheet();

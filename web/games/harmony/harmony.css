@@ -54,3 +54,9 @@
 .hm-tv-total b { margin-right: 2vh; font-size: 10vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
 .hm-tv-total .note { margin-right: 2vh; font-weight: 600; color: var(--good); }
 .hm-tv-total .note:empty { display: none; }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.hm-example .dial { width: 84vh; height: 58vh; font-size: 4vh; }
+.hm-example .dial-end { font-size: 5vh; }
+.tv-example .hm-example { margin-top: -2.4vh; }
+.hm-example .eg-beside > div:last-child > b { font-size: 9vh; }

@@ -41,7 +41,9 @@
 }
 
 /* The rules acted out. font-size is one tile, as on the grid. */
-.th-demo { text-align: center; }
+.th-demo { display: flex; font-size: 13vh; }
+.th-demo > div + div { margin-left: 8vh; }
+.th-demo .eg-who { margin-bottom: 2.4vh; }
 /* The row wears the rival's colour, so --was reaches the tiles as what they start out as. */
 .th-demo-row { --was: var(--seat); position: relative; display: inline-flex; }
 .th-demo-tile {
@@ -101,15 +103,6 @@
 
 .th-player { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .th-player > * { flex-shrink: 0; }
-/* Get ready: seen for a few seconds, so it's a picture and a number rather than a page of rules. */
-.th-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 16px; text-align: center; }
-.th-with { margin: 0; font-size: 17px; color: var(--text-2); }
-.th-with b { display: block; font-size: 28px; font-weight: 600; color: var(--seat, var(--text)); }
-.th-with span { display: block; margin-top: 4px; }
-.th-player .th-demo { font-size: 52px; }
-.th-player .th-demo p { margin: 12px 0 0; font-size: 18px; }
-.th-player .th-demo p + .th-demo-row { margin-top: 32px; }
-.th-countdown { font-size: 88px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 
 .th-word { height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
 .th-spelt { font-size: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -144,12 +137,10 @@
 /* ---------- TV ---------- */
 
 .th-tv .th-board { width: 90vh; height: 90vh; }
-.th-tv-countdown { position: absolute; top: 0; left: 0; width: 90vh; height: 90vh; display: flex; align-items: center; justify-content: center; font-size: 26vh; font-weight: 600; }
+/* Over the tiles it's about to deal. */
+.th-tv .tv-count { position: absolute; top: 0; left: 0; }
 
 /* Both halves of it fit under eight people's scores. */
-.th-tv .th-demo { margin: 0; font-size: 6.4vh; text-align: left; }
-.th-tv .th-demo p { margin: 1vh 0 2.4vh; font-size: var(--tv-text); }
-.th-tv .th-demo p:last-child { margin-bottom: 0; }
 .th-tv-play b { margin-right: 1.4vh; }
 /* The latest is the one people look up for, so it's big and says what it did. */
 .th-tv-play.new { margin-bottom: 1.6vh; white-space: normal; animation: th-rise 300ms var(--ease-out); }

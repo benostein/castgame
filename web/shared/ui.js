@@ -24,6 +24,7 @@ export function addStyle({ href }, onLoad) {
  */
 export function getReady(id, page) {
   import(`../games/${id}/${page}.js`).catch(() => {});
+  import(`../games/${id}/rules.js`).catch(() => {});
   addStyle(new URL(`../games/${id}/${id}.css`, import.meta.url));
 }
 
@@ -177,6 +178,26 @@ export function lineUp(state) {
     title: mates.length ? `You're with ${joinNames(mates)}` : "You're on your own",
     against: `against ${teamName(state, sides.find((side) => side !== mine).players)}`,
     colour: teamColour(state, mine.players),
+  };
+}
+
+/** What a screen before the game opens with: lineUp's title in your side's colour, and who you're against. */
+export function teamLine(state) {
+  const { title, against, colour } = lineUp(state);
+  return h(`div.team-line${colour == null ? '' : `.seat-${colour}`}`, h('b', title), against && h('span', against));
+}
+
+/** Counting down to a game that everyone has to start at once. */
+export function createReady() {
+  const who = h('div');
+  const count = h('div.count');
+  return {
+    el: h('div.get-ready', who, count),
+    update(state) {
+      const { paused, deadline } = state.public;
+      fill(who, teamLine(state));
+      count.textContent = paused ? 'Paused' : String(deadline ? secondsLeft(deadline, state.clockOffset) : '');
+    },
   };
 }
 
@@ -566,9 +587,6 @@ export function moveOnButton(api, label) {
 }
 const SETTLE_MS = 400;
 
-/** The host's button to begin, or who everyone else is waiting for. */
-export const whatsNext = (state, api, label) => (isHost(state) ? moveOnButton(api, label) : waitingForHost(state));
-
 const waitingFor = (state) => `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`;
 
 export const waitingForHost = (state) => h('p.hint.whats-next', waitingFor(state));
@@ -630,19 +648,16 @@ export function twoTap(key, { label, armed = 'Tap again', name, spec = 'button.q
 
 /**
  * Who everyone's waiting for, when they're all doing something at once. It's for somebody who's done their part or
- * hasn't got one, and that goes for a host who's sitting out. The host gets a way to go on without them, which takes
- * two taps as it cuts off whatever they were doing. `key` is for the part of the game it's in. `left` is who's still
- * to go, without whoever's reading, and `instead` is something to say that's worth more than who that is.
+ * hasn't got one. The host's way to go on without them is in the menu over the game. `left` is who's still to go,
+ * without whoever's reading, and `instead` is something to say that's worth more than who that is.
  */
-export function createWaitingNote(api, key) {
+export function createWaitingNote() {
   const text = h('p.hint', { role: 'status' });
-  const go = twoTap(`goOn:${key}`, { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
   return {
-    el: h('div.waiting-note', text, go),
+    el: h('div.waiting-note', text),
     update(state, left, instead = '') {
       const who = left.length === 1 ? nameFor(state, left[0]) : `${left.length} people`;
       text.textContent = instead || (left.length ? `Waiting for ${who}` : '');
-      go.hidden = !(isHost(state) && left.length);
     },
   };
 }

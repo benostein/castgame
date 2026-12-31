@@ -168,3 +168,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cd-tile.fresh, .cd-tv-answer, .cd-tv-outcome, .cd-tv-lesson { animation: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.cd-example > div:first-child { display: flex; margin-bottom: 4vh; }
+.cd-example .cd-tile { width: 15.4vh; height: 18vh; margin-right: 1.6vh; border-radius: 1.8vh; font-size: 11.6vh; }

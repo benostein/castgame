@@ -130,3 +130,14 @@ button.tt-big { flex: none; min-height: 72px; font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .tt-card.next .tt-text, .tt-tv-card > div { animation: none; }
 }
+
+/* The example on the TV, for anyone it's new to (rules.js). */
+.tt-example .tt-tv-card { width: 62vh; }
+.tt-example .tt-tv-word { font-size: 9vh; }
+.tt-example-off { display: flex; flex-wrap: wrap; margin-top: 2.6vh; padding-top: 2.6vh; border-top: 0.4vh solid rgba(23, 24, 28, 0.14); font-size: 5.4vh; font-weight: 500; line-height: 1.45; }
+.tt-example-off span { width: 50%; }
+.tt-example p { display: flex; align-items: center; font-size: 5.4vh; font-weight: 500; line-height: 1.2; color: var(--text); }
+.tt-example p + p { margin-top: 4vh; }
+.tt-example .icon { flex: none; width: 7vh; height: 7vh; margin-right: 2.4vh; stroke-width: 3; color: var(--good); }
+.tt-example .slip .icon { color: var(--danger); }
+.tt-example u { text-decoration-color: var(--danger); text-decoration-thickness: 0.6vh; text-underline-offset: 1vh; }

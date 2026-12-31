@@ -14,9 +14,6 @@ export const MOVE_AT = 2500;
 export const FIRST_CATEGORY = 3500;
 export const EACH_CATEGORY = 900;
 
-/** How it goes, for anyone who hasn't played. */
-export const RULES = ['Think of something for each category that begins with the letter.', 'It only scores if nobody else puts it.'];
-
 export const loadStyle = () => addStyle(new URL('./headstart.css', import.meta.url));
 
 const ARTICLES = ['a', 'an', 'the'];

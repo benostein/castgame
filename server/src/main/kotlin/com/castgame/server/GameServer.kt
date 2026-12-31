@@ -1,7 +1,6 @@
 package com.castgame.server
 
 import com.castgame.engine.GameDefinition
-import com.castgame.engine.GameSession
 import com.castgame.engine.JoinResult
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Room
@@ -113,7 +112,7 @@ internal fun interface Trace {
  * Wire format (JSON text frames on /ws?r=<room token>):
  *   in   {t:"join", name, secret?, host?}      first message; secret reclaims a seat, host is the host key
  *        {t:"audio", music?, sounds?}         the host turning either on or off
- *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, {t:"pause", on}, ...
+ *        anything [Room.handle] takes          {t:"act", a:{...}}, {t:"start"}, {t:"pause", on}, {t:"explain", on}, ...
  *   out  {t:"joined", id, secret}
  *        {t:"refused", reason}                 then the socket closes; don't reconnect
  *        {t:"stopped", reason}                 the app has closed; keep trying, the room may come back
@@ -128,6 +127,8 @@ class GameServer(
     private val seen: SeenByGame = SeenByGame(),
     private val clock: () -> Long = System::currentTimeMillis,
     private val rng: Random = SecureRandom().asKotlinRandom(),
+    /** Whether the host wants new games explained. Whoever owns this server remembers it, from [explain]. */
+    explain: Boolean = true,
 ) {
     // A failure in a timer or a broadcast must not take the whole app down with it.
     private val scope = CoroutineScope(
@@ -146,6 +147,14 @@ class GameServer(
     private var saver: Job? = null
 
     private var room: Room = runCatching { store?.load() }.getOrNull()?.let { Room.restore(it, games, clock(), rng) } ?: newRoom()
+
+    init { room.setExplain(explain) }
+
+    private val _explain = MutableStateFlow(explain)
+
+    /** Whether a game says how it goes before it starts, for anyone it's new to. The host can change it on the setup screen. */
+    val explain: StateFlow<Boolean> = _explain.asStateFlow()
+
     private val connections = HashMap<PlayerId, MutableSet<DefaultWebSocketServerSession>>()
     private val tvSockets = HashSet<DefaultWebSocketServerSession>()
 
@@ -187,7 +196,7 @@ class GameServer(
     val tvCode: StateFlow<TvCode> = _tvCode.asStateFlow()
 
     /** The game [tvCode] is about, so the code doesn't stay up into the next one. */
-    private var codeGame: GameSession? = null
+    private var codeGame: Any? = null
     private var codeTimer: Job? = null
 
     /** How long the code stays up by itself, and how long after somebody has used it. Tests are in more of a hurry. */
@@ -313,7 +322,7 @@ class GameServer(
     fun showCode(on: Boolean) {
         scope.launch {
             lock.withLock {
-                if (room.session == null) return@withLock
+                if (room.onTable == null) return@withLock
                 if (on) keepCodeUp(codeFor) else takeCodeDown()
                 publishTv()
             }
@@ -337,7 +346,7 @@ class GameServer(
     private fun takeCodeDown() {
         codeTimer?.cancel()
         codeTimer = null
-        _tvCode.value = if (room.session == null) TvCode.LOBBY else TvCode.HIDDEN
+        _tvCode.value = if (room.onTable == null) TvCode.LOBBY else TvCode.HIDDEN
     }
 
     private fun newRoom() = Room(token = randomId(10), hostKey = randomId(24), games = games, rng = rng)
@@ -470,6 +479,7 @@ class GameServer(
     private fun changed() {
         _company.value = room.players.any { it.connected && !it.isHost }
         _others.value = room.hasOthers
+        _explain.value = room.explain
         publishPlayers()
         publishTv()
         unsaved = true
@@ -498,8 +508,8 @@ class GameServer(
     }
 
     private fun publishTv() {
-        if (room.session !== codeGame) {
-            codeGame = room.session
+        if (room.onTable != codeGame) {
+            codeGame = room.onTable
             takeCodeDown()
         }
         val state = JsonObject(complete(room.tvState(), clock()) + mapOf(

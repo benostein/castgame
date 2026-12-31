@@ -227,8 +227,14 @@ export async function openRoom(t, guests = 2, app = null) {
       await this.send('Host', { t: 'pick', game });
       if (options) await this.send('Host', { t: 'options', options });
     },
+    /** Starts what's been picked, by way of how it goes if that's new to anyone. */
     async start(host = phones.Host) {
       await host.getByRole('button', { name: /^Start / }).click();
+      await until(() => latest.get('tv').room.phase !== 'setup', 'the game to start');
+      if (latest.get('tv').room.phase === 'rules') {
+        await page.waitForTimeout(1100);   // any sooner and it's taken for a second tap on the last one
+        await host.getByRole('button', { name: 'Start', exact: true }).click();
+      }
       await until(() => latest.get('tv').room.phase === 'game', 'the game to start');
     },
     async goOffline(name, yes = true) {

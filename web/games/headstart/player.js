@@ -7,9 +7,9 @@
 import { fill, h } from '../../shared/client.js';
 import {
   createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, msLeft, nameFor, nextUp, playerOf, scoreList,
-  standings, teamName, twoTap, watchingLine, whatsNext,
+  standings, teamName, twoTap, watchingLine,
 } from '../../shared/ui.js';
-import { challenged, fits, loadStyle, MAX_ANSWER, partOf, roundLine, RULES, voters } from './common.js';
+import { challenged, fits, loadStyle, MAX_ANSWER, partOf, roundLine, voters } from './common.js';
 
 /** What's in a box is sent once nobody's typed in it for this long, in case the phone drops. */
 const IDLE_MS = 1000;
@@ -59,7 +59,7 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over || ['rules', 'deal', 'result'].includes(p.phase);
+    bar.el.hidden = p.over || ['deal', 'result'].includes(p.phase);
     if (bar.el.hidden) return;
     letter.textContent = p.letter;
     bar.say(roundLine(p));
@@ -79,11 +79,6 @@ export function mount(root, api) {
 
   const BUILDERS = {
     /** The TV has an example as well. */
-    rules() {
-      main.append(h('div.hs-screen.hs-rules', RULES.map((rule) => h('p.big', rule)), h('div.hs-foot', whatsNext(state, api, 'Start'))));
-      return { update() {} };
-    },
-
     /** The TV's turning the letter over, and then putting up the categories. */
     deal() {
       main.append(h('div.hs-screen.hs-centre', h('p.big', 'Look at the TV')));
@@ -110,7 +105,7 @@ export function mount(root, api) {
         input.value = sent[i];
         return { input, el: h('label.hs-field', h('span', category), input, h('span.hs-wrong', `Needs a${/[AEFHILMNORS]/.test(begins) ? 'n' : ''} ${begins}`)) };
       });
-      const note = createWaitingNote(api, partOf(pub()));
+      const note = createWaitingNote();
       const done = h('button.primary', {
         onclick() {
           fields.forEach((_, i) => { save(i); mark(i); });
@@ -162,7 +157,7 @@ export function mount(root, api) {
 
     /** Not playing, and there's nothing up yet. */
     watch() {
-      const note = createWaitingNote(api, partOf(pub()));
+      const note = createWaitingNote();
       main.append(h('div.hs-screen', h('p.big', watchingLine(state)), scoreList(state, standings(pub())), h('div.hs-foot', note.el)));
       return { update() { note.update(state, left(pub().players.map(({ id }) => id))); } };
     },
@@ -181,7 +176,7 @@ export function mount(root, api) {
         }
         return buttons.get(by);
       };
-      const note = phase === 'vote' && createWaitingNote(api, partOf(pub()));
+      const note = phase === 'vote' && createWaitingNote();
       main.append(h('div.outcome', h('h2', category), list), note ? note.el : nextUp(state, api,
         next ? { what: `Next: ${next}`, label: 'Next category' }
           : { what: 'That was the last category', label: index + 1 < rounds ? 'See the scores' : lastLabel(state) }));
@@ -206,7 +201,7 @@ export function mount(root, api) {
       const p = pub();
       const { by, from } = p.challenge;
       const mine = by === state.you;
-      const note = createWaitingNote(api, partOf(p));
+      const note = createWaitingNote();
       const about = { at: p.at, by };
       const buttons = mine
         ? [h('button', { onclick: () => api.send({ type: 'withdraw', ...about }) }, 'Fair enough, take it out')]

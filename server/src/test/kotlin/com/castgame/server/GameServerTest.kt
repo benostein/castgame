@@ -52,10 +52,11 @@ class GameServerTest {
     private val client = HttpClient { install(WebSockets) }
     private val servers = mutableListOf<GameServer>()
 
-    private fun server(game: GameDefinition = Crosstiles(words = { true })) = GameServer(
+    private fun server(game: GameDefinition = Crosstiles(words = { true }), explain: Boolean = false) = GameServer(
         games = listOf(game),
         web = { path -> files[path]?.byteInputStream() },
         store = store,
+        explain = explain,
     ).also { it.start(preferredPort = 18765); servers += it }
 
     @After
@@ -201,6 +202,21 @@ class GameServerTest {
     }
 
     @Test
+    fun theHostsChoiceToExplainGamesIsPassedOnToBeRemembered() = runBlocking {
+        val server = server(explain = true)
+        val host = join(server, "Ben", host = true)
+        join(server, "Ann")
+        host.socket.send(Frame.Text("""{"t":"pick","game":"crosstiles"}"""))
+        host.socket.send(Frame.Text("""{"t":"start"}"""))
+        host.socket.state { it.getValue("room").jsonObject.getValue("phase").jsonPrimitive.content == "rules" }
+        assertEquals("the rules have the TV to themselves", TvCode.HIDDEN, server.tvCode.value)
+        assertTrue(server.explain.value)
+        host.socket.send(Frame.Text("""{"t":"explain","on":false}"""))
+        withTimeout(5_000) { server.explain.first { !it } }
+        assertTrue("there's no game to lose yet", !server.gameInProgress)
+    }
+
+    @Test
     fun aWrongRoomTokenIsRefused() = runBlocking {
         val server = server()
         val socket = open(server, "/?r=nope")
@@ -328,7 +344,7 @@ class GameServerTest {
     fun whatHasComeUpIsSavedAndOutlivesTheRoom() = runBlocking {
         val seen = SeenByGame()
         val sketchIt = BundledGames.load(seen).first { it.id == "sketchit" }
-        val server = GameServer(listOf(sketchIt), { null }, store, seen = seen).also { it.start(preferredPort = 18765); servers += it }
+        val server = GameServer(listOf(sketchIt), { null }, store, seen = seen, explain = false).also { it.start(preferredPort = 18765); servers += it }
         val host = join(server, "Ben", host = true)
         join(server, "Ann")
         host.socket.send(Frame.Text("""{"t":"pick","game":"sketchit"}"""))
@@ -351,6 +367,7 @@ class GameServerTest {
                 override fun clear() {}
                 override fun saveSeen(snapshot: String) = error("disk full")
             },
+            explain = false,
         ).also { it.start(preferredPort = 18765); servers += it }
         val host = join(server, "Ben", host = true)
         val guest = join(server, "Ann")
@@ -464,7 +481,7 @@ class GameServerTest {
                 }
             }
         }
-        val server = GameServer(listOf(flaky), web = { null }).also { it.start(preferredPort = 18765); servers += it }
+        val server = GameServer(listOf(flaky), web = { null }, explain = false).also { it.start(preferredPort = 18765); servers += it }
         val host = join(server, "Ben", host = true)
         join(server, "Ann")
         host.socket.send(Frame.Text(PICK))

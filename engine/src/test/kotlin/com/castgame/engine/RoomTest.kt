@@ -28,7 +28,7 @@ import org.junit.Test
 class RoomTest {
     private val games = listOf(Crosstiles(words = { true }))
 
-    private fun room() = Room("token", "hostkey", games, Random(3))
+    private fun room() = Room("token", "hostkey", games, Random(3)).apply { setExplain(false) }
 
     /** Seats someone and connects them, as the server does. */
     private fun Room.seat(name: String, host: Boolean = false): Player =
@@ -250,7 +250,7 @@ class RoomTest {
     /** What decides whether it's worth asking the host about going back. */
     @Test
     fun aSavedRoomSaysWhoWasInItAndWhen() {
-        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1))
+        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1)).apply { setExplain(false) }
         val host = (room.join("", null, "key") as JoinResult.Joined).player
         room.setConnected(host.id, true, 1_000)
         assertTrue(room.unused && room.glance().unused)
@@ -271,7 +271,7 @@ class RoomTest {
 
     @Test
     fun theHostIsTheHostUntilTheySayWhoTheyAre() {
-        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1))
+        val room = Room("token", "key", listOf(Crosstiles(words = { true })), Random(1)).apply { setExplain(false) }
         assertEquals("The host", (room.join("", null, "key") as JoinResult.Joined).player.name)
         assertEquals("Player 2", (room.join(" ", null, null) as JoinResult.Joined).player.name)
     }
@@ -461,6 +461,94 @@ class RoomTest {
         assertNotEquals(first, turn())
     }
 
+    /** With a game picked and everyone here, and new games explained. */
+    private fun explaining(guests: Int = 1): Triple<Room, Player, List<Player>> {
+        val room = Room("token", "hostkey", games, Random(3))
+        val host = room.seat("Ben", host = true)
+        val others = List(guests) { room.seat("Guest $it") }
+        (listOf(host) + others).forEach { room.setConnected(it.id, true, 0) }
+        assertNull(room.handle(host.id, pick, 0))
+        return Triple(room, host, others)
+    }
+
+    @Test
+    fun aGameThatsNewToSomeoneIsExplainedFirst() {
+        val (room, host, guests) = explaining()
+        assertNull(room.handle(host.id, msg("start"), 0))
+        assertEquals("rules", room.tvState().phase())
+        assertNull("nothing's dealt yet", room.session)
+        assertNull("and there's no clock", room.nextDeadline())
+        assertEquals("Not while a game is on", room.handle(host.id, msg("seat") { put("id", guests[0].id); put("playing", false) }, 0))
+        // The second tap of a double one.
+        assertNull(room.handle(host.id, msg("start"), 300))
+        assertEquals("rules", room.tvState().phase())
+        assertEquals("Only the host can do that", room.handle(guests[0].id, msg("start"), 5_000))
+        assertNull(room.handle(host.id, msg("start"), 5_000))
+        assertEquals("game", room.tvState().phase())
+
+        // Everyone's played it now, whichever way they get back to it.
+        room.handle(host.id, msg("end"), 6_000)
+        room.handle(host.id, pick, 6_000)
+        assertFalse("there's nobody to ask about", "explain" in room.stateFor(host.id).room())
+        room.handle(host.id, msg("start"), 6_000)
+        assertEquals("game", room.tvState().phase())
+    }
+
+    @Test
+    fun goingAgainExplainsItToWhoeverHasTurnedUpSince() {
+        val (room, host) = explaining()
+        room.handle(host.id, msg("start"), 0)
+        room.handle(host.id, msg("start"), 5_000)
+        room.score()
+        val late = room.seat("Late")
+        room.setConnected(late.id, true, 6_000)
+        room.handle(host.id, msg("end"), 6_000)
+        assertNull(room.handle(host.id, msg("start"), 7_000))
+        assertEquals("rules", room.tvState().phase())
+        assertTrue(room.tvState().playing(late.id))
+        room.handle(host.id, msg("start"), 9_000)
+        assertEquals("game", room.tvState().phase())
+    }
+
+    @Test
+    fun theHostCanTurnExplainingOffForEveryGame() {
+        val (room, host, guests) = explaining()
+        assertTrue(room.stateFor(host.id).room().getValue("explain").jsonPrimitive.boolean)
+        assertEquals("Only the host can do that", room.handle(guests[0].id, msg("explain") { put("on", false) }, 0))
+        assertNull(room.handle(host.id, msg("explain") { put("on", false) }, 0))
+        assertFalse(room.stateFor(host.id).room().getValue("explain").jsonPrimitive.boolean)
+        room.handle(host.id, msg("start"), 0)
+        assertEquals("game", room.tvState().phase())
+    }
+
+    @Test
+    fun theRulesCanBeLeftAndComeBackAfterTheAppCloses() {
+        val (room, host, guests) = explaining()
+        room.handle(host.id, msg("start"), 0)
+        val back = Room.restore(room.snapshot(), games, 1_000)!!
+        assertEquals("rules", back.tvState().phase())
+        assertNull(back.handle(host.id, msg("start"), 60_000))
+        assertEquals("game", back.tvState().phase())
+
+        // There's no result to keep, so it's straight back to the shelf.
+        assertNull(room.handle(host.id, msg("end"), 1_000))
+        assertEquals("room", room.tvState().phase())
+
+        // Somebody goes, and there are too few left to play.
+        room.handle(host.id, pick, 2_000)
+        room.handle(host.id, msg("start"), 2_000)
+        assertNull(room.handle(host.id, msg("kick") { put("id", guests[0].id) }, 3_000))
+        assertEquals("setup", room.tvState().phase())
+    }
+
+    @Test
+    fun goingOnWithoutPeopleSaysWho() {
+        val (room, host) = started()
+        // Nobody's busy at once in Crosstiles, so whoever this was for has finished.
+        assertEquals("They've already gone", room.handle(host.id, msg("skip") { put("without", buildJsonArray { add(host.id) }) }, 0))
+        assertNotNull(room.handle(host.id, msg("skip") { put("without", "everyone") }, 0))
+    }
+
     @Test
     fun endingAGameEarlyMakesTheScoresFinal() {
         val (room, host, guests) = started()
@@ -643,7 +731,7 @@ class RoomTest {
     @Test
     fun theHostCanMoveEveryoneOnWhenItIsNobodysTurn() {
         val game = Countdown(Lexicon(listOf("CAT")), Definitions { null }, listOf("EDUCATION"))
-        val room = Room("token", "hostkey", listOf(game), Random(3))
+        val room = Room("token", "hostkey", listOf(game), Random(3)).apply { setExplain(false) }
         val host = room.seat("Ben", host = true)
         val guest = room.seat("Guest")
         assertNull(room.handle(host.id, msg("pick") { put("game", "countdown") }, 0))
@@ -665,7 +753,7 @@ class RoomTest {
     @Test
     fun aGameThatEndsWithASkipStillCountsTheWin() {
         val game = Countdown(Lexicon(listOf("CAT")), Definitions { null }, listOf("EDUCATION"))
-        val room = Room("token", "hostkey", listOf(game), Random(3))
+        val room = Room("token", "hostkey", listOf(game), Random(3)).apply { setExplain(false) }
         val host = room.seat("Ben", host = true)
         val guest = room.seat("Guest")
         assertNull(room.handle(host.id, msg("pick") { put("game", "countdown") }, 0))

@@ -230,3 +230,38 @@ html, body { overflow: hidden; }
   #invite { opacity: 0; transition: opacity 200ms ease-out, visibility 0s linear 200ms; }
   #invite.up { opacity: 1; transition: opacity 200ms ease-out, visibility 0s; }
 }
+
+/* How a game goes, before one that's new to somebody (example.js). A line at a time, then the example. */
+.tv-rules { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 7vh 5vw 5vh; }
+.tv-rules > p { margin: 0; font-size: 7vh; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; animation: rules-in 500ms var(--ease-out) backwards; }
+.tv-rules > p + p { margin-top: 1.6vh; color: var(--text-2); animation-delay: 1200ms; }
+.tv-example { margin-top: 5.4vh; animation: rules-in 500ms var(--ease-out) 2400ms backwards; }
+.tv-example p { margin: 0; font-size: var(--tv-text); color: var(--text-2); }
+.tv-example em { font-style: normal; font-weight: 600; color: var(--good); }
+@keyframes rules-in { from { transform: translateY(1.6vh); opacity: 0; } }
+
+.eg-beside { display: flex; align-items: center; }
+.eg-beside > :first-child { flex: none; margin-right: 5vh; }
+.eg-beside > div:last-child { flex: 1; min-width: 0; }
+.eg-beside > div:last-child > b { display: block; margin-bottom: 3vh; font-size: 7vh; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
+.eg-who { display: flex; align-items: center; min-width: 0; font-size: 4.4vh; font-weight: 500; }
+.eg-who .dot { flex: none; width: 1.9vh; height: 1.9vh; margin-right: 1.2vh; border-radius: 50%; background: var(--seat); }
+.eg-who .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eg-who em { flex: none; margin-left: 1.6vh; }
+.eg-row { display: flex; align-items: center; justify-content: space-between; height: 11vh; margin-bottom: 1.4vh; padding: 0 3vh; border-radius: 2.2vh; background: var(--surface); font-size: 5.4vh; font-weight: 600; }
+.eg-row > span { flex: none; margin-right: 3vh; }
+.eg-row .eg-who { color: var(--text-2); font-weight: 400; }
+.eg-row.off { color: var(--text-2); }
+.eg-right { display: flex; align-items: center; min-width: 0; }
+.eg-right .icon { flex: none; width: 5vh; height: 5vh; margin-left: 1.6vh; color: var(--good); stroke-width: 3; }
+.eg-paper { width: 50vh; height: 50vh; border-radius: 2.4vh; background: #f6f3ec; }
+.eg-paper svg { display: block; width: 100%; height: 100%; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.eg-blanks { display: flex; margin-bottom: 4vh; }
+.eg-blanks i { width: 7vh; height: 0.9vh; margin-right: 1.6vh; border-radius: 0.5vh; background: var(--text-3); }
+
+/* Counting down to a game that everyone has to start at once, where its board will be. */
+.tv-count { width: 90vh; height: 90vh; display: flex; align-items: center; justify-content: center; font-size: 26vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-rules > p, .tv-example { animation: none; }
+}

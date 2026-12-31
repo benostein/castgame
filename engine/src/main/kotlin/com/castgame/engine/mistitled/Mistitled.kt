@@ -169,7 +169,7 @@ class MistitledSession internal constructor(
         get() = state.ballot?.entries.orEmpty().withIndex().filter { it.value.by.isNotEmpty() }.map { it.index }
 
     /** Everyone this part of the game is waiting for. */
-    private val toGo: List<PlayerId>
+    override val stillToGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.DRAW -> state.order - state.done
             Phase.TITLE -> others - state.titles.keys - state.knew
@@ -178,7 +178,7 @@ class MistitledSession internal constructor(
             Phase.REVEAL, Phase.OVER -> emptyList()
         }
 
-    override val waitingOn: PlayerId? get() = toGo.singleOrNull()
+    override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
     /** Fakes that fooled somebody, the best last, and then the real one: what the TV goes through. */
     private fun steps(ballot: Ballot): List<Int> =
@@ -241,7 +241,7 @@ class MistitledSession internal constructor(
             "favourite" -> favourite(player, action)
             else -> draw(player, action)
         }
-        if (result == ActionResult.Ok && toGo.isEmpty()) moveOn(now)
+        if (result == ActionResult.Ok && stillToGo.isEmpty()) moveOn(now)
         return result
     }
 
@@ -347,7 +347,7 @@ class MistitledSession internal constructor(
         val prompt = state.pages.getValue(artist!!).prompt
         state = state.copy(phase = Phase.VOTE, ballot = Ballot.of(prompt.text, state.titles, prompt.spares, Mistitled.LEAST_TITLES, rng))
         // Everyone typed the real one, so there's nothing left to choose.
-        if (toGo.isEmpty()) reveal(now) else startClock(now)
+        if (stillToGo.isEmpty()) reveal(now) else startClock(now)
     }
 
     private fun reveal(now: Long) {
@@ -386,7 +386,7 @@ class MistitledSession internal constructor(
         // Only the one that's up. A full page is 30 KB, so everyone's at once wouldn't fit in a Cast message.
         artist?.let { put("strokes", s.pages.getValue(it).drawing.toJson()) }
         // Who isn't being waited for. What they've put is their business until the reveal.
-        if (s.phase != Phase.REVEAL && !isOver) putStrings("ready", s.order - toGo.toSet() - listOfNotNull(artist).toSet())
+        if (s.phase != Phase.REVEAL && !isOver) putStrings("ready", s.order - stillToGo.toSet() - listOfNotNull(artist).toSet())
         val ballot = s.ballot
         if (ballot != null && !isOver) {
             val told = s.phase == Phase.REVEAL

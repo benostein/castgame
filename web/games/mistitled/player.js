@@ -75,7 +75,7 @@ export function mount(root, api) {
     return { show: () => view.show(pub().strokes || [], { animate: false }), destroy: () => view.destroy() };
   }
 
-  const waitingNote = () => createWaitingNote(api, partOf(pub()));
+  const waitingNote = () => createWaitingNote();
 
   /** Whoever hasn't done their part yet, other than whoever's reading. */
   function left() {

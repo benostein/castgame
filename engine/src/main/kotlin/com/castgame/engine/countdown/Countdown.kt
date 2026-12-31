@@ -223,6 +223,7 @@ class CountdownSession internal constructor(
     override val isOver: Boolean get() = state.phase == Phase.OVER
 
     override val waitingOn: PlayerId? get() = if (state.phase == Phase.PICK) picker else null
+    override val stillToGo: List<PlayerId> get() = if (state.phase == Phase.CHOOSE) state.order.filter { it in undecided() } else emptyList()
 
     override val hasScores: Boolean get() = state.scores.values.any { it > 0 }
 

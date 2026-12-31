@@ -107,7 +107,7 @@ export function mount(root, api) {
     return letters;
   }
 
-  const waitingNote = () => createWaitingNote(api, `choose:${pub().index}`);
+  const waitingNote = () => createWaitingNote();
   /** Whoever's still deciding which word to play. */
   const deciding = () => pub().players.map(({ id }) => id).filter((id) => id !== state.you && !pub().kept.includes(id));
 

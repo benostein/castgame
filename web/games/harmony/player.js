@@ -110,7 +110,7 @@ export function mount(root, api) {
 
     /** Theirs is in, or they're only watching. */
     waiting() {
-      const note = createWaitingNote(api, 'write');
+      const note = createWaitingNote();
       main.append(
         h('div.hm-waiting', h('h2', !inGame() ? "Everyone's writing clues" : priv().clues > 1 ? 'Your clues are in' : 'Your clue is in'),
           !inGame() && h('p.hint', watchingLine(state))),
@@ -138,7 +138,7 @@ export function mount(root, api) {
         },
       });
       const line = h('p.hint');
-      let note = createWaitingNote(api, '');
+      let note = createWaitingNote();
       let noted = null;  // which clue that's for
       const made = h('div.hm-made');
       const foot = h('div.hm-foot', line, note.el, made, lock);
@@ -188,7 +188,7 @@ export function mount(root, api) {
         if (noted !== p.turn) {
           // A new one, so a first tap on going on without them isn't carried over to the next clue.
           noted = p.turn;
-          const fresh = createWaitingNote(api, `guess:${p.turn}`);
+          const fresh = createWaitingNote();
           note.el.replaceWith(fresh.el);
           note = fresh;
         }

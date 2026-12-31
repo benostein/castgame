@@ -3,7 +3,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf } from '../../shared/ui.js';
-import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideOf, sidesTitle, standings } from './board.js';
+import { createBoard, describePlay, loadStyle, sideColour, sideOf, sidesTitle, standings } from './board.js';
 import tune from './tune.js';
 
 /** See "Sounds" in CLAUDE.md. */
@@ -27,7 +27,7 @@ export function mount(root) {
 
   loadStyle(() => fit());
   const board = createBoard();
-  const countdown = h('div.th-tv-countdown');
+  const countdown = h('div.tv-count');
   const clock = createClockBar();
   const title = h('div.tv-heading');
   const scores = createScoreRows();
@@ -53,11 +53,7 @@ export function mount(root) {
       fill(feed, p.longest && h('div.th-tv-longest', 'Longest word', h('b', p.longest.word), playerOf(state, p.longest.id).name));
       return;
     }
-    if (p.phase === 'ready') {
-      // Once only: drawing it again would start the animation over.
-      if (!feed.firstChild) feed.append(createDemo(sideColour(state, 0), sideColour(state, 1)));
-      return;
-    }
+    if (p.phase === 'ready') return;
     if (shown === p.count) return;
     shown = p.count;
     fill(feed, [...p.feed].reverse().map((play, i) => h(`div.th-tv-play.seat-${sideColour(state, sideOf(p, play.id))}${i ? '' : '.new'}`,
