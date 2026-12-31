@@ -293,15 +293,15 @@ class OddOneOutTest {
 
     @Test
     fun aResultSaysWhoStartsTheNextRound() {
-        val s = voting(rounds = 2)
-        s.next(); s.next()
-        assertEquals(Phase.RESULT, s.state.phase)
-        val next = s.pub()["next"]!!.jsonPrimitive.content
-        s.skip(LATER * 2)
-        assertEquals(Phase.LOOK, s.state.phase)
-        assertEquals(next, s.state.speaker)
-        s.goRound(); s.next(); s.next()
-        assertEquals("that was the last", JsonNull, s.pub()["next"])
+        val s = start(rounds = 3)
+        for (round in 0..2) {
+            s.goRound(); s.next(); s.next()
+            assertEquals(Phase.RESULT, s.state.phase)
+            val next = s.pub()["next"]
+            s.skip(LATER * 2)
+            if (round < 2) assertEquals(JsonPrimitive(s.state.speaker), next) else assertEquals("that was the last", JsonNull, next)
+        }
+        assertTrue(s.isOver)
     }
 
     private companion object {
