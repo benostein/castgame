@@ -23,6 +23,8 @@ import com.castgame.engine.highfive.Box
 import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.highfive.Scoring
 import com.castgame.engine.doubletake.Deck
+import com.castgame.engine.saynomore.Clues
+import com.castgame.engine.saynomore.SayNoMore
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.threads.LooseThreads
@@ -65,6 +67,13 @@ class SameOnThePagesTest {
         val shown = Regex("""([A-Z]): (\d+)""").findAll(line).associate { it.groupValues[1].single() to it.groupValues[2].toInt() }
         assertTrue(shown.isNotEmpty())
         assertEquals(Tiles.values.filterKeys { it in shown }, shown)
+    }
+
+    @Test
+    fun `what Say No More tells people about itself is so`() {
+        assertEquals(SayNoMore.TOGETHER.toLong(), constant("games/saynomore/rules.js", "TOGETHER"))
+        assertEquals(SayNoMore.CLUES.toLong(), constant("games/saynomore/rules.js", "CLUES"))
+        assertEquals(Clues.LONGEST.toLong(), constant("games/saynomore/player.js", "LONGEST"))
     }
 
     @Test

@@ -50,6 +50,7 @@ class GameRulesTest {
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
         "headstart" to Bot { me, public, private -> headStart(me, public, private) },
+        "saynomore" to Bot { me, public, private -> sayNoMore(me, public, private) },
         "oddoneout" to Bot { me, public, private -> oddOneOut(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
         "quiz" to Bot { me, public, private -> quiz(me, public, private) },
@@ -523,6 +524,29 @@ class GameRulesTest {
             }
             else -> null
         }
+    }
+
+    /** The first to be asked gives the clues, always for two. Whoever guesses takes the first two words they can, right or wrong, then stops if they can. */
+    private fun sayNoMore(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val phase = public.text("phase")
+        val givers = public.getValue("givers").jsonArray
+        assertEquals("who knows whose they are", phase != "givers" && !public.getValue("over").jsonPrimitive.boolean && JsonPrimitive(me) in givers, "key" in private)
+        val sides = public.getValue("sides").jsonArray.map { it.jsonObject }
+        if (phase == "givers") {
+            val mine = sides.indexOfFirst { JsonPrimitive(me) in it.getValue("players").jsonArray }
+            return if (givers[mine] == JsonNull) move("give") { put("on", true) } else null
+        }
+        val go = public.getValue("go")
+        val side = public.getValue("side").jsonPrimitive.int
+        if (phase == "clue") {
+            val toFind = sides[side].getValue("of").jsonPrimitive.int - sides[side].getValue("score").jsonPrimitive.int
+            return if (givers[side] == JsonPrimitive(me)) move("clue") { put("go", go); put("text", "Zyzzyva"); put("count", minOf(2, toFind)) } else null
+        }
+        if (JsonPrimitive(me) !in public.getValue("guessers").jsonArray) return null
+        if (public.getValue("left").jsonPrimitive.int == 1) return move("stop") { put("go", go) }
+        val picked = public.view("picks")[me]
+        val i = JsonPrimitive(public.getValue("owners").jsonArray.indexOf(JsonNull))
+        return move(if (picked == i) "turn" else "pick") { put("go", go); put("i", i) }
     }
 
     private fun pairs(count: Int) = (0 until count).flatMap { a -> (0 until count).filter { it != a }.map { a to it } }

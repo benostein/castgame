@@ -26,6 +26,8 @@ import com.castgame.engine.quiz.Music
 import com.castgame.engine.quiz.Quiz
 import com.castgame.engine.quiz.Tune
 import com.castgame.engine.rummy.Rummy
+import com.castgame.engine.saynomore.BundledBoardWords
+import com.castgame.engine.saynomore.SayNoMore
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.threads.LooseThreads
@@ -60,11 +62,12 @@ object BundledGames {
             Rummy(),
             DoubleTake(),
             HighFive(),
+            LooseThreads(words, definitions),
             Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
             HeadStart(BundledCategories.load(), words, seen.of("headstart")),
+            SayNoMore(BundledBoardWords.load(), words, seen.of("saynomore")),
             BitSus(BundledQuestions.load(), seen.of("bitsus")),
             OddOneOut(BundledBoards.load(), seen.of("oddoneout")),
-            LooseThreads(words, definitions),
         )
     }
 }

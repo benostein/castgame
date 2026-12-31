@@ -2,6 +2,7 @@ package com.castgame.engine
 
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.harmony.Line
+import com.castgame.engine.saynomore.SayNoMore
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchWords
 import com.castgame.engine.tileheist.TileHeist
@@ -28,6 +29,7 @@ class TeamsTest {
         SketchIt(SketchWords(listOf("cat", "dog", "sun"), listOf("pirate"), listOf("echo"))),
         Harmony(listOf(Line("Up", "Down"), Line("Hot", "Cold"))),
         TongueTied(Cards(listOf(Card("cat", listOf("pet"))), listOf(Card("echo", listOf("sound"))))),
+        SayNoMore(List(25) { "word${'a' + it}" }, Lexicon(listOf("CAT"))),
     )
     private val room = Room("token", "hostkey", games, Random(3)).apply { setExplain(false) }
     private val host = seat("Host")
@@ -176,6 +178,33 @@ class TeamsTest {
         send("t" to "unpick")
         send("t" to "pick", "game" to "tonguetied")
         assertNull(room.teams())
+    }
+
+    @Test
+    fun someGamesCannotBePlayedSolo() {
+        fun ways() = room.tvState().getValue("room").jsonObject.getValue("setup").jsonArray.map { it.jsonObject }
+            .firstOrNull { it.getValue("key").jsonPrimitive.content == "teams" }?.getValue("choices")?.jsonArray?.map { it.jsonArray[0].jsonPrimitive.content }
+        fun sides() = room.tvState().getValue("public").jsonObject.getValue("sides").jsonArray.map { it.jsonObject.getValue("players").jsonArray.size }
+        val (a, b) = listOf("Ann", "Bob").map(::seat)
+        send("t" to "pick", "game" to "saynomore")
+        assertNull("three can only play together", ways())
+        assertNull(send("t" to "start"))
+        assertEquals(listOf(3), sides())
+        send("t" to "end")
+
+        val c = seat("Cy")
+        send("t" to "pick", "game" to "saynomore")
+        assertEquals(listOf("two", "together"), ways())
+        assertEquals("in teams, unless they'd rather not", listOf(listOf(host, b), listOf(a, c)), room.teams())
+        send("t" to "start")
+        assertEquals(listOf(2, 2), sides())
+        send("t" to "end")
+
+        send("t" to "pick", "game" to "saynomore")
+        room.handle(host, buildJsonObject { put("t", "options"); put("options", buildJsonObject { put("teams", "together") }) }, 0)
+        assertNull(room.teams())
+        send("t" to "start")
+        assertEquals(listOf(4), sides())
     }
 
     @Test

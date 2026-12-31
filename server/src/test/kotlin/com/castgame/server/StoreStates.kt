@@ -59,6 +59,10 @@ import com.castgame.engine.threads.LooseThreads
 import com.castgame.engine.threads.ThreadsState
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tileheist.TileHeistState
+import com.castgame.engine.saynomore.BundledBoardWords
+import com.castgame.engine.saynomore.Clue
+import com.castgame.engine.saynomore.SayNoMore
+import com.castgame.engine.saynomore.SayState
 import com.castgame.engine.tonguetied.BundledCards
 import com.castgame.engine.tonguetied.Outcome
 import com.castgame.engine.tonguetied.Played
@@ -91,6 +95,7 @@ import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.threads.Phase as ThreadsPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
 import com.castgame.engine.tonguetied.Card as TongueCard
+import com.castgame.engine.saynomore.Phase as SayPhase
 import com.castgame.engine.tonguetied.Phase as TonguePhase
 
 /**
@@ -135,6 +140,7 @@ private class StoreStates(private val store: File) {
         headStart()
         nodAlong()
         bitSus()
+        sayNoMore()
         looseThreads()
     }
 
@@ -474,6 +480,38 @@ private class StoreStates(private val store: File) {
         table.act("Dad", buildJsonObject { put("type", "buzz"); put("n", done.size); put("i", snowman.all.indexOf("carrot")) })
         table.pass(1_000)
         table.save("tonguetied")
+    }
+
+    /** Leo and Gran have Maya's clue, and Leo's suggested one of the two she meant. */
+    private fun sayNoMore() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val board = listOf(
+            "bank", "dragon", "orange", "crane", "pirate",
+            "jam", "pitch", "moon", "bat", "castle",
+            "tail", "river", "match", "ghost", "bridge",
+            "piano", "mouse", "ship", "berry", "trunk",
+            "key", "toast", "wave", "spring", "crown",
+        )
+        val maya = listOf("orange", "jam", "berry", "moon", "bat", "ghost", "piano", "key", "crown")
+        val dad = listOf("pirate", "ship", "river", "wave", "bridge", "pitch", "match", "trunk")
+        val turned = listOf("moon", "bat", "ghost", "ship", "pirate", "spring").map(board::indexOf)
+        val state = SayState(
+            sides = listOf(listOf("Maya", "Gran", "Leo"), listOf("Dad", "Priya")).map { it.map(table::id) },
+            words = board,
+            key = board.map { if (it in maya) 0 else if (it in dad) 1 else if (it == "castle") -2 else -1 },
+            givers = listOf("Maya", "Dad").map(table::id),
+            phase = SayPhase.CLUE,
+            turn = 2,
+            clues = listOf(Clue(0, "night", 3, turned.take(3)), Clue(1, "sea", 3, turned.drop(3))),
+            turned = turned,
+        )
+        table.start(SayNoMore(BundledBoardWords.load(), words), Json.encodeToString(SayState.serializer(), state))
+        table.pass(6_000)
+        table.act("Maya", buildJsonObject { put("type", "clue"); put("go", 10); put("text", "marmalade"); put("count", 3) })
+        table.pass(6_000)
+        table.act("Leo", buildJsonObject { put("type", "pick"); put("go", 11); put("i", board.indexOf("orange")) })
+        table.pass(1_000)
+        table.save("saynomore")
     }
 
     /** Maya's turn, with a run of clubs to lay and the last diamond for the queens. */
