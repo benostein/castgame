@@ -77,8 +77,9 @@ export const earned = (last) => last.points + last.extra + last.bonus;
  *     just      the last turn, if it was this card's, to point out what it filled in
  */
 export function createCard({ onPick } = {}) {
+  const scores = new Map(BOXES.map(([id]) => [id, h('span.hf-points')]));
   const rows = new Map(BOXES.map(([id, name]) => [id,
-    h(onPick ? 'button.hf-box' : 'div.hf-box', onPick && { type: 'button', onclick: () => onPick(id) }, h('span.hf-name', name), h('span.hf-points'))]));
+    h(onPick ? 'button.hf-box' : 'div.hf-box', onPick && { type: 'button', onclick: () => onPick(id) }, h('span.hf-name', name), scores.get(id))]));
   const bonus = h('div.hf-box.hf-bonus', h('span.hf-name', 'Bonus'), h('span.hf-points'));
   const all = [...rows.values()];
   const el = h('div.hf-card', h('div.hf-half', all.slice(0, TOP), bonus), h('div.hf-half', all.slice(TOP)));
@@ -91,7 +92,7 @@ export function createCard({ onPick } = {}) {
         const open = ready || (!filled && waiting);
         row.className = `hf-box${filled ? ' filled' : ''}${open ? ' open' : ''}${open && !choices[id] ? ' nothing' : ''}${picked === id ? ' picked' : ''}${just?.box === id ? ' just' : ''}`;
         // Every High Five is counted in its own box, wherever the dice went.
-        row.lastChild.textContent = filled ? side.card[id] + (id === 'five' ? side.extra : 0) : ready ? choices[id] : '';
+        scores.get(id).textContent = filled ? side.card[id] + (id === 'five' ? side.extra : 0) : ready ? choices[id] : '';
         if (onPick) {
           row.disabled = !ready;
           row.setAttribute('aria-pressed', String(picked === id));

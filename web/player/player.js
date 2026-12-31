@@ -8,6 +8,7 @@
 // along the bottom saying what happens next. Only what the host can do in them differs.
 
 import { connect, fill, h, hostNow } from '../shared/client.js';
+import { feel, feelButtons } from '../shared/feel.js';
 import { icon } from '../shared/icons.js';
 import { createSounds } from '../shared/sound.js';
 import * as host from './app.js';
@@ -23,12 +24,14 @@ let game = null;       // { key, view, resultAt } for the mounted game module
 let gameLoading = null;  // key of the game being loaded
 let toastTimer = 0;
 let afterwards = 0;      // the timer for a result the TV hasn't got to yet
+let unfinished = null;   // the game that's been seen going on, so only the end of one is felt, not a page opened after it
 let screen = '';         // the screen showing now, so only a change of screen animates
 let renaming = false;    // the name form is up; updates mustn't redraw over what's being typed
 let blocked = false;     // it's been told this browser can't connect, which "Reconnecting" would contradict
 let seen = null;         // ids of players already drawn, so only someone new slides in
 
 const sounds = createSounds();
+feelButtons();
 
 const client = connect({
   onState(next) {
@@ -489,9 +492,9 @@ function renderGame() {
       /** Something to choose, sliding up over the game. Tapping outside it is changing your mind. */
       sheet: (label, ...content) => openSheet(() => fillSheet(label, ...content)),
       closeSheet() { if (menuShows === null) closeSheet(); },
-      /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound. */
+      /** People watch the TV and chat; this says "look down, it's you". iPhones can only do the sound (feel.js). */
       nudge() {
-        navigator.vibrate?.(60);
+        feel('start');
         sounds.play('nudge');
       },
     });
@@ -539,7 +542,13 @@ function renderAroundGame() {
   clearTimeout(afterwards);
   const wait = over && game ? (game.resultAt?.(state.public) ?? 0) - hostNow(state) : 0;
   if (wait > 0) afterwards = setTimeout(renderAroundGame, wait);
-  renderAfter(after, over && wait <= 0, isHost);
+  const done = over && wait <= 0;
+  if (!done) unfinished = gameKey();
+  else if (unfinished === gameKey()) {
+    unfinished = null;
+    if (state.room.last?.winners.includes(state.you)) feel('win');
+  }
+  renderAfter(after, done, isHost);
 }
 
 /**
