@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Head Start: a list, with the letter at the front of a line getting away. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Head Start: one letter, branching off into three answers still to be filled in. -->
 <rect width="120" height="120" fill="#FD617F"/>
 <g transform="rotate(-8 60 60)">
-<g fill="#963A4B"><rect x="34" y="22" width="70" height="84" rx="6"/><rect x="14" y="47" width="36" height="36" rx="6" transform="rotate(-10 32 65)"/></g>
-<g fill="#F1EDE4"><rect x="34" y="18" width="70" height="84" rx="6"/></g>
-<g fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round"><path d="M48 34H90M62 60H90M48 86H78"/></g>
-<g fill="#F2C744"><rect x="14" y="43" width="36" height="36" rx="6" transform="rotate(-10 32 61)"/></g>
+<g fill="#963A4B"><rect x="64" y="21" width="40" height="22" rx="6"/><rect x="64" y="53" width="40" height="22" rx="6"/><rect x="64" y="85" width="40" height="22" rx="6"/></g>
+<path d="M35 60H69M45 60C63 60 47 28 69 28M45 60C63 60 47 92 69 92" fill="none" stroke="#17181C" stroke-width="6" stroke-linecap="round"/>
+<g fill="#F1EDE4"><rect x="64" y="17" width="40" height="22" rx="6"/><rect x="64" y="49" width="40" height="22" rx="6"/><rect x="64" y="81" width="40" height="22" rx="6"/></g>
+<path d="M74 31H79M89 31H94M74 63H79M89 63H94M74 95H79M89 95H94" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round"/>
+<g fill="#963A4B"><rect x="14" y="41" width="38" height="38" rx="6" transform="translate(0 4) rotate(-6 33 60)"/></g>
+<g fill="#F2C744"><rect x="14" y="41" width="38" height="38" rx="6" transform="rotate(-6 33 60)"/></g>
 </g></svg>
