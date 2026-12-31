@@ -1941,6 +1941,7 @@ async function crowdTheDial(room) {
   await room.start();
   await room.until(() => now().public?.phase === 'write', 'the writing');
   await write();
+  await room.until(() => now().public.giver, 'the first clue');
   const giver = room.names[now().public.giver];
   const { secret } = room.secret(giver);
   for (const name of Object.keys(phones)) {
