@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120"><!-- Loosely Defined: a dictionary with something else stuck over one of its meanings. -->
-<rect width="120" height="120" fill="#D79AFB"/>
+<rect width="120" height="120" fill="#52DAFF"/>
 <g transform="rotate(-8 60 60)">
-<rect x="12" y="28" width="96" height="70" rx="8" fill="#7D5C92"/>
+<rect x="12" y="28" width="96" height="70" rx="8" fill="#3D859A"/>
 <rect x="12" y="24" width="96" height="70" rx="8" fill="#17181C"/>
 <g fill="#F1EDE4"><rect x="19" y="31" width="38" height="56" rx="6"/><rect x="63" y="31" width="38" height="56" rx="6"/></g>
 <g fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round"><path d="M28 43H40M28 55H48M28 66H48M28 77H42M72 43H84M72 77H88"/></g>
-<rect x="56" y="50" width="54" height="22" rx="6" transform="translate(0 4) rotate(9 83 61)" fill="#7D5C92"/>
+<rect x="56" y="50" width="54" height="22" rx="6" transform="translate(0 4) rotate(9 83 61)" fill="#3D859A"/>
 <g transform="rotate(9 83 61)"><rect x="56" y="50" width="54" height="22" rx="6" fill="#F2C744"/><path d="M66 61C69 55 73 55 75 61C77 67 81 67 83 61C85 55 89 55 91 61C93 66 96 66 99 62" fill="none" stroke="#17181C" stroke-width="5" stroke-linecap="round"/></g>
 </g></svg>

@@ -1,6 +1,7 @@
 // The Tile Heist grid, drawn the same way on phones and on the TV, and a few bits both screens share.
 
 import { h } from '../../shared/client.js';
+import { squares } from '../../shared/trace.js';
 import { addStyle, ranked, teamColour, teamName, winnersTitle } from '../../shared/ui.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -105,20 +106,5 @@ export function createBoard() {
     stroke.setAttribute('points', path.map((i) => `${(i % size) + 0.5},${Math.floor(i / size) + 0.5}`).join(' '));
   }
 
-  /**
-   * The tile at a point on the page, or -1. `slack` is how far from the middle still counts, in
-   * tiles: under half leaves gaps at the corners, so a finger can cut between two tiles.
-   */
-  function cellAt(x, y, slack) {
-    const box = el.getBoundingClientRect();
-    const col = ((x - box.left) / box.width) * size;
-    const row = ((y - box.top) / box.height) * size;
-    if (col < 0 || row < 0 || col >= size || row >= size) return -1;
-    const c = Math.floor(col);
-    const r = Math.floor(row);
-    return Math.hypot(col - c - 0.5, row - r - 0.5) <= slack ? r * size + c : -1;
-  }
-
-  return { el, update, trace, cellAt, resize, touching: (a, b) => a !== b
-    && Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs((a % size) - (b % size)) <= 1 };
+  return { el, update, trace, resize, ...squares(el, () => size) };
 }

@@ -1,0 +1,88 @@
+/* Loose Threads: the buttons, then the phone, then the TV. The TV part sticks to margins rather than flex gap, because
+   old Chromecasts run old browsers. */
+
+/* ---------- The buttons ---------- */
+
+/* font-size is one button's square, set from JS, so everything on it is sized in em. */
+.lt-board { position: relative; flex: none; --thread: var(--seat, var(--accent-soft)); }
+.lt-cell { position: absolute; padding: 0.07em; }
+/* A rim round a dip, like a real one. */
+.lt-button { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--tile); color: var(--tile-ink); box-shadow: inset 0 0 0 0.05em #d8d2c4; }
+/* Lit at once, to keep up with a finger, and let go more slowly. On the TV it waits for the thread to get there. */
+.lt-button { transition: background-color 250ms ease-out, box-shadow 250ms ease-out, transform 250ms var(--ease-out); }
+.lt-cell.on .lt-button { transform: scale(1.06); transition: background-color 0s, box-shadow 0s, transform 160ms var(--ease-out); }
+.lt-button span { font-size: 0.48em; font-weight: 600; line-height: 1; }
+.blank .lt-button { background: var(--surface-2); box-shadow: inset 0 0 0 0.05em var(--surface-3); }
+.lt-cell.on .lt-button { background: var(--thread); box-shadow: inset 0 0 0 0.05em rgba(0, 0, 0, 0.18); }
+.lt-thread { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lt-thread path { fill: none; stroke: var(--thread); stroke-width: 0.13; stroke-linecap: round; stroke-linejoin: round; }
+
+.lt-thread .gone { animation: lt-out 240ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+
+@keyframes lt-out { to { stroke-dashoffset: var(--long); } }
+
+/* ---------- Phone ---------- */
+
+.lt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lt-player p { margin: 0; }
+.lt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; overflow-y: auto; }
+.lt-main > .get-ready { padding: 12px 0; }
+.lt-screen { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 12px 0; }
+.lt-centre { justify-content: center; text-align: center; }
+
+.lt-word { flex: none; height: 52px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.lt-spelt { font-size: 26px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.lt-spelt.good { color: var(--good); }
+.lt-note { font-size: 15px; color: var(--text-2); }
+.lt-error { font-size: 16px; font-weight: 500; color: var(--danger); text-align: center; white-space: normal; }
+.lt-frame { flex: none; display: flex; justify-content: center; }
+.lt-player .lt-board { touch-action: none; user-select: none; -webkit-user-select: none; }
+.lt-under { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 0; }
+/* Newest first, so it's the old ones that have to be scrolled to. */
+.lt-words { flex: 1; min-height: 0; overflow-y: auto; text-align: center; }
+.lt-words span { display: inline-block; margin: 0 3px 6px; padding: 5px 11px; border-radius: 999px; background: var(--surface); font-size: 14px; font-weight: 500; }
+.lt-buttons { display: flex; gap: 8px; }
+.lt-buttons button { flex: 1; min-height: 52px; }
+
+/* Packed in, as there can be thirty of them and the scores are underneath. */
+.lt-found { list-style: none; margin: 0 -3px -6px; padding: 0; }
+.lt-found li { display: inline-flex; align-items: center; margin: 0 3px 6px; padding: 6px 12px; border-radius: 999px; background: var(--surface); font-size: 16px; font-weight: 500; }
+.lt-found .shared { color: var(--text-2); font-weight: 400; }
+.lt-found .shared > span:first-child { text-decoration: line-through; }
+.lt-found i { flex: none; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--seat); }
+
+/* ---------- TV ---------- */
+
+.lt-tv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.lt-tv .lt-board { width: 90vh; height: 90vh; }
+.lt-tv p { margin: 0; }
+.lt-tv-count { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 26vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lt-tv-count:empty { display: none; }
+.lt-tv-word { margin-top: 3vh; font-size: var(--tv-text); line-height: 1.2; animation: lt-in 400ms var(--ease-out); }
+.lt-tv-word > p:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.lt-tv-word b { display: block; font-weight: 600; line-height: 1.15; color: var(--seat, var(--accent-soft)); }
+.lt-tv-word b span, .lt-tv-worth, .lt-tv-meaning { animation: lt-appear 160ms ease-out backwards; }
+.lt-tv-worth { font-size: var(--tv-heading); font-weight: 600; color: var(--good); }
+/* All of it: there's room for the longest under eight people's scores. */
+.lt-tv-meaning { font-size: var(--tv-small); color: var(--text-2); }
+
+/* The example of how it goes, on a square of three. */
+.lt-demo .lt-board { width: 48vh; height: 48vh; font-size: 16vh; }
+.lt-demo .lt-cell.on .lt-button { animation: lt-lit 160ms var(--ease-out) backwards; }
+.lt-demo .lt-thread path { stroke-dasharray: 5 6; animation: lt-sew 1100ms linear 3000ms backwards; }
+.lt-demo .eg-row { animation: lt-appear 300ms var(--ease-out) 4300ms backwards; }
+.lt-demo .eg-row + .eg-row { animation-delay: 5100ms; }
+.lt-demo .off > span { text-decoration: line-through; }
+.lt-demo-both .dot + .dot { margin-left: -0.4vh; }
+
+@keyframes lt-lit { from { background: var(--tile); box-shadow: inset 0 0 0 0.05em #d8d2c4; transform: none; } }
+@keyframes lt-sew { from { stroke-dashoffset: 5; } }
+@keyframes lt-appear { from { opacity: 0; } }
+@keyframes lt-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt-tv-word, .lt-tv-word b span, .lt-tv-worth, .lt-tv-meaning, .lt-demo .lt-cell.on .lt-button, .lt-demo .lt-thread path, .lt-demo .eg-row { animation: none; }
+  .lt-button, .lt-cell.on .lt-button { transition: none; }
+}

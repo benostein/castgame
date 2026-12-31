@@ -22,8 +22,9 @@ Each game takes one background nobody else is using ✓. They should all look as
 | Amber | `#F2A70C` | `#855901` |
 | Mint | `#12D1B1` | `#228370` |
 | Rose | `#FD617F` | `#963A4B` |
-| Lilac | `#D79AFB` | `#7D5C92` |
+| Aqua | `#52DAFF` | `#3D859A` |
 | Lime | `#A4DA1F` | `#628122` |
+| Lilac | `#C895FF` | `#75529C` |
 
 Three things make a colour fit, and `GameIconsTest` checks each ✓:
 

@@ -24,6 +24,7 @@ From the same family as [CastPic](https://github.com/benostein/castpic).
 - **Head Start** - one letter, five categories and 90 seconds. Think of something for each that begins with the letter, and that nobody else will put, as shared answers score nothing. 2 to 8 players. The TV goes through everyone's answers, and if one looks like a stretch you can challenge it and the room votes.
 - **Loosely Defined** - a real word that hardly anyone knows goes up on the TV. Make up a meaning for it, then try to spot the real one among everyone else's. 3 to 8 players, over 3, 5 or 8 words. You score for finding it, and for everyone you fool. Over 300 words, with meanings written for the game.
 - **Bit Sus** - there's an odd question on the TV, and everyone but the guesser gets the real answer. One of you says it out loud and the rest make something up. The guesser picks out the liars one at a time, and can stop whenever they like, but loses the lot for picking whoever was telling the truth. 4 to 8 players. Over 200 questions, all written for the game.
+- **Loose Threads** - everyone joins up letters to make words on the same square of buttons, in secret. 2 to 8 players, on your own or in two teams. When time runs out, any word that somebody else found too scores nothing. The TV threads everyone's best word, then one that nobody found.
 
 ## In this repo
 

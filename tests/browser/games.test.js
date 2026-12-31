@@ -60,6 +60,25 @@ const kmBetween = (a, b) => {
   return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((latB - latA) / 2) ** 2 + Math.cos(latA) * Math.cos(latB) * Math.sin((lonB - lonA) / 2) ** 2));
 };
 
+/** Every three-letter word on a square of letters, as places on it. No word comes up twice. */
+function threeLetters({ letters, size }) {
+  const cells = [...letters].map((_, i) => i);
+  const near = (a, b) => a !== b && Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs((a % size) - (b % size)) <= 1;
+  const spelt = (path) => path.map((i) => letters[i]).join('');
+  const all = cells.flatMap((a) => cells.filter((b) => near(a, b)).flatMap((b) => cells.filter((c) => near(b, c) && c !== a).map((c) => [a, b, c])));
+  return [...new Map(all.filter((path) => words.has(spelt(path))).map((path) => [spelt(path), path])).values()];
+}
+
+/** Drags through these cells with a finger, or a mouse here. */
+async function trace(room, cells, path) {
+  for (const [n, i] of path.entries()) {
+    const box = await cells.nth(i).boundingBox();
+    await room.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+    if (!n) await room.page.mouse.down();
+  }
+  await room.page.mouse.up();
+}
+
 /** Each in a room and a server of its own, a few at once. */
 const tests = {
   // First, as it waits for a real clock to run out. Started last, everything else would be done long before it.
@@ -893,22 +912,65 @@ const tests = {
     await room.shot('tileheist-ready');
     await room.until(() => now().public.phase === 'play', 'the letters');
 
-    // Traces a word with a finger, or a mouse here.
-    const { letters, size } = now().public;
-    const cells = [...letters].map((_, i) => i);
-    const near = (a, b) => a !== b && Math.abs(Math.floor(a / size) - Math.floor(b / size)) <= 1 && Math.abs((a % size) - (b % size)) <= 1;
-    const path = cells.flatMap((a) => cells.filter((b) => near(a, b)).flatMap((b) => cells.filter((c) => near(b, c) && c !== a).map((c) => [a, b, c])))
-      .find((p) => words.has(p.map((i) => letters[i]).join('')));
-    for (const [n, i] of path.entries()) {
-      const box = await phones.Host.locator('.th-cell').nth(i).boundingBox();
-      await room.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-      if (!n) await room.page.mouse.down();
-    }
-    await room.page.mouse.up();
+    await trace(room, phones.Host.locator('.th-cell'), threeLetters(now().public)[0]);
     await room.until(() => now().public.count === 1, 'the word');
     await room.shot('tileheist-play');
     await endGame(room, 'tileheist', 'Host wins');
     await boardUnderTheResult(phones.Host, '.th-board');
+  },
+
+  async threads(room) {
+    const { phones, now, tv } = room;
+    await room.pick('threads', { time: 60, rounds: 3 });
+    await room.start();
+    await room.shot('threads-ready');
+    await room.until(() => now().public.phase === 'play', 'the letters', 15_000);
+    const [shared, mine, his] = threeLetters(now().public);
+    const cells = phones.Host.locator('.lt-cell');
+    // The end of the thread goes with the finger, and comes away with it.
+    const loose = phones.Host.locator('.lt-thread path').nth(1);
+    const from = await cells.nth(shared[0]).boundingBox();
+    await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await room.page.mouse.down();
+    await room.page.mouse.move(from.x + from.width * 0.8, from.y + from.height / 2, { steps: 3 });
+    assert.match(await loose.getAttribute('d'), /^M.+L/);
+    await room.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await room.page.mouse.up();
+    assert.equal(await loose.getAttribute('d'), '');
+    await phones.Host.getByRole('button', { name: 'Clear' }).click();
+    await trace(room, cells, shared);
+    await room.until(() => now().public.sides.some((side) => side.count === 1), 'the first word');
+    // A tap at a time works too.
+    for (const i of mine) await cells.nth(i).click();
+    await room.shot('threads-tapping');
+    await phones.Host.getByRole('button', { name: 'Add' }).click();
+    await room.until(() => now().public.sides.some((side) => side.count === 2), 'the second');
+    await trace(room, cells, mine);
+    await phones.Host.getByRole('alert').getByText(/^You've got/).waitFor();
+    for (const path of [shared, his]) await room.act('Gus', { type: 'word', round: 0, path });
+    await room.shot('threads-play');
+    await room.until(() => now().public.phase === 'reveal', 'the end of the clock', 70_000);
+    await phones.Host.getByText('Look at the TV').waitFor();
+    await tv.locator('.lt-tv-worth').waitFor();
+    await room.shot('threads-best');
+    await tv.getByText('Nobody found').waitFor();
+    await tv.locator('.lt-tv-word').evaluate((el) => { el.dataset.kept = ''; });
+    await phones.Host.locator('.lt-found .shared').waitFor();
+    await room.until(() => now().public.deadline == null, 'the reveal to be over');
+    await room.sleep(300);
+    assert.equal(await tv.locator('.lt-tv-word[data-kept]').count(), 1, "the last word doesn't sew itself again");
+    assert.equal(await phones.Host.locator('.lt-found li').count(), 2);
+    await phones.Host.locator('.outcome h2').getByText('1 word nobody else found').waitFor();
+    await phones.Gwen.locator('.outcome h2').getByText('No words this time').waitFor();
+    assert.equal(await phones.Host.locator('.lt-found .shared i').count(), 1, 'a dot for who else had it');
+    await phones.Gus.locator('.next', { hasText: 'Round 2 of 3' }).waitFor();
+    const felt = await room.felt('Host');
+    assert.ok(felt.includes('8') && felt.includes('30') && felt.includes('120'), 'each letter, a word that counts and one that does not');
+    await room.shot('threads-result', { tv, host: phones.Host, guest: phones.Gus, none: phones.Gwen });
+    await phones.Host.getByRole('button', { name: 'Next round' }).click();
+    await room.until(() => now().public.index === 1, 'the next round');
+    await room.shot('threads-again');
+    await endGame(room, 'threads', 'tie');
   },
 
   async highfive(room) {
@@ -2895,7 +2957,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
   });
 
   for (const [name, play] of Object.entries(tests)) {
-    test(name, { timeout: 120_000 }, async (t) => {
+    test(name, { timeout: 150_000 }, async (t) => {
       const room = await openRoom(t, name.includes('in teams') ? 3 : name.includes('for two') ? 1 : name === 'bitsus' ? 4 : 2);
       try {
         await play(room);

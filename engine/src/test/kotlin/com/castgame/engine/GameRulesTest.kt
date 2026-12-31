@@ -2,8 +2,8 @@ package com.castgame.engine
 
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Melds
-import com.castgame.engine.tileheist.Grid
 import com.castgame.engine.words.BundledWords
+import com.castgame.engine.words.Grid
 import kotlin.random.Random
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -44,6 +44,7 @@ class GameRulesTest {
         "mistitled" to Bot { me, public, private -> mistitled(me, public, private) },
         "looselydefined" to Bot { me, public, private -> looselyDefined(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
+        "threads" to Bot { me, public, private -> threads(me, public, private) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
         "harmony" to Bot { me, public, private -> harmony(me, public, private) },
         "tonguetied" to Bot { me, public, private -> tongueTied(me, public, private) },
@@ -304,6 +305,18 @@ class GameRulesTest {
             return move("word") { put("path", buildJsonArray { add(a); add(b); add(c) }) }
         }
         return null
+    }
+
+    /** Three words each, starting one further along than whoever's before, so some are shared and some aren't. */
+    private fun threads(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public.text("phase") != "play") return null
+        val seat = public.getValue("sides").jsonArray.indexOfFirst { side -> side.jsonObject.getValue("players").jsonArray.any { it.jsonPrimitive.content == me } }
+        val mine = private.getValue("words").jsonArray.map { it.jsonPrimitive.content }
+        if (mine.size >= 3) return null
+        val letters = public.text("letters")!!
+        val all = Grid.survey(letters, public.getValue("size").jsonPrimitive.int, words).words.toSortedMap().entries.toList()
+        val (_, path) = all.drop(seat).first { it.key !in mine }
+        return move("word") { put("round", public.getValue("index")); put("path", buildJsonArray { path.forEach { add(it) } }) }
     }
 
     /** Two words in a letters round, so there's a choice to make, and the nearest single number. */
