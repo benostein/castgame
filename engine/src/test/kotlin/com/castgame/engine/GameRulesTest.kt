@@ -50,6 +50,7 @@ class GameRulesTest {
         "rummy" to Bot { me, public, private -> rummy(me, public, private) },
         "highfive" to Bot { me, public, private -> highFive(me, public, private) },
         "headstart" to Bot { me, public, private -> headStart(me, public, private) },
+        "oddoneout" to Bot { me, public, private -> oddOneOut(me, public, private) },
         "doubletake" to Bot { _, public, private -> doubleTake(public, private) },
         "quiz" to Bot { me, public, private -> quiz(me, public, private) },
         "bitsus" to Bot { me, public, private -> bitSus(me, public, private) },
@@ -476,6 +477,25 @@ class GameRulesTest {
                     else -> move("vote") { put("at", at); put("by", by); put("yes", true) }
                 }
             }
+            else -> null
+        }
+    }
+
+    /** Everyone votes for whoever starts. When that's right, it's the first word they guess. */
+    private fun oddOneOut(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        val ids = public.getValue("players").jsonArray.map { it.jsonObject.text("id")!! }
+        val index = public.getValue("index").jsonPrimitive.int
+        return when (public.text("phase")) {
+            "look" -> {
+                assertEquals("the bluffer doesn't know the word", private.getValue("bluffing").jsonPrimitive.boolean, "word" !in private)
+                if (public.getValue("ready").jsonArray.any { it.jsonPrimitive.content == me }) null else move("ready") { put("index", index) }
+            }
+            "clue" -> if (public.text("speaker") == me) move("said") { put("n", public.getValue("said")) } else null
+            "vote" -> {
+                val who = ids[index % ids.size].takeIf { it != me } ?: ids[(index + 1) % ids.size]
+                if ("vote" in private) null else move("vote") { put("index", index); put("who", who) }
+            }
+            "guess" -> if (public.text("bluffer") == me) move("guess") { put("index", index); put("i", 0) } else null
             else -> null
         }
     }

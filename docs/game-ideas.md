@@ -1,6 +1,6 @@
 # Game ideas
 
-Games we could add. There's now one each of drawing, describing, cards, dice, spotting and quizzes, and two of bluffing, so the biggest gap is hidden roles. A missing number is one we've built: Harmony was 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Loose Threads 38, Rummy 43, High Five 48 and Double Take 57. Bit Sus wasn't on the list.
+Games we could add. There's now one each of drawing, describing, cards, dice, spotting, quizzes and hidden roles, and two of bluffing. A missing number is one we've built: Nod Along was 2, Harmony 11, Mistitled 18, Quiz Night 23, 26 and 28, Head Start 29, Tongue Tied 31, Loose Threads 38, Rummy 43, High Five 48 and Double Take 57. Bit Sus wasn't on the list.
 
 **Work** is a rough guess: S is smaller than Tile Heist, M is about the size of Sketch It or Crunch Time, L is bigger. Names are placeholders. "Like" is only for reference: as with Sketch It, a game needs its own name, words and look.
 
@@ -9,18 +9,16 @@ Games we could add. There's now one each of drawing, describing, cards, dice, sp
 In the order worth building:
 
 1. **Fibber (1)**: the TV shows an obscure word, everyone invents a meaning, then you all vote. The words and meanings are already there.
-2. **Odd One Out (2)**: tiny to build, and gets people talking to each other.
-3. **Doodle Telephone (19)**: probably the biggest laugh here, and the drawing kit exists.
-4. **Short Fuse (32)**: loud, quick and needs only the word list.
-5. **Liar's Dice (3)**: hidden dice on phones and bids on the TV suit the setup perfectly, and the dice exist.
-6. **Lowest Card (44)**: everyone plays at once, and Rummy has already drawn the cards.
+2. **Doodle Telephone (19)**: probably the biggest laugh here, and the drawing kit exists.
+3. **Short Fuse (32)**: loud, quick and needs only the word list.
+4. **Liar's Dice (3)**: hidden dice on phones and bids on the TV suit the setup perfectly, and the dice exist.
+5. **Lowest Card (44)**: everyone plays at once, and Rummy has already drawn the cards.
 
 ## Bluffing and hidden roles
 
 | # | Game | How it plays | Like | Players | Work |
 |---|---|---|---|---|---|
 | 1 | Fibber | Invent a meaning for a real word, spot the true one | Balderdash | 3-8 | M |
-| 2 | Odd One Out | Everyone has the same word but one person. One clue each, then vote | Undercover, The Chameleon | 3-8 | S |
 | 3 | Liar's Dice | Bid on everyone's hidden dice, or call the bluff | Perudo | 2-8 | S |
 | 4 | Where Are We? | All but the spy know the place, and ask each other questions | Spyfall | 4-8 | S |
 | 5 | Cheat | Play cards face down and lie about them | Traditional | 3-8 | M |

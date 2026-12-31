@@ -14,6 +14,8 @@ import com.castgame.engine.highfive.HighFive
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
+import com.castgame.engine.oddoneout.BundledBoards
+import com.castgame.engine.oddoneout.OddOneOut
 import com.castgame.engine.quiz.BundledPlaces
 import com.castgame.engine.quiz.Capital
 import com.castgame.engine.quiz.Event
@@ -61,6 +63,7 @@ object BundledGames {
             Quiz(listOf(Geography(BundledPlaces.load(), Flags.load(), Capital.load(), world, asked), Music(Tune.load(), asked), History(Event.load(), asked)), world),
             HeadStart(BundledCategories.load(), words, seen.of("headstart")),
             BitSus(BundledQuestions.load(), seen.of("bitsus")),
+            OddOneOut(BundledBoards.load(), seen.of("oddoneout")),
             LooseThreads(words, definitions),
         )
     }

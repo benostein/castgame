@@ -30,6 +30,9 @@ import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
 import com.castgame.engine.mistitled.MistitledState
 import com.castgame.engine.mistitled.Page
+import com.castgame.engine.oddoneout.BundledBoards
+import com.castgame.engine.oddoneout.OddOneOut
+import com.castgame.engine.oddoneout.OddOneOutState
 import com.castgame.engine.quiz.BundledPlaces
 import com.castgame.engine.quiz.Capital
 import com.castgame.engine.quiz.Flags
@@ -83,6 +86,7 @@ import com.castgame.engine.harmony.Phase as HarmonyPhase
 import com.castgame.engine.bitsus.Phase as BitSusPhase
 import com.castgame.engine.headstart.Phase as HeadStartPhase
 import com.castgame.engine.mistitled.Phase as MistitledPhase
+import com.castgame.engine.oddoneout.Phase as NodPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
 import com.castgame.engine.threads.Phase as ThreadsPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
@@ -129,6 +133,7 @@ private class StoreStates(private val store: File) {
         doubleTake()
         quiz()
         headStart()
+        nodAlong()
         bitSus()
         looseThreads()
     }
@@ -278,6 +283,28 @@ private class StoreStates(private val store: File) {
         }
         table.pass(5_000)
         table.save("headstart")
+    }
+
+    /** Porridge, with two people still to say something. It's Leo's go, and Leo has no idea. */
+    private fun nodAlong() {
+        val table = Table("Maya", "Dad", "Gran", "Leo", "Priya")
+        val boards = BundledBoards.load()
+        val board = boards.first { it.topic == "Breakfast" }
+        val order = listOf("Gran", "Maya", "Dad", "Leo", "Priya").map(table::id)
+        val state = OddOneOutState(
+            order = order,
+            rounds = 5,
+            scores = order.associateWith { 0 },
+            phase = NodPhase.CLUE,
+            topic = board.topic,
+            words = board.words,
+            secret = board.words.indexOf("Porridge"),
+            bluffer = table.id("Leo"),
+            ready = order.toSet(),
+            said = 3,
+        )
+        table.start(OddOneOut(boards), Json.encodeToString(OddOneOutState.serializer(), state))
+        table.save("oddoneout")
     }
 
     /** Gran has caught Dad, and has to decide whether to go on. */

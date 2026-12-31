@@ -43,6 +43,7 @@
     import harmony from '../games/harmony/tune.js';
     import swing from '../games/rummy/tune.js';
     import stroll from '../games/highfive/tune.js';
+    import nod from '../games/oddoneout/tune.js';
     import take from '../games/doubletake/tune.js';
     import sketch from '../games/sketchit/tune.js';
     import heistTune from '../games/tileheist/tune.js';
@@ -145,6 +146,7 @@
       ['Rummy', 'Round and round, until the round is over', swing],
       ['High Five', 'Round and round, until the game is over', stroll],
       ['Double Take', 'Round and round, until the last card', take],
+      ['Nod Along', 'While people give their clues. Round and round, then quiet for the argument', nod],
       ['Join screen', 'Round and round. Over the final scores too', lobby],
     ]) document.getElementById('tunes').append(button(name, note, (el) => play(el, ...how)));
 

@@ -1,0 +1,87 @@
+# The boards in Nod Along: a topic, then twelve words. One of them is the secret.
+# Written for this game. At most 16 letters each, and fine with children in the room.
+# In a good one every word has a near neighbour, and most clues you'd think of would fit three or four of them.
+# Nothing anyone would have to look up.
+
+# Food
+Breakfast: Porridge, Toast, Pancakes, Croissant, Boiled egg, Fry-up, Cereal, Yoghurt, Bagel, Kippers, Fruit salad, Cold pizza
+Pudding: Trifle, Cheesecake, Apple crumble, Jelly, Brownie, Ice cream, Meringue, Rice pudding, Banana split, Doughnut, Profiteroles, Treacle tart
+Fruit: Strawberry, Pineapple, Grape, Lemon, Coconut, Peach, Watermelon, Kiwi, Cherry, Mango, Plum, Pear
+Vegetables: Carrot, Broccoli, Peas, Onion, Pumpkin, Cabbage, Sweetcorn, Beetroot, Mushroom, Leek, Aubergine, Parsnip
+Hot drinks and cold ones: Tea, Coffee, Hot chocolate, Lemonade, Milkshake, Orange juice, Water, Smoothie, Cola, Squash, Ginger beer, Soup
+In a sandwich: Ham, Cheese, Tuna, Jam, Peanut butter, Egg mayo, Cucumber, Bacon, Crisps, Hummus, Fish fingers, Marmite
+Takeaway: Pizza, Curry, Fish and chips, Kebab, Sushi, Burger, Noodles, Burrito, Fried chicken, Dumplings, Falafel, Pasty
+Sweets: Toffee, Marshmallow, Fudge, Lollipop, Liquorice, Chewing gum, Gobstopper, Nougat, Candyfloss, Sherbet, Mint, Rock
+At a picnic: Blanket, Sausage roll, Scotch egg, Wasps, Flask, Quiche, Cool box, Ants, Frisbee, Paper plates, Coleslaw, Cake
+In the fridge: Milk, Butter, Leftovers, Ketchup, Eggs, Lettuce, Cheese, Mustard, Chicken, Pickles, Cream, Salsa
+
+# Home
+In the kitchen: Kettle, Toaster, Fridge, Oven, Sink, Microwave, Dishwasher, Blender, Bin, Freezer, Sieve, Rolling pin
+In the bathroom: Toothbrush, Towel, Shampoo, Mirror, Bath, Plug, Soap, Toilet, Razor, Hairdryer, Sponge, Scales
+In the shed: Lawnmower, Spade, Spider, Paint tin, Ladder, Hammer, Deckchair, Bicycle, Wheelbarrow, Hosepipe, Barbecue, Rake
+In a handbag: Keys, Purse, Phone, Lipstick, Tissues, Umbrella, Receipts, Sunglasses, Pen, Plasters, Hairbrush, Chewing gum
+Things with buttons: Lift, Calculator, Shirt, Remote control, Doorbell, Keyboard, Coat, Camera, Accordion, Cash machine, Games console, Alarm clock
+Things you plug in: Lamp, Television, Hoover, Iron, Charger, Laptop, Fan, Heater, Kettle, Hair tongs, Radio, Electric guitar
+Furniture: Sofa, Wardrobe, Bookcase, Bunk bed, Stool, Desk, Armchair, Coffee table, Hammock, Rocking chair, Cot, Chest of drawers
+Chores: Ironing, Washing up, Hoovering, Dusting, Gardening, Shopping, Making the bed, Taxes, Cooking, Bins, Laundry, Mopping
+Made of glass: Window, Bottle, Mirror, Marble, Light bulb, Vase, Telescope, Greenhouse, Jam jar, Chandelier, Spectacles, Snow globe
+Soft things: Pillow, Kitten, Moss, Feather, Slippers, Teddy bear, Cloud, Cotton wool, Duvet, Marshmallow, Velvet, Butter
+
+# Animals
+At the zoo: Elephant, Giraffe, Lion, Penguin, Gorilla, Zebra, Tiger, Flamingo, Meerkat, Crocodile, Camel, Panda
+On the farm: Cow, Sheep, Pig, Horse, Chicken, Tractor, Goat, Scarecrow, Donkey, Duck, Barn, Turkey
+In the sea: Shark, Dolphin, Octopus, Jellyfish, Crab, Whale, Seahorse, Lobster, Starfish, Turtle, Submarine, Seaweed
+Creepy crawlies: Spider, Ant, Wasp, Beetle, Butterfly, Worm, Slug, Earwig, Moth, Ladybird, Snail, Centipede
+Pets: Dog, Cat, Hamster, Goldfish, Rabbit, Parrot, Snake, Guinea pig, Tortoise, Pony, Budgie, Gerbil
+Birds: Robin, Owl, Eagle, Pigeon, Swan, Peacock, Seagull, Ostrich, Magpie, Vulture, Woodpecker, Puffin
+In the woods: Squirrel, Fox, Badger, Hedgehog, Deer, Acorn, Toadstool, Bear, Conker, Tent, Mole, Nettle
+Not real: Unicorn, Dragon, Mermaid, Ghost, Vampire, Werewolf, Fairy, Troll, Giant, Zombie, Phoenix, Tooth fairy
+
+# Out and about
+At the beach: Sandcastle, Bucket, Seagull, Ice lolly, Sun cream, Surfboard, Rock pool, Towel, Parasol, Lifeguard, Donkey ride, Flip-flops
+At the airport: Passport, Suitcase, Pilot, Runway, Security, Duty free, Delays, Boarding pass, Trolley, Departures, Customs, Helicopter
+At the park: Swing, Slide, Pond, Bench, Picnic, Football, Dog walker, Roundabout, Kite, Ice cream van, Bandstand, Seesaw
+At a wedding: Bride, Confetti, Speech, Cake, Rings, Bouquet, First dance, Best man, Champagne, Veil, Photographer, Hymn
+At the hospital: Doctor, X-ray, Ambulance, Bandage, Thermometer, Crutches, Waiting room, Stitches, Wheelchair, Surgeon, Grapes, Stethoscope
+At school: Homework, Assembly, Blackboard, Detention, Playground, Uniform, Lunchbox, Register, Exam, Headteacher, Chalk, Science lab
+At the supermarket: Trolley, Checkout, Basket, Barcode, Queue, Bakery, Freezer aisle, Loyalty card, Carrier bag, Shelves, Free sample, Car park
+At the fair: Dodgems, Ghost train, Candyfloss, Helter-skelter, Big wheel, Coconut shy, Goldfish, Carousel, Toffee apple, Waltzer, Hook a duck, Roller coaster
+At a hotel: Reception, Minibar, Room service, Key card, Lift, Bathrobe, Buffet, Pool, Chambermaid, Tiny shampoo, Lobby, Trouser press
+Camping: Tent, Sleeping bag, Campfire, Torch, Marshmallows, Midges, Rain, Penknife, Caravan, Airbed, Wellies, Stove
+In the city: Skyscraper, Traffic jam, Pigeon, Underground, Museum, Bus stop, Busker, Cathedral, Car park, Taxi rank, Nightclub, Statue
+Holidays: Skiing, Cruise, Camping, Safari, City break, Beach, Road trip, Theme park, Festival, Staycation, Honeymoon, Backpacking
+
+# Getting about
+Ways to travel: Train, Bicycle, Hot-air balloon, Canoe, Skateboard, Helicopter, Tram, Motorbike, Camel, Rocket, Ferry, Rollerblades
+In a car: Steering wheel, Seat belt, Handbrake, Boot, Horn, Sat nav, Windscreen, Radio, Spare tyre, Child seat, Glovebox, Crumbs
+Things that float: Boat, Duck, Lilo, Iceberg, Cork, Balloon, Lily pad, Bubble, Astronaut, Armbands, Driftwood, Ghost
+
+# People
+Jobs: Teacher, Plumber, Chef, Dentist, Firefighter, Farmer, Hairdresser, Lawyer, Astronaut, Postman, Vet, Magician
+In a fairy tale: Princess, Witch, Castle, Wolf, Glass slipper, Beanstalk, Frog, Woodcutter, Stepmother, Porridge, Magic lamp, Knight
+At the circus: Clown, Acrobat, Juggler, Trapeze, Ringmaster, Fire-eater, Big top, Tightrope, Unicycle, Popcorn, Strongman, Cannon
+Family: Grandma, Uncle, Cousin, Twin, Baby, Stepdad, Big sister, Mother-in-law, Nephew, Godmother, Husband, Great-grandad
+Parts of the body: Elbow, Knee, Nose, Thumb, Ear, Tongue, Belly button, Shoulder, Ankle, Eyebrow, Chin, Little toe
+Pirates: Parrot, Treasure, Eyepatch, Plank, Hook, Cutlass, Map, Rum, Cannon, Wooden leg, Skull, Island
+Dressing up: Pirate, Cowboy, Witch, Superhero, Nurse, Ghost, Robot, Pumpkin, Mummy, Clown, Princess, Dinosaur
+
+# Things to wear
+Clothes: Jumper, Socks, Jeans, Scarf, Skirt, Pyjamas, Swimsuit, Dungarees, Tie, Waistcoat, Tights, Cardigan
+On your head: Crown, Helmet, Bobble hat, Wig, Headphones, Tiara, Turban, Swimming cap, Sombrero, Shower cap, Bandana, Beret
+Shoes: Trainers, Wellies, High heels, Slippers, Sandals, Football boots, Ice skates, Flippers, Clogs, Ballet shoes, Flip-flops, Moon boots
+
+# Things to do
+Sports: Football, Tennis, Cricket, Golf, Swimming, Boxing, Rugby, Gymnastics, Darts, Snooker, Archery, Rowing
+Hobbies: Knitting, Fishing, Painting, Baking, Birdwatching, Gardening, Chess, Yoga, Photography, Stamps, Karaoke, Jigsaws
+Instruments: Piano, Drums, Violin, Guitar, Trumpet, Recorder, Harp, Bagpipes, Triangle, Flute, Tambourine, Cello
+Kinds of film: Western, Musical, Cartoon, Horror, Romance, Spy thriller, Documentary, Disaster, Superhero, Comedy, War, Silent
+At a party: Balloons, Cake, Dancing, Presents, Karaoke, Crisps, Piñata, Neighbours, Party bag, Fancy dress, Music, Washing up
+Toys: Yo-yo, Teddy bear, Lego, Doll, Kite, Train set, Spinning top, Water pistol, Skipping rope, Marbles, Rocking horse, Jigsaw
+
+# The world
+Weather: Rain, Snow, Fog, Thunder, Rainbow, Hail, Heatwave, Drizzle, Hurricane, Frost, Sunshine, Tornado
+In space: Moon, Rocket, Alien, Black hole, Astronaut, Satellite, Comet, Mars, Sun, Telescope, Saturn, Milky Way
+Christmas: Tinsel, Turkey, Stocking, Reindeer, Carol singers, Snowman, Crackers, Sprouts, Mistletoe, Star, Sleigh, Mince pie
+Red things: Postbox, Tomato, Fire engine, Rose, Ladybird, Lipstick, Blood, Strawberry, Stop sign, Sunburn, Phone box, Devil
+Things that sting or bite: Wasp, Nettle, Jellyfish, Mosquito, Shark, Snake, Lemon, Shampoo, Scorpion, Vampire, Dog, Crocodile
+Loud things: Thunder, Fireworks, Baby, Lawnmower, Drum kit, Jet plane, Alarm clock, Cockerel, Chainsaw, Football crowd, Vuvuzela, Snoring
