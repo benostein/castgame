@@ -1,5 +1,6 @@
 package com.castgame.engine
 
+import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
@@ -114,11 +115,11 @@ class SameOnThePagesTest {
     }
 
     @Test
-    fun mistitledsTimings() {
-        val common = "games/mistitled/common.js"
-        assertEquals(Mistitled.LEAD_MS, constant(common, "LEAD_MS"))
-        assertEquals(Mistitled.REVEAL_EACH_MS, constant(common, "TITLE_MS"))
-        assertEquals(Mistitled.SETTLE_MS, constant(common, "SETTLE_MS"))
+    fun bluffingReveals() {
+        val shared = "shared/bluff.js"
+        assertEquals(Ballot.LEAD_MS, constant(shared, "LEAD_MS"))
+        assertEquals(Ballot.EACH_MS, constant(shared, "EACH_MS"))
+        assertEquals(Ballot.SETTLE_MS, constant(shared, "SETTLE_MS"))
         assertEquals(Mistitled.MAX_TITLE_LENGTH.toLong(), constant("games/mistitled/player.js", "MAX_TITLE"))
     }
 

@@ -31,12 +31,6 @@
 .mt-centre { text-align: center; }
 .mt-centre .waiting-note { justify-content: center; }
 
-.mt-titles { flex: none; display: flex; flex-direction: column; gap: 8px; }
-.mt-title { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }
-.mt-title .icon { margin-left: 10px; stroke-width: 3; opacity: 0; }
-.mt-title.on { background: var(--accent); color: var(--on-accent); }
-.mt-title.on .icon { opacity: 1; }
-
 .mt-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
 .mt-screen.mt-centre { justify-content: center; }
 .mt-screen .scores { margin-top: 8px; }
@@ -74,29 +68,14 @@
 
 .mt-tv-titles > .long { font-size: var(--tv-small); }
 
-/* Going through them one at a time */
-.mt-tv-step { padding-top: 6vh; animation: mt-in 300ms var(--ease-out); }
-.mt-tv-said { font-size: 7vh; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
-.mt-tv-said.long { font-size: 5.6vh; }
-.mt-tv-step p { margin-top: 3.4vh; }
-.mt-tv-step p:first-child { margin: 0 0 1vh; }
-.mt-tv-step.real .mt-tv-said { color: var(--good); }
-.mt-tv-names { display: flex; flex-wrap: wrap; margin-top: 1vh; }
-.mt-tv-names > span { display: flex; align-items: center; max-width: 100%; margin: 0 3vh 0.6vh 0; font-size: 4.4vh; font-weight: 500; }
-.mt-tv-names .dot { flex: none; width: 2vh; height: 2vh; margin-right: 1.2vh; border-radius: 50%; background: var(--seat); }
-.mt-tv-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Two to a row, so everyone fits even if they all fell for it. */
-.mt-tv-names.many > span { width: 47%; margin-right: 3%; font-size: var(--tv-text); }
-
 .mt-tv-liked { margin-top: 4vh; }
-.mt-tv-liked .mt-tv-said { margin-top: 0.6vh; font-size: 4.8vh; }
+.mt-tv-liked .bluff-said { margin-top: 0.6vh; font-size: 4.8vh; }
 
 @keyframes mt-in {
   from { transform: translateY(1.5vh); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mt-tv-titles > div, .mt-tv-step { animation: none; }
+  .mt-tv-titles > div { animation: none; }
   .mt-tv-page, .mt-tv-page .icon, .mt-tv-label { transition: none; }
 }

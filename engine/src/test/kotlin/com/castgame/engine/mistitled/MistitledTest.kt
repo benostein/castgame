@@ -1,6 +1,7 @@
 package com.castgame.engine.mistitled
 
 import com.castgame.engine.ActionResult
+import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.sketch.Drawing
 import com.castgame.engine.sketch.Sketch
 import kotlin.random.Random

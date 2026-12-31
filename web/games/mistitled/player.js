@@ -5,8 +5,8 @@
 // Each screen is built once and then updated in place: rebuilding would wipe the pad or close the keyboard
 // whenever anyone else did anything.
 
+import { createVote, howYouDid } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
-import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
@@ -176,21 +176,17 @@ export function mount(root, api) {
       const can = (i) => (choosing ? priv().likes.includes(i) : i !== priv().mine);
       const view = hung('.small');
       const note = waitingNote();
-      const buttons = pub().titles.map(({ text }, i) => [i, h('button.mt-title', { onclick: () => api.send({ type, i }) }, h('span', text), icon('check'))])
-        .filter(([i]) => can(i));
+      const list = createVote(pub().titles, can, (i) => api.send({ type, i }));
       const own = !choosing && priv().mine != null && pub().titles[priv().mine].text;
       main.append(
         h('h2', choosing ? 'Which one do you like best?' : 'Which is the real title?'),
-        h('div.mt-titles', buttons.map(([, el]) => el)),
+        list.el,
         h('div.mt-foot', own && h('p.mt-hint.mt-own', `Yours is \u201c${own}\u201d`), note.el));
       return {
         update() {
           view.show();
           const { picked } = priv();
-          for (const [i, el] of buttons) {
-            el.classList.toggle('on', i === picked);
-            el.setAttribute('aria-pressed', String(i === picked));
-          }
+          list.show(picked);
           note.update(state, picked != null ? left() : []);
         },
         destroy: view.destroy,
@@ -240,7 +236,7 @@ export function mount(root, api) {
           fill(box,
             h('p.mt-label', 'The real title'),
             h('p.mt-big', pub().titles[pub().real].text),
-            howYouDid().map((line) => h('p.mt-hint', line)),
+            whatHappened().map((line) => h('p.mt-hint', line)),
             scoreList(state, standings(state)),
             h('div.mt-foot', next));
         },
@@ -253,21 +249,15 @@ export function mount(root, api) {
     },
   };
 
-  /** What this drawing's points were for. Only what happened: the scores say who got none. */
-  function howYouDid() {
+  /** What this drawing's points were for. */
+  function whatHappened() {
     const p = pub();
-    const lines = [];
     if (mine()) {
       const found = foundBy(p);
-      if (found.length) lines.push(`${listNames(namesFor(state, found))} got it`);
-      return lines;
+      return found.length ? [`${listNames(namesFor(state, found))} got it`] : [];
     }
-    if (foundBy(p).includes(state.you)) lines.push('You found it');
-    const i = p.titles.findIndex((t) => t.by.includes(state.you));
-    if (i < 0) return lines;
-    if (p.titles[i].votes.length) lines.push(`You fooled ${listNames(namesFor(state, p.titles[i].votes))}`);
-    if (p.favourite === i) lines.push(`${artistOf(state).name} liked yours best`);
-    return lines;
+    const liked = p.titles[p.favourite]?.by.includes(state.you);
+    return [...howYouDid(state, p.titles), ...(liked ? [`${artistOf(state).name} liked yours best`] : [])];
   }
 
   const screens = createScreens(main, BUILDERS, {

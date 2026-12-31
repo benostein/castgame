@@ -8,6 +8,7 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Seen
+import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.boolean
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -84,17 +85,6 @@ class Mistitled(private val prompts: List<Prompt>, private val seen: Seen = Seen
 
         /** Answers still count for this long after zero: phones send whatever's in the box then. */
         internal const val GRACE_MS = 1_000L
-
-        /**
-         * The reveal: a beat, this much for each title as the TV goes through them, then another before the
-         * points go up. common.js has the same, so change both together.
-         */
-        internal const val LEAD_MS = 1_500L
-        internal const val REVEAL_EACH_MS = 4_000L
-        internal const val SETTLE_MS = 1_000L
-
-        /** So nothing the TV has lined up for the very end is called off. After it, the points stay up until the host goes on. */
-        internal const val AFTER_MS = 1_000L
 
         /** Fits on one line beside the drawing on the TV. player.js has the same. */
         internal const val MAX_TITLE_LENGTH = 40
@@ -180,17 +170,12 @@ class MistitledSession internal constructor(
 
     override val waitingOn: PlayerId? get() = toGo.singleOrNull()
 
-    /** Fakes that fooled somebody, the best last, and then the real one: what the TV goes through. */
-    private fun steps(ballot: Ballot): List<Int> =
-        ballot.entries.indices.filter { !ballot.entries[it].real && ballot.votersFor(it).isNotEmpty() }
-            .sortedBy { ballot.votersFor(it).size } + ballot.real
-
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.DRAW -> state.drawMs
             Phase.TITLE -> Mistitled.TITLE_MS
             Phase.VOTE -> Mistitled.VOTE_MS
-            Phase.REVEAL -> Mistitled.LEAD_MS + Mistitled.REVEAL_EACH_MS * steps(state.ballot!!).size + Mistitled.SETTLE_MS + Mistitled.AFTER_MS
+            Phase.REVEAL -> state.ballot!!.revealMs
             Phase.OVER -> 0L
         }
 
@@ -405,7 +390,7 @@ class MistitledSession internal constructor(
                 put("real", ballot.real)
                 put("favourite", s.favourite)
                 putStrings("knew", s.knew)
-                putJsonArray("steps") { steps(ballot).forEach { add(it) } }
+                putJsonArray("steps") { ballot.steps.forEach { add(it) } }
             }
         }
         putJsonArray("players") {

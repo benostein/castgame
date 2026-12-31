@@ -633,9 +633,9 @@ const tests = {
     await room.until(() => now().public.phase === 'vote', 'the vote');
     const texts = now().public.titles.map((t) => t.text);
     assert.equal(texts.length, 4);
-    assert.equal(await phones[a].locator('.mt-title').count(), 3);
+    assert.equal(await phones[a].locator('.bluff-pick').count(), 3);
     assert.equal(await phones[a].getByRole('button', { name: 'A fish with a plan' }).count(), 0);
-    assert.equal(await phones[artist].locator('.mt-title').count(), 2, 'the ones that were made up');
+    assert.equal(await phones[artist].locator('.bluff-pick').count(), 2, 'the ones that were made up');
     await phones[a].getByRole('button', { name: 'The saddest trumpet' }).click();
     await phones[artist].getByRole('button', { name: 'A fish with a plan' }).click();
     await room.shot('mistitled-vote', { tv, artist: phones[artist], a: phones[a], b: phones[b] });
@@ -1905,7 +1905,7 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     for (const name of others) await act(name, { type: 'vote', i: name === others[0] ? second : first });
     await act(artist, { type: 'favourite', i: first });
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
-    await room.until(async () => await tv.locator('.mt-tv-names').first().locator('.name').count() === 6, 'the one that fooled six');
+    await room.until(async () => await tv.locator('.bluff-names').first().locator('.name').count() === 6, 'the one that fooled six');
     await room.shot('mistitled-full-fooled', { tv });
     await tv.getByText('Nobody found it').waitFor();
     await room.shot('mistitled-full-real', { tv });
