@@ -15,6 +15,7 @@ import { shuffled } from '../../web/games/quiz/uncover.js';
 import { dialColour, dialView, onMark, standings as harmonyScores, ZONES } from '../../web/games/harmony/common.js';
 import { spread, turnedTo, zoneAt } from '../../web/games/harmony/dial.js';
 import { fits as begins } from '../../web/games/headstart/common.js';
+import * as nod from '../../web/games/oddoneout/common.js';
 import * as mistitled from '../../web/games/mistitled/common.js';
 import { BOXES, HOLD_MS, isHighFive, thrown, turnsUntil } from '../../web/games/highfive/common.js';
 import { whoWon } from '../../web/shared/ui.js';
@@ -56,6 +57,17 @@ test('a zoomed board stays under the fingers and never leaves a gap', () => {
 test('a phone knows which answers begin with the letter', () => {
   const examples = JSON.parse(readFileSync(new URL('../shared/starts.json', import.meta.url)));
   for (const { text, letter, fits } of examples) assert.equal(begins(text, letter), fits, `${text}, ${letter}`);
+});
+
+test('the TV says who was bluffing a step at a time, and phones say how it went', () => {
+  const at = (age, more) => nod.unmasked({ public: { time: 8500, left: 8500 - age, bluffer: 'a', ...more } });
+  assert.deepEqual([0, 1000, 4000, 6000].map((age) => at(age, { accused: 'b' })), [0, 1, 2, 3]);
+  assert.deepEqual([0, 1000, 4000].map((age) => at(age, { accused: 'a' })), [0, 1, 3], "it's over once they're caught");
+  assert.equal(at(4000), 2, 'a tie');
+  assert.equal(nod.outcome({ bluffer: 'a', accused: 'b' }, 'Ann'), 'Ann got away with it');
+  assert.equal(nod.outcome({ bluffer: 'a', accused: 'a', guess: 2, secret: 2 }, 'You'), 'Caught, but you knew the word');
+  assert.equal(nod.outcome({ bluffer: 'a', accused: 'a', secret: 2 }, 'You'), "Caught, and you didn't know the word");
+  assert.deepEqual(nod.speakers({ index: 4, players: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }), ['b', 'c', 'a']);
 });
 
 test('the tiles still to draw are counted in words', () => {
@@ -106,6 +118,20 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('headstart', voting, { ...looking, answers: [{ verdict: 'out' }] }), ['wrong']);
   assert.deepEqual(await sounds('headstart', voting, looking), ['play'], 'it stands');
   assert.deepEqual(await sounds('headstart', looking, { over: true }), ['win']);
+  const look = { phase: 'look', index: 0, ready: [] };
+  const go = { phase: 'clue', index: 0, said: 1 };
+  const argue = { phase: 'vote', index: 0, ready: [] };
+  assert.deepEqual(await sounds('oddoneout', null, look), ['start']);
+  assert.deepEqual(await sounds('oddoneout', look, { ...look, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('oddoneout', look, go), ['turn']);
+  assert.deepEqual(await sounds('oddoneout', go, { ...go, said: 2 }), ['turn']);
+  assert.deepEqual(await sounds('oddoneout', go, argue), ['good']);
+  assert.deepEqual(await sounds('oddoneout', argue, { ...argue, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('oddoneout', argue, { phase: 'unmask' }), [], 'see cues');
+  assert.deepEqual(await sounds('oddoneout', { phase: 'unmask' }, { phase: 'guess' }), ['turn']);
+  assert.deepEqual(await sounds('oddoneout', { phase: 'guess' }, { phase: 'result', guess: 3, secret: 3 }), ['good']);
+  assert.deepEqual(await sounds('oddoneout', { phase: 'guess' }, { phase: 'result', secret: 3 }), ['wrong']);
+  assert.deepEqual(await sounds('oddoneout', { phase: 'result' }, { over: true }), ['win']);
   const think = { phase: 'think', n: 1, ready: [] };
   const asking = { phase: 'ask', n: 1, caught: [] };
   const picked = { ...asking, phase: 'turn' };
@@ -498,7 +524,7 @@ test('music plays while people are playing, and stops with the clock if there is
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
     ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['headstart', 'write'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
-    ['bitsus', 'think'], ['threads', 'play'],
+    ['oddoneout', 'look'], ['oddoneout', 'clue'], ['bitsus', 'think'], ['threads', 'play'],
   ]) {
     const { music } = await import(new URL(`${id}/tv.js`, folder));
     assert.equal(music({ phase, paused: false }).on, true, id);

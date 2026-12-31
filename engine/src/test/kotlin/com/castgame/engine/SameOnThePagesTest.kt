@@ -16,6 +16,7 @@ import com.castgame.engine.quiz.Nearer
 import com.castgame.engine.quiz.Pick
 import com.castgame.engine.quiz.Pin
 import com.castgame.engine.quiz.Question
+import com.castgame.engine.oddoneout.OddOneOut
 import com.castgame.engine.rummy.Card
 import com.castgame.engine.rummy.Melds
 import com.castgame.engine.highfive.Box
@@ -107,6 +108,12 @@ class SameOnThePagesTest {
         val (first, each) = listOf("FIRST_CATEGORY", "EACH_CATEGORY").map { constant("games/headstart/common.js", it) }
         val last = first + each * (Categories.PER_ROUND - 1)
         assertTrue("The clock starts before anyone's read the last category", last + 1_000 <= HeadStart.DEAL_MS)
+    }
+
+    @Test
+    fun nodAlong() {
+        val common = "games/oddoneout/common.js"
+        assertTrue("It moves on before anyone's seen who it was", constant(common, "TRUTH_AT") + 2_000 <= OddOneOut.UNMASK_MS)
     }
 
     @Test
