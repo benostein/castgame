@@ -853,7 +853,7 @@ const tests = {
     await write('Host', 'Karaoke');
     await phones.Host.getByText(/^(Gus and Gwen|Gwen and Gus) are still writing$/).waitFor();
     await tv.locator('.tv-score.got', { hasText: 'Host' }).waitFor();
-    await write('Gus', 'Zigzagging down a hill');
+    await write('Gus', 'Zigzagging across a hill');
     await phones.Host.getByText('Gwen is still writing').waitFor();
     await phones.Host.getByRole('button', { name: 'Go on without them' }).waitFor();
     assert.equal(await phones.Gus.getByRole('button', { name: 'Go on without them' }).count(), 0, 'only the host can');
