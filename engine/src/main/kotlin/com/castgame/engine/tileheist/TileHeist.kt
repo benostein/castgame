@@ -8,16 +8,14 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.TeamOption
-import com.castgame.engine.int
 import com.castgame.engine.putClock
 import com.castgame.engine.putStrings
 import com.castgame.engine.string
+import com.castgame.engine.words.Grid
 import com.castgame.engine.words.Lexicon
-import com.castgame.engine.words.Tiles
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -72,8 +70,6 @@ class TileHeist(private val words: Lexicon) : GameDefinition {
     companion object {
         /** Seconds to play for. */
         val TIME = GameOption("time", "Time", 180, 120 to "2 min", 180 to "3 min", 300 to "5 min")
-
-        const val MIN_WORD = 3
 
         /** Time to look up and read the rules before the letters appear. */
         internal const val READY_MS = 8_000L
@@ -169,8 +165,8 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         if (isOver) return ActionResult.Rejected("Time's up")
         if (state.phase != Phase.PLAY) return ActionResult.Rejected("Not yet")
         if (action.string("type") != "word") return ActionResult.Rejected(GARBLED)
-        val path = parsePath(action["path"]) ?: return ActionResult.Rejected(GARBLED)
-        if (path.size < TileHeist.MIN_WORD) return ActionResult.Rejected("Words need at least ${TileHeist.MIN_WORD} letters")
+        val path = Grid.path(action["path"], state.size) ?: return ActionResult.Rejected(GARBLED)
+        if (path.size < Grid.MIN_WORD) return ActionResult.Rejected("Words need at least ${Grid.MIN_WORD} letters")
 
         val word = path.map { state.letters[it] }.joinToString("")
         if (word !in words) return ActionResult.Rejected("$word isn't in the word list")
@@ -193,17 +189,6 @@ class TileHeistSession internal constructor(state: TileHeistState, private val w
         val stolen = taken.count { state.owner[it] != TileHeist.NOBODY }
         state = state.copy(owner = owner, strength = strength, plays = state.plays + Play(player, word, path, taken.size, stolen))
         return ActionResult.Ok
-    }
-
-    /** The traced tiles if they're on the grid, all different and each touching the last. */
-    private fun parsePath(json: JsonElement?): List<Int>? {
-        val array = json as? JsonArray ?: return null
-        if (array.isEmpty() || array.size > state.letters.length) return null
-        val path = array.map { cell ->
-            cell.int()?.takeIf { it in state.letters.indices } ?: return null
-        }
-        if (path.toSet().size != path.size) return null
-        return path.takeIf { it.zipWithNext().all { (a, b) -> Grid.touching(a, b, state.size) } }
     }
 
     private fun sideOf(player: PlayerId): Int? = state.sides.indexOfFirst { player in it }.takeIf { it >= 0 }

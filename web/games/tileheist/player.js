@@ -2,11 +2,9 @@
 // tiles. People who aren't in the game see the same grid without being able to play.
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
+import { createTracer, MIN_WORD } from '../../shared/trace.js';
 import { createStatusBar, finalScores, lineUp, nameFor, playerOf, watchingLine } from '../../shared/ui.js';
 import { createBoard, createDemo, describePlay, loadStyle, sideColour, sideName, sideOf, sidesTitle, standings } from './board.js';
-import { createTracer } from './trace.js';
-
-const MIN_WORD = 3;
 
 export function mount(root, api) {
   let state = null;

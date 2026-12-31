@@ -23,8 +23,9 @@ import com.castgame.engine.highfive.Scoring
 import com.castgame.engine.doubletake.Deck
 import com.castgame.engine.sketch.Sketch
 import com.castgame.engine.sketchit.SketchIt
-import com.castgame.engine.tileheist.TileHeist
+import com.castgame.engine.threads.LooseThreads
 import com.castgame.engine.tonguetied.TongueTied
+import com.castgame.engine.words.Grid
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
@@ -163,6 +164,14 @@ class SameOnThePagesTest {
     }
 
     @Test
+    fun looseThreadsTimings() {
+        val common = "games/threads/common.js"
+        assertEquals(LooseThreads.LEAD_MS, constant(common, "LEAD_MS"))
+        assertEquals(LooseThreads.EACH_MS, constant(common, "EACH_MS"))
+        assertEquals(LooseThreads.SETTLE_MS, constant(common, "SETTLE_MS"))
+    }
+
+    @Test
     fun mistitledsTimings() {
         val common = "games/mistitled/common.js"
         assertEquals(Mistitled.LEAD_MS, constant(common, "LEAD_MS"))
@@ -182,6 +191,7 @@ class SameOnThePagesTest {
             "sketchit" to lengths(SketchIt.TIME),
             "tonguetied" to lengths(TongueTied.TIME),
             "headstart" to lengths(HeadStart.TIME),
+            "threads" to lengths(LooseThreads.TIME),
             "mistitled" to mistitled,
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()
@@ -219,6 +229,6 @@ class SameOnThePagesTest {
     fun shortestWordsAndFurthestSums() {
         assertEquals(Countdown.MIN_WORD.toLong(), constant("games/countdown/player.js", "MIN_WORD"))
         assertEquals(Countdown.MOST_AWAY.toLong(), constant("games/countdown/player.js", "MOST_AWAY"))
-        assertEquals(TileHeist.MIN_WORD.toLong(), constant("games/tileheist/player.js", "MIN_WORD"))
+        assertEquals(Grid.MIN_WORD.toLong(), constant("shared/trace.js", "MIN_WORD"))
     }
 }

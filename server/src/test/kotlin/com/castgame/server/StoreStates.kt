@@ -49,6 +49,8 @@ import com.castgame.engine.doubletake.DoubleTakeSession
 import com.castgame.engine.sketchit.BundledSketchWords
 import com.castgame.engine.sketchit.SketchIt
 import com.castgame.engine.sketchit.SketchState
+import com.castgame.engine.threads.LooseThreads
+import com.castgame.engine.threads.ThreadsState
 import com.castgame.engine.tileheist.TileHeist
 import com.castgame.engine.tileheist.TileHeistState
 import com.castgame.engine.tonguetied.BundledCards
@@ -78,6 +80,7 @@ import com.castgame.engine.harmony.Phase as HarmonyPhase
 import com.castgame.engine.headstart.Phase as HeadStartPhase
 import com.castgame.engine.mistitled.Phase as MistitledPhase
 import com.castgame.engine.sketchit.Phase as SketchPhase
+import com.castgame.engine.threads.Phase as ThreadsPhase
 import com.castgame.engine.tileheist.Phase as HeistPhase
 import com.castgame.engine.tonguetied.Card as TongueCard
 import com.castgame.engine.tonguetied.Phase as TonguePhase
@@ -122,6 +125,7 @@ private class StoreStates(private val store: File) {
         doubleTake()
         quiz()
         headStart()
+        looseThreads()
     }
 
     private fun lobby() = Table("Maya", "Dad", "Gran", "Leo", "Priya").save("lobby")
@@ -269,6 +273,36 @@ private class StoreStates(private val store: File) {
         }
         table.pass(5_000)
         table.save("headstart")
+    }
+
+    /** The end of the second round, with the TV up to Maya's CLEARING. */
+    private fun looseThreads() {
+        val table = Table("Maya", "Dad", "Gran", "Leo")
+        val state = ThreadsState(
+            sides = listOf("Maya", "Dad", "Gran", "Leo").map { listOf(table.id(it)) },
+            size = 4,
+            playMs = 120_000,
+            rounds = 3,
+            scores = listOf(14, 17, 12, 9),
+            letters = "SPAR" + "TENI" + "LDOG" + "CHUM",
+            found = List(4) { emptyList() },
+            index = 1,
+            phase = ThreadsPhase.PLAY,
+            clock = Clock.start(table.now, 5_000),
+            lasts = 120_000,
+        )
+        table.start(LooseThreads(words, definitions), Json.encodeToString(ThreadsState.serializer(), state))
+        fun find(who: String, vararg path: Int) =
+            table.act(who, buildJsonObject { put("type", "word"); put("round", 1); putJsonArray("path") { path.forEach { add(JsonPrimitive(it)) } } })
+        find("Leo", 12, 8, 5, 2, 6)               // CLEAN
+        find("Gran", 13, 10, 6, 5, 0, 4)          // HONEST
+        find("Dad", 0, 1, 2, 3, 7, 6, 11)         // SPARING
+        find("Maya", 12, 8, 5, 2, 3, 7, 6, 11)    // CLEARING
+        for (who in listOf("Dad", "Leo")) find(who, 15, 10, 9, 5, 8)    // MODEL
+        for (who in listOf("Maya", "Gran")) find(who, 8, 5, 2, 3, 6)    // LEARN
+        // The clock and the moment after it, then on to the fourth word.
+        table.pass(6_000 + 10_500)
+        table.save("threads")
     }
 
     /** One word off the end: Maya's phone is tracing TREASURE, which would steal from Dad and Leo. */
