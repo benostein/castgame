@@ -11,8 +11,8 @@ import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, listNames, msLeft, nameFor, namesFor,
-  scoreList, watchingLine, whatsNext,
+  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, listNames, msLeft, namesFor, nextUp,
+  scoreList, watchingLine, whoNext,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
 
@@ -61,8 +61,8 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over;
-    if (p.over) return;
+    bar.el.hidden = p.over || mode() === 'result';
+    if (bar.el.hidden) return;
     if (p.phase === 'draw') bar.say(progress(p) || "Everyone's drawing");
     else bar.say(mine() ? 'Your drawing' : `${artistOf(state).name}'s drawing`, artistOf(state).colour);
     bar.time(state, { timed: p.phase !== 'reveal', matters: !ready() });
@@ -76,7 +76,7 @@ export function mount(root, api) {
     return { show: () => view.show(pub().strokes || [], { animate: false }), destroy: () => view.destroy() };
   }
 
-  const waitingNote = () => createWaitingNote(api, partOf(pub()));
+  const waitingNote = () => createWaitingNote();
 
   /** Whoever hasn't done their part yet, other than whoever's reading. */
   function left() {
@@ -113,7 +113,7 @@ export function mount(root, api) {
         note.el.hidden = !on;
         note.update(state, on ? left() : []);
         done.className = on ? '' : 'primary';
-        done.textContent = on ? 'Draw some more' : 'Done';
+        done.textContent = on ? 'Change it' : 'Done';
         done.disabled = !on && !pad.strokes().length;
       }
       return {
@@ -151,7 +151,7 @@ export function mount(root, api) {
         had = title;
         const settled = Boolean(title) && !editing;
         kept.textContent = settled ? title : titled ? '' : "Fool people into thinking it's the real one";
-        kept.classList.toggle('mt-hint', !settled);
+        kept.classList.toggle('hint', !settled);
         again.hidden = !settled;
         box.el.hidden = settled;
         note.el.hidden = !settled;
@@ -183,7 +183,7 @@ export function mount(root, api) {
       main.append(
         h('h2', choosing ? 'Which one do you like best?' : 'Which is the real title?'),
         h('div.mt-titles', buttons.map(([, el]) => el)),
-        h('div.mt-foot', own && h('p.mt-hint.mt-own', `Yours is \u201c${own}\u201d`), note.el));
+        h('div.mt-foot', own && h('p.hint', `Yours is \u201c${own}\u201d`), note.el));
       return {
         update() {
           view.show();
@@ -201,9 +201,9 @@ export function mount(root, api) {
     /** Nothing to do for this one: it's yours, you've found the title already, or you're not playing. */
     look() {
       const view = hung();
-      const line = h('p.mt-big.mt-capital');
+      const line = h('p.big.mt-capital');
       const note = waitingNote();
-      main.append(h('div.mt-foot.mt-centre', line, note.el));
+      main.append(h('div.mt-foot', line, note.el));
       return {
         update() {
           view.show();
@@ -211,9 +211,8 @@ export function mount(root, api) {
           line.textContent = !inGame() ? watchingLine(state)
             : !mine() ? "That's the real title! You've found it."
             : titling ? priv().prompt : 'Nobody made one up in time';
-          // Who's left is worth more than what they're doing, once somebody's finished.
-          const begun = pub().ready.length > 0;
-          note.update(state, inGame() && (begun || !titling) ? left() : [], mine() && titling && !begun ? "Everyone's making up a title for it" : '');
+          // Until somebody's finished, what they're all doing is worth more than how many of them there are.
+          note.update(state, left(), mine() && titling && !pub().ready.length ? "Everyone's making up a title for it" : '');
         },
         destroy: view.destroy,
       };
@@ -221,29 +220,30 @@ export function mount(root, api) {
 
     /** Not playing, and there's nothing up yet. */
     wait() {
-      main.append(h('div.mt-screen', h('p.mt-big', watchingLine(state)), scoreList(state, standings(state))));
-      return { update() {} };
+      const note = waitingNote();
+      main.append(h('div.mt-screen', h('p.big', watchingLine(state)), scoreList(state, standings(state)), h('div.mt-foot', note.el)));
+      return { update() { note.update(state, left()); } };
     },
 
     /** The TV is going through the titles. */
     hush() {
-      main.append(h('div.mt-screen.mt-centre', h('p.mt-big', 'Look at the TV')));
+      main.append(h('div.mt-screen.mt-centre', h('p.big', 'Look at the TV')));
       return { update() {} };
     },
 
     result() {
-      const box = h('div.mt-screen');
+      const box = h('div.outcome');
       const p = pub();
-      const next = whatsNext(state, api, p.at + 1 < p.count ? 'Next drawing' : p.lap + 1 < p.laps ? 'Draw again' : 'See who won');
-      main.append(box);
+      main.append(box, nextUp(state, api,
+        p.next ? { what: whoNext(state, p.next, "'s drawing is next", 'Your drawing is next'), about: `Drawing ${p.at + 2} of ${p.count}`, label: 'Next drawing' }
+          : p.lap + 1 < p.laps ? { what: 'Everyone draws again', about: `Round ${p.lap + 2} of ${p.laps}`, label: 'Draw again' }
+          : { what: 'That was the last drawing', label: lastLabel(state) }));
       return {
         update() {
           fill(box,
-            h('p.mt-label', 'The real title'),
-            h('p.mt-big', pub().titles[pub().real].text),
-            howYouDid().map((line) => h('p.mt-hint', line)),
-            scoreList(state, standings(state)),
-            h('div.mt-foot', next));
+            h('div', h('p.hint', 'The real title'), h('h2', pub().titles[pub().real].text)),
+            howYouDid().map((line) => h('p.hint', line)),
+            scoreList(state, standings(state)));
         },
       };
     },

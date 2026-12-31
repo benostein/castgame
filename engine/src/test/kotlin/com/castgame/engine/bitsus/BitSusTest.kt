@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -66,12 +67,14 @@ class BitSusTest {
         val s = start()
         assertEquals("You're guessing this one", s.act("ann", "ready").no())
         listOf("bob", "cy", "di").forEach { s.act(it, "ready").ok() }
-        assertEquals("ed", s.waitingOn)
+        assertNull("that would be telling", s.waitingOn)
+        assertEquals("so would this, without the ones who are ready", listOf("bob", "cy", "di", "ed"), s.stillToGo)
         assertEquals(listOf("bob", "cy", "di"), s.list("ready"))
         s.act("ed", "ready").ok()
         assertEquals(Phase.ASK, s.state.phase)
         assertNull("there's no hurry", s.nextDeadline())
         assertEquals("ann", s.waitingOn)
+        assertEquals(emptyList<String>(), s.stillToGo)
 
         val slow = start()
         slow.onDeadline(slow.nextDeadline()!! - 1)
@@ -140,6 +143,19 @@ class BitSusTest {
         s.act("ann", "stop").ok()
         assertEquals(Phase.RESULT, s.state.phase)
         assertEquals(emptyMap<String, Int>(), s.gains())
+    }
+
+    @Test
+    fun aResultSaysWhoGuessesNextUnlessItWasTheLast() {
+        val s = start()
+        val turns = s.pub().getValue("turns").jsonPrimitive.content.toInt()
+        repeat(turns) { turn ->
+            s.everyonesReady().act(s.guesser, "stop").ok()
+            val next = s.pub().getValue("next").jsonPrimitive.contentOrNull
+            s.skip(s.state.notBefore)
+            assertEquals(if (turn + 1 < turns) s.guesser else null, next)
+        }
+        assertTrue(s.isOver)
     }
 
     @Test

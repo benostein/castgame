@@ -142,12 +142,13 @@ class BitSusSession internal constructor(
     override val winners: List<PlayerId>
         get() = if (isOver && hasScores) state.order.withTheMost(state.scores) else emptyList()
 
-    override val waitingOn: PlayerId?
-        get() = when (state.phase) {
-            Phase.THINK -> (speakers - state.ready).singleOrNull()
-            Phase.ASK -> guesser
-            else -> null
-        }
+    override val waitingOn: PlayerId? get() = if (state.phase == Phase.ASK) guesser else null
+
+    /**
+     * Everyone with something to say, ready or not. The host's menu says who's in this, and if the host is guessing,
+     * the last to be ready is probably making something up.
+     */
+    override val stillToGo: List<PlayerId> get() = if (state.phase == Phase.THINK) speakers else emptyList()
 
     override fun nextDeadline(): Long? = state.clock.deadline
 
@@ -296,6 +297,8 @@ class BitSusSession internal constructor(
             put("fooled", fooled)
             put("answer", s.question.answer)
             put("more", s.question.more)
+            // Who guesses after this. Null if that was the last.
+            put("next", if (s.turn + 1 < rota.turns) rota.person(s.turn + 1) else null)
         }
         putJsonArray("players") {
             for (id in s.order) add(buildJsonObject {

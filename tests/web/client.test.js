@@ -7,6 +7,7 @@ let sockets;
 let stored;
 let noted;       // sessionStorage, which a reload keeps
 let reloads;
+let shown;       // what the page does when it's brought back up
 let answers;     // whether the host's phone answers when asked for the page
 
 class FakeSocket {
@@ -54,7 +55,7 @@ beforeEach(() => {
   globalThis.location = { search: '?r=room', protocol: 'http:', host: 'phone:8765', href: 'http://phone:8765/player/?r=room', reload: () => reloads++ };
   globalThis.fetch = async () => { if (!answers) throw new TypeError('Load failed'); return { ok: true }; };
   globalThis.sessionStorage = { getItem: (k) => noted.get(k) ?? null, setItem: (k, v) => noted.set(k, v), removeItem: (k) => noted.delete(k) };
-  globalThis.document = { addEventListener() {}, hidden: false };
+  globalThis.document = { addEventListener(type, act) { shown = act; }, hidden: false };
   globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
 });
 
@@ -147,7 +148,57 @@ test("doesn't reload when the host is out of reach, as the page would be lost", 
 
 test('leaves a socket alone once it has connected', async () => {
   start();
+  sockets[0].receive({ t: 'joined', id: 'a', secret: 's' });
   await getStuck();
   assert.equal(sockets.length, 1);
   assert.equal(reloads, 0);
+});
+
+/** One that's died without a word: it says it's open, and closing it gets no answer either. */
+function dieQuietly(socket) {
+  socket.close = () => {};
+}
+
+test('gets a new socket when the host stops answering on one that says it is open', () => {
+  const { heard } = start();
+  sockets[0].receive({ t: 'joined', id: 'a', secret: 's3' });
+  dieQuietly(sockets[0]);
+  mock.timers.tick(4000);
+  assert.deepEqual(sockets[0].sent.at(-1), { t: 'ping' });
+  assert.equal(heard.status.at(-1), 'online');
+  mock.timers.tick(5000);
+  assert.equal(heard.status.at(-1), 'offline');
+  mock.timers.tick(300);
+  sockets[1].open();
+  assert.equal(sockets[1].sent[0].secret, 's3');
+});
+
+test('stays on a socket for as long as the host answers', () => {
+  start();
+  sockets[0].receive({ t: 'joined', id: 'a', secret: 's' });
+  for (let i = 0; i < 20; i++) {
+    mock.timers.tick(4000);
+    assert.deepEqual(sockets[0].sent.at(-1), { t: 'ping' });
+    mock.timers.tick(3000);
+    sockets[0].receive({ t: 'pong' });
+  }
+  assert.equal(sockets.length, 1);
+});
+
+test('checks straight away when the page is brought back up', () => {
+  const { heard } = start();
+  sockets[0].receive({ t: 'joined', id: 'a', secret: 's' });
+  dieQuietly(sockets[0]);
+  shown();
+  assert.deepEqual(sockets[0].sent.at(-1), { t: 'ping' });
+  mock.timers.tick(5000);
+  assert.equal(heard.status.at(-1), 'offline');
+});
+
+test('gives up on a socket that opens but never gets an answer to joining', () => {
+  start();
+  dieQuietly(sockets[0]);
+  mock.timers.tick(5000);
+  mock.timers.tick(300);
+  assert.equal(sockets.length, 2);
 });

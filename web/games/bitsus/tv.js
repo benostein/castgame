@@ -6,7 +6,7 @@
 import { h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createClockBar, playerOf, podium, points, signed, standings } from '../../shared/ui.js';
-import { loadStyle, questionLine } from './common.js';
+import { loadStyle } from './common.js';
 import tune from './tune.js';
 
 /** Longer than this and it has to be smaller. */
@@ -68,7 +68,7 @@ export function mount(root) {
 
   function what() {
     const p = state.public;
-    if (p.phase === 'think') return `${name(p.guesser)} is guessing${p.turn ? '' : '. Only one of the others will tell the truth'}`;
+    if (p.phase === 'think') return `${name(p.guesser)} is guessing`;
     if (p.phase === 'turn') return `Is ${name(p.picked)} lying?`;
     return p.caught.length ? `Who else is lying, ${name(p.guesser)}?` : `Say your answers, starting with ${name(p.speakers[0])}`;
   }
@@ -143,7 +143,7 @@ export function mount(root) {
     });
   }
 
-  const showClock = () => clock.show(state, { timed: state.public.phase === 'think', note: questionLine(state.public) });
+  const showClock = () => clock.show(state, { timed: state.public.phase === 'think', note: `Question ${state.public.turn + 1} of ${state.public.turns}` });
 
   return {
     update(next) {

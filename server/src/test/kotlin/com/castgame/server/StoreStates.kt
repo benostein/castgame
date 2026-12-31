@@ -541,7 +541,7 @@ private class StoreStates(private val store: File) {
         var now = START
             private set
         private val games = BundledGames.load().associate { it.id to Staged(it) }
-        private val room = Room("store", "host", games.values.toList(), Random(7))
+        private val room = Room("store", "host", games.values.toList(), Random(7)).apply { setExplain(false) }
         private val ids = names.mapIndexed { i, name ->
             val joined = room.join(name, null, if (i == 0) "host" else null) as JoinResult.Joined
             room.setConnected(joined.player.id, true, now)

@@ -3,7 +3,7 @@
 
 import { fill, h, secondsLeft } from '../../shared/client.js';
 import { createClockBar, createScoreRows, playerOf, podium, reducedMotion, replay, standings } from '../../shared/ui.js';
-import { cardsLeft, createCard, createDemo, loadStyle, takenBy } from './card.js';
+import { cardsLeft, createCard, loadStyle, takenBy } from './card.js';
 import tune from './tune.js';
 
 /** When to say how long is left. Most cards are gone long before. */
@@ -39,8 +39,7 @@ export function mount(root) {
   loadStyle();
   const pile = h('div.dt-pile');
   const board = h('div.tv-board.dt-tv-board', pile);
-  const countdown = h('div.dt-tv-countdown');
-  const ready = h('div.tv-board.dt-tv-ready', createDemo(), h('p', 'One picture is on both.', h('br'), 'Tap it first to take the card.', h('span', 'You get one tap for each card.')), countdown);
+  const ready = h('div.tv-board.tv-count');
   const heading = h('div.tv-heading');
   const count = createClockBar();
   const scores = createScoreRows();
@@ -113,7 +112,7 @@ export function mount(root) {
   function renderHeading() {
     const p = state.public;
     const left = p.deadline ? secondsLeft(p.deadline, state.clockOffset) : 0;
-    countdown.textContent = p.paused ? 'Paused' : String(left);
+    ready.textContent = p.paused ? 'Paused' : String(left);
     heading.className = 'tv-heading';
     // While they get ready, the countdown says it's paused.
     if (p.phase === 'ready') heading.textContent = 'Get ready';

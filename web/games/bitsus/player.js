@@ -7,10 +7,10 @@
 import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
 import {
-  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, nameFor, playerOf, scoreList, standings, twoTap,
-  watchingLine, whatsNext,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, nameFor, nextUp, playerOf, scoreList,
+  standings, twoTap, watchingLine, whoNext,
 } from '../../shared/ui.js';
-import { loadStyle, questionLine } from './common.js';
+import { loadStyle } from './common.js';
 
 export function mount(root, api) {
   let state = null;
@@ -38,10 +38,9 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over;
-    if (p.over) return;
-    if (p.phase === 'result') bar.say(questionLine(p));
-    else if (guessing()) bar.say("You're guessing");
+    bar.el.hidden = p.over || p.phase === 'result';
+    if (bar.el.hidden) return;
+    if (guessing()) bar.say("You're guessing");
     else bar.say(`${nameFor(state, p.guesser)} is guessing`, playerOf(state, p.guesser).colour);
     // The pause after a pick has one too, but there's nothing to hurry over.
     bar.time(state, { timed: p.phase === 'think', matters: mode() === 'say' && !ready() });
@@ -61,7 +60,7 @@ export function mount(root, api) {
       const { real, lie } = state.private;
       const who = nameFor(state, guesser);
       const place = speakers.indexOf(state.you);
-      const note = createWaitingNote(api, n);
+      const note = createWaitingNote();
       const button = h('button.primary', { onclick: () => act('ready') }, "I'm ready");
       const turn = h('p.bs-turn', place ? `You go after ${nameFor(state, speakers[place - 1])}` : 'You go first');
       main.append(h('div.bs-screen',
@@ -86,7 +85,7 @@ export function mount(root, api) {
     },
 
     caught() {
-      main.append(h('div.bs-screen.bs-centre', h('p.bs-big', `${nameFor(state, pub().guesser)} caught you`)));
+      main.append(h('div.bs-screen.bs-centre', h('p.big', `${nameFor(state, pub().guesser)} caught you`)));
       return { update() {} };
     },
 
@@ -95,7 +94,7 @@ export function mount(root, api) {
       const { question, n } = pub();
       main.append(h('div.bs-screen',
         h('p.bs-question', question),
-        h('p.hint', 'Everyone else is working out what to say. Only one of them will tell you the truth.'),
+        h('p.hint', 'Everyone else is working out what to say.'),
         h('div.bs-foot', twoTap(`swap:${n}`, { label: 'I know this one', armed: 'Tap again for another', spec: 'button', act: () => act('swap') }))));
       return { update() {} };
     },
@@ -136,16 +135,25 @@ export function mount(root, api) {
 
     watch() {
       const box = h('div.bs-screen');
+      const note = createWaitingNote();
+      const foot = h('div.bs-foot', note.el);
       main.append(box);
-      return { update() { fill(box, h('p.bs-big', watchingLine(state)), scoreList(state, standings(pub()))); } };
+      return {
+        update() {
+          const { phase, speakers, ready: done } = pub();
+          note.update(state, phase === 'think' ? speakers.filter((id) => !done.includes(id)) : []);
+          fill(box, h('p.big', watchingLine(state)), scoreList(state, standings(pub())), foot);
+        },
+      };
     },
 
     result() {
       const p = pub();
-      const box = h('div.bs-screen');
-      const foot = h('div.bs-foot', whatsNext(state, api, p.turn + 1 < p.turns ? 'Next question' : 'See who won'));
-      main.append(box);
-      return { update() { fill(box, h('p.bs-big', `${nameFor(state, p.honest)} ${p.honest === state.you ? 'were' : 'was'} telling the truth`), scoreList(state, standings(pub())), foot); } };
+      const box = h('div.outcome');
+      main.append(box, nextUp(state, api,
+        p.next ? { what: whoNext(state, p.next, ' guesses next', 'You guess next'), about: `Question ${p.turn + 2} of ${p.turns}`, label: 'Next question' }
+          : { what: 'That was the last question', label: lastLabel(state) }));
+      return { update() { fill(box, h('h2', `${nameFor(state, p.honest)} ${p.honest === state.you ? 'were' : 'was'} telling the truth`), scoreList(state, standings(pub()))); } };
     },
 
     /** What happens next is up to the room, in the strip under this. */

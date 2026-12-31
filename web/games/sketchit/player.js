@@ -10,10 +10,10 @@ import { feel } from '../../shared/feel.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, nameFor, playerOf, refill, scoreList, signed, standings, teamName, whatsNext,
-  twoTap, watchingLine,
+  createAnswerBox, createScreens, createStatusBar, createWarning, finalScores, isPlaying, lastLabel, nameFor, nextUp, playerOf, refill, scoreList, standings,
+  teamName, twoTap, watchingLine, whoNext,
 } from '../../shared/ui.js';
-import { guessers, letterCount, loadStyle, renderBlanks } from './common.js';
+import { gains, guessers, letterCount, loadStyle, renderBlanks } from './common.js';
 
 const LEVELS = ['Easy', 'Medium', 'Hard'];
 
@@ -58,13 +58,13 @@ export function mount(root, api) {
   function renderTop() {
     const p = pub();
     // The result says it all.
-    bar.el.hidden = p.over;
-    if (p.over) return;
+    bar.el.hidden = p.over || p.phase === 'reveal';
+    if (bar.el.hidden) return;
     const who = player(p.drawer);
     if (p.phase === 'choose' && drawing()) bar.say('Your turn to draw', who.colour);
     else if (p.phase === 'draw') bar.say(drawing() ? "You're drawing" : `${who.name} is drawing`, who.colour);
     else bar.say(`Drawing ${p.turn + 1} of ${p.turns}`);
-    bar.time(state, { timed: p.phase !== 'reveal', matters: p.phase === 'draw' });
+    bar.time(state, { matters: p.phase === 'draw' });
   }
 
   const scoreboard = () => scoreList(state, standings(pub()));
@@ -83,7 +83,7 @@ export function mount(root, api) {
           const mixed = state.room.options.words === 'mixed';
           box.replaceChildren(
             h('h2', 'Pick something to draw'),
-            h('p.si-hint', 'Only you can see these.'),
+            h('p.hint', 'Only you can see these.'),
             h('div.si-words', offered.map((word, i) =>
               h('button.si-word', { onclick: () => api.send({ type: 'choose', i }) },
                 h('span', word), mixed && h('small', LEVELS[i])))),
@@ -99,8 +99,8 @@ export function mount(root, api) {
       return {
         update() {
           fill(box,
-            h('p.si-big', `${player(pub().drawer).name} is picking a word`),
-            !guessers(pub()).includes(state.you) && h('p.si-hint', sittingOut()),
+            h('p.big', `${player(pub().drawer).name} is picking a word`),
+            !guessers(pub()).includes(state.you) && h('p.hint', sittingOut()),
             scoreboard(),
           );
         },
@@ -179,30 +179,26 @@ export function mount(root, api) {
 
     /** The word, the drawing, and who got it. */
     reveal() {
-      const box = h('div.si-reveal');
-      const label = h('p.si-label');
-      const answer = h('div.si-answer');
+      const answer = h('h2');
       const frame = h('div.si-view-frame.small');
       const results = h('div.si-results');
-      const next = whatsNext(state, api, pub().turn + 1 < pub().turns ? 'Next drawing' : 'See who won');
-      box.append(label, answer, frame, results, h('div.si-next', next));
-      main.append(box);
+      const { next, turn, turns } = pub();
+      main.append(h('div.outcome', answer, frame, results), nextUp(state, api, next
+        ? { what: whoNext(state, next, ' draws next', 'You draw next'), about: `Drawing ${turn + 2} of ${turns}`, label: 'Next drawing' }
+        : { what: 'That was the last drawing', label: lastLabel(state) }));
       const view = createSketchView(frame);
       return {
         update() {
           const p = pub();
           // Skipped before there was a word, so there's nothing to show for it.
-          label.hidden = frame.hidden = !p.word;
-          label.textContent = p.skipped ? 'Skipped' : 'The word was';
-          answer.textContent = p.word || 'Skipped';
+          frame.hidden = !p.word;
+          fill(answer, p.word ? ['It was ', h('span.si-answer', p.word)] : 'Skipped');
           view.show(p.strokes || [], { animate: false });
-          const drawer = p.drawer;
+          const made = gains(p);
+          const gain = (entry) => (entry.players || [entry.id]).reduce((sum, id) => sum + (made.get(id) || 0), 0);
           fill(results,
-            p.correct.length
-              ? scoreList(state, p.correct.map((c) => ({ id: c.id, score: c.points })), { text: signed })
-              : !p.skipped && h('p.si-hint', 'Nobody got it.'),
-            p.drawerPoints > 0 && h('p.si-hint', `${nameOf(drawer)} ${drawer === state.you ? 'get' : 'gets'} +${p.drawerPoints} for drawing it`),
-          );
+            p.word && !p.correct.length && h('p.hint', p.skipped ? 'Skipped' : 'Nobody got it'),
+            scoreList(state, standings(p).map((entry) => ({ ...entry, gain: gain(entry) }))));
         },
         destroy() { view.destroy(); },
       };
@@ -248,7 +244,7 @@ export function mount(root, api) {
     } else if (kind === 'shout') {
       bottom.append(h('p.si-shout', 'Shout out your guesses!'));
     } else {
-      bottom.append(h('p.si-hint', sittingOut()));
+      bottom.append(h('p.hint', sittingOut()));
     }
 
     return {

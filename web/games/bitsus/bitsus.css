@@ -5,11 +5,9 @@
 
 .bs-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .bs-player p { margin: 0; }
-.bs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; overflow-y: auto; }
-.bs-main > .result { padding-left: 4px; padding-right: 4px; }
-.bs-screen { flex: 1 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 8px 4px 0; }
+.bs-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
+.bs-screen { flex: 1 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 8px 0 0; }
 .bs-centre { justify-content: center; text-align: center; }
-.bs-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
 .bs-question { font-size: 20px; font-weight: 500; line-height: 1.25; text-wrap: balance; }
 .bs-real { padding: 14px 16px 16px; border-radius: var(--radius-m); background: var(--surface); }
 .bs-answer { margin-top: 2px; font-size: 24px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
@@ -17,9 +15,8 @@
 .bs-job + .hint { margin-top: 6px; }
 
 /* As tall with nothing in it, so what's above stays put. It's always in view, over the end of a long list of names. */
-.bs-foot { position: sticky; bottom: -12px; z-index: 1; flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 80px; margin: auto 0 -12px; padding: 12px 0; background: var(--bg); }
+.bs-foot { position: sticky; bottom: -16px; z-index: 1; flex: none; display: flex; flex-direction: column; justify-content: flex-end; min-height: 80px; margin: auto 0 -16px; padding: 12px 0 16px; background: var(--bg); }
 .bs-foot button { min-height: 56px; }
-.bs-foot .waiting-note button { min-height: 44px; }
 .bs-turn { text-align: center; font-size: 17px; font-weight: 500; line-height: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .bs-people { display: flex; flex-direction: column; gap: 8px; }
@@ -86,6 +83,10 @@
 .bs-tv-score { height: 5vh; font-size: var(--tv-text); font-weight: 600; line-height: 5vh; font-variant-numeric: tabular-nums; }
 .bs-tv-score b { font-weight: 600; color: var(--good); }
 .bs-tv-score b:not(:empty) { display: inline-block; margin-left: 1.2vh; animation: bs-in 500ms var(--ease-out) 600ms backwards; }
+
+/* One of the cards from the game, with an eye on the answers beside it. */
+.bs-example { --w: 32vh; --look: 1; }
+.bs-example .bs-card { background: #f2c744; }
 
 @keyframes bs-in {
   from { transform: translateY(1.5vh); opacity: 0; }

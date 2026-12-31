@@ -4,13 +4,10 @@
 /* ---------- Phone ---------- */
 
 .mt-player { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.mt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 12px 12px; overflow-y: auto; }
+.mt-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 16px; overflow-y: auto; }
 .mt-player p { margin: 0; }
-.mt-main > h2 { flex: none; margin: 12px 4px 10px; font-size: 20px; color: var(--text); }
-.mt-hint { font-size: 15px; color: var(--text-2); }
-.mt-label { font-size: 13px; color: var(--text-2); }
-.mt-big { font-size: 22px; font-weight: 500; text-wrap: balance; }
-.mt-prompt { flex: none; padding: 2px 4px 10px; font-size: 22px; font-weight: 600; }
+.mt-main > h2 { flex: none; margin: 12px 0 10px; font-size: 20px; color: var(--text); }
+.mt-prompt { flex: none; padding: 2px 0 10px; font-size: 22px; font-weight: 600; }
 .mt-capital::first-letter { text-transform: uppercase; }
 .mt-pad, .mt-view { flex: 1; min-height: 0; }
 .mt-view { min-height: 140px; }
@@ -24,12 +21,10 @@
 .mt-tools + .mt-foot button { min-height: 56px; }
 .mt-tools.off > .sk-tools { visibility: hidden; }
 .mt-tools > .waiting-note { position: absolute; left: 0; right: 0; bottom: 0; }
-.mt-own { padding: 0 4px; }
-.mt-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px; }
-.mt-row button { flex: none; }
-.mt-kept:not(.mt-hint) { font-size: 18px; font-weight: 500; }
+.mt-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.mt-row button { flex: none; margin-right: -12px; }
+.mt-kept:not(.hint) { font-size: 18px; font-weight: 500; }
 .mt-centre { text-align: center; }
-.mt-centre .waiting-note { justify-content: center; }
 
 .mt-titles { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .mt-title { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }
@@ -37,10 +32,9 @@
 .mt-title.on { background: var(--accent); color: var(--on-accent); }
 .mt-title.on .icon { opacity: 1; }
 
-.mt-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 4px 0; }
+.mt-screen { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 0 0; }
 .mt-screen.mt-centre { justify-content: center; }
 .mt-screen .scores { margin-top: 8px; }
-.mt-main > .result { padding-left: 4px; padding-right: 4px; }
 .mt-screen .mt-foot { margin-top: auto; }
 
 /* ---------- TV ---------- */

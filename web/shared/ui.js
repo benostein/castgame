@@ -25,6 +25,7 @@ export function addStyle({ href }, onLoad) {
  */
 export function getReady(id, page) {
   import(`../games/${id}/${page}.js`).catch(() => {});
+  import(`../games/${id}/rules.js`).catch(() => {});
   addStyle(new URL(`../games/${id}/${id}.css`, import.meta.url));
 }
 
@@ -210,6 +211,26 @@ export function lineUp(state) {
     title: mates.length ? `You're with ${joinNames(mates)}` : "You're on your own",
     against: `against ${teamName(state, sides.find((side) => side !== mine).players)}`,
     colour: teamColour(state, mine.players),
+  };
+}
+
+/** What a screen before the game opens with: lineUp's title in your side's colour, and who you're against. */
+export function teamLine(state) {
+  const { title, against, colour } = lineUp(state);
+  return h(`div.team-line${colour == null ? '' : `.seat-${colour}`}`, h('b', title), against && h('span', against));
+}
+
+/** Counting down to a game that everyone has to start at once. */
+export function createReady() {
+  const who = h('div');
+  const count = h('div.count');
+  return {
+    el: h('div.get-ready', who, count),
+    update(state) {
+      const { paused, deadline } = state.public;
+      fill(who, teamLine(state));
+      count.textContent = paused ? 'Paused' : String(deadline ? secondsLeft(deadline, state.clockOffset) : '');
+    },
   };
 }
 
@@ -444,12 +465,17 @@ export function createScreens(el, builders, { mode, part, each, began, tick }) {
       began?.(name, was);
     }
     screen.update();
+    settle();
+  }
+  function settle() {
+    // A drawer along the bottom goes past the edges, which something that scrolls would cut off.
+    el.classList.toggle('has-next', [...el.children].some((child) => child.classList.contains('next')));
     each();
   }
   function pass() {
     if (isNew()) return draw();
     screen.tick?.();
-    each();
+    settle();
     tick?.();
   }
   return {
@@ -594,17 +620,30 @@ export function moveOnButton(api, label) {
 }
 const SETTLE_MS = 400;
 
+const waitingFor = (state) => `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`;
+
+export const waitingForHost = (state) => h('p.hint.whats-next', waitingFor(state));
+
 /**
- * Under a result, which stays up until the host goes on: their button, or who everyone else is waiting for. Make it
- * once for each result, as a button that's replaced under a finger never hears the tap.
+ * The drawer under a result, which stays up until the host goes on. The page is what's happened, and this is what
+ * happens next: `what`, with `about` in smaller letters, and the host's button (`label`), or who everyone else is
+ * waiting for. Put it after a `.outcome`, straight in the game's main part. Make it once for each result, as a
+ * button that's replaced under a finger never hears the tap.
  */
-export const whatsNext = (state, api, label) => (isHost(state) ? moveOnButton(api, label) : waitingForHost(state));
+export function nextUp(state, api, { what, about = '', label }) {
+  const host = isHost(state);
+  const small = host ? about : [about, waitingFor(state)].filter(Boolean).join(' \u00b7 ');
+  return h('div.step.slim.new.next', h('div', h('b', what), small && h('small', small)), host && moveOnButton(api, label));
+}
 
-export const waitingForHost = (state) =>
-  h('p.hint.whats-next', `Waiting for ${state.room.players.find((p) => p.host)?.name || 'the host'}`);
+/** Somebody and what they do next, for nextUp: "Ann draws next", or `you` for whoever's reading. */
+export function whoNext(state, id, them, you) {
+  const { name, colour } = playerOf(state, id);
+  return id === state.you ? you : [h(`span.seat-${colour}`, name), them];
+}
 
-/** For a game of `rounds`, with `index` for which one this is. */
-export const nextRoundLabel = ({ public: p }) => (p.index + 1 < p.rounds ? 'Next round' : 'See who won');
+/** The last one's button. With everyone on one side there's nobody to have won. */
+export const lastLabel = ({ public: p }) => (p.sides?.length === 1 ? 'See how you did' : 'See who won');
 
 export const ARMED_MS = 3000;
 const armedUntil = new Map();   // two-tap buttons waiting for their second tap: key -> when that lapses
@@ -641,19 +680,17 @@ export function twoTap(key, { label, armed = 'Tap again', name, spec = 'button.q
 }
 
 /**
- * Who everyone's waiting for, to show somebody who's done their part. The host gets a way to go on without
- * them, which takes two taps as it cuts off whatever they were doing. `key` is for the part of the game it's in.
- * `left` is who's still to go, without whoever's reading, and `before` is anything to say first.
+ * Who everyone's waiting for, when they're all doing something at once. It's for somebody who's done their part or
+ * hasn't got one. The host's way to go on without them is in the menu over the game. `left` is who's still to go,
+ * without whoever's reading, and `instead` is something to say that's worth more than who that is.
  */
-export function createWaitingNote(api, key) {
+export function createWaitingNote() {
   const text = h('p.hint', { role: 'status' });
-  const go = twoTap(`goOn:${key}`, { label: 'Go on without them', act: () => api.room({ t: 'skip' }) });
   return {
-    el: h('div.waiting-note', text, go),
-    update(state, left, before = '') {
+    el: h('div.waiting-note', text),
+    update(state, left, instead = '') {
       const who = left.length === 1 ? nameFor(state, left[0]) : `${left.length} people`;
-      text.textContent = [before, left.length ? `Waiting for ${who}` : ''].filter(Boolean).join(' ');
-      go.hidden = !(isHost(state) && left.length);
+      text.textContent = instead || (left.length ? `Waiting for ${who}` : '');
     },
   };
 }

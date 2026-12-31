@@ -4,7 +4,7 @@
 import { fill, h } from '../../shared/client.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { createClockBar, createScoreRows, playerOf, podium, refill, scoreEntries, standings, teamName, wordSize } from '../../shared/ui.js';
-import { blanksWidth, guessers, loadStyle, renderBlanks } from './common.js';
+import { blanksWidth, gains, guessers, loadStyle, renderBlanks } from './common.js';
 import tune from './tune.js';
 
 // The word is on one line, so it's smaller when it's long. In vh.
@@ -67,10 +67,8 @@ export function mount(root) {
 
   function renderScores() {
     const p = state.public;
-    const gains = new Map((p.correct || []).map((c) => [c.id, c.points]));
-    if (p.drawer && p.drawerPoints) gains.set(p.drawer, p.drawerPoints);
     // What they just got is there while the drawing is on and through the reveal.
-    scores.update(state, scoreEntries(p, gains, (ids) => ({ got: p.correct?.some((c) => ids.includes(c.id)) })));
+    scores.update(state, scoreEntries(p, gains(p), (ids) => ({ got: p.correct?.some((c) => ids.includes(c.id)) })));
   }
 
   /** Who got it, once the word's out. The ticks say who if it was a few of them. */
@@ -87,7 +85,7 @@ export function mount(root) {
     const drawer = player(p.drawer);
     who.className = `tv-heading seat-${drawer.colour}`;
     who.replaceChildren(h('span.name', drawer.name),
-      p.phase === 'choose' ? ' is choosing' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
+      p.phase === 'choose' ? ' is picking' : p.phase === 'draw' ? ' is drawing' : p.word ? ' drew' : ' was skipped');
     // Only one team can guess, so say which.
     guessing.textContent = p.sides && p.phase !== 'reveal' ? `${teamName(state, guessers(p))} ${guessers(p).length > 1 ? 'are' : 'is'} guessing` : '';
 

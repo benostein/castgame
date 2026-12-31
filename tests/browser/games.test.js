@@ -35,7 +35,7 @@ const quizSpots = new Map(readFileSync(new URL('quiz/places.txt', resources)).to
   .map((line) => line.split('|').map((part) => part.trim())).filter((parts) => parts.length === 3)
   .map(([name, , at]) => [name, at.split(',').map(Number).reverse()]));
 
-/** What each tune's called, by its notes. Not everyone has the songs, as they aren't in git. */
+/** What each tune's called, by its notes. */
 const quizTunes = new Map(['quiz/tunes.txt', 'quiz/songs.txt'].map((file) => new URL(file, resources)).filter(existsSync)
   .flatMap((file) => readFileSync(file).toString().split('\n'))
   .map((line) => line.replace(/#.*/, '').split('|').map((part) => part.trim())).filter((parts) => parts.length === 5)
@@ -84,8 +84,21 @@ const tests = {
     }
     const found = pairs([...now().public.letters]);
     for (const [i, name] of Object.keys(phones).entries()) if (found[i]) await room.act(name, { type: 'word', tiles: found[i] });
+    // Gus has two to choose between, so everyone else has to wait for that.
+    const spelt = (tiles) => tiles.map((i) => now().public.letters[i]).join('');
+    const mine = found[Object.keys(phones).indexOf('Gus')];
+    const another = mine && found.find((tiles) => spelt(tiles) !== spelt(mine));
+    if (another) await room.act('Gus', { type: 'word', tiles: another });
     await room.shot('countdown-think');
     await turnsTheMusicOff(room);
+    if (another) {
+      await phones.Gus.getByText('Which word?').waitFor({ timeout: 60_000 });
+      await phones.Host.getByText('Waiting for Gus').waitFor();
+      await phones.Gwen.getByText('Waiting for Gus').waitFor();
+      await room.shot('countdown-choose');
+      await goOnWithout(room, 'Gus', 'go-on-without');
+      await phones.Host.getByText('Look at the TV').waitFor();
+    }
     await phones.Host.getByRole('button', { name: /^Next round/ }).waitFor({ timeout: 60_000 });
     await room.shot('countdown-result');
     await room.tv.evaluate(() => { window.heard = []; });
@@ -387,7 +400,9 @@ const tests = {
       assert.deepEqual(await page.locator(up).evaluateAll((els) => els.map((el) => Boolean(el.marked))), after);
     }
     await guess(b, word);
-    await phones[b].getByText('The word was').waitFor();
+    await phones[b].locator('.outcome h2').getByText(`It was ${word}`).waitFor();
+    // Everyone's scores, with what the drawing was worth to each.
+    assert.equal(await phones[b].locator('.scores li .gain').count(), 3);
     await room.shot('sketchit-reveal');
     await endGame(room, 'sketchit', / tie$/);
   },
@@ -497,13 +512,6 @@ const tests = {
     const { phones, now, names, tv } = room;
     await room.pick('headstart', { rounds: 2 });
     await room.start();
-    // How it goes, until the host's ready.
-    await phones.Gus.getByText('It only scores').waitFor();
-    assert.equal(await phones.Gus.getByRole('button', { name: 'Start' }).count(), 0);
-    await tv.getByText('Blackberry').waitFor();
-    await room.sleep(5000);   // for all of it to come up
-    await room.shot('headstart-rules');
-    await phones.Host.getByRole('button', { name: 'Start' }).click();
     await phones.Gus.getByText('Look at the TV').waitFor();
     // The letter's big and in the middle, then it's in the corner with the categories coming up beside it.
     const { x: edge, width: across } = await tv.locator('.hs-tv').boundingBox();
@@ -552,7 +560,7 @@ const tests = {
     await tv.locator('.tv-score.got').waitFor();
     assert.equal(await boxes(a).first().isDisabled(), true);
     await room.shot('headstart-write', { tv, a: phones[a], b: phones[b] });
-    await button(a, 'Change something').click();
+    await button(a, 'Change it').click();
     await button(a, 'Done').waitFor();
     for (const name of [a, b, c]) await button(name, 'Done').click();
 
@@ -642,6 +650,7 @@ const tests = {
     await room.until(() => now().public.ready.length === 1, 'the first to be ready');
     await room.shot('bitsus-think', { tv, guesser: phones[guesser], honest: phones[honest], ready: phones[liars[0]], liar: phones[liars[1]], watcher: phones[watcher] });
     assert.equal(await tv.locator('.bs-tv-row > .asleep').count(), 3, "the TV doesn't say who's ready");
+    assert.equal(now().room.stillToGo.length, 3, "and nor does the host's menu");
     const top = async () => Math.round((await tv.locator('.bs-tv-question').boundingBox()).y);
     const before = await top();
     for (const name of [liars[1], honest]) await button(name, "I'm ready").click();
@@ -746,9 +755,7 @@ const tests = {
     await tv.locator('.mt-tv-pages .ready').waitFor();
     await room.shot('mistitled-draw');
     assert.equal(await top(), before);
-    await button('Host', 'Go on without them').click();
-    assert.equal(now().public.phase, 'draw', 'the first tap only asks');
-    await button('Host', 'Draw some more').click();
+    await button('Host', 'Change it').click();
     await button('Host', 'Done').waitFor();
     await drawLine('Host', 90);
     for (const name of everyone) await button(name, 'Done').click();
@@ -961,12 +968,11 @@ const tests = {
     await write('Host', '50 of them');
     await phones.Host.getByText('No numbers in a clue').waitFor();
     await write('Host', 'Karaoke');
-    await phones.Host.getByText(/^(Gus and Gwen|Gwen and Gus) are still writing$/).waitFor();
+    await phones.Host.getByText('Waiting for 2 people').waitFor();
     await tv.locator('.tv-score.got', { hasText: 'Host' }).waitFor();
     await write('Gus', 'Zigzagging across a hill');
-    await phones.Host.getByText('Gwen is still writing').waitFor();
-    await phones.Host.getByRole('button', { name: 'Go on without them' }).waitFor();
-    assert.equal(await phones.Gus.getByRole('button', { name: 'Go on without them' }).count(), 0, 'only the host can');
+    await phones.Host.getByText('Waiting for Gwen').waitFor();
+    assert.equal(await phones.Gus.getByRole('button', { name: 'Game menu' }).count(), 0, 'only the host can go on without them');
     await room.shot('harmony-waiting', { host: phones.Host });
     await write('Gwen', 'Zoos');
 
@@ -1006,7 +1012,12 @@ const tests = {
 
     // Everyone has to agree, and moving it means asking again.
     await phones[a].getByRole('button', { name: 'Ready' }).click();
-    await phones[a].getByRole('button', { name: `Waiting for ${b}` }).waitFor();
+    for (const name of [a, giver]) await phones[name].getByText(`Waiting for ${b}`).waitFor();
+    // It can be taken back without touching the dial.
+    await room.sleep(500);
+    await phones[a].getByRole('button', { name: 'Change it' }).click();
+    await room.until(() => !now().public.ready.length, 'them to change their mind');
+    await phones[a].getByRole('button', { name: 'Ready' }).click();
     await tv.locator('.tv-score.got', { hasText: a }).waitFor();
     await room.shot('harmony-guess', { tv, giver: phones[giver], ready: phones[a], other: phones[b] });
     await phones[b].getByRole('slider').focus();
@@ -1024,7 +1035,7 @@ const tests = {
       assert.ok(Math.abs(await knobAt(page) - (135 + now().public.dial * 2.7)) < 1, 'it stays where they left it');
     }
     await tv.locator('.hm-tv-total .note', { hasText: '+3' }).waitFor();
-    for (const name of [a, giver]) await phones[name].locator('.hm-result', { hasText: '+3' }).waitFor();
+    for (const name of [a, giver]) await phones[name].locator('.hm-made', { hasText: '+3' }).waitFor();
     await room.sleep(600);
     await room.shot('harmony-reveal', { tv, giver: phones[giver], guesser: phones[a] });
     // The same dial goes on to the next clue: the zones go, and it turns back to the middle without moving.
@@ -1063,7 +1074,7 @@ const tests = {
     await room.start();
     await tv.getByText('4 to win').waitFor();
     const [giver, other] = await first();
-    for (const name of [giver, other]) await phones[name].locator('.hm-result', { hasText: '+5' }).waitFor();
+    for (const name of [giver, other]) await phones[name].locator('.hm-made', { hasText: '+5' }).waitFor();
     await room.shot('harmony-two-reveal', { tv, giver: phones[giver], guesser: phones[other] });
     await room.skip();
     assert.deepEqual(await guess(), [other, giver], 'the other way round');
@@ -1102,8 +1113,8 @@ const tests = {
     await room.shot('harmony-teams-guess', { tv, giver: phones[giver], mate: phones[mate], rival: phones[rival] });
     await phones[mate].getByRole('button', { name: 'Lock it in' }).click();
     await tv.locator('.tv-score .note', { hasText: '+5' }).waitFor();
-    await phones[mate].locator('.hm-result', { hasText: '+5' }).waitFor();
-    assert.match(await phones[rival].locator('.hm-result').textContent(), /^\+5for .* & /);
+    await phones[mate].locator('.hm-made', { hasText: '+5' }).waitFor();
+    assert.match(await phones[rival].locator('.hm-made').textContent(), /^\+5for .* & /);
     await room.shot('harmony-teams-reveal', { tv, mate: phones[mate], rival: phones[rival] });
     await endGame(room, 'harmony-teams', / & .* win$/);
   },
@@ -1127,7 +1138,7 @@ const tests = {
     await room.act(a, { type: 'pin', at: secret + off });
     await room.act(b, { type: 'pin', at: secret + off * 12 });
     await phones[a].getByRole('button', { name: 'Lock it in' }).click();
-    await phones[a].getByRole('button', { name: 'Locked in' }).waitFor();
+    await phones[a].getByRole('button', { name: 'Change it' }).waitFor();
     assert.equal(await phones[a].locator('.dial.free').count(), 0);
     await tv.locator('.tv-score.got', { hasText: a }).waitFor();
     assert.equal(await tv.locator('.dial.blank').count(), 1, "the TV's dial points nowhere, as nobody's is up there");
@@ -1143,7 +1154,7 @@ const tests = {
     await wordsUnderTheEnds(tv);
     assert.equal(await tv.locator('.dial.blank').count(), 0, 'now it points to the spot');
     await phones[giver].getByText('for your clue').waitFor();
-    assert.equal(await phones[giver].locator('.hm-result b').textContent(), '+5', 'as much as whoever was closest');
+    assert.equal(await phones[giver].locator('.hm-made b').textContent(), '+5', 'as much as whoever was closest');
     await room.sleep(600);
     await room.shot('harmony-solo-reveal', { tv, giver: phones[giver], guesser: phones[b] });
     await endGame(room, 'harmony-solo', / tie$/);
@@ -1236,7 +1247,7 @@ const tests = {
     await room.send('Host', { t: 'skip', id: now().public.describer });
     await room.tv.getByText('That was the last turn').waitFor();
     await room.shot('tonguetied-last', everyone(room));
-    await tapped(room, phones.Host, 'Show final scores');
+    await tapped(room, phones.Host, 'See who won');
     await room.tv.locator('.final .title', { hasText: `${guesser} wins` }).waitFor();
     await room.shot('tonguetied-over', everyone(room));
   },
@@ -1351,7 +1362,7 @@ const tests = {
     await room.until(() => String(pinned('Gus')) !== String(second), 'the pin to be dragged');
     assert.ok(pinned('Gus')[0] > second[0] && pinned('Gus')[1] < second[1]);
     await lock('Gus').click();
-    await phones.Gus.getByRole('button', { name: 'Locked in' }).waitFor();
+    await phones.Gus.getByRole('button', { name: 'Change it' }).waitFor();
     await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
     // Locked in, a tap doesn't move it.
     const settled = String(pinned('Gus'));
@@ -1385,7 +1396,7 @@ const tests = {
         if (spot) {
           await tv.getByText(/^Gwen was closest, \d+ km away$/).waitFor();
           await phones.Gwen.getByText(/^Closest, \d+ km away$/).waitFor();
-          await phones.Gwen.getByText('+12').waitFor();
+          await phones.Gwen.locator('.scores .you .gain', { hasText: '+12' }).waitFor();
         }
         seen.add(kind);
       } else await room.sleep(2600);
@@ -1495,8 +1506,9 @@ const tests = {
       await phones.Gwen.locator('.choice .wrong', { hasText: wrong }).waitFor();
       assert.equal(await tv.locator('.qz-tv-picture .cover:not(.off)').count(), 0);
       await tv.getByText('Gus got it').waitFor();
-      await phones.Gus.getByText(kind === 'nearer' ? '+5' : /^\+([5-9]|10)$/).waitFor();
-      await phones.Gwen.getByText('+0').waitFor();
+      await phones.Gus.locator('.scores .you .gain', { hasText: kind === 'nearer' ? '+5' : /^\+([5-9]|10)$/ }).waitFor();
+      await phones.Gus.getByText('You got it').waitFor();
+      await phones.Gwen.getByText('Not this time').waitFor();
       await room.sleep(700);
       await room.shot(`quiz-${kind}-answer`);
       if (kind === 'shape' || kind === 'capital') assert.ok(await tv.locator('.map-wall.close').count(), 'moved in on it');
@@ -1524,6 +1536,7 @@ const tests = {
     await tv.getByText("What's this tune?").waitFor();
     const heard = () => tv.locator('body').evaluate((_, from) => window.heard.slice(from), before);
     await room.until(async () => (await heard()).some((one) => one.from), 'the tune, with the music off');
+    const cuts = async () => (await heard()).filter((one) => one.cut).length;
     const p = now().public;
     assert.deepEqual([p.kind, p.name, p.by, p.answer], ['tune', undefined, undefined, undefined]);
     const right = quizTunes.get(p.notes.join(' '));
@@ -1534,16 +1547,16 @@ const tests = {
     const pick = (who, name) => phones[who].locator('.choice').getByRole('button', { name, exact: true }).click();
     await pick('Gus', right);
     await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
-    assert.equal((await heard()).filter((one) => one.cut).length, 0, 'somebody answering starts it again');
+    assert.equal(await cuts(), 0, 'somebody answering starts it again');
     await pick('Gwen', wrong);
     await pick('Host', wrong);
     await tv.getByText('Gus got it').waitFor();
     assert.ok((await tv.locator('.qz-tv-place').textContent()).startsWith(right));
-    assert.equal((await heard()).filter((one) => one.cut).length, 1, 'it stops for the answer');
+    assert.equal(await cuts(), 1, 'it stops for the answer');
     await room.sleep(700);
     await room.shot('quiz-tune-answer');
     // It stays up until the host goes on.
-    await phones.Gus.getByText('Waiting for Host').waitFor();
+    await phones.Gus.locator('.next', { hasText: 'Waiting for Host' }).waitFor();
     await room.sleep(500);
     await phones.Host.getByRole('button', { name: 'Next question' }).click();
     await room.until(async () => (await heard()).filter((one) => one.from).length === 2, 'the next tune');
@@ -1595,8 +1608,14 @@ const tests = {
       year += right > year ? by : -by;
     }
     await lock('Gus').click();
-    await phones.Gus.getByRole('button', { name: 'Locked in' }).waitFor();
+    // It can be had back until everyone's in.
+    await phones.Gus.getByText('Waiting for 2 people').waitFor();
     await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    await phones.Gus.getByRole('button', { name: 'Change it' }).click();
+    await tv.locator('.tv-score.got').waitFor({ state: 'detached' });
+    await lock('Gus').click();
+    await tv.locator('.tv-score.got', { hasText: 'Gus' }).waitFor();
+    await room.shot('quiz-year-locked', { guest: phones.Gus });
     await room.until(() => guess() === right, 'the year that was locked in');
     await room.act('Gwen', { type: 'lock', n: 0, year: Math.min(right + 3, to) });
     // Dragging along the line ticks past every ten years. Gus's would too, but only his hand could tell.
@@ -1620,7 +1639,9 @@ const tests = {
     await phones.Gwen.locator('.year.right', { hasText: String(right) }).waitFor();
     await tv.getByText('Gus got it exactly').waitFor();
     await phones.Gus.getByText('Exactly right').waitFor();
-    await phones.Gus.getByText('+12').waitFor();
+    await phones.Gus.locator('.scores .you .gain', { hasText: '+12' }).waitFor();
+    await phones.Gus.locator('.next', { hasText: 'Question 2 of 5' }).waitFor();
+    await phones.Host.getByRole('button', { name: 'Next question' }).waitFor();
     await room.sleep(500);
     await room.shot('quiz-year');
     await room.skip();
@@ -1668,8 +1689,9 @@ const tests = {
     assert.deepEqual(await phones.Gwen.locator('.sorter .name').allTextContents(), sorted);
     assert.equal(await phones.Gwen.locator('.sorter .right').count(), 2);
     await tv.getByText('Gus got them all').waitFor();
-    await phones.Gus.getByText('+10').waitFor();
-    await phones.Gwen.getByText('+4').waitFor();
+    await phones.Gus.locator('.scores .you .gain', { hasText: '+10' }).waitFor();
+    await phones.Gwen.locator('.scores .you .gain', { hasText: '+4' }).waitFor();
+    await phones.Gwen.getByText('2 in the right place').waitFor();
     // From top to bottom, whatever order they're in on the page.
     const rows = await tv.locator('.qz-tv-sorted .row').evaluateAll((all) => all.map((el) => [el.getBoundingClientRect().top, el.firstChild.textContent, el.lastChild.textContent]).sort((a, b) => a[0] - b[0]));
     assert.deepEqual(rows.map((row) => row.slice(1)), sorted.map((name) => [name, quizEvents.find((event) => event.name === name).at]));
@@ -1842,6 +1864,13 @@ async function fix(room, phone, n, name, shot) {
   await phone.locator('#sheet').getByRole('button', { name, exact: true }).click();
 }
 
+/** The host moves everyone on from whoever isn't done, which is in the menu in every game. */
+async function goOnWithout({ phones, shot }, who, picture) {
+  await phones.Host.getByRole('button', { name: 'Game menu' }).click();
+  if (picture) await shot(picture, { host: phones.Host });
+  await phones.Host.locator('#sheet').getByRole('button', { name: `Go on without ${who}`, exact: true }).click();
+}
+
 async function skipOwnTurn(room, shoot) {
   await room.phones.Host.getByRole('button', { name: 'Game menu' }).click();
   if (shoot) await room.shot('host-menu', { host: room.phones.Host });
@@ -2001,13 +2030,20 @@ async function skipWhoeverDrops(room, waitingOn, progress) {
   if (waitingOn() === 'Host') return;   // it'd be the host's own turn, and they can just play
   const gone = waitingOn();
   const before = progress();
-  const menu = phones.Host.getByRole('button', { name: `Game menu. ${gone} is away`, exact: true });
-  assert.equal(await menu.count(), 0);
+  // It's in the menu for somebody who's only slow, and in the bar as well once they've dropped.
+  const away = phones.Host.locator('.chrome .gone');
+  assert.equal(await away.count(), 0);
+  await phones.Host.getByRole('button', { name: 'Game menu' }).click();
+  await phones.Host.getByRole('button', { name: `Skip ${gone}`, exact: true }).waitFor();
+  await phones.Host.locator('#sheet').press('Escape');
+  await phones.Host.locator('#sheet').waitFor({ state: 'hidden' });
   await room.goOffline(gone);
-  await menu.waitFor();
-  for (const name of Object.keys(phones)) if (name !== 'Host') assert.equal(await phones[name].locator('.chrome .more').isVisible(), false);
-  await menu.click();
-  await phones.Host.getByRole('button', { name: `Skip ${gone}'s turn`, exact: true }).click();
+  await away.getByText(`${gone} is away`).waitFor();
+  for (const name of Object.keys(phones)) if (name !== 'Host') assert.equal(await phones[name].locator('.chrome .gone, .chrome .more:not([hidden])').count(), 0);
+  await room.shot('away', { host: phones.Host });
+  await away.click();
+  assert.equal(progress(), before, 'the first tap only asks');
+  await away.click();
   await room.until(() => progress() !== before, 'the skip');
   await room.goOffline(gone, false);
 }
@@ -2127,6 +2163,8 @@ async function endGame(room, name, title) {
   const { phones, tv } = room;
   await phones.Host.getByRole('button', { name: 'Game menu' }).click();
   await phones.Host.getByRole('button', { name: 'End and show scores' }).click();
+  assert.equal(await phones.Host.getByRole('button', { name: 'Play again' }).count(), 0, 'the first tap only asks');
+  await phones.Host.locator('#sheet').getByRole('button', { name: 'Tap again' }).click();
   await phones.Host.getByRole('button', { name: 'Play again' }).waitFor();
   await tv.getByText(title).first().waitFor();
   await room.shot(`${name}-over`);
@@ -2298,7 +2336,6 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
       await room.start();
       await room.tv.locator('#game > *').first().waitFor();
       await room.shot(`full-${id}`, { tv: room.tv });
-      if (id === 'tileheist') assert.ok(await room.tv.locator('.tv-latest').evaluate((el) => el.scrollHeight <= el.clientHeight), 'room for both rules');
       if (id === 'harmony') await crowdTheDial(room);
       if (id === 'quiz') {
         await crowdTheMap(room);
@@ -2379,11 +2416,163 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await room.shot('tonguetied-small-between', { phone: listener });
     const { list, drawer } = await listener.evaluate(() => {
       const box = (at) => document.querySelector(at).getBoundingClientRect();
-      return { list: box('.tt-recap li:nth-child(2)').bottom, drawer: [box('.tt-next').top, box('.tt-next').bottom, innerHeight] };
+      return { list: box('.tt-recap li:nth-child(2)').bottom, drawer: [box('.next').top, box('.next').bottom, innerHeight] };
     });
     assert.ok(list <= drawer[0] && drawer[1] <= drawer[2] + 1, `two cards down to ${list}, and a drawer at ${drawer}`);
     await fix(room, listener, 0, `${another} got it`, 'tonguetied-small-fix');
     await room.until(() => names[now().public.last.cards[0].by] === another, 'the point to go to somebody else');
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Any game in the list, with no need to add it here.
+  test('how each game goes is explained to anyone who has never played it', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 3);
+    const { now, phones, tv } = room;
+    for (const [i, name] of Object.keys(phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    const start = phones.Host.getByRole('button', { name: 'Start', exact: true });
+    for (const { id, name } of now().room.games) {
+      await room.pick(id);
+      await phones.Host.getByRole('button', { name: `Start ${name}` }).click();
+      await tv.locator('.tv-rules > p').first().waitFor();
+      await phones.Gus.locator('.rules').waitFor();
+      const said = await tv.locator('.tv-rules > p').allTextContents();
+      assert.equal(said.length, 2, id);
+      assert.deepEqual(await phones.Gus.locator('.rules p.big').allTextContents(), said, 'the same on a phone');
+      assert.equal(now().public, null, 'it has yet to begin');
+      assert.equal(await phones.Gus.locator('.rules button').count(), 0, 'only the host can start it');
+      await start.waitFor();
+      // The example comes last, and some of them are acted out.
+      await tv.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime < Infinity).map((a) => a.finished)));
+      await room.shot(`rules-${id}`);
+      await room.send('Host', { t: 'end' });
+      assert.equal(now().room.phase, 'room');
+    }
+
+    // Turned off, it's off for every game.
+    await room.pick('sketchit');
+    const row = phones.Host.locator('.options .row', { hasText: 'Explain the rules' });
+    await row.getByRole('button', { name: 'Off' }).click();
+    await row.getByRole('button', { name: 'Off', pressed: true }).waitFor();
+    await room.shot('rules-off', { host: phones.Host });
+    assert.equal(await phones.Gus.getByText('Explain the rules').count(), 0, "it's the host's business");
+    await room.pick('headstart');
+    await phones.Host.getByRole('button', { name: 'Start Head Start' }).click();
+    await room.until(() => now().room.phase === 'game', 'it to start straight away');
+    await room.send('Host', { t: 'end' });
+    assert.deepEqual(room.errors, []);
+  });
+
+  // They've nothing to do in it, but it's still their game to keep moving.
+  test("a host who's sitting out can go on without people", { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 3);
+    const { now, phones } = room;
+    for (const [game, phases, options] of [['mistitled', ['draw']], ['headstart', ['write']], ['harmony', ['write', 'guess'], { teams: 'solo' }]]) {
+      await room.pick(game, options);
+      await room.send('Host', { t: 'seat', id: room.idOf('Host'), playing: false });
+      await room.start();
+      for (const phase of phases) {
+        await room.until(() => now().public?.phase === phase, `${game} to get to ${phase}`);
+        await phones.Host.getByText('Waiting for 2 people').or(phones.Host.getByText('Waiting for 3 people')).waitFor();
+        await room.shot(`sat-out-${game}-${phase}`, { host: phones.Host });
+        // Something for the rest of it to be about.
+        if (phase === 'write' && game === 'harmony') for (const name of ['Gus', 'Gwen']) await room.act(name, { type: 'clue', text: 'Marmalade', n: 0 });
+        await room.sleep(1000);   // a tap any sooner was meant for what was there before
+        if (game === 'mistitled') {
+          // It's in the bar as well once everyone who's left has dropped, and not before.
+          const away = phones.Host.locator('.chrome .gone');
+          for (const name of Object.keys(phones)) {
+            if (name === 'Host') continue;
+            assert.equal(await away.count(), 0);
+            await room.goOffline(name);
+          }
+          await away.getByText('3 people are away').waitFor();
+          await room.shot('sat-out-away', { host: phones.Host });
+          await away.click();
+          assert.equal(now().public.phase, phase, 'the first tap only asks');
+          await away.click();
+          await room.until(() => now().public.phase !== phase, 'it to go on');
+          for (const name of Object.keys(phones)) if (name !== 'Host') await room.goOffline(name, false);
+        } else await goOnWithout(room, `${now().room.stillToGo.length} people`);
+        await room.until(() => now().public.phase !== phase, `${game} to go on from ${phase}`);
+      }
+      await room.send('Host', { t: 'end' });
+      if (now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+    }
+    assert.deepEqual(room.errors, []);
+  });
+
+  // A full room, long names and the smallest phone anyone's likely to have, with a bar along the bottom of it.
+  test("what's next stays in reach under a long result", { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    const { now, names, phones } = room;
+    for (const [i, name] of Object.keys(phones).entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    const small = { host: phones.Host, guest: phones.Gus };
+    for (const phone of Object.values(small)) {
+      await (await phone.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
+      await phone.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+      await phone.evaluate(() => document.documentElement.style.setProperty('--safe-bottom', '24px'));
+    }
+    const fits = async (what) => {
+      for (const [who, phone] of Object.entries(small)) {
+        const at = await phone.evaluate(() => {
+          const box = (el) => el.getBoundingClientRect();
+          const list = document.querySelectorAll('.outcome .scores li');
+          const last = list[list.length - 1];
+          last?.scrollIntoView({ block: 'end' });
+          const button = document.querySelector('.next button');
+          return { last: last ? box(last).bottom : 0, drawer: box(document.querySelector('.next')).top, end: box(document.querySelector('.next')).bottom, button: button ? box(button).bottom : 0 };
+        });
+        assert.ok(at.last <= at.drawer + 1, `${what}, ${who}: the last score is at ${at.last} and the drawer at ${at.drawer}`);
+        assert.ok(Math.abs(at.end - 568) <= 1, `${what}, ${who}: the drawer ends at ${at.end}`);
+        assert.ok(at.button <= 568 - 24, `${what}, ${who}: the button is under the phone's own bar`);
+      }
+    };
+
+    await room.pick('sketchit', { teams: 'solo' });
+    await room.start();
+    const drawer = names[now().public.drawer];
+    await phones[drawer].locator('.si-word').first().click();
+    await room.until(() => now().public.phase === 'draw', 'the drawing to start');
+    await room.act(drawer, { type: 'giveUp' });
+    await phones.Gus.locator('.next').waitFor();
+    await room.shot('small-sketchit-result', small);
+    await fits('Sketch It');
+    await room.send('Host', { t: 'end' });
+    if (now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+
+    await room.pick('harmony', { laps: 1, teams: 'solo' });
+    await room.start();
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'clue', text: 'Wombats wearing woolly mittens', n: 0 });
+    await room.until(() => now().public.phase === 'guess', 'the first clue');
+    const place = () => Promise.all(Object.values(small).map((phone) => phone.locator('.dial svg').first().evaluate((el) => { const { top, width } = el.getBoundingClientRect(); return [top, width].map(Math.round); })));
+    const was = await place();
+    await room.shot('small-harmony-guess', small);
+    await room.skip();
+    await phones.Gus.locator('.next').waitFor({ timeout: 20_000 });
+    await room.shot('small-harmony-result', small);
+    await fits('Harmony');
+    assert.deepEqual(await place(), was, "the dial hasn't moved or changed size");
+    await room.send('Host', { t: 'end' });
+    if (now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+
+    await room.pick('quiz', { about: 'history', count: 5 });
+    await room.start();
+    await room.until(() => now().public.phase === 'year', 'a year to guess');
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'lock', n: 0, year: now().public.from + 100 });
+    await phones.Gus.locator('.next').waitFor({ timeout: 20_000 });
+    await room.shot('small-quiz-result', small);
+    await fits('Quiz Night');
+    await room.send('Host', { t: 'end' });
+    if (now().room.phase !== 'room') await room.send('Host', { t: 'unpick' });
+
+    await room.pick('bitsus');
+    await room.start();
+    for (const name of Object.keys(phones)) await room.act(name, { type: 'ready', n: now().public.n });
+    await room.until(() => now().public.phase === 'ask', 'the answers');
+    await room.act(names[now().public.guesser], { type: 'stop', n: now().public.n });
+    await phones.Gus.locator('.next').waitFor({ timeout: 20_000 });
+    await room.shot('small-bitsus-result', small);
+    await fits('Bit Sus');
     assert.deepEqual(room.errors, []);
   });
 
@@ -2396,9 +2585,6 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     await room.pick('headstart');
     await room.start();
     const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a });
-    await room.phones.Host.getByRole('button', { name: 'Start' }).waitFor();
-    await room.sleep(1000);
-    await room.skip();
     await room.until(() => now().public.phase === 'write', 'the letter to turn over');
     const { letter } = now().public;
     // Far enough apart not to be the same thing spelt wrong.
@@ -2443,9 +2629,6 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     const phone = room.phones.Gus;
     await room.pick('headstart');
     await room.start();
-    await room.phones.Host.getByRole('button', { name: 'Start' }).waitFor();
-    await room.sleep(1000);
-    await room.skip();
     await phone.locator('.hs-field').first().waitFor();
     await (await phone.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
     await phone.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
