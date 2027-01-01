@@ -595,21 +595,50 @@ export function timedReveal({ lead, each, settle }) {
 
 /**
  * A box to type an answer in, with a button. `act(text)` gets what's in it, tidied, and never nothing.
+ * With `rows`, there's room for that many lines of it, though it's still only one.
  * createAnswerBox(...) -> { el, input }
  */
-export function createAnswerBox({ label, placeholder, button, most, attrs, act }) {
-  const input = h('input', {
-    type: 'text', maxlength: most, placeholder, 'aria-label': label,
+export function createAnswerBox({ label, placeholder, button, most, rows, attrs, act }) {
+  const submit = () => {
+    const text = input.value.trim();
+    if (text) act(text);
+  };
+  const input = h(rows ? 'textarea' : 'input', {
+    ...(rows ? { rows, onkeydown(e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } } } : { type: 'text' }), maxlength: most, placeholder, 'aria-label': label,
     autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'send', ...attrs,
   });
-  const el = h('form.answer-box', {
-    onsubmit(e) {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (text) act(text);
-    },
-  }, input, h('button.primary', { type: 'submit' }, button));
+  const el = h(`form.answer-box${rows ? '.tall' : ''}`, { onsubmit(e) { e.preventDefault(); submit(); } }, input, h('button.primary', { type: 'submit' }, button));
   return { el, input };
+}
+
+/** Less of the page than this gone from the bottom isn't a keyboard. */
+const KEYBOARD_LEAST = 120;
+/** With less height than this to fit in, a screen with a box to type in needs to be closer together. */
+const SHORT = 420;
+
+/**
+ * Keeps a game's page, `el`, to what a keyboard has left of it. On an iPhone it covers the page rather than shrinking
+ * it, and whatever's along the top would go off it. `field()` is what to keep in view, if anything. While there isn't
+ * much room `el` has the class `short`. Gives back a function to stop.
+ */
+export function keepClear(el, field) {
+  const view = window.visualViewport;
+  function fit() {
+    const open = view && window.innerHeight - view.height > KEYBOARD_LEAST;
+    el.style.maxHeight = open ? `${view.height - el.offsetTop}px` : '';
+    el.classList.toggle('short', (open ? view.height : window.innerHeight) < SHORT);
+    if (!open) return;
+    window.scrollTo(0, 0);
+    const at = field();
+    if (at) at.scrollIntoView({ block: 'nearest' });
+  }
+  view?.addEventListener('resize', fit);
+  fit();
+  return () => {
+    view?.removeEventListener('resize', fit);
+    el.style.maxHeight = '';
+    el.classList.remove('short');
+  };
 }
 
 /** The host's button for moving everyone on, when `skip` in the game's Kotlin takes it without a name. */

@@ -5,13 +5,13 @@
 // Each screen is built once and then updated in place: rebuilding would wipe the pad or close the keyboard
 // whenever anyone else did anything.
 
+import { createVote, createWriting, howYouDid } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
 import { feel } from '../../shared/feel.js';
-import { icon } from '../../shared/icons.js';
 import { createSketchPad, createToolbar } from '../../shared/sketch/pad.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import {
-  createAnswerBox, createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, listNames, msLeft, namesFor, nextUp,
+  createScreens, createStatusBar, createWaitingNote, createWarning, finalScores, isPlaying, lastLabel, listNames, namesFor, nextUp,
   scoreList, watchingLine, whoNext,
 } from '../../shared/ui.js';
 import { artistOf, foundBy, loadStyle, partOf, progress, revealed, standings } from './common.js';
@@ -126,46 +126,21 @@ export function mount(root, api) {
     title() {
       const view = hung();
       const note = waitingNote();
-      const kept = h('p.mt-kept');
-      let sent = false;
-      const send = (text) => api.send({ type: 'title', text });
-      const box = createAnswerBox({
-        label: 'Your title', placeholder: 'Make up a title', button: 'Send', most: MAX_TITLE,
-        attrs: { autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' },
-        act(text) {
-          if (send(text) === false) return;
+      const writing = createWriting({
+        label: 'Your title', placeholder: 'Make up a title', most: MAX_TITLE, note,
+        saved: () => priv().title,
+        changing: () => priv().changing,
+        change: () => api.send({ type: 'change' }),
+        hint: () => (titled ? '' : "Fool people into thinking it's the real one"),
+        send(text) {
+          if (api.send({ type: 'title', text }) === false) return false;
           titled = true;
-          box.input.blur();
-          // The same as before, so there won't be any news of it.
-          if (text.toLowerCase() === priv().title?.toLowerCase()) { editing = false; render(); }
         },
       });
-      const again = h('button.quiet', { onclick: () => { editing = true; render(); box.input.focus(); } }, 'Change it');
-      let editing = false;
-      let had = priv().title;
-      if (had) box.input.value = had;
-      main.append(h('div.mt-foot.steady', h('div.mt-row', kept, again), note.el, box.el));
-      function render() {
-        const { title } = priv();
-        if (title !== had) editing = false;
-        had = title;
-        const settled = Boolean(title) && !editing;
-        kept.textContent = settled ? title : titled ? '' : "Fool people into thinking it's the real one";
-        kept.classList.toggle('hint', !settled);
-        again.hidden = !settled;
-        box.el.hidden = settled;
-        note.el.hidden = !settled;
-        note.update(state, settled ? left() : []);
-      }
+      main.append(h('div.mt-foot.steady', writing.el));
       return {
-        update() { view.show(); render(); },
-        tick() {
-          // Out of time with something in the box: better that than nothing.
-          if (sent || pub().paused || msLeft(state) > 0) return;
-          sent = true;
-          const text = box.input.value.trim();
-          if (text && text !== priv().title) send(text);
-        },
+        update() { view.show(); writing.update(state, left()); },
+        tick: () => writing.tick(state),
         destroy: view.destroy,
       };
     },
@@ -177,21 +152,17 @@ export function mount(root, api) {
       const can = (i) => (choosing ? priv().likes.includes(i) : i !== priv().mine);
       const view = hung('.small');
       const note = waitingNote();
-      const buttons = pub().titles.map(({ text }, i) => [i, h('button.mt-title', { onclick: () => api.send({ type, i }) }, h('span', text), icon('check'))])
-        .filter(([i]) => can(i));
+      const list = createVote(pub().titles, can, (i) => api.send({ type, i }));
       const own = !choosing && priv().mine != null && pub().titles[priv().mine].text;
       main.append(
         h('h2', choosing ? 'Which one do you like best?' : 'Which is the real title?'),
-        h('div.mt-titles', buttons.map(([, el]) => el)),
+        list.el,
         h('div.mt-foot', own && h('p.hint', `Yours is \u201c${own}\u201d`), note.el));
       return {
         update() {
           view.show();
           const { picked } = priv();
-          for (const [i, el] of buttons) {
-            el.classList.toggle('on', i === picked);
-            el.setAttribute('aria-pressed', String(i === picked));
-          }
+          list.show(picked);
           note.update(state, picked != null ? left() : []);
         },
         destroy: view.destroy,
@@ -242,7 +213,7 @@ export function mount(root, api) {
         update() {
           fill(box,
             h('div', h('p.hint', 'The real title'), h('h2', pub().titles[pub().real].text)),
-            howYouDid().map((line) => h('p.hint', line)),
+            whatHappened().map((line) => h('p.hint', line)),
             scoreList(state, standings(state)));
         },
       };
@@ -254,21 +225,15 @@ export function mount(root, api) {
     },
   };
 
-  /** What this drawing's points were for. Only what happened: the scores say who got none. */
-  function howYouDid() {
+  /** What this drawing's points were for. */
+  function whatHappened() {
     const p = pub();
-    const lines = [];
     if (mine()) {
       const found = foundBy(p);
-      if (found.length) lines.push(`${listNames(namesFor(state, found))} got it`);
-      return lines;
+      return found.length ? [`${listNames(namesFor(state, found))} got it`] : [];
     }
-    if (foundBy(p).includes(state.you)) lines.push('You found it');
-    const i = p.titles.findIndex((t) => t.by.includes(state.you));
-    if (i < 0) return lines;
-    if (p.titles[i].votes.length) lines.push(`You fooled ${listNames(namesFor(state, p.titles[i].votes))}`);
-    if (p.favourite === i) lines.push(`${artistOf(state).name} liked yours best`);
-    return lines;
+    const liked = p.titles[p.favourite]?.by.includes(state.you);
+    return [...howYouDid(state, p.titles), ...(liked ? [`${artistOf(state).name} liked yours best`] : [])];
   }
 
   const screens = createScreens(main, BUILDERS, {
@@ -278,7 +243,7 @@ export function mount(root, api) {
     // Everyone starts together, and the TV has a sound for that, so phones only buzz.
     began(name, was) {
       if (was && busy()) feel('start');
-      else if (was && name === 'result' && howYouDid().length) feel('good');
+      else if (was && name === 'result' && whatHappened().length) feel('good');
     },
   });
 

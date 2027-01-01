@@ -911,9 +911,9 @@ const tests = {
     await room.until(() => now().public.phase === 'vote', 'the vote');
     const texts = now().public.titles.map((t) => t.text);
     assert.equal(texts.length, 4);
-    assert.equal(await phones[a].locator('.mt-title').count(), 3);
+    assert.equal(await phones[a].locator('.bluff-pick').count(), 3);
     assert.equal(await phones[a].getByRole('button', { name: 'A fish with a plan' }).count(), 0);
-    assert.equal(await phones[artist].locator('.mt-title').count(), 2, 'the ones that were made up');
+    assert.equal(await phones[artist].locator('.bluff-pick').count(), 2, 'the ones that were made up');
     await phones[a].getByRole('button', { name: 'The saddest trumpet' }).click();
     await phones[artist].getByRole('button', { name: 'A fish with a plan' }).click();
     await room.shot('mistitled-vote', { tv, artist: phones[artist], a: phones[a], b: phones[b] });
@@ -936,6 +936,79 @@ const tests = {
     await phones.Host.getByRole('button', { name: /^Next drawing/ }).click();
     await room.until(() => now().public.at === 1, 'the next drawing');
     await endGame(room, 'mistitled', `${b} wins`);
+  },
+
+  async looselydefined(room) {
+    const { phones, now, names, tv } = room;
+    await room.pick('looselydefined');
+    await room.start();
+    const [a, b, c] = Object.keys(phones);
+    const { word } = now().public;
+    const box = (name) => phones[name].getByLabel('Your meaning');
+    const write = async (name, text) => {
+      await box(name).fill(text);
+      await phones[name].getByRole('button', { name: 'Send', exact: true }).click();
+    };
+    await tv.getByText(word, { exact: true }).waitFor();
+
+    // Enter sends it, it can be changed, and nobody else sees it. None of these gives away any word there is.
+    await box(a).fill('A xylophone for a walrus.');
+    // Light on dark, not whatever colour the browser has for a box.
+    const [text, back] = await box(a).evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor].map((c) => Number(c.match(/\d+/)[0])));
+    assert.ok(text - back > 150, `${text} on ${back} can't be read`);
+    await box(a).press('Enter');
+    await phones[a].getByText('A xylophone for a walrus.').waitFor();
+    await room.until(() => now().public.ready.length === 1, 'the first one in');
+    await phones[a].getByRole('button', { name: 'Change it' }).click();
+    await room.until(() => now().public.ready.length === 0, 'everyone to know it is being changed');
+    // It says when there's not much room left.
+    await box(a).fill('x'.repeat(60));
+    await phones[a].getByText('Room for 10 more letters').waitFor();
+    await write(a, 'a xylophone for a very shy walrus');
+    await phones[a].getByText('a xylophone for a very shy walrus').waitFor();
+    await tv.locator('.tv-score.got').waitFor();
+    assert.equal(await tv.getByText('walrus').count(), 0, 'nobody sees it yet');
+    await room.shot('looselydefined-write', { tv, a: phones[a], b: phones[b] });
+    await write(b, 'the queue at a yoghurt museum');
+    // The host goes on without the last of them, and what's in their box still counts.
+    await box(c).fill('zip that only opens on thursdays');
+    await room.sleep(1000);
+    await room.send('Host', { t: 'skip' });
+
+    // All set out alike, and nobody's offered their own.
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    const texts = now().public.answers.map(({ text }) => text);
+    assert.equal(texts.length, 4);
+    assert.ok(texts.includes('Xylophone for a very shy walrus') && texts.includes('Queue at a yoghurt museum'), texts.join());
+    assert.equal(await phones[a].locator('.bluff-pick').count(), 3);
+    assert.equal(await phones[a].getByRole('button', { name: 'Xylophone for a very shy walrus' }).count(), 0);
+    const made = ['Xylophone for a very shy walrus', 'Queue at a yoghurt museum', 'Zip that only opens on thursdays'];
+    const real = texts.find((text) => !made.includes(text));
+    const pick = (name, text) => phones[name].getByRole('button', { name: text, exact: true }).click();
+    await pick(b, made[0]);
+    await pick(c, made[0]);
+    await room.shot('looselydefined-vote', { tv, a: phones[a], b: phones[b] });
+    await pick(a, real);
+
+    // The TV goes through it first, and writes the real one in as it says who found it. The scores come after.
+    await phones[a].getByText('Look at the TV').waitFor();
+    await tv.getByText('Made up by').waitFor();
+    await room.shot('looselydefined-fooled', { tv });
+    await tv.getByText('Found by').waitFor();
+    assert.equal(await tv.locator('.ld-tv-meaning.written').textContent(), real);
+    assert.equal(await tv.locator('.tv-split').getByText(real).count(), 1, 'said once');
+    await room.shot('looselydefined-real', { tv });
+    assert.equal(await tv.locator('.tv-score').count(), 0, 'not yet');
+    await tv.locator('.tv-score').first().waitFor();
+    await phones[a].getByText('You found it').waitFor();
+    assert.deepEqual(Object.fromEntries(now().public.players.map((p) => [names[p.id], p.score])), { [a]: 200, [b]: 0, [c]: 0 });
+    assert.ok((await room.felt('Host')).includes('30 40 30'), 'whoever got something feels it');
+    assert.ok(!(await room.felt('Gwen')).includes('30 40 30'));
+    await room.shot('looselydefined-result', { tv, a: phones[a], b: phones[b] });
+    await phones.Host.getByRole('button', { name: 'Next word' }).click();
+    await room.until(() => now().public.index === 1, 'the next word');
+    assert.notEqual(now().public.word, word);
+    await endGame(room, 'looselydefined', `${a} wins`);
   },
 
   async tileheist(room) {
@@ -3051,6 +3124,38 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     assert.deepEqual(room.errors, []);
   });
 
+  // The same for the box in this one, whichever way a phone makes room for its keyboard.
+  test("Loosely Defined's clock, box and button stay over a keyboard", { timeout: 60_000 }, async (t) => {
+    const room = await openRoom(t, 2);
+    const phone = room.phones.Gus;
+    await room.pick('looselydefined');
+    await room.start();
+    await phone.getByLabel('Your meaning').focus();
+    const size = async (height) => {
+      await (await phone.frameElement()).evaluate((el, h) => { el.style.cssText += `width: 320px !important; height: ${h}px !important;`; }, height);
+      await phone.waitForFunction((h) => innerWidth === 320 && innerHeight === h, height);
+      await phone.evaluate(() => new Promise(requestAnimationFrame));
+    };
+    const over = async (most, how) => {
+      const places = await phone.evaluate(() => ['.timer', '.ld-word', 'textarea', '.answer-box button'].map((at) => document.querySelector(at).getBoundingClientRect()).map(({ top, bottom }) => [top, bottom]));
+      for (const [top, bottom] of places) assert.ok(top >= 0 && bottom <= most, `${how}: ${top} to ${bottom}`);
+    };
+    // Android's makes the page smaller.
+    await size(310);
+    await phone.locator('.ld-player.short').waitFor();
+    await over(310, 'a smaller page');
+    await room.shot('looselydefined-keyboard', { phone });
+    // An iPhone's covers it.
+    await size(568);
+    assert.equal(await phone.locator('.ld-player.short').count(), 0);
+    await phone.evaluate(() => {
+      Object.defineProperty(window.visualViewport, 'height', { value: innerHeight - 258, configurable: true });
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await over(310, 'a covered page');
+    assert.deepEqual(room.errors, []);
+  });
+
   // The same, for the longest questions and answers there are.
   test('a full room fits under the longest Bit Sus question and answer', { timeout: 120_000 }, async (t) => {
     const lines = readFileSync(new URL('bitsus/questions.txt', resources), 'utf8').split('\n').filter((line) => line.includes(' | ') && !line.startsWith('#')).map((line) => line.split(' | '));
@@ -3132,12 +3237,65 @@ describe('on the real pages', { concurrency: AT_ONCE }, () => {
     for (const name of others) await act(name, { type: 'vote', i: name === others[0] ? second : first });
     await act(artist, { type: 'favourite', i: first });
     await room.until(() => now().public.phase === 'reveal', 'the reveal');
-    await room.until(async () => await tv.locator('.mt-tv-names').first().locator('.name').count() === 6, 'the one that fooled six');
+    await room.until(async () => await tv.locator('.bluff-names').first().locator('.name').count() === 6, 'the one that fooled six');
     await room.shot('mistitled-full-fooled', { tv });
     await tv.getByText('Nobody found it').waitFor();
     await room.shot('mistitled-full-real', { tv });
     await tv.locator('.mt-tv-liked').waitFor();
     await room.shot('mistitled-full-told', { tv });
+    assert.deepEqual(room.errors, []);
+  });
+
+  // Nine of the longest there can be, for the longest words there are.
+  test('nine long meanings fit on the TV', { timeout: 120_000 }, async (t) => {
+    const room = await openRoom(t, 7);
+    const { now, tv } = room;
+    const everyone = Object.keys(room.phones);
+    for (const [i, name] of everyone.entries()) await room.send(name, { t: 'rename', name: `Wilhelmina Moor${i}` });
+    await room.pick('looselydefined');
+    await room.start();
+    const act = (name, a) => room.phones[name].evaluate((m) => window.castgameDev.send(m), { t: 'act', a: { ...a, n: 0 } });
+    const words = readFileSync(new URL('looselydefined/words.txt', resources)).toString().split('\n')
+      .filter((line) => /^[^#[].*\|/.test(line)).map((line) => line.split('|')[0].trim());
+    assert.ok(words.length > 250);
+    await tv.locator('.ld-tv-word').waitFor();
+    const { wordSize } = await import('../../web/shared/ui.js');
+    const { WORD } = await import('../../web/games/looselydefined/tv.js');
+    const tooWide = await tv.locator('.ld-tv-word').evaluate((el, all) => {
+      const [text, size] = [el.textContent, el.style.fontSize];
+      const wide = all.filter(([word, fits]) => { el.textContent = word; el.style.fontSize = fits; return el.scrollWidth > el.clientWidth; });
+      el.textContent = text;
+      el.style.fontSize = size;
+      return wide.map(([word]) => word);
+    }, words.map((word) => [word, wordSize(word, WORD, 13)]));
+    assert.deepEqual(tooWide, []);
+
+    const long = 'Woman whose job is warming mittens for gamekeepers in damp, dreadful woods';
+    for (const [i, name] of everyone.entries()) await act(name, { type: 'meaning', text: `${i} ${long}`.slice(0, 70) });
+    await room.until(() => now().public.phase === 'vote', 'the vote');
+    assert.equal(now().public.answers.length, 9);
+    await room.shot('looselydefined-full-vote', { tv, phone: room.phones[everyone[0]] });
+    const cut = await tv.locator('.ld-tv-list span').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    assert.deepEqual(cut, []);
+
+    // Everybody falls for the same one.
+    const [first, second] = [room.secret(everyone[0]).mine, room.secret(everyone[1]).mine];
+    for (const name of everyone) await act(name, { type: 'vote', i: name === everyone[0] ? second : first });
+    await room.until(() => now().public.phase === 'reveal', 'the reveal');
+    await room.until(async () => await tv.locator('.bluff-names').first().locator('.name').count() === 7, 'the one that fooled seven');
+    await room.shot('looselydefined-full-fooled', { tv });
+    await tv.locator('.tv-score').first().waitFor();
+    // Everyone's scores don't fit on a small phone, and the host can still go on.
+    const phone = room.phones.Host;
+    const next = phone.getByRole('button', { name: 'Next word' });
+    await next.waitFor();
+    await (await phone.frameElement()).evaluate((el) => { el.style.cssText += 'width: 320px !important; height: 568px !important;'; });
+    await phone.waitForFunction(() => innerWidth === 320 && innerHeight === 568);
+    // The drawer slides up into place first.
+    await next.evaluate((el) => Promise.all(el.closest('.next').getAnimations().map((a) => a.finished)));
+    const { y, height } = await next.evaluate((el) => { const { top, height } = el.getBoundingClientRect(); return { y: top, height }; });
+    assert.ok(y > 0 && y + height <= 568, `the button is at ${y}`);
+    await room.shot('looselydefined-full-told', { tv, phone });
     assert.deepEqual(room.errors, []);
   });
 

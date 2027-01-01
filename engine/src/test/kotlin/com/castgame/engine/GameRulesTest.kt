@@ -42,6 +42,7 @@ class GameRulesTest {
         "crosstiles" to Bot { me, public, private -> crosstiles(me, public, private) },
         "sketchit" to Bot { me, public, private -> sketchIt(me, public, private) },
         "mistitled" to Bot { me, public, private -> mistitled(me, public, private) },
+        "looselydefined" to Bot { me, public, private -> looselyDefined(me, public, private) },
         "tileheist" to Bot { _, public, _ -> tileHeist(public) },
         "threads" to Bot { me, public, private -> threads(me, public, private) },
         "countdown" to Bot { me, public, private -> countdown(me, public, private) },
@@ -281,6 +282,16 @@ class GameRulesTest {
                 artist -> private.getValue("likes").jsonArray.firstOrNull()?.let { like -> move("favourite") { put("i", like) } }
                 else -> move("vote") { put("i", if (private.getValue("mine") == JsonPrimitive(0)) 1 else 0) }
             }
+            else -> null
+        }
+    }
+
+    /** Makes up a meaning and votes for the first that isn't its own. */
+    private fun looselyDefined(me: String, public: JsonObject, private: JsonObject): JsonObject? {
+        if (public["ready"]?.jsonArray?.any { it.jsonPrimitive.content == me } == true) return null
+        return when (public.text("phase")) {
+            "write" -> move("meaning") { put("text", "zzz from $me"); put("n", public.getValue("index")) }
+            "vote" -> move("vote") { put("i", if (private.getValue("mine") == JsonPrimitive(0)) 1 else 0); put("n", public.getValue("index")) }
             else -> null
         }
     }

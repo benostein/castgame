@@ -1,4 +1,4 @@
-package com.castgame.engine.mistitled
+package com.castgame.engine.bluff
 
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -54,5 +54,14 @@ class BallotTest {
         val voted = ballot.vote("ann", ballot.ownOf("bob")!!)!!.vote("ann", ballot.real)!!
         assertEquals("the last one counts", listOf("ann"), voted.votersFor(ballot.real))
         assertEquals(emptyList<String>(), voted.votersFor(ballot.ownOf("bob")!!))
+    }
+
+    @Test
+    fun theTvGoesThroughWhateverFooledSomebodyThenTheRealOne() {
+        val entries = listOf(Entry("Real", real = true), Entry("Nobody fell for it", listOf("ann")), Entry("Two did", listOf("bob")), Entry("One did", listOf("cy")))
+        val ballot = Ballot(entries, mapOf("ann" to 2, "cy" to 2, "bob" to 3, "di" to 0))
+        assertEquals(listOf(3, 2, 0), ballot.steps)
+        assertEquals(listOf(0), ballot.copy(votes = emptyMap()).steps)
+        assertEquals(2 * Ballot.EACH_MS, ballot.revealMs - ballot.copy(votes = emptyMap()).revealMs)
     }
 }

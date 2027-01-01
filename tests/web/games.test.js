@@ -105,6 +105,12 @@ test('games start, end and are won with the same sounds', async () => {
   assert.deepEqual(await sounds('mistitled', { ...title, phase: 'vote' }, { ...title, phase: 'reveal' }), ['end']);
   assert.deepEqual(await sounds('mistitled', { ...title, phase: 'reveal' }, { ...title, at: 1 }), ['start']);
   assert.deepEqual(await sounds('mistitled', title, { over: true }), ['win']);
+  const write = { phase: 'write', index: 0, ready: [] };
+  assert.deepEqual(await sounds('looselydefined', null, write), ['start']);
+  assert.deepEqual(await sounds('looselydefined', write, { ...write, ready: ['a'] }), ['play']);
+  assert.deepEqual(await sounds('looselydefined', { ...write, phase: 'vote' }, { ...write, phase: 'reveal' }), ['end']);
+  assert.deepEqual(await sounds('looselydefined', { ...write, phase: 'reveal' }, { ...write, index: 1 }), ['start']);
+  assert.deepEqual(await sounds('looselydefined', write, { over: true }), ['win']);
   const list = { phase: 'write', index: 0, ready: [] };
   const looking = { phase: 'check', index: 0, at: 0, answers: [{ verdict: 'counts' }] };
   const voting = { ...looking, phase: 'vote', ready: ['b'] };
@@ -523,6 +529,7 @@ const beats = (tune, parts) => parts.reduce((sum, name) => sum + tune.parts[name
 test('music plays while people are playing, and stops with the clock if there is one', async () => {
   for (const [id, phase] of [
     ['countdown', 'think'], ['sketchit', 'draw'], ['tileheist', 'play'], ['harmony', 'write'], ['harmony', 'guess'],
+    ['looselydefined', 'write'], ['looselydefined', 'vote'],
     ['tonguetied', 'describe'], ['quiz', 'pin'], ['quiz', 'pick'], ['quiz', 'year'], ['quiz', 'order'], ['headstart', 'write'], ['mistitled', 'draw'], ['mistitled', 'title'], ['mistitled', 'vote'],
     ['oddoneout', 'look'], ['oddoneout', 'clue'], ['bitsus', 'think'], ['threads', 'play'],
   ]) {
@@ -548,6 +555,7 @@ test('tunes that end with the clock fill it exactly, at close to their own speed
   for (const [id, lengths] of [
     ['countdown', [30, 45, 60]], ['sketchit', [60, 80, 120]], ['tileheist', [120, 180, 300]], ['tonguetied', [45, 60, 90, 120]],
     ['mistitled', [25, 45, 60, 90, 120]], ['headstart', [60, 90, 120]], ['bitsus', [45]], ['threads', [60, 120, 180]],
+    ['looselydefined', [60, 90, 120]],
   ]) {
     const tune = await tuneOf(id);
     for (const seconds of lengths) {

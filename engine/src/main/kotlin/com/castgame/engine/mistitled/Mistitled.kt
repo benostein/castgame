@@ -8,6 +8,7 @@ import com.castgame.engine.GameOption
 import com.castgame.engine.GameSession
 import com.castgame.engine.PlayerId
 import com.castgame.engine.Seen
+import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.boolean
 import com.castgame.engine.int
 import com.castgame.engine.putClock
@@ -85,17 +86,6 @@ class Mistitled(private val prompts: List<Prompt>, private val seen: Seen = Seen
         /** Answers still count for this long after zero: phones send whatever's in the box then. */
         internal const val GRACE_MS = 1_000L
 
-        /**
-         * The reveal: a beat, this much for each title as the TV goes through them, then another before the
-         * points go up. common.js has the same, so change both together.
-         */
-        internal const val LEAD_MS = 1_500L
-        internal const val REVEAL_EACH_MS = 4_000L
-        internal const val SETTLE_MS = 1_000L
-
-        /** So nothing the TV has lined up for the very end is called off. After it, the points stay up until the host goes on. */
-        internal const val AFTER_MS = 1_000L
-
         /** Fits on one line beside the drawing on the TV. player.js has the same. */
         internal const val MAX_TITLE_LENGTH = 40
 
@@ -134,6 +124,8 @@ data class MistitledState(
     /** Which of [hanging] is up. */
     val at: Int = 0,
     val titles: Map<PlayerId, String> = emptyMap(),
+    /** Whoever's having another go at theirs, so they're waited for again. */
+    val changing: Set<PlayerId> = emptySet(),
     /** Whoever typed the real title when they were making one up. They've found it, so they don't vote. */
     val knew: Set<PlayerId> = emptySet(),
     val ballot: Ballot? = null,
@@ -172,7 +164,7 @@ class MistitledSession internal constructor(
     override val stillToGo: List<PlayerId>
         get() = when (state.phase) {
             Phase.DRAW -> state.order - state.done
-            Phase.TITLE -> others - state.titles.keys - state.knew
+            Phase.TITLE -> others - (state.titles.keys - state.changing) - state.knew
             Phase.VOTE -> (others - state.knew - state.ballot!!.votes.keys) +
                 listOfNotNull(artist.takeIf { state.favourite == null && canBeFavourite.isNotEmpty() })
             Phase.REVEAL, Phase.OVER -> emptyList()
@@ -180,17 +172,12 @@ class MistitledSession internal constructor(
 
     override val waitingOn: PlayerId? get() = stillToGo.singleOrNull()
 
-    /** Fakes that fooled somebody, the best last, and then the real one: what the TV goes through. */
-    private fun steps(ballot: Ballot): List<Int> =
-        ballot.entries.indices.filter { !ballot.entries[it].real && ballot.votersFor(it).isNotEmpty() }
-            .sortedBy { ballot.votersFor(it).size } + ballot.real
-
     private val phaseMs: Long
         get() = when (state.phase) {
             Phase.DRAW -> state.drawMs
             Phase.TITLE -> Mistitled.TITLE_MS
             Phase.VOTE -> Mistitled.VOTE_MS
-            Phase.REVEAL -> Mistitled.LEAD_MS + Mistitled.REVEAL_EACH_MS * steps(state.ballot!!).size + Mistitled.SETTLE_MS + Mistitled.AFTER_MS
+            Phase.REVEAL -> state.ballot!!.revealMs
             Phase.OVER -> 0L
         }
 
@@ -210,7 +197,10 @@ class MistitledSession internal constructor(
     /** Goes on without whoever's left, or from the result to the next drawing. */
     override fun skip(now: Long): Boolean {
         if (isOver) return false
-        if (!state.clock.justStarted(now, phaseMs)) moveOn(now)
+        if (state.clock.justStarted(now, phaseMs)) return true
+        val out = state.clock.runOut(now)
+        // Whatever's half typed still has time to arrive. A second skip doesn't wait for it.
+        if (state.phase == Phase.TITLE && out != state.clock) state = state.copy(clock = out) else moveOn(now)
         return true
     }
 
@@ -229,7 +219,7 @@ class MistitledSession internal constructor(
         val type = action.string("type")
         val phase = when (type) {
             in Sketch.EDITS, "done" -> Phase.DRAW
-            "title" -> Phase.TITLE
+            "title", "change" -> Phase.TITLE
             "vote", "favourite" -> Phase.VOTE
             else -> return ActionResult.Rejected(GARBLED)
         }
@@ -237,6 +227,7 @@ class MistitledSession internal constructor(
         val result = when (type) {
             "done" -> finishDrawing(player, action)
             "title" -> title(player, action)
+            "change" -> change(player)
             "vote" -> vote(player, action)
             "favourite" -> favourite(player, action)
             else -> draw(player, action)
@@ -264,10 +255,17 @@ class MistitledSession internal constructor(
         if (player in state.knew) return ActionResult.Rejected("You've already found the real title")
         val text = typed(action.string("text"), Mistitled.MAX_TITLE_LENGTH) ?: return ActionResult.Rejected("Type a title")
         state = if (isReal(text)) {
-            state.copy(knew = state.knew + player, titles = state.titles - player)
+            state.copy(knew = state.knew + player, titles = state.titles - player, changing = state.changing - player)
         } else {
-            state.copy(titles = state.titles + (player to text))
+            state.copy(titles = state.titles + (player to text), changing = state.changing - player)
         }
+        return ActionResult.Ok
+    }
+
+    /** What they had still counts if they don't get round to sending another. */
+    private fun change(player: PlayerId): ActionResult {
+        if (player !in state.titles) return ActionResult.Rejected("There's nothing to change")
+        state = state.copy(changing = state.changing + player)
         return ActionResult.Ok
     }
 
@@ -335,6 +333,7 @@ class MistitledSession internal constructor(
             phase = Phase.TITLE,
             at = at,
             titles = emptyMap(),
+            changing = emptySet(),
             knew = emptySet(),
             ballot = null,
             favourite = null,
@@ -405,7 +404,7 @@ class MistitledSession internal constructor(
                 put("real", ballot.real)
                 put("favourite", s.favourite)
                 putStrings("knew", s.knew)
-                putJsonArray("steps") { steps(ballot).forEach { add(it) } }
+                putJsonArray("steps") { ballot.steps.forEach { add(it) } }
                 // Whose is up after this one. Null if it was the last of the lap.
                 put("next", s.hanging.getOrNull(s.at + 1))
             }
@@ -434,6 +433,7 @@ class MistitledSession internal constructor(
             Phase.TITLE -> {
                 if (player == artist) put("prompt", s.pages.getValue(player).prompt.text)
                 s.titles[player]?.let { put("title", it) }
+                put("changing", player in s.changing)
                 put("found", player in s.knew)
             }
             Phase.VOTE -> {

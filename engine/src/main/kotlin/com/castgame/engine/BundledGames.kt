@@ -11,6 +11,8 @@ import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.headstart.BundledCategories
 import com.castgame.engine.headstart.HeadStart
 import com.castgame.engine.highfive.HighFive
+import com.castgame.engine.looselydefined.BundledLooseWords
+import com.castgame.engine.looselydefined.LooselyDefined
 import com.castgame.engine.map.WorldMap
 import com.castgame.engine.mistitled.BundledPrompts
 import com.castgame.engine.mistitled.Mistitled
@@ -68,6 +70,7 @@ object BundledGames {
             SayNoMore(BundledBoardWords.load(), words, seen.of("saynomore")),
             BitSus(BundledQuestions.load(), seen.of("bitsus")),
             OddOneOut(BundledBoards.load(), seen.of("oddoneout")),
+            LooselyDefined(BundledLooseWords.load(), seen.of("looselydefined")),
         )
     }
 }

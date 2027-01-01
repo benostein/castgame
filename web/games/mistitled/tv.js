@@ -2,11 +2,12 @@
 // goes up at a time with an empty label under it. The titles go up beside it for the vote, and
 // after that the TV goes through who fell for what, before the real one goes on the label with the points.
 
+import { answerStep, revealCues, said } from '../../shared/bluff.js';
 import { fill, h } from '../../shared/client.js';
 import { icon } from '../../shared/icons.js';
 import { createSketchView } from '../../shared/sketch/sketch.js';
 import { createClockBar, createScoreRows, playerOf, podium } from '../../shared/ui.js';
-import { artistOf, foundBy, loadStyle, partOf, progress, revealed, revealTimes, standings, stepsShown } from './common.js';
+import { artistOf, loadStyle, partOf, progress, revealed, standings, stepsShown } from './common.js';
 import tune from './tune.js';
 
 const TIMED = ['draw', 'title', 'vote'];
@@ -21,11 +22,7 @@ export function sounds(was, now) {
 }
 
 /** What the TV shows by itself as time passes: each title that fooled someone, then the real one. */
-export function cues(p) {
-  if (p.phase !== 'reveal' || !p.deadline) return [];
-  const { each } = revealTimes(p);
-  return each.map((at, i) => [i === each.length - 1 ? 'good' : 'play', at]);
-}
+export const cues = revealCues;
 
 export const tickTo = (p) => (TIMED.includes(p.phase) ? p.deadline : null);
 
@@ -54,7 +51,6 @@ export function mount(root) {
   const view = createSketchView(canvas);
 
   const player = (id) => playerOf(state, id);
-  const names = (ids) => h(`div.mt-tv-names${ids.length > 3 ? '.many' : ''}`, ids.map((id) => h(`span.seat-${player(id).colour}`, h('span.dot'), h('span.name', player(id).name))));
 
   /** A page each, with a tick once they've finished. Built once, so ticks can come in by themselves. */
   function renderWall() {
@@ -79,24 +75,6 @@ export function mount(root) {
     else fill(heading, h('span.name', name), p.phase === 'title' ? ' drew this' : "'s drawing");
   }
 
-  const said = (text) => h(`div.mt-tv-said${text.length > 24 ? '.long' : ''}`, text);
-
-  /** One title being gone through: who made it up and who fell for it, or that it's the real one. */
-  function step(i) {
-    const p = state.public;
-    const { text, by, votes } = p.titles[i];
-    if (i !== p.real) {
-      return h('div.mt-tv-step',
-        said(text),
-        h('p', 'Fooled'), names(votes),
-        by.length ? [h('p', 'Made up by'), names(by)] : h('p', 'Nobody made this one up. We did.'));
-    }
-    const found = foundBy(p);
-    return h('div.mt-tv-step.real',
-      h('p', 'The real title'), said(text),
-      found.length ? [h('p', 'Found by'), names(found)] : h('p', 'Nobody found it'));
-  }
-
   /** What goes under the clock: who's still writing, the titles, each one's story, then the scores. */
   function renderBeside() {
     const p = state.public;
@@ -113,7 +91,7 @@ export function mount(root) {
         for (const el of titles) if (el.scrollWidth > el.clientWidth) el.classList.add('long');
       }
       else if (part === 'told') fill(beside, scores.el, liked());
-      else if (p.phase === 'reveal') fill(beside, shown > 0 && step(p.steps[shown - 1]));
+      else if (p.phase === 'reveal') fill(beside, shown > 0 && answerStep(state, p.titles, p.steps[shown - 1], { realLabel: 'The real title' }));
       else fill(beside, scores.el);
       // Until then it's big beside the drawing, and it only needs saying once.
       const on = part === 'told';
@@ -128,7 +106,7 @@ export function mount(root) {
   function liked() {
     const p = state.public;
     if (p.favourite == null) return null;
-    return h('div.mt-tv-liked', h('p', `${artistOf(state).name}'s favourite`), h('div.mt-tv-said', p.titles[p.favourite].text));
+    return h('div.mt-tv-liked', h('p', `${artistOf(state).name}'s favourite`), said(p.titles[p.favourite].text, Infinity));
   }
 
   function render() {

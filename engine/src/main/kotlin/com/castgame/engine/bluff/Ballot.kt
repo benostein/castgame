@@ -1,4 +1,4 @@
-package com.castgame.engine.mistitled
+package com.castgame.engine.bluff
 
 import com.castgame.engine.PlayerId
 import kotlin.random.Random
@@ -10,7 +10,7 @@ data class Entry(val text: String, val by: List<PlayerId> = emptyList(), val rea
 
 /**
  * A vote on which answer is the real one, among ones people have made up. It doesn't know what the
- * question was, so any game of bluffing could use it.
+ * question was, so any game of bluffing can use it.
  */
 @Serializable
 data class Ballot(val entries: List<Entry>, val votes: Map<PlayerId, Int> = emptyMap()) {
@@ -25,7 +25,25 @@ data class Ballot(val entries: List<Entry>, val votes: Map<PlayerId, Int> = empt
 
     fun votersFor(i: Int): List<PlayerId> = votes.filterValues { it == i }.keys.toList()
 
+    /** Fakes that fooled somebody, the best last, and then the real one: what the TV goes through. */
+    val steps: List<Int>
+        get() = entries.indices.filter { !entries[it].real && votersFor(it).isNotEmpty() }.sortedBy { votersFor(it).size } + real
+
+    /** How long the TV takes over it. */
+    val revealMs: Long get() = LEAD_MS + EACH_MS * steps.size + SETTLE_MS + AFTER_MS
+
     companion object {
+        /**
+         * The reveal: a beat, this much for each answer as the TV goes through them, then another before the
+         * points go up. web/shared/bluff.js has the same, so change both together.
+         */
+        internal const val LEAD_MS = 1_500L
+        internal const val EACH_MS = 4_000L
+        internal const val SETTLE_MS = 1_000L
+
+        /** So nothing the TV has lined up for the very end is called off. After it, the points stay up until the host goes on. */
+        internal const val AFTER_MS = 1_000L
+
         /**
          * Shuffles what people [wrote] in with the [real] answer. The same thing from two people goes in
          * once, for both of them. [spares] make it up to [least] if there aren't enough.

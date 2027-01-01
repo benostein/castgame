@@ -1,0 +1,42 @@
+/* The parts of bluffing games in bluff.js: the phone, then the TV. As in the games, the TV part sticks to margins
+   rather than flex gap, because old Chromecasts run old browsers. */
+
+/* ---------- Phone ---------- */
+
+.bluff-writing { display: flex; flex-direction: column; gap: 10px; }
+.bluff-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.bluff-row button { flex: none; margin-right: -12px; }
+p.bluff-kept { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+p.bluff-kept.hint { font-size: 15px; font-weight: 400; color: var(--text-2); }
+
+.bluff-picks { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.bluff-pick { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; font-size: 17px; }
+.bluff-pick .icon { margin-left: 10px; stroke-width: 3; opacity: 0; }
+.bluff-pick.on { background: var(--accent); color: var(--on-accent); }
+.bluff-pick.on .icon { opacity: 1; }
+
+/* ---------- TV ---------- */
+
+/* Going through them one at a time */
+.bluff-step { padding-top: 6vh; animation: bluff-in 300ms var(--ease-out); }
+.bluff-said { font-size: 7vh; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
+.bluff-said.long { font-size: 5.6vh; }
+/* The "div" is so these beat a game's own rule for its p, whichever stylesheet arrives last. */
+div.bluff-step p { font-size: var(--tv-text); color: var(--text-2); margin: 3.4vh 0 0; }
+div.bluff-step p:first-child { margin: 0 0 1vh; }
+.bluff-step.real .bluff-said { color: var(--good); }
+.bluff-names { display: flex; flex-wrap: wrap; margin-top: 1vh; }
+.bluff-names > span { display: flex; align-items: center; max-width: 100%; margin: 0 3vh 0.6vh 0; font-size: 4.4vh; font-weight: 500; }
+.bluff-names .dot { flex: none; width: 2vh; height: 2vh; margin-right: 1.2vh; border-radius: 50%; background: var(--seat); }
+.bluff-names .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Two to a row, so everyone fits even if they all fell for it. */
+.bluff-names.many > span { width: 47%; margin-right: 3%; font-size: var(--tv-text); }
+
+@keyframes bluff-in {
+  from { transform: translateY(1.5vh); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bluff-step { animation: none; }
+}

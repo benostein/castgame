@@ -1,12 +1,14 @@
 package com.castgame.engine
 
 import com.castgame.engine.bitsus.BitSus
+import com.castgame.engine.bluff.Ballot
 import com.castgame.engine.countdown.Countdown
 import com.castgame.engine.countdown.Numbers
 import com.castgame.engine.harmony.Harmony
 import com.castgame.engine.headstart.Answers
 import com.castgame.engine.headstart.Categories
 import com.castgame.engine.headstart.HeadStart
+import com.castgame.engine.looselydefined.LooselyDefined
 import com.castgame.engine.map.Place
 import com.castgame.engine.map.Projection
 import com.castgame.engine.mistitled.Mistitled
@@ -198,12 +200,13 @@ class SameOnThePagesTest {
     }
 
     @Test
-    fun mistitledsTimings() {
-        val common = "games/mistitled/common.js"
-        assertEquals(Mistitled.LEAD_MS, constant(common, "LEAD_MS"))
-        assertEquals(Mistitled.REVEAL_EACH_MS, constant(common, "TITLE_MS"))
-        assertEquals(Mistitled.SETTLE_MS, constant(common, "SETTLE_MS"))
+    fun bluffingReveals() {
+        val shared = "shared/bluff.js"
+        assertEquals(Ballot.LEAD_MS, constant(shared, "LEAD_MS"))
+        assertEquals(Ballot.EACH_MS, constant(shared, "EACH_MS"))
+        assertEquals(Ballot.SETTLE_MS, constant(shared, "SETTLE_MS"))
         assertEquals(Mistitled.MAX_TITLE_LENGTH.toLong(), constant("games/mistitled/player.js", "MAX_TITLE"))
+        assertEquals(LooselyDefined.MAX_MEANING.toLong(), constant("games/looselydefined/common.js", "MAX_MEANING"))
     }
 
     /** The music is arranged for each length, so a new one needs an arrangement of its own. */
@@ -219,6 +222,7 @@ class SameOnThePagesTest {
             "headstart" to lengths(HeadStart.TIME),
             "threads" to lengths(LooseThreads.TIME),
             "mistitled" to mistitled,
+            "looselydefined" to lengths(LooselyDefined.TIME) + (LooselyDefined.VOTE_MS / 1000).toInt(),
             "bitsus" to listOf((BitSus.THINK_MS / 1000).toInt()),
         )) {
             val tune = File(root, "web/games/$game/tune.js").readText()

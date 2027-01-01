@@ -38,6 +38,12 @@ data class Clock(
      */
     fun justStarted(now: Long, phaseMs: Long): Boolean = deadline != null && now - (deadline - phaseMs) < LATE_SKIP_MS
 
+    /**
+     * Out of time already, if it's running. For when the host goes on without people who are typing: phones send
+     * what's in the box at zero, so a game that waits a moment for that gets it here too.
+     */
+    fun runOut(now: Long): Clock = if (deadline != null && deadline > now) Clock(deadline = now) else this
+
     companion object {
         /** A skip this soon after a phase starts was meant for the last one. */
         const val LATE_SKIP_MS = 1_000L
